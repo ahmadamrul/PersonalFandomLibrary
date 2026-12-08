@@ -5,7 +5,16 @@ proxy ke `http://127.0.0.1:3001`; Docker: nginx proxy). Semua route
 didefinisikan di `apps/api/src/routes/` dan didaftarkan oleh
 `apps/api/src/routes/index.ts`.
 
-- **95 route** total (dihitung dari registrasi di `routes/*.ts`, 8 Des 2026).
+- **104 route di mode privat, 25 route dilayani di mode publik**
+  (dihitung dari registrasi `app.get/post/put/patch/delete` di
+  `routes/*.ts`, 8 Des 2026 — termasuk 2 registrasi multi-baris dan 5
+  route import baru di `imports.ts`/`backup.ts`). Mode publik
+  mendaftarkan 102 route (tanpa `POST /api/auth/login` dan `POST
+  /api/auth/logout`), tapi mode-guard (`lib/mode-guard.ts`) hanya
+  melayani GET pada prefix publik (`works`, `tags`, `genres`,
+  `characters`, `universes`, `locations`, `organizations`, `events`,
+  `wiki`, `search`, `graph`, `dashboard`, `covers`) ditambah
+  `/api/health` dan `/api/auth/status`; sisanya dijawab 404.
 - **Envelope error:** semua error memakai
   `{ error: { code, message } }` dan tidak pernah membocorkan detail
   internal (stack/SQL). Kode umum: `VALIDATION_ERROR` (400),
@@ -34,6 +43,7 @@ Contoh respons di bawah ini disingkat; field lengkap mengikuti
 | -------- | --------- |
 | `GET /api/works` | List karya, paginasi + filter (di bawah). |
 | `GET /api/works/:id` | Detail satu karya. |
+| `GET /api/works/:id/characters` | Karakter karya itu, dikelompokkan per `role` (dari `character_appearances`). |
 | `POST /api/works` | Buat karya (201). |
 | `PATCH /api/works/:id` | Ubah karya. |
 | `DELETE /api/works/:id` | Hapus karya (204). |
@@ -41,9 +51,17 @@ Contoh respons di bawah ini disingkat; field lengkap mengikuti
 | `GET /api/genres` | Kosakata genre. |
 | `GET /api/tags` | Kosakata tag. |
 
-Filter `GET /api/works`: `q` (teks), `type` (media type), `status`,
-`tag`, `genre`, `minRating` (0–100), `year` (release year),
-`sort` (`newest` | `oldest` | `title` | `rating` | `recent` | `updated`).
+Filter `GET /api/works`: `q` (teks), `type` (media type — satu nilai
+atau daftar dipisah koma, mis. `?type=manga,manhwa`; nilai yang tidak
+dikenal dijawab 400), `status`, `tag`, `genre`, `minRating` (0–100),
+`year` (release year), `sort` (`newest` | `oldest` | `title` |
+`rating` | `recent` | `updated`).
+
+Respons karya menyertakan `totalChapter`, `totalEpisode`,
+`totalVolume`, `totalSeason` (migrasi 0009): total yang diketahui untuk
+karya itu, atau `null` bila totalnya belum diketahui — tidak pernah
+angka tebakan. Nilai ini juga dipakai `GET /api/progress/work/:workId`
+untuk menghitung `progressPercent`.
 
 ## Characters
 
@@ -103,7 +121,7 @@ Wiki, teori, dan event mendukung metadata spoiler/sumber (lihat
 | -------- | --------- |
 | `GET /api/progress` | List progress. Filter `workId`, `status`, `sort` (`newest` \| `oldest`). |
 | `GET /api/progress/stats` | Statistik: `totalTracked`, `byStatus` (semua 7 status, termasuk 0), `totalChaptersRead`, `totalEpisodesWatched`, `ratedCount`, `averageRating` (null bila belum ada rating; dibulatkan 1 desimal). |
-| `GET /api/progress/work/:workId` | Progress satu karya. 404 bila karya belum punya baris progress. |
+| `GET /api/progress/work/:workId` | Progress satu karya. 404 bila karya belum punya baris progress. Menyertakan field turunan `progressPercent` (0–100, 1 desimal): pasangan current/total pertama yang tersedia, urutan chapter → episode → volume → season; `null` bila karya tidak punya total untuk counter yang dilacak, atau totalnya 0. |
 | `GET /api/progress/:id` | Detail satu baris progress. |
 | `POST /api/progress` | Buat progress (201). Satu karya hanya boleh punya **satu** baris progress (`work_id` UNIQUE) — POST kedua untuk karya yang sama dijawab 409 `CONFLICT`. `workId` yang tidak dikenal dijawab 404. Menulis snapshot awal ke `progress_history`. |
 | `PATCH /api/progress/:id` | Ubah progress. `workId` tidak bisa diubah (diabaikan bila dikirim). Bila chapter/episode/volume/season/status berubah, snapshot baru ditulis ke `progress_history`; edit rating/catatan saja tidak menulis history. |
@@ -192,7 +210,7 @@ Belum ada PATCH/DELETE untuk koleksi.
 
 | Endpoint | Deskripsi |
 | -------- | --------- |
-| `GET /api/search?q=…` | Pencarian global FTS5 atas works, characters, wiki, notes, theories. Tanpa `q` dijawab 400. Filter `type` opsional. |
+| `GET /api/search?q=…` | Pencarian global FTS5 atas 10 tipe entitas: `work`, `character`, `wiki`, `note`, `theory`, `universe`, `location`, `organization`, `discussion`, `event`. Tanpa `q` dijawab 400. Filter `type` opsional (satu nilai atau daftar dipisah koma). **Mode publik:** hanya 7 tipe wiki yang boleh dicari (`work`, `character`, `wiki`, `universe`, `location`, `organization`, `event`) — meminta `note`, `theory`, atau `discussion` dijawab 400, dan tanpa `type` hanya 7 tipe itu yang dicari. |
 | `GET /api/graph` | Seluruh graph: semua karakter + relasi. |
 | `GET /api/graph/character/:id` | Subgraph satu karakter. |
 
@@ -289,5 +307,10 @@ Contoh respons `POST /api/pely/chat` (dengan usulan mutasi):
 | `DELETE /api/attachments/:id` | Hapus lampiran (204). |
 | `GET /api/export` | Export seluruh library sebagai JSON (unduhan). |
 | `POST /api/import` | Import JSON export (idempotent: baris yang sudah ada dilewati, bukan diduplikasi). Hanya metadata lampiran yang dipulihkan, bukan byte file-nya. |
+| `POST /api/import/arsip/preview` | Pratinjau import JSON Arsip: validasi + deteksi duplikat, tidak menulis DB. Detail: [docs/IMPORT.md](IMPORT.md). |
+| `POST /api/import/arsip` | Import item Arsip (per-item, duplikat dilewati, cover di-download). |
+| `POST /api/import/lookup` | Cari metadata di Jikan (tanpa key) / TMDB (butuh `TMDB_API_KEY`). Tidak menulis DB. |
+| `POST /api/import/confirm` | Buat karya dari satu hasil lookup (201; duplikat → 409). |
+| `GET /api/covers/:file` | Sajikan cover lokal dari `STORAGE_ROOT/covers/` (publik, traversal ditolak). |
 | `GET /api/backup` | Snapshot SQLite konsisten (`VACUUM INTO`, aman terhadap WAL). |
 | `GET /api/activity` | Log aktivitas (read-only, terbaru dulu). |
