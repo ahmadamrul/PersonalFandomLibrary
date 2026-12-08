@@ -7,7 +7,7 @@ character database, lore and timelines, a reading/watching tracker, notes,
 theories, a discussion archive, global search, and a knowledge graph.
 
 > **Status: Phase 9 + PELY + round 3 (8 Des 2026) + Import (9 Des 2026).**
-> The monorepo builds, typechecks, and passes 290 tests (API 179, web
+> The monorepo builds, typechecks, and passes 291 tests (API 180, web
 > 111); the API serves all 104 routes from a real SQLite database seeded
 > with the legacy static-site data; the web app covers every module,
 > including the local assistant PELY, data-quality insights, reading
@@ -43,7 +43,7 @@ personal-fandom-library/
 ├── apps/
 │   ├── web/        # React frontend (Vite)
 │   └── api/        # Fastify backend (REST + Zod)
-│       ├── drizzle/    # Versioned SQL migrations (0001–0007)
+│       ├── drizzle/    # Versioned SQL migrations (0001–0010)
 │       └── src/db/seed-data.json  # Seed data (legacy static-site export)
 ├── packages/
 │   └── shared/     # Shared types + Zod schemas
@@ -107,7 +107,7 @@ toggle and no way to switch variants from inside a built app:
 | --- | --- | --- |
 | Web | `pnpm build` / `pnpm build:private` | `pnpm build:public` (`VITE_APP_MODE=public`) |
 | API | `PFL_MODE=private` (or unset) | `PFL_MODE=public` |
-| Content | Full app: tracker, notes, theories, discussions, collections, PELY, settings, `/login` | Read-only wiki only (15 routes): Home, Library, Wiki, Characters, Universes, Locations, Organizations, Timeline, Graph, Search |
+| Content | Full app: tracker, notes, theories, discussions, collections, PELY, settings, `/login` | Read-only wiki only (17 routes): Home, Library, Wiki, Characters, Universes, Locations, Organizations, Timeline, Events, Graph, Search |
 | API | All 104 routes | Only `GET` on public read-only endpoints; everything else `404` |
 
 The private variant can be locked with a single-user password (scrypt
@@ -153,9 +153,9 @@ tests.
 PELY (Personal Encyclopedia & Library Yielder) is the built-in local
 assistant: a bookish early-20s character who answers in natural
 Indonesian from the real library data — no external AI, no API key,
-nothing leaves the server. It detects 19 intents (search works/
-characters/universes/events/notes/discussions/theories, progress,
-library stats, incomplete data, duplicates, help, plus 6 mutation
+nothing leaves the server. It detects 21 intents (search works/
+characters/universes/events/notes/discussions/theories, relationships,
+progress, library stats, incomplete data, duplicates, help, plus 6 mutation
 intents) with a rule-based, keyword engine. Mutations are always
 two-step (propose → confirm); PELY never deletes anything and every
 proposed action is audited in `pely_action_logs`. Full documentation:
@@ -177,6 +177,9 @@ one instead.
 | `0005_pely.sql`                   | PELY tables + `application_settings`                 |
 | `0006_progress_spoiler.sql`       | `progress_history`, `goals`, spoiler/source columns on wiki_pages, theories, events |
 | `0007_character_roles.sql`       | Backfill `role` on characters (main / supporting / NPC) |
+| `0008_fts5_search_broad.sql`     | FTS5 index extended to 10 entity types (adds universe, location, organization, discussion, event) |
+| `0009_work_totals.sql`           | `total_chapter/total_episode/total_volume/total_season` on works (progress %) |
+| `0010_character_descriptions_backfill.sql` | Backfill descriptions for Sienna/Anise/Kristina (Damn Reincarnation) |
 
 Full table list (30 tables), relations, FTS5, and seed data:
 [docs/DATABASE.md](docs/DATABASE.md).
