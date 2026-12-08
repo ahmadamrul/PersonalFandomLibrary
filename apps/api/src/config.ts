@@ -54,4 +54,25 @@ export const config = {
   webOrigin: process.env.WEB_ORIGIN ?? 'http://localhost:5173',
   maxUploadBytes: envInt('MAX_UPLOAD_BYTES', 10485760),
   nodeEnv: process.env.NODE_ENV ?? 'development',
+  // Round 3 — API mode + private password auth (see docs/PRIVATE_AUTH.md).
+  // PFL_MODE: 'private' (default, full app) or 'public' (read-only wiki).
+  // Any value other than 'public' is treated as 'private'.
+  pflMode: (process.env.PFL_MODE?.trim().toLowerCase() === 'public' ? 'public' : 'private') as
+    | 'public'
+    | 'private',
+  // scrypt hash of the private-mode password, format
+  // `scrypt:<salt-hex>:<hash-hex>` (see `pnpm --filter @pfl/api
+  // auth:hash-password`). Empty/unset = password auth disabled and the
+  // private API stays open, exactly like before — local dev is never
+  // locked out. Plaintext passwords are deliberately NOT supported.
+  privatePasswordHash: process.env.PFL_PRIVATE_PASSWORD_HASH?.trim() || undefined,
+  // Secret that signs session tokens. Optional: when unset, it is derived
+  // from the password hash (rotating the password then invalidates all
+  // sessions). Set an explicit long random value in production so a
+  // password change does not log everyone out.
+  authSecret: process.env.PFL_AUTH_SECRET?.trim() || undefined,
+  // Set PFL_COOKIE_SECURE=1 when the API is served over HTTPS so the
+  // session cookie gets the Secure flag. Keep unset for plain-HTTP
+  // local/dev use, otherwise the browser will refuse to store it.
+  cookieSecure: process.env.PFL_COOKIE_SECURE === '1' || process.env.PFL_COOKIE_SECURE === 'true',
 } as const;
