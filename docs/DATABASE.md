@@ -38,7 +38,7 @@ runtime, **tidak pernah di-commit**). Skema sumber kebenaran:
 | `work_types` | `id` (PK), `label` | Kosakata tipe media (novel, manga, …). Tanpa timestamp. `works.media_type` adalah TEXT polos (tanpa FK) supaya karya tidak rusak bila kosakata diganti nama. |
 | `genres` | `id`, `name` (UNIQUE), timestamps | Kosakata genre. |
 | `tags` | `id`, `name` (UNIQUE), timestamps | Kosakata tag. |
-| `works` | `id`, `title`, `original_title`, `alt_titles` (JSON), `description`, `media_type`, `status`, `release_year`, `author`, `artist`, `studio`, `publisher`, `rating` (0–100), `cover_path`, timestamps | Karya utama. Indeks `media_type`, `status`. |
+| `works` | `id`, `title`, `original_title`, `alt_titles` (JSON), `description`, `media_type`, `status`, `release_year`, `author`, `artist`, `studio`, `publisher`, `rating` (0–100), `cover_path`, `total_chapter`, `total_episode`, `total_volume`, `total_season` (total yang diketahui, `null` = belum diketahui — migrasi 0009), timestamps | Karya utama. Indeks `media_type`, `status`. |
 | `work_tags` | `id`, `work_id` → works (cascade), `tag_id` → tags (cascade), `created_at` | Link karya↔tag. UNIQUE (`work_id`, `tag_id`). |
 | `work_genres` | `id`, `work_id` → works (cascade), `genre_id` → genres (cascade), `created_at` | Link karya↔genre. UNIQUE (`work_id`, `genre_id`). |
 
@@ -134,6 +134,10 @@ log-nya (cascade).
 | `0004_fts5_search.sql` | Virtual table FTS5 `search_fts` + trigger sinkronisasi (lihat di bawah). Bukan entitas Drizzle — tidak ada perubahan di `schema.ts`. |
 | `0005_pely.sql` | `pely_conversations`, `pely_messages`, `pely_action_logs`, `application_settings`. |
 | `0006_progress_spoiler.sql` | `progress_history`, `goals`, dan kolom `spoiler_level` / `source_chapter` / `source_episode` / `source_url` / `source_verification` di `wiki_pages`, `theories`, `events` (default aman `none`/`unverified` untuk baris lama). |
+| `0007_character_roles.sql` | Backfill `character_appearances` dari `characters.work_id`: satu baris per karakter yang punya karya utama, dengan role `main` untuk 7 protagonis seed (leo-plove, grid, eugene-lionhart, zheng-yu, chen-yanzhou, wen-yifan, sang-yan) dan `supporting` untuk sisanya; baris lama yang role-nya NULL/di luar kosakata dinormalisasi ke `supporting`. Kosakata role: `main` \| `supporting` \| `npc` (divalidasi di app layer, default `supporting`). Indeks `(work_id, role)` untuk pengelompokan peran di wiki per karya. Idempotent (`INSERT OR IGNORE` + UPDATE idempotent). |
+| `0008_fts5_search_broad.sql` | FTS5 diperluas dari 5 ke 10 tipe entitas: trio trigger INSERT/UPDATE/DELETE + backfill untuk `universes` (name/description), `locations` (name/description), `organizations` (name/description), `discussions` (title/content), `events` (title/description). Tanpa perubahan di `schema.ts` (`search_fts` bukan entitas Drizzle). |
+| `0009_work_totals.sql` | Empat kolom nullable INTEGER di `works`: `total_chapter`, `total_episode`, `total_volume`, `total_season`. NULL berarti total belum diketahui — tidak ada baris lama yang diberi nilai. Dipakai `GET /api/progress/work/:workId` untuk menghitung `progressPercent`; `reading_progress` tidak disentuh. |
+| `0010_character_descriptions_backfill.sql` | Backfill deskripsi (+ `abilities`/`affiliations`) 3 karakter Damn Reincarnation yang seed-nya kosong — Sienna Merdein, Anise Slywood, Kristina Rogeris — dari riset novel terverifikasi (23 Nov 2026, cross-check NovelPantheon 8 Des 2026). Hanya mengisi field yang masih kosong (NULL/`''`/`[]`); edit user tidak pernah ditimpa. `personality`/`first_appearance` tidak diisi karena riset tidak mendukung nilai singkat — kecuali `abilities` Sienna (`"Archmage"`). |
 
 ## Spoiler & sumber (kolom 0006)
 
@@ -149,10 +153,13 @@ log-nya (cascade).
 ## Full-text search (FTS5)
 
 - Satu virtual table `search_fts` (tokenizer `unicode61`,
-  case-insensitive, Unicode-aware) mengindeks 5 tipe entitas:
+  case-insensitive, Unicode-aware) mengindeks 10 tipe entitas:
   works (title + description), characters (name + description),
   wiki_pages (title + content_markdown), notes (title + body_markdown),
-  theories (title + body).
+  theories (title + body) — dari migrasi 0004 — ditambah universes,
+  locations, organizations (name + description), discussions
+  (title + content), dan events (title + description) dari migrasi
+  0008.
 - `entity_type` / `entity_id` berstatus `UNINDEXED`: hanya pengenal,
   bukan yang dicari.
 - **Trigger** `AFTER INSERT / UPDATE / DELETE` di tiap tabel sumber
@@ -199,7 +206,11 @@ works sudah ada). Isi seed:
 Wiki pages **tidak** di-seed (export lama tidak punya) — wiki mulai
 kosong. Semua 11 karya seed tidak punya cover (`cover_path` NULL),
 sehingga `GET /api/insights` melaporkan `worksWithoutCover: 11` pada
-database hasil seed.
+database hasil seed. Semua 30 karakter seed kini berdeskripsi (30/30):
+tiga karakter Damn Reincarnation (Sienna Merdein, Anise Slywood,
+Kristina Rogeris) yang dulu kosong sudah terisi di `seed-data.json`,
+dan migrasi 0010 mengisi ketiganya di database yang sudah ter-seed
+sebelumnya.
 
 ## Perintah
 
