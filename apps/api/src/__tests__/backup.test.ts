@@ -17,7 +17,7 @@ afterAll(async () => {
 });
 
 interface ExportData {
-  [table: string]: { id: string }[];
+  [table: string]: ({ id: string } & Record<string, unknown>)[];
 }
 
 interface ExportBody {
@@ -57,7 +57,15 @@ describe('export / import / backup', () => {
     expect(d.workTags?.length).toBeGreaterThan(0);
     expect(d.workGenres?.length).toBeGreaterThan(0);
     expect(d.wikiPages?.length).toBe(0);
-    expect(d.characterAppearances?.length).toBe(0);
+    // Migrasi 0007 backfill satu appearance per karakter seed (7 main,
+    // 23 supporting) — bukan lagi kosong.
+    expect(d.characterAppearances?.length).toBe(30);
+    expect(
+      d.characterAppearances?.filter((a) => a.role === "main").length,
+    ).toBe(7);
+    expect(
+      d.characterAppearances?.filter((a) => a.role === "supporting").length,
+    ).toBe(23);
     expect(d.attachments?.length).toBe(0);
     // activity_logs is deliberately NOT exported.
     expect('activityLogs' in d).toBe(false);
