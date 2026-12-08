@@ -99,7 +99,7 @@ from inside a built app. Full detail:
 | --- | --- | --- |
 | Web flag | `VITE_APP_MODE=private` or unset | `VITE_APP_MODE=public` |
 | API mode | `PFL_MODE=private` or unset | `PFL_MODE=public` |
-| Content | Full app: tracker, notes, theories, discussions, collections, PELY, settings, health, activity, `/login` | Read-only wiki only: Home, Library, Wiki, Characters, Universes, Locations, Organizations, Timeline, Graph, Search (15 routes) |
+| Content | Full app: tracker, notes, theories, discussions, collections, PELY, settings, health, activity, `/login` | Read-only wiki only: Home, Library, Wiki, Characters, Universes, Locations, Organizations, Timeline, Graph, Search (17 routes — keadaan yang dituju; 16 terdaftar + `/events/:id` menyusul edit router, lihat [BUILD_MODES.md](BUILD_MODES.md)) |
 | API | Every endpoint | Only `GET` on the public read-only endpoints; everything else answers `404` (mutations, notes, theories, discussions, collections, progress, PELY, activity, insights, attachments, backup/export/import, `/api/auth/login`, `/api/auth/logout`) |
 | Password | Optional (see below) | No meaning — public mode ignores any password hash |
 
@@ -320,7 +320,7 @@ curl http://localhost:3001/api/backup -o "backups/pfl-$(date +%F).db"
 
 If a future release ever ships a migration that needs a manual step,
 it will be called out in the release notes — the Phase 1–9 migrations
-(0001–0007) need none.
+(0001–0010) need none.
 
 ## 6. Bare-metal alternative (no Docker)
 
@@ -369,7 +369,7 @@ them before starting node.
 | `API_PORT` | `3001` | |
 | `DATABASE_PATH` | `data/database/pfl.db` | Absolute in Docker: `/data/database/pfl.db` |
 | `STORAGE_ROOT` | `data/storage` | Absolute in Docker: `/data/storage` |
-| `WEB_ORIGIN` | `http://localhost:5173` | CORS allow-list (single origin) |
+| `WEB_ORIGIN` | `http://localhost:5173` | CORS allow-list (single origin). Di `docker-compose.yml`: `${WEB_ORIGIN:-http://localhost:5173}` — bisa di-override lewat `.env` deployment (mis. IP LAN homelab) tanpa mengedit compose file. |
 | `MAX_UPLOAD_BYTES` | `10485760` (10 MiB) | Upload cap; nginx allows 12 MB |
 | `PFL_MODE` | `private` | `public` = read-only wiki API (see "Variants & password") |
 | `PFL_PRIVATE_PASSWORD_HASH` | (unset = no password) | `scrypt:<salt-hex>:<hash-hex>` from `pnpm --filter @pfl/api auth:hash-password`; private mode only |
