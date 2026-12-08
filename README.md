@@ -6,17 +6,20 @@ TV series, drama, and games. It combines a media library, a fandom wiki, a
 character database, lore and timelines, a reading/watching tracker, notes,
 theories, a discussion archive, global search, and a knowledge graph.
 
-> **Status: Phase 9 + PELY (8 Des 2026).**
-> The monorepo builds, typechecks, and passes 176 tests (API 130, web
-> 46); the API serves all 95 routes from a real SQLite database seeded
+> **Status: Phase 9 + PELY + round 3 (8 Des 2026).**
+> The monorepo builds, typechecks, and passes 233 tests (API 148, web
+> 85); the API serves all 99 routes from a real SQLite database seeded
 > with the legacy static-site data; the web app covers every module,
 > including the local assistant PELY, data-quality insights, reading
-> goals, and spoiler/source metadata. The app is **ready to deploy to
-> the homelab, but has not been deployed anywhere yet** — see
-> [docs/deployment.md](docs/deployment.md), and
-> [Known limitations](#known-limitations) for what is still unvalidated
-> (notably: the Docker images have never been built, and the CI run
-> status has not been verified).
+> goals, and spoiler/source metadata. Round 3 split the app into two
+> build-time variants — **private** (full app, optional single-user
+> password lock) and **public** (read-only wiki) — with no runtime
+> toggle; see [Public vs private builds](#public-vs-private-builds).
+> The app is **ready to deploy to the homelab, but has not been
+> deployed anywhere yet** — see [docs/deployment.md](docs/deployment.md),
+> and [Known limitations](#known-limitations) for what is still
+> unvalidated (notably: the Docker images have never been built, and
+> the CI run status has not been verified).
 
 ## Tech stack
 
@@ -40,7 +43,7 @@ personal-fandom-library/
 ├── apps/
 │   ├── web/        # React frontend (Vite)
 │   └── api/        # Fastify backend (REST + Zod)
-│       ├── drizzle/    # Versioned SQL migrations (0001–0006)
+│       ├── drizzle/    # Versioned SQL migrations (0001–0007)
 │       └── src/db/seed-data.json  # Seed data (legacy static-site export)
 ├── packages/
 │   └── shared/     # Shared types + Zod schemas
@@ -95,6 +98,32 @@ The API also runs migrations automatically on startup, so a fresh
 database gets its tables before the first request. The web dev server
 proxies `/api` to the API, so the SPA and the API are same-origin in dev.
 
+## Public vs private builds
+
+One codebase, two build-time variants (round 3) — there is no runtime
+toggle and no way to switch variants from inside a built app:
+
+| | Private (default) | Public |
+| --- | --- | --- |
+| Web | `pnpm build` / `pnpm build:private` | `pnpm build:public` (`VITE_APP_MODE=public`) |
+| API | `PFL_MODE=private` (or unset) | `PFL_MODE=public` |
+| Content | Full app: tracker, notes, theories, discussions, collections, PELY, settings, `/login` | Read-only wiki only (15 routes): Home, Library, Wiki, Characters, Universes, Locations, Organizations, Timeline, Graph, Search |
+| API | All 99 routes | Only `GET` on public read-only endpoints; everything else `404` |
+
+The private variant can be locked with a single-user password (scrypt
+hash in `PFL_PRIVATE_PASSWORD_HASH`; generate with
+`pnpm --filter @pfl/api auth:hash-password`). Without a hash the
+private API stays open, exactly as before. The public web bundle
+contains no private page code, routes, PELY, or login wiring; it does
+still contain inert private endpoint path strings (never fetched —
+see [docs/BUILD_MODES.md](docs/BUILD_MODES.md)). Honest limitations
+(single-user password, stateless logout, in-memory rate limit):
+[docs/deployment.md](docs/deployment.md#variants--password-round-3)
+and [docs/PRIVATE_AUTH.md](docs/PRIVATE_AUTH.md).
+
+In dev, the public variant is opened at
+`http://localhost:5173/index-public.html` (`pnpm dev:web:public`).
+
 ## Modules
 
 All modules are implemented end-to-end (API + web pages) and covered by
@@ -147,6 +176,7 @@ one instead.
 | `0004_fts5_search.sql`            | FTS5 full-text search index                          |
 | `0005_pely.sql`                   | PELY tables + `application_settings`                 |
 | `0006_progress_spoiler.sql`       | `progress_history`, `goals`, spoiler/source columns on wiki_pages, theories, events |
+| `0007_character_roles.sql`       | Backfill `role` on characters (main / supporting / NPC) |
 
 Full table list (30 tables), relations, FTS5, and seed data:
 [docs/DATABASE.md](docs/DATABASE.md).
@@ -160,10 +190,11 @@ pnpm db:seed       # seed data from apps/api/src/db/seed-data.json
 ## Testing and build
 
 ```bash
-pnpm test           # all workspaces — 176 tests (API 130, web 46)
+pnpm test           # all workspaces — 233 tests (API 148, web 85)
 pnpm typecheck      # tsc --noEmit in all workspaces
 pnpm build          # all workspaces (api: tsc -> apps/api/dist,
                     #   web: vite -> apps/web/dist)
+pnpm build:public   # public web variant (private API build unchanged)
 pnpm --filter @pfl/api test
 pnpm --filter @pfl/web test
 ```
@@ -203,7 +234,7 @@ database — the DB only stores paths, not file contents. Full procedures
 
 ## API
 
-95 routes in total (counted from `apps/api/src/routes/*.ts`). Full
+99 routes in total (counted from `apps/api/src/routes/*.ts`). Full
 reference: [docs/API.md](docs/API.md). Errors always use the envelope
 `{ error: { code, message } }` and never leak internal details.
 Pagination: `?page=&limit=` (default 20, max 100 — larger values are
@@ -241,12 +272,17 @@ return plain arrays).
 | `POST /api/attachments`, `DELETE /api/attachments/:id`                                                                  | Upload / delete (≤ 10 MB)                   |
 | `GET /api/export`, `POST /api/import`, `GET /api/backup`                                                                | Export / import / DB backup                 |
 | `GET /api/activity`                                                                                                     | Activity log (read-only, newest first)      |
+| `GET /api/auth/status`                                                                                                  | `{ authenticated, passwordEnabled }` (public info) |
+| `POST /api/auth/login`, `POST /api/auth/logout`                                                                         | Private-mode password login/logout (404 when no password configured or in public mode) |
 
 ## Deployment
 
 Homelab (Debian 13 + Docker) deployment, first-time seed, restore, and
 updates: [docs/deployment.md](docs/deployment.md). Nothing is deployed
-automatically; deployment is a manual, explicit step.
+automatically; deployment is a manual, explicit step. The deployment
+doc also covers the two build variants (public vs private) and the
+optional private-mode password — public-only Docker deploy via
+`VITE_APP_MODE=public PFL_MODE=public docker compose up --build -d`.
 
 ## Known limitations
 
@@ -274,9 +310,17 @@ Honest list — these are real, not hidden:
 - **The knowledge graph still has an estimated ~1 label collision**
   on a 45-node dataset (down from 13 after the force-directed layout
   fix) — small, still readable, but not zero.
-- **No authentication.** Single-user local app by design. Do not expose
-  it to the public internet; keep it on the home LAN / behind Tailscale.
-  Anyone who can reach the API can read, change, and delete everything.
+- **Authentication is a single-user password, not multi-user auth.**
+  Since round 3 the private variant can be locked with one shared
+  password (`PFL_PRIVATE_PASSWORD_HASH`, scrypt; session cookie
+  HttpOnly, 30 days). No per-user accounts or roles; brute-force
+  protection is a basic in-memory limiter (5 failed logins/IP/60 s);
+  logout only clears the cookie (a copied token stays valid until
+  expiry); there is no server-side revocation. Without a password hash
+  the private API is as open as before. Do not expose the private
+  deployment to the public internet; keep it on the home LAN / behind
+  Tailscale. Anyone who can reach an unlocked API can read, change,
+  and delete everything.
 - **Graph endpoints do full scans.** `/api/graph` loads all characters
   and relationships into memory. Fine for a personal library, but it
   will not scale to tens of thousands of nodes.
