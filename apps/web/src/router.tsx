@@ -5,12 +5,21 @@ import CharacterForm from "./pages/CharacterForm";
 import Characters from "./pages/Characters";
 import Collections from "./pages/Collections";
 import Dashboard from "./pages/Dashboard";
+import DiscussionDetail from "./pages/DiscussionDetail";
+import DiscussionForm from "./pages/DiscussionForm";
+import Discussions from "./pages/Discussions";
 import Library from "./pages/Library";
+import NoteDetail from "./pages/NoteDetail";
+import NoteForm from "./pages/NoteForm";
+import Notes from "./pages/Notes";
 import Placeholder from "./pages/Placeholder";
+import ProgressForm from "./pages/ProgressForm";
+import Search from "./pages/Search";
 import Theories from "./pages/Theories";
 import TheoryDetail from "./pages/TheoryDetail";
 import TheoryForm from "./pages/TheoryForm";
 import Timeline from "./pages/Timeline";
+import Tracker from "./pages/Tracker";
 import UniverseDetail from "./pages/UniverseDetail";
 import UniverseForm from "./pages/UniverseForm";
 import Universes from "./pages/Universes";
@@ -43,48 +52,24 @@ export const router = createBrowserRouter([
       { path: "universes/:id", element: <UniverseDetail /> },
       { path: "universes/:id/edit", element: <UniverseForm /> },
       { path: "timeline", element: <Timeline /> },
-      {
-        path: "tracker",
-        element: (
-          <Placeholder
-            title="Tracker"
-            description="Lacak progres baca dan tonton kamu."
-          />
-        ),
-      },
-      {
-        path: "notes",
-        element: (
-          <Placeholder
-            title="Notes"
-            description="Catatan pribadi tentang judul, karakter, dan lore."
-          />
-        ),
-      },
+      { path: "tracker", element: <Tracker /> },
+      { path: "tracker/new", element: <ProgressForm /> },
+      { path: "tracker/:id/edit", element: <ProgressForm /> },
+      { path: "notes", element: <Notes /> },
+      { path: "notes/new", element: <NoteForm /> },
+      { path: "notes/:id", element: <NoteDetail /> },
+      { path: "notes/:id/edit", element: <NoteForm /> },
       { path: "theories", element: <Theories /> },
       { path: "theories/new", element: <TheoryForm /> },
       { path: "theories/:id", element: <TheoryDetail /> },
       { path: "theories/:id/edit", element: <TheoryForm /> },
-      {
-        path: "discussions",
-        element: (
-          <Placeholder
-            title="Discussions"
-            description="Arsip diskusi dengan Muse dan AI assistant lain."
-          />
-        ),
-      },
+      { path: "discussions", element: <Discussions /> },
+      { path: "discussions/new", element: <DiscussionForm /> },
+      { path: "discussions/:id", element: <DiscussionDetail /> },
+      { path: "discussions/:id/edit", element: <DiscussionForm /> },
       { path: "collections", element: <Collections /> },
       { path: "collections/:id", element: <Collections /> },
-      {
-        path: "search",
-        element: (
-          <Placeholder
-            title="Search"
-            description="Cari judul, karakter, catatan, dan teori."
-          />
-        ),
-      },
+      { path: "search", element: <Search /> },
       {
         path: "graph",
         element: (
