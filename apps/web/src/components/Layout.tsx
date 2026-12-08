@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   BookOpen,
+  FileText,
   GitBranch,
   Globe,
   LayoutDashboard,
@@ -31,6 +32,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/library", label: "Library", icon: Library },
+  { to: "/wiki", label: "Wiki", icon: FileText },
   { to: "/characters", label: "Characters", icon: Users },
   { to: "/universes", label: "Universes", icon: Globe },
   { to: "/timeline", label: "Timeline", icon: History },
