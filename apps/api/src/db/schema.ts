@@ -67,12 +67,18 @@ export const works = sqliteTable(
     publisher: text('publisher').notNull().default(''),
     rating: integer('rating'),
     coverPath: text('cover_path'),
+    // Added in migration 0009: known totals for progress %. NULL means
+    // "total not known yet" — never a guessed number. The API validates
+    // them as integers >= 0 or NULL; GET /api/progress/work/:workId
+    // derives progressPercent from the first available current/total
+    // pair (chapter, then episode, volume, season).
+    totalChapter: integer('total_chapter'),
+    totalEpisode: integer('total_episode'),
+    totalVolume: integer('total_volume'),
+    totalSeason: integer('total_season'),
     ...timestamps(),
   },
-  (t) => [
-    index('works_media_type_idx').on(t.mediaType),
-    index('works_status_idx').on(t.status),
-  ],
+  (t) => [index('works_media_type_idx').on(t.mediaType), index('works_status_idx').on(t.status)],
 );
 
 export const workTags = sqliteTable(
@@ -130,10 +136,7 @@ export const characters = sqliteTable(
     firstAppearance: text('first_appearance'),
     ...timestamps(),
   },
-  (t) => [
-    index('characters_work_id_idx').on(t.workId),
-    index('characters_name_idx').on(t.name),
-  ],
+  (t) => [index('characters_work_id_idx').on(t.workId), index('characters_name_idx').on(t.name)],
 );
 
 export const characterRelationships = sqliteTable(
@@ -203,7 +206,9 @@ export const locations = sqliteTable(
     name: text('name').notNull(),
     description: text('description').notNull().default(''),
     universeId: text('universe_id').references(() => universes.id, { onDelete: 'set null' }),
-    parentId: text('parent_id').references((): AnySQLiteColumn => locations.id, { onDelete: 'set null' }),
+    parentId: text('parent_id').references((): AnySQLiteColumn => locations.id, {
+      onDelete: 'set null',
+    }),
     workId: text('work_id').references(() => works.id, { onDelete: 'set null' }),
     ...timestamps(),
   },
@@ -224,7 +229,9 @@ export const organizations = sqliteTable(
     // universe directly, mirroring locations.universe_id. Nullable because
     // the seed does not map organizations to universes (NULL there).
     universeId: text('universe_id').references(() => universes.id, { onDelete: 'set null' }),
-    parentId: text('parent_id').references((): AnySQLiteColumn => organizations.id, { onDelete: 'set null' }),
+    parentId: text('parent_id').references((): AnySQLiteColumn => organizations.id, {
+      onDelete: 'set null',
+    }),
     workId: text('work_id').references(() => works.id, { onDelete: 'set null' }),
     ...timestamps(),
   },
@@ -354,10 +361,7 @@ export const theories = sqliteTable(
     sourceVerification: text('source_verification').notNull().default('unverified'),
     ...timestamps(),
   },
-  (t) => [
-    index('theories_work_id_idx').on(t.workId),
-    index('theories_status_idx').on(t.status),
-  ],
+  (t) => [index('theories_work_id_idx').on(t.workId), index('theories_status_idx').on(t.status)],
 );
 
 export const collections = sqliteTable('collections', {
