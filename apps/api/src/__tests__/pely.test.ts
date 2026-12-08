@@ -227,6 +227,19 @@ describe('pely: round 2 — slang, fuzzy, combined filters, FTS5 fallback', () =
     expect(body.message.content).toContain('Grid');
   });
 
+  it('fallback lists a discussion once, not twice (FTS5 + substring used to duplicate it)', async () => {
+    // "inzoi" matches no intent, but matches the seeded inZOI discussion
+    // in FTS5 (title/content, migration 0008) — the old extra substring
+    // pass listed the same discussion a second time.
+    const { status, body } = await chat('inzoi');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('SEARCH_FALLBACK');
+    const title = 'Preset inZOI Canvas dari cast favorit';
+    expect(body.message.content).toContain(title);
+    expect(body.message.content.split(title).length - 1).toBe(1);
+    expect(body.message.links.filter((l) => l.label.includes('inZOI')).length).toBe(1);
+  });
+
   it('UNKNOWN only when the keyword is nowhere in the data, with suggested questions', async () => {
     const { status, body } = await chat('asdfqwer zxcv');
     expect(status).toBe(200);
