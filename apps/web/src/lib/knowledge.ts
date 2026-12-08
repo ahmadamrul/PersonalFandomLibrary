@@ -69,6 +69,11 @@ export interface WikiPage {
   contentMarkdown: string;
   workTitle?: string | null;
   work?: LinkedWork | null;
+  spoilerLevel?: string | null;
+  sourceChapter?: string | null;
+  sourceEpisode?: string | null;
+  sourceUrl?: string | null;
+  sourceVerification?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -77,6 +82,11 @@ export interface WikiInput {
   title: string;
   contentMarkdown: string;
   workId?: string;
+  spoilerLevel?: string;
+  sourceChapter?: string;
+  sourceEpisode?: string;
+  sourceUrl?: string;
+  sourceVerification?: string;
 }
 
 export function listWikiPages(params: {
@@ -250,6 +260,8 @@ export interface Location {
   universeId?: string | null;
   parentId?: string | null;
   workId?: string | null;
+  createdAt?: string | number;
+  updatedAt?: string | number;
 }
 
 export interface Organization {
@@ -260,6 +272,8 @@ export interface Organization {
   workId?: string | null;
   /** Tidak ada di skema DB; didukung bila API memfilternya per universe. */
   universeId?: string | null;
+  createdAt?: string | number;
+  updatedAt?: string | number;
 }
 
 export interface Universe {
@@ -316,6 +330,7 @@ export async function deleteUniverse(id: string): Promise<void> {
 }
 
 export function listLocations(params: {
+  q?: string;
   universeId?: string;
   workId?: string;
   page?: number;
@@ -325,6 +340,7 @@ export function listLocations(params: {
 }
 
 export function listOrganizations(params: {
+  q?: string;
   universeId?: string;
   workId?: string;
   page?: number;
@@ -359,6 +375,11 @@ export interface StoryEvent {
   workTitle?: string | null;
   work?: LinkedWork | null;
   participants?: EventParticipant[];
+  spoilerLevel?: string | null;
+  sourceChapter?: string | null;
+  sourceEpisode?: string | null;
+  sourceUrl?: string | null;
+  sourceVerification?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -417,6 +438,11 @@ export interface Theory {
   counterarguments?: string | null;
   workTitle?: string | null;
   work?: LinkedWork | null;
+  spoilerLevel?: string | null;
+  sourceChapter?: string | null;
+  sourceEpisode?: string | null;
+  sourceUrl?: string | null;
+  sourceVerification?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -428,6 +454,11 @@ export interface TheoryInput {
   workId?: string;
   evidence?: string;
   counterarguments?: string;
+  spoilerLevel?: string;
+  sourceChapter?: string;
+  sourceEpisode?: string;
+  sourceUrl?: string;
+  sourceVerification?: string;
 }
 
 export function listTheories(params: {
