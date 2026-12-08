@@ -9,8 +9,13 @@ import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 // - created_at / updated_at are INTEGER epoch milliseconds (UTC). The app
 //   layer sets them explicitly on insert/update; there is no DB default.
 // - JSON-valued columns (alt_titles, alt_names, abilities, affiliations,
-//   tags, detail) are stored as TEXT containing a JSON string. The .$type()
-//   annotation only affects the TypeScript type, not the stored value.
+//   tags, detail) are stored as TEXT containing a JSON string. They use
+//   mode: 'json', so Drizzle serializes on insert and parses on select;
+//   the .$type() annotation only fixes the TypeScript type. (Phase 2 fix:
+//   plain .$type() without mode: 'json' made JSON.stringify inserts
+//   untypeable and left selects typed as arrays while actually returning
+//   raw strings. DDL is unchanged — still TEXT — so drizzle/0001_init.sql
+//   stays in sync.)
 // - Rating columns are INTEGER 0-100; the range is validated in the app
 //   layer (Zod) in Phase 2, not by a CHECK constraint, so this file and
 //   drizzle/0001_init.sql stay exactly in sync.
@@ -51,7 +56,7 @@ export const works = sqliteTable(
     id: text('id').primaryKey(),
     title: text('title').notNull(),
     originalTitle: text('original_title'),
-    altTitles: text('alt_titles').$type<string[] | null>(),
+    altTitles: text('alt_titles', { mode: 'json' }).$type<string[] | null>(),
     description: text('description').notNull().default(''),
     mediaType: text('media_type').notNull(),
     status: text('status').notNull(),
@@ -89,6 +94,25 @@ export const workTags = sqliteTable(
   ],
 );
 
+export const workGenres = sqliteTable(
+  'work_genres',
+  {
+    id: text('id').primaryKey(),
+    workId: text('work_id')
+      .notNull()
+      .references(() => works.id, { onDelete: 'cascade' }),
+    genreId: text('genre_id')
+      .notNull()
+      .references(() => genres.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    unique('work_genres_work_genre_unique').on(t.workId, t.genreId),
+    index('work_genres_work_id_idx').on(t.workId),
+    index('work_genres_genre_id_idx').on(t.genreId),
+  ],
+);
+
 export const characters = sqliteTable(
   'characters',
   {
@@ -97,12 +121,12 @@ export const characters = sqliteTable(
     // universes); the link to a primary work is optional.
     workId: text('work_id').references(() => works.id, { onDelete: 'set null' }),
     name: text('name').notNull(),
-    altNames: text('alt_names').$type<string[] | null>(),
+    altNames: text('alt_names', { mode: 'json' }).$type<string[] | null>(),
     portraitPath: text('portrait_path'),
     description: text('description').notNull().default(''),
     personality: text('personality').notNull().default(''),
-    abilities: text('abilities').$type<string[] | null>(),
-    affiliations: text('affiliations').$type<string[] | null>(),
+    abilities: text('abilities', { mode: 'json' }).$type<string[] | null>(),
+    affiliations: text('affiliations', { mode: 'json' }).$type<string[] | null>(),
     firstAppearance: text('first_appearance'),
     ...timestamps(),
   },
@@ -262,7 +286,7 @@ export const notes = sqliteTable(
     entityId: text('entity_id').notNull(),
     title: text('title').notNull(),
     bodyMarkdown: text('body_markdown').notNull().default(''),
-    tags: text('tags').$type<string[] | null>(),
+    tags: text('tags', { mode: 'json' }).$type<string[] | null>(),
     ...timestamps(),
   },
   (t) => [index('notes_entity_idx').on(t.entityType, t.entityId)],
@@ -393,7 +417,7 @@ export const activityLogs = sqliteTable(
     action: text('action').notNull(),
     entityType: text('entity_type').notNull(),
     entityId: text('entity_id'),
-    detail: text('detail').$type<Record<string, unknown> | null>(),
+    detail: text('detail', { mode: 'json' }).$type<Record<string, unknown> | null>(),
     createdAt: integer('created_at').notNull(),
   },
   (t) => [
@@ -416,6 +440,8 @@ export type Work = typeof works.$inferSelect;
 export type NewWork = typeof works.$inferInsert;
 export type WorkTag = typeof workTags.$inferSelect;
 export type NewWorkTag = typeof workTags.$inferInsert;
+export type WorkGenre = typeof workGenres.$inferSelect;
+export type NewWorkGenre = typeof workGenres.$inferInsert;
 export type Character = typeof characters.$inferSelect;
 export type NewCharacter = typeof characters.$inferInsert;
 export type CharacterRelationship = typeof characterRelationships.$inferSelect;
