@@ -1,8 +1,217 @@
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { db } from './index.js';
 import { migrate } from './migrate.js';
-import { works } from './schema.js';
+import {
+  characterRelationships,
+  characters,
+  collectionItems,
+  collections,
+  discussions,
+  eventParticipants,
+  events,
+  externalReferences,
+  genres,
+  locations,
+  notes,
+  organizations,
+  readingProgress,
+  tags,
+  theories,
+  universes,
+  workGenres,
+  workTags,
+  works,
+} from './schema.js';
+
+// ---------------------------------------------------------------------------
+// Personal Fandom Library — seed from the legacy static site export
+// (apps/api/src/db/seed-data.json). No invented data: every row comes from
+// that file, and the mapping rules below are the whole transformation.
+// ---------------------------------------------------------------------------
+// Mapping rules:
+// - `slug` from the JSON is used as the row `id` (all ids are TEXT).
+// - JSON-valued columns (altTitles, altNames, abilities, affiliations,
+//   tags) use mode: 'json' in the schema, so Drizzle serializes them;
+//   pass the arrays directly, never JSON.stringify (that would
+//   double-encode).
+// - created_at / updated_at are Date.now() at seed time (one shared value).
+// - works.rating in the JSON is on a 0-10 scale; the schema stores 0-100,
+//   so it is multiplied by 10 and rounded. null stays null.
+// - events.importance in the JSON is 'low' | 'medium' | 'high'; the schema
+//   stores an INTEGER, mapped low=1, medium=2, high=3.
+// - works.notes / characters.notes have no target column in the Phase 1
+//   schema, so they are NOT seeded (no invented derived rows).
+// - works.externalLinks ARE seeded into external_references (entityType
+//   'work', entityId = work slug) — that table exists for exactly this.
+// - entityType values ('work', 'character') are stored exactly as written
+//   in the JSON for notes and collection_items.
+// - Genre/tag vocabulary rows use a slugified name as id; work_tags and
+//   work_genres link works to tags and genres (work_genres arrived with
+//   migration 0002 in Phase 2).
+// - Insert order follows foreign keys: genres/tags -> works -> work_tags,
+//   characters -> relationships, universes -> locations, organizations,
+//   events -> event_participants, progress, notes, theories, discussions,
+//   collections -> collection_items, external_references.
+// - Idempotent: if the works table already has any row, nothing is
+//   inserted at all and the run logs "seed: already seeded".
+
+interface SeedWork {
+  slug: string;
+  title: string;
+  originalTitle: string;
+  altTitles: string[];
+  description: string;
+  mediaType: string;
+  status: string;
+  releaseYear: number | null;
+  author: string;
+  artist: string;
+  studio: string;
+  publisher: string;
+  rating: number | null;
+  genres: string[];
+  tags: string[];
+  notes: string;
+  externalLinks: { label: string; url: string }[];
+}
+
+interface SeedCharacter {
+  slug: string;
+  workSlug: string;
+  name: string;
+  altNames: string[];
+  description: string;
+  personality: string;
+  abilities: string[];
+  affiliations: string[];
+  firstAppearance: string;
+  notes: string;
+}
+
+interface SeedRelationship {
+  fromSlug: string;
+  toSlug: string;
+  type: string;
+  description: string;
+}
+
+interface SeedUniverse {
+  slug: string;
+  name: string;
+  description: string;
+  workSlug: string;
+}
+
+interface SeedLocation {
+  slug: string;
+  name: string;
+  description: string;
+  workSlug: string;
+  parentSlug: string | null;
+}
+
+interface SeedOrganization {
+  slug: string;
+  name: string;
+  description: string;
+  workSlug: string;
+}
+
+interface SeedEvent {
+  slug: string;
+  title: string;
+  description: string;
+  dateText: string;
+  sortOrder: number;
+  importance: string;
+  workSlug: string;
+  characterSlugs: string[];
+}
+
+interface SeedProgress {
+  workSlug: string;
+  status: string;
+  currentChapter: number | null;
+  currentEpisode: number | null;
+  notes: string;
+}
+
+interface SeedNote {
+  title: string;
+  bodyMarkdown: string;
+  entityType: string;
+  entitySlug: string;
+  tags: string[];
+}
+
+interface SeedTheory {
+  title: string;
+  body: string;
+  status: string;
+  evidence: string;
+  counterarguments: string;
+  workSlug: string;
+}
+
+interface SeedDiscussion {
+  title: string;
+  dateText: string;
+  topic: string;
+  content: string;
+  conclusions: string;
+  unresolved: string;
+  source: string;
+  workSlug: string | null;
+}
+
+interface SeedCollectionItem {
+  entityType: string;
+  entitySlug: string;
+}
+
+interface SeedCollection {
+  slug: string;
+  name: string;
+  description: string;
+  items: SeedCollectionItem[];
+}
+
+interface SeedData {
+  works: SeedWork[];
+  characters: SeedCharacter[];
+  relationships: SeedRelationship[];
+  universes: SeedUniverse[];
+  locations: SeedLocation[];
+  organizations: SeedOrganization[];
+  events: SeedEvent[];
+  progress: SeedProgress[];
+  notes: SeedNote[];
+  theories: SeedTheory[];
+  discussions: SeedDiscussion[];
+  collections: SeedCollection[];
+}
+
+const IMPORTANCE_SCORES: Record<string, number> = {
+  low: 1,
+  medium: 2,
+  high: 3,
+};
+
+function slugifyName(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug === '' ? randomUUID() : slug;
+}
+
+function loadSeedData(): SeedData {
+  const path = fileURLToPath(new URL('./seed-data.json', import.meta.url));
+  return JSON.parse(readFileSync(path, 'utf8')) as SeedData;
+}
 
 function isMainModule(): boolean {
   const entry = process.argv[1];
@@ -10,20 +219,377 @@ function isMainModule(): boolean {
   return import.meta.url === pathToFileURL(resolve(entry)).href;
 }
 
-// Phase 1 seed placeholder. Idempotent: it never inserts anything yet.
-// Real seed data comes in Phase 2 from the legacy static site export, so
-// this deliberately inserts NO fake/placeholder rows — an empty works table
-// simply means "nothing seeded yet".
+// Synchronous by design: node:sqlite is a synchronous driver, and the
+// Phase 1 seed/migrate helpers are sync too.
 export function seed(): void {
   migrate();
 
   const existing = db.select({ id: works.id }).from(works).limit(1).all();
   if (existing.length > 0) {
-    console.log('seed: works table already has data, skipping');
+    console.log('seed: already seeded');
     return;
   }
 
-  console.log('seed: no seed data in phase 1');
+  const data = loadSeedData();
+  const now = Date.now();
+
+  // Vocabulary first: genres and tags referenced by works.
+  const genreNames = new Set<string>();
+  const tagNames = new Set<string>();
+  for (const work of data.works) {
+    for (const genre of work.genres) genreNames.add(genre);
+    for (const tag of work.tags) tagNames.add(tag);
+  }
+  const genreIdByName = new Map<string, string>();
+  for (const name of genreNames) genreIdByName.set(name, slugifyName(name));
+  const tagIdByName = new Map<string, string>();
+  for (const name of tagNames) tagIdByName.set(name, slugifyName(name));
+
+  db.transaction((tx) => {
+    if (genreNames.size > 0) {
+      tx
+        .insert(genres)
+        .values(
+          [...genreNames].map((name) => ({
+            id: genreIdByName.get(name) ?? slugifyName(name),
+            name,
+            createdAt: now,
+            updatedAt: now,
+          })),
+        )
+        .onConflictDoNothing()
+        .run();
+    }
+    if (tagNames.size > 0) {
+      tx
+        .insert(tags)
+        .values(
+          [...tagNames].map((name) => ({
+            id: tagIdByName.get(name) ?? slugifyName(name),
+            name,
+            createdAt: now,
+            updatedAt: now,
+          })),
+        )
+        .onConflictDoNothing()
+        .run();
+    }
+
+    tx
+      .insert(works)
+      .values(
+        data.works.map((work) => ({
+          id: work.slug,
+          title: work.title,
+          originalTitle: work.originalTitle,
+          altTitles: work.altTitles,
+          description: work.description,
+          mediaType: work.mediaType,
+          status: work.status,
+          releaseYear: work.releaseYear,
+          author: work.author,
+          artist: work.artist,
+          studio: work.studio,
+          publisher: work.publisher,
+          rating:
+            work.rating === null ? null : Math.round(work.rating * 10),
+          coverPath: null,
+          createdAt: now,
+          updatedAt: now,
+        })),
+      )
+      .run();
+
+    const workTagRows = data.works.flatMap((work) =>
+      work.tags.map((tag) => ({
+        id: randomUUID(),
+        workId: work.slug,
+        tagId: tagIdByName.get(tag) ?? slugifyName(tag),
+        createdAt: now,
+      })),
+    );
+    if (workTagRows.length > 0) {
+      tx.insert(workTags).values(workTagRows).onConflictDoNothing().run();
+    }
+
+    const workGenreRows = data.works.flatMap((work) =>
+      work.genres.map((genre) => ({
+        id: randomUUID(),
+        workId: work.slug,
+        genreId: genreIdByName.get(genre) ?? slugifyName(genre),
+        createdAt: now,
+      })),
+    );
+    if (workGenreRows.length > 0) {
+      tx
+        .insert(workGenres)
+        .values(workGenreRows)
+        .onConflictDoNothing()
+        .run();
+    }
+
+    tx
+      .insert(characters)
+      .values(
+        data.characters.map((character) => ({
+          id: character.slug,
+          workId: character.workSlug,
+          name: character.name,
+          altNames: character.altNames,
+          portraitPath: null,
+          description: character.description,
+          personality: character.personality,
+          abilities: character.abilities,
+          affiliations: character.affiliations,
+          firstAppearance: character.firstAppearance,
+          createdAt: now,
+          updatedAt: now,
+        })),
+      )
+      .run();
+
+    if (data.relationships.length > 0) {
+      tx
+        .insert(characterRelationships)
+        .values(
+          data.relationships.map((rel) => ({
+            id: randomUUID(),
+            fromId: rel.fromSlug,
+            toId: rel.toSlug,
+            type: rel.type,
+            description: rel.description,
+            createdAt: now,
+            updatedAt: now,
+          })),
+        )
+        .run();
+    }
+
+    if (data.universes.length > 0) {
+      tx
+        .insert(universes)
+        .values(
+          data.universes.map((universe) => ({
+            id: universe.slug,
+            name: universe.name,
+            description: universe.description,
+            workId: universe.workSlug,
+            createdAt: now,
+            updatedAt: now,
+          })),
+        )
+        .run();
+    }
+
+    if (data.locations.length > 0) {
+      tx
+        .insert(locations)
+        .values(
+          data.locations.map((location) => ({
+            id: location.slug,
+            name: location.name,
+            description: location.description,
+            universeId: null,
+            parentId: location.parentSlug,
+            workId: location.workSlug,
+            createdAt: now,
+            updatedAt: now,
+          })),
+        )
+        .run();
+    }
+
+    if (data.organizations.length > 0) {
+      tx
+        .insert(organizations)
+        .values(
+          data.organizations.map((org) => ({
+            id: org.slug,
+            name: org.name,
+            description: org.description,
+            parentId: null,
+            workId: org.workSlug,
+            createdAt: now,
+            updatedAt: now,
+          })),
+        )
+        .run();
+    }
+
+    if (data.events.length > 0) {
+      tx
+        .insert(events)
+        .values(
+          data.events.map((event) => ({
+            id: event.slug,
+            universeId: null,
+            workId: event.workSlug,
+            title: event.title,
+            description: event.description,
+            dateText: event.dateText,
+            sortOrder: event.sortOrder,
+            importance: IMPORTANCE_SCORES[event.importance] ?? 0,
+            createdAt: now,
+            updatedAt: now,
+          })),
+        )
+        .run();
+    }
+
+    const participantRows = data.events.flatMap((event) =>
+      event.characterSlugs.map((characterSlug) => ({
+        id: randomUUID(),
+        eventId: event.slug,
+        characterId: characterSlug,
+        role: null,
+        createdAt: now,
+      })),
+    );
+    if (participantRows.length > 0) {
+      tx
+        .insert(eventParticipants)
+        .values(participantRows)
+        .onConflictDoNothing()
+        .run();
+    }
+
+    if (data.progress.length > 0) {
+      tx
+        .insert(readingProgress)
+        .values(
+          data.progress.map((progress) => ({
+            id: randomUUID(),
+            workId: progress.workSlug,
+            status: progress.status,
+            currentChapter: progress.currentChapter,
+            currentEpisode: progress.currentEpisode,
+            currentVolume: null,
+            currentSeason: null,
+            startedAt: null,
+            completedAt: null,
+            rating: null,
+            notes: progress.notes,
+            createdAt: now,
+            updatedAt: now,
+          })),
+        )
+        .run();
+    }
+
+    if (data.notes.length > 0) {
+      tx
+        .insert(notes)
+        .values(
+          data.notes.map((note) => ({
+            id: randomUUID(),
+            entityType: note.entityType,
+            entityId: note.entitySlug,
+            title: note.title,
+            bodyMarkdown: note.bodyMarkdown,
+            tags: note.tags,
+            createdAt: now,
+            updatedAt: now,
+          })),
+        )
+        .run();
+    }
+
+    if (data.theories.length > 0) {
+      tx
+        .insert(theories)
+        .values(
+          data.theories.map((theory) => ({
+            id: randomUUID(),
+            workId: theory.workSlug,
+            title: theory.title,
+            body: theory.body,
+            status: theory.status,
+            evidence: theory.evidence,
+            counterarguments: theory.counterarguments,
+            createdAt: now,
+            updatedAt: now,
+          })),
+        )
+        .run();
+    }
+
+    if (data.discussions.length > 0) {
+      tx
+        .insert(discussions)
+        .values(
+          data.discussions.map((discussion) => ({
+            id: randomUUID(),
+            title: discussion.title,
+            dateText: discussion.dateText,
+            workId: discussion.workSlug,
+            topic: discussion.topic,
+            content: discussion.content,
+            conclusions: discussion.conclusions,
+            unresolved: discussion.unresolved,
+            source: discussion.source,
+            createdAt: now,
+            updatedAt: now,
+          })),
+        )
+        .run();
+    }
+
+    if (data.collections.length > 0) {
+      tx
+        .insert(collections)
+        .values(
+          data.collections.map((collection) => ({
+            id: collection.slug,
+            name: collection.name,
+            description: collection.description,
+            createdAt: now,
+            updatedAt: now,
+          })),
+        )
+        .run();
+    }
+
+    const collectionItemRows = data.collections.flatMap((collection) =>
+      collection.items.map((item) => ({
+        id: randomUUID(),
+        collectionId: collection.slug,
+        entityType: item.entityType,
+        entityId: item.entitySlug,
+        createdAt: now,
+      })),
+    );
+    if (collectionItemRows.length > 0) {
+      tx
+        .insert(collectionItems)
+        .values(collectionItemRows)
+        .onConflictDoNothing()
+        .run();
+    }
+
+    const externalLinkRows = data.works.flatMap((work) =>
+      work.externalLinks.map((link) => ({
+        id: randomUUID(),
+        entityType: 'work',
+        entityId: work.slug,
+        label: link.label,
+        url: link.url,
+        createdAt: now,
+        updatedAt: now,
+      })),
+    );
+    if (externalLinkRows.length > 0) {
+      tx.insert(externalReferences).values(externalLinkRows).run();
+    }
+  });
+
+  console.log(
+    `seed: done (works=${data.works.length}, characters=${data.characters.length}, ` +
+      `relationships=${data.relationships.length}, universes=${data.universes.length}, ` +
+      `locations=${data.locations.length}, organizations=${data.organizations.length}, ` +
+      `events=${data.events.length}, progress=${data.progress.length}, ` +
+      `notes=${data.notes.length}, theories=${data.theories.length}, ` +
+      `discussions=${data.discussions.length}, collections=${data.collections.length})`,
+  );
 }
 
 if (isMainModule()) {
