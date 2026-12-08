@@ -15,7 +15,19 @@ import {
   Users,
 } from "lucide-react";
 import { getDashboard } from "../lib/api";
-import { getProgressStats, progressStatusMeta } from "../lib/tracking";
+import { getInsights, INSIGHT_CATEGORIES, totalInsights } from "../lib/insights";
+import {
+  listCharacters,
+  listWikiPages,
+  useWorkOptions,
+} from "../lib/knowledge";
+import {
+  getProgressStats,
+  listNotes,
+  listProgress,
+  progressStatusMeta,
+  progressWorkTitle,
+} from "../lib/tracking";
 import { PROGRESS_STATUSES } from "@pfl/shared";
 import { Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
 
@@ -45,6 +57,70 @@ export default function Dashboard() {
     retry: false,
   });
   const progressStats = progressStatsQuery.data;
+
+  // Lanjutkan: progress aktif terbaru (reading/watching) + judul karyanya.
+  const continueQuery = useQuery({
+    queryKey: ["progress", "continue"],
+    queryFn: () => listProgress({ sort: "newest", page: 1, limit: 12 }),
+    retry: false,
+  });
+  const worksQuery = useWorkOptions();
+  const works = worksQuery.data?.items ?? [];
+  const continuing = (continueQuery.data?.items ?? [])
+    .filter((item) => item.status === "reading" || item.status === "watching")
+    .slice(0, 5);
+
+  // Baru diperbarui: gabung karakter + wiki + note terbaru, urut updatedAt.
+  const recentCharactersQuery = useQuery({
+    queryKey: ["characters", "recent"],
+    queryFn: () => listCharacters({ page: 1, limit: 5 }),
+    retry: false,
+  });
+  const recentWikiQuery = useQuery({
+    queryKey: ["wiki", "recent"],
+    queryFn: () => listWikiPages({ sort: "newest", page: 1, limit: 5 }),
+    retry: false,
+  });
+  const recentNotesQuery = useQuery({
+    queryKey: ["notes", "recent"],
+    queryFn: () => listNotes({ page: 1, limit: 5 }),
+    retry: false,
+  });
+  const recentlyUpdated = [
+    ...(recentCharactersQuery.data?.items ?? []).map((item) => ({
+      id: item.id,
+      label: item.name,
+      kind: "Karakter",
+      href: `/characters/${item.id}`,
+      updatedAt: Number(item.updatedAt ?? item.createdAt ?? 0),
+    })),
+    ...(recentWikiQuery.data?.items ?? []).map((item) => ({
+      id: item.id,
+      label: item.title,
+      kind: "Wiki",
+      href: `/wiki/${item.id}`,
+      updatedAt: Number(item.updatedAt ?? item.createdAt ?? 0),
+    })),
+    ...(recentNotesQuery.data?.items ?? []).map((item) => ({
+      id: item.id,
+      label: item.title,
+      kind: "Note",
+      href: `/notes/${item.id}`,
+      updatedAt: Number(item.updatedAt ?? item.createdAt ?? 0),
+    })),
+  ]
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, 5);
+
+  // PELY Insights: temuan kualitas data dari API (disembunyikan bila
+  // endpoint belum tersedia — mis. route belum di-wire).
+  const insightsQuery = useQuery({
+    queryKey: ["insights"],
+    queryFn: getInsights,
+    retry: false,
+  });
+  const insights = insightsQuery.data;
+  const insightsTotal = insights ? totalInsights(insights) : 0;
 
   if (isPending) {
     return (
@@ -158,6 +234,116 @@ export default function Dashboard() {
           </p>
         )}
       </div>
+
+      <div className="mt-8">
+        <div className="mb-3 flex items-baseline justify-between gap-2">
+          <h2 className="text-lg font-semibold">Lanjutkan</h2>
+          <Link to="/tracker" className="text-sm font-medium text-accent hover:underline">
+            Lihat Tracker →
+          </Link>
+        </div>
+        {continueQuery.isPending ? (
+          <div className="flex items-center py-4">
+            <Spinner className="h-6 w-6" />
+          </div>
+        ) : continuing.length === 0 ? (
+          <p className="text-sm text-[rgb(var(--color-text-muted))]">
+            Tidak ada bacaan/tontonan aktif — mulai dari Tracker.
+          </p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {continuing.map((item) => {
+              const parts: string[] = [];
+              if (item.currentChapter !== null && item.currentChapter !== undefined) {
+                parts.push(`Ch. ${item.currentChapter}`);
+              }
+              if (item.currentEpisode !== null && item.currentEpisode !== undefined) {
+                parts.push(`Ep. ${item.currentEpisode}`);
+              }
+              if (item.currentVolume !== null && item.currentVolume !== undefined) {
+                parts.push(`Vol. ${item.currentVolume}`);
+              }
+              if (item.currentSeason !== null && item.currentSeason !== undefined) {
+                parts.push(`S${item.currentSeason}`);
+              }
+              return (
+                <Link key={item.id} to="/tracker">
+                  <Card className="h-full transition-shadow hover:shadow-md">
+                    <p className="font-medium">{progressWorkTitle(item, works)}</p>
+                    <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">
+                      {parts.length > 0 ? parts.join(" · ") : "Belum mulai"}
+                      {` · ${progressStatusMeta(item.status).label}`}
+                    </p>
+                  </Card>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="mt-8">
+        <h2 className="mb-3 text-lg font-semibold">Baru diperbarui</h2>
+        {recentlyUpdated.length === 0 ? (
+          <p className="text-sm text-[rgb(var(--color-text-muted))]">
+            Belum ada karakter, wiki, atau note terbaru.
+          </p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {recentlyUpdated.map((item) => (
+              <Link key={`${item.kind}-${item.id}`} to={item.href}>
+                <Card className="h-full transition-shadow hover:shadow-md">
+                  <p className="text-xs uppercase tracking-wide text-[rgb(var(--color-text-muted))]">
+                    {item.kind}
+                  </p>
+                  <p className="mt-1 font-medium">{item.label}</p>
+                </Card>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {insightsQuery.isError ? null : (
+        <div className="mt-8">
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="text-lg font-semibold">PELY Insights</h2>
+            <Link to="/health" className="text-sm font-medium text-accent hover:underline">
+              Lihat Data Quality →
+            </Link>
+          </div>
+          {insightsQuery.isPending || !insights ? (
+            <div className="flex items-center py-4">
+              <Spinner className="h-6 w-6" />
+            </div>
+          ) : insightsTotal === 0 ? (
+            <Card>
+              <p className="text-sm">Data bersih — tidak ada temuan kualitas data.</p>
+            </Card>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {INSIGHT_CATEGORIES.map(({ key, label }) => {
+                const count = insights.counts[key] ?? 0;
+                if (count === 0) return null;
+                const first = insights.items[key]?.[0];
+                return (
+                  <Link key={key} to="/health">
+                    <Card className="h-full transition-shadow hover:shadow-md">
+                      <p className="text-sm text-[rgb(var(--color-text-muted))]">{label}</p>
+                      <p className="mt-1 text-3xl font-bold tabular-nums">{count}</p>
+                      {first ? (
+                        <p className="mt-1 truncate text-sm text-[rgb(var(--color-text-muted))]">
+                          contoh: {first.label}
+                        </p>
+                      ) : null}
+                    </Card>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="mt-8">
         <h2 className="mb-3 text-lg font-semibold">Baru ditambahkan</h2>
