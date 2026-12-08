@@ -34,6 +34,11 @@ const PUBLIC_GET_PREFIXES = [
   '/api/search',
   '/api/graph',
   '/api/dashboard',
+  // GET /api/covers/:file is public on purpose: the public wiki shows
+  // work covers, and the handler only ever serves files inside
+  // STORAGE_ROOT/covers/ (traversal is rejected). No other import
+  // endpoint is public — POST /api/import/* stays private-only.
+  '/api/covers',
 ] as const;
 
 function isPublicEndpoint(method: string, path: string): boolean {
