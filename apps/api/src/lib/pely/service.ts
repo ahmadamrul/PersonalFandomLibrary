@@ -14,7 +14,7 @@
 import { randomUUID } from 'node:crypto';
 import { asc, count, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { db } from '../../db/index.js';
+import { db, sqlite } from '../../db/index.js';
 import {
   characterAppearances,
   characters,
@@ -22,6 +22,7 @@ import {
   collections,
   discussions,
   events,
+  genres,
   locations,
   notes,
   organizations,
@@ -29,6 +30,7 @@ import {
   readingProgress,
   theories,
   universes,
+  workGenres,
   works,
   type Character,
   type Discussion,
@@ -43,10 +45,12 @@ import { logActivity } from '../activity.js';
 import {
   detectIntent,
   findMentioned,
+  normalizeText,
   searchByName,
   searchByNameOrBody,
   type DetectedIntent,
   type NamedRow,
+  type WorkFilters,
 } from './intents.js';
 import {
   LocalProvider,
@@ -325,8 +329,155 @@ async function proposeAction(
 
 // --- Read handlers -----------------------------------------------------------
 
+// --- Combined-filter work search ------------------------------------------
+
+/** Human-readable description of the applied filters, for the reply. */
+function describeFilters(filters: WorkFilters): string {
+  const bits: string[] = [];
+  if (filters.mediaTypes !== undefined && filters.mediaTypes.length > 0) {
+    bits.push(filters.mediaTypes.join('/'));
+  }
+  if (filters.genres !== undefined && filters.genres.length > 0) {
+    bits.push(`bergenre ${filters.genres.join(', ')}`);
+  }
+  if (filters.workStatuses !== undefined && filters.workStatuses.length > 0) {
+    if (filters.workStatuses.includes('completed')) bits.push('yang sudah tamat');
+    else if (filters.workStatuses.includes('planned')) bits.push('yang masih rencana');
+    else bits.push('yang masih ongoing');
+  }
+  if (filters.progressStatuses !== undefined && filters.progressStatuses.length > 0) {
+    if (filters.progressStatuses.includes('completed')) bits.push('yang sudah selesai dibaca/ditonton');
+    else if (filters.progressStatuses.includes('reading')) bits.push('yang lagi dibaca');
+    else if (filters.progressStatuses.includes('watching')) bits.push('yang lagi ditonton');
+  }
+  if (filters.notFinished === true) bits.push('yang belum selesai');
+  return bits.join(' ');
+}
+
+/**
+ * One query combining media type + genre + status + progress, e.g.
+ * "manhwa harem ongoing yang belum gue baca". Every filter is applied
+ * against real rows (works + work_genres + reading_progress); an empty
+ * result is reported honestly with the filters named, never invented.
+ */
+async function searchWorksFiltered(
+  detected: DetectedIntent,
+  all: Work[],
+): Promise<IntentResult> {
+  const filters = detected.filters as WorkFilters;
+  const [genreRows, progressRows] = await Promise.all([
+    db
+      .select({ workId: workGenres.workId, name: genres.name })
+      .from(workGenres)
+      .innerJoin(genres, eq(workGenres.genreId, genres.id)),
+    db.select().from(readingProgress),
+  ]);
+  const genresByWork = new Map<string, string[]>();
+  for (const row of genreRows) {
+    const list = genresByWork.get(row.workId) ?? [];
+    list.push(row.name);
+    genresByWork.set(row.workId, list);
+  }
+  const progressByWork = new Map(progressRows.map((p) => [p.workId, p]));
+  const progressWanted =
+    filters.progressStatuses ??
+    (filters.recommendation === true &&
+    filters.notFinished !== true &&
+    filters.progressStatuses === undefined
+      ? ['planned', 'reading', 'watching']
+      : undefined);
+
+  let matches = all.filter((work) => {
+    if (
+      filters.mediaTypes !== undefined &&
+      filters.mediaTypes.length > 0 &&
+      !filters.mediaTypes.some(
+        (m) => m.toLowerCase() === work.mediaType.toLowerCase(),
+      )
+    ) {
+      return false;
+    }
+    if (filters.genres !== undefined && filters.genres.length > 0) {
+      const names = (genresByWork.get(work.id) ?? []).map((g) => g.toLowerCase());
+      if (
+        !filters.genres.some((g) => names.includes(g.toLowerCase()))
+      ) {
+        return false;
+      }
+    }
+    if (
+      filters.workStatuses !== undefined &&
+      filters.workStatuses.length > 0 &&
+      !filters.workStatuses.includes(work.status)
+    ) {
+      return false;
+    }
+    const progress = progressByWork.get(work.id);
+    if (filters.notFinished === true) {
+      if (progress !== undefined && progress.status === 'completed') return false;
+    }
+    if (progressWanted !== undefined) {
+      if (progress === undefined || !progressWanted.includes(progress.status)) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  const titleQuery = detected.quoted ?? detected.titleQuery ?? '';
+  if (titleQuery !== '') {
+    matches = pickByName(matches, (w) => w.title, titleQuery);
+  }
+
+  const label = describeFilters(filters);
+  const intro = label === '' ? 'karya' : `karya ${label}`;
+  if (matches.length === 0) {
+    return {
+      content:
+        `Tidak ada ${intro} di library. ` +
+        `Coba longgarkan filternya — misalnya tanpa genre atau tanpa status — ` +
+        `atau cek ejaan judulnya ya.`,
+    };
+  }
+  if (matches.length === 1) {
+    const work = matches[0];
+    if (work === undefined) {
+      return { content: `Tidak ada ${intro} di library.` };
+    }
+    const progress = progressByWork.get(work.id);
+    const lines = [
+      `${work.title}`,
+      `${work.mediaType} · status ${work.status}` +
+        (work.releaseYear !== null ? ` · ${work.releaseYear}` : '') +
+        (work.author !== '' ? ` · ${work.author}` : '') +
+        (work.rating !== null ? ` · rating ${work.rating}/100` : ''),
+    ];
+    if (work.description !== '') lines.push(truncate(work.description, 240));
+    if (progress !== undefined) {
+      const bits = [`status ${STATUS_LABEL[progress.status as ProgressStatus] ?? progress.status}`];
+      if (progress.currentChapter !== null) bits.push(`chapter ${progress.currentChapter}`);
+      if (progress.currentEpisode !== null) bits.push(`episode ${progress.currentEpisode}`);
+      lines.push(`Progress: ${bits.join(', ')}.`);
+    }
+    return {
+      content: `Ketemu nih:\n${lines.join('\n')}`,
+      links: [workLink(work), { label: 'Tracker', href: '/tracker' }],
+    };
+  }
+  return listText(
+    filters.recommendation === true
+      ? `Rekomendasi dari library kamu (${intro}):`
+      : `Ini ${intro} di library:`,
+    matches.map(workLink),
+    'Mau lihat yang mana? Sebutkan judulnya.',
+  );
+}
+
 async function searchWorks(detected: DetectedIntent): Promise<IntentResult> {
   const all = await db.select().from(works).orderBy(asc(works.title));
+  if (detected.filters !== undefined) {
+    return searchWorksFiltered(detected, all);
+  }
   const query = detected.quoted ?? detected.query;
   const matches = pickByName(all, (w) => w.title, query);
   if (query === '' || detected.query === '') {
@@ -826,12 +977,116 @@ function helpText(): IntentResult {
     content:
       'Aku PELY, asisten lokal library kamu. Aku bisa bantu:\n' +
       '• Cari karya, karakter, universe, event, teori, diskusi, atau catatan — contoh: "cari novel Overgeared".\n' +
+      '• Cari karya pakai beberapa filter sekaligus — contoh: "manhwa harem ongoing yang belum gue baca" atau "drama romance yang belum gue tonton".\n' +
+      '• Minta rekomendasi — "rekomendasi drama romance yang belum gue tonton".\n' +
       '• Cek progress — "lagi baca apa?" atau "progress Damn Reincarnation".\n' +
       '• Statistik library — "berapa banyak karya di library?".\n' +
       '• Cek data yang belum lengkap — "karya tanpa cover" — atau duplikat — "ada duplikat?".\n' +
       '• Buat catatan, teori, diskusi, update progress, atau tambah ke koleksi — aku minta konfirmasi dulu sebelum menyimpan.\n' +
       'Aku tidak bisa menghapus data; hapus langsung dari halaman terkait ya.',
   };
+}
+
+// --- General-search fallback (FTS5) ----------------------------------------
+// When no intent matches, PELY does NOT answer UNKNOWN straight away: it
+// runs the same FTS5 index /api/search uses over works, characters, wiki
+// pages, notes and theories, plus a plain text match over discussions
+// (not in the FTS5 index). UNKNOWN is only the answer when that search
+// also finds nothing.
+
+const FALLBACK_LINKS: Record<string, (id: string) => string> = {
+  work: (id) => `/library/${id}`,
+  character: (id) => `/characters/${id}`,
+  wiki: (id) => `/wiki/${id}`,
+  note: (id) => `/notes/${id}`,
+  theory: (id) => `/theories/${id}`,
+  discussion: (id) => `/discussions/${id}`,
+};
+
+const FALLBACK_LABELS: Record<string, string> = {
+  work: 'karya',
+  character: 'karakter',
+  wiki: 'wiki',
+  note: 'catatan',
+  theory: 'teori',
+  discussion: 'diskusi',
+};
+
+const SUGGESTED_QUESTIONS = [
+  'manhwa harem ongoing yang belum gue baca',
+  'rekomendasi drama romance yang belum gue tonton',
+  'lagi baca apa?',
+];
+
+export function unknownReply(): IntentResult {
+  return {
+    content:
+      'Hmm, aku belum paham maksudmu, dan aku juga tidak menemukan yang cocok ' +
+      'di library. Coba tanya misalnya:\n' +
+      SUGGESTED_QUESTIONS.map((q) => `• "${q}"`).join('\n') +
+      '\nAtau ketik "bantu" untuk lihat semua yang bisa aku lakukan.',
+  };
+}
+
+/** FTS5 + discussion search; null when nothing matches anywhere. */
+async function fallbackSearch(detected: DetectedIntent, raw: string): Promise<IntentResult | null> {
+  const keywords = wordsOf(detected.query !== '' ? detected.query : normalizeText(raw));
+  if (keywords.length === 0) return null;
+  const matchQuery = keywords
+    .map((word) => `"${word.replace(/"/g, '""')}"`)
+    .join(' OR ');
+  let ftsRows: { entity_type: unknown; entity_id: unknown; title: unknown }[] = [];
+  try {
+    ftsRows = sqlite
+      .prepare(
+        `SELECT entity_type, entity_id, title
+           FROM search_fts
+          WHERE search_fts MATCH ?
+          ORDER BY bm25(search_fts) ASC
+          LIMIT 8`,
+      )
+      .all(matchQuery) as typeof ftsRows;
+  } catch {
+    ftsRows = [];
+  }
+
+  const items: { label: string; href: string }[] = [];
+  for (const row of ftsRows) {
+    const type = String(row.entity_type ?? '');
+    const id = String(row.entity_id ?? '');
+    const title = String(row.title ?? '');
+    const hrefFor = FALLBACK_LINKS[type];
+    if (hrefFor === undefined || title === '') continue;
+    items.push({
+      label: `${title} (${FALLBACK_LABELS[type] ?? type})`,
+      href: hrefFor(id),
+    });
+  }
+
+  // Discussions are not in the FTS5 index — plain substring match.
+  const allDiscussions = await db.select().from(discussions);
+  for (const discussion of allDiscussions) {
+    const haystack = normalizeText(
+      `${discussion.title} ${discussion.topic} ${discussion.content}`,
+    );
+    if (keywords.some((word) => haystack.includes(word))) {
+      items.push({
+        label: `${discussion.title} (diskusi)`,
+        href: `/discussions/${discussion.id}`,
+      });
+    }
+  }
+
+  if (items.length === 0) return null;
+  return listText(
+    `Yang aku temukan untuk '${detected.query !== '' ? detected.query : raw}':`,
+    items.slice(0, 8),
+    'Kalau bukan itu yang kamu cari, coba kata kunci lain ya.',
+  );
+}
+
+function wordsOf(normalized: string): string[] {
+  return normalized.split(' ').filter((w) => w !== '');
 }
 
 // --- Mutation proposals (step 1 of 2 — nothing is written yet) --------------
@@ -1246,11 +1501,7 @@ async function executeIntent(
       return addToCollection(conversationId, detected, raw);
     case 'UNKNOWN':
     default:
-      return {
-        content:
-          'Hmm, aku belum paham maksudmu. Coba tanya misalnya "cari novel Overgeared", ' +
-          '"lagi baca apa?", atau "bantu" untuk lihat semua yang bisa aku lakukan.',
-      };
+      return unknownReply();
   }
 }
 
@@ -1264,10 +1515,23 @@ export async function handlePelyMessage(
   message: string,
 ): Promise<AIResponse> {
   const detected = detectIntent(message);
-  const result: IntentResult = isDeleteRequest(message)
-    ? refuseDelete()
-    : await executeIntent(conversationId, detected, message);
-  const intent = isDeleteRequest(message) ? 'UNKNOWN' : detected.intent;
+  const deleteRequest = isDeleteRequest(message);
+  let intent: string = deleteRequest ? 'UNKNOWN' : detected.intent;
+  let result: IntentResult;
+  if (deleteRequest) {
+    result = refuseDelete();
+  } else if (detected.intent === 'UNKNOWN') {
+    // Fallback first: general FTS5 search before admitting defeat.
+    const found = await fallbackSearch(detected, message);
+    if (found !== null) {
+      result = found;
+      intent = 'SEARCH_FALLBACK';
+    } else {
+      result = unknownReply();
+    }
+  } else {
+    result = await executeIntent(conversationId, detected, message);
+  }
   const provider = new LocalProvider();
   return provider.generateResponse({
     conversationId,
