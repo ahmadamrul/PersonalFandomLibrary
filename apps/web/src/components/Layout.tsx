@@ -22,6 +22,7 @@ import {
   Tags,
   Target,
   History,
+  Upload,
   Users,
   X,
 } from "lucide-react";
@@ -119,6 +120,7 @@ function navSections(): NavSection[] {
       items: [
         { to: "/activity", label: "Activity", icon: Activity },
         { to: "/health", label: "Health", icon: HeartPulse },
+        { to: "/import", label: "Import", icon: Upload },
         { to: "/search", label: "Search", icon: Search },
         { to: "/settings", label: "Settings", icon: Settings },
       ],
