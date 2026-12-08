@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import Library from "../pages/Library";
@@ -28,6 +28,14 @@ function mockFetchForWorks(page: WorksPage) {
         ok: true,
         status: 200,
         json: () => Promise.resolve([]),
+      });
+    }
+    if (url.includes("/api/genres")) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve([{ name: "Fantasy", count: 1 }]),
       });
     }
     if (url.includes("/api/works")) {
@@ -121,6 +129,78 @@ describe("Library", () => {
     );
 
     expect(await screen.findByText("Belum ada judul di library")).toBeInTheDocument();
+  });
+
+  it("toggle tampilan list mengubah aria-pressed dan tetap menampilkan karya", async () => {
+    vi.stubGlobal("fetch", mockFetchForWorks(samplePage));
+    renderWithProviders(
+      <Routes>
+        <Route path="/library" element={<Library />} />
+      </Routes>,
+      ["/library"],
+    );
+
+    await screen.findByText("Overgeared");
+    const listButton = screen.getByRole("button", { name: "Tampilan list" });
+    expect(listButton).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(listButton);
+    expect(listButton).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Overgeared")).toBeInTheDocument();
+    expect(screen.getByText("Solo Leveling")).toBeInTheDocument();
+  });
+
+  it("filter genre dan rating minimal dikirim sebagai query param works", async () => {
+    const fetchMock = mockFetchForWorks(samplePage);
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithProviders(
+      <Routes>
+        <Route path="/library" element={<Library />} />
+      </Routes>,
+      ["/library"],
+    );
+
+    await screen.findByText("Overgeared");
+    fireEvent.change(screen.getByLabelText("Filter genre"), {
+      target: { value: "Fantasy" },
+    });
+    fireEvent.change(screen.getByLabelText("Rating minimal"), {
+      target: { value: "70" },
+    });
+
+    await waitFor(() => {
+      const calls = fetchMock.mock.calls.map((call) => String(call[0]));
+      expect(
+        calls.some(
+          (url) =>
+            url.includes("/api/works") &&
+            url.includes("genre=Fantasy") &&
+            url.includes("minRating=70"),
+        ),
+      ).toBe(true);
+    });
+  });
+
+  it("filter tahun dikirim sebagai query param works", async () => {
+    const fetchMock = mockFetchForWorks(samplePage);
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithProviders(
+      <Routes>
+        <Route path="/library" element={<Library />} />
+      </Routes>,
+      ["/library"],
+    );
+
+    await screen.findByText("Overgeared");
+    fireEvent.change(screen.getByLabelText("Filter tahun rilis"), {
+      target: { value: "2026" },
+    });
+
+    await waitFor(() => {
+      const calls = fetchMock.mock.calls.map((call) => String(call[0]));
+      expect(
+        calls.some((url) => url.includes("/api/works") && url.includes("year=2026")),
+      ).toBe(true);
+    });
   });
 });
 
