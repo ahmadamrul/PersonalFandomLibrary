@@ -1,0 +1,219 @@
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { setupTestServer } from './test-server.js';
+
+let app: FastifyInstance;
+
+beforeAll(async () => {
+  app = await setupTestServer('characters');
+});
+
+afterAll(async () => {
+  await app.close();
+});
+
+describe('characters', () => {
+  it('seed loaded 30 characters', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/characters?limit=100',
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { total: number; items: { id: string }[] };
+    expect(body.total).toBe(30);
+    expect(body.items.some((item) => item.id === 'leo-plove')).toBe(true);
+  });
+
+  it('GET /api/characters filters by workId', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/characters?workId=overgeared&limit=100',
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      total: number;
+      items: { id: string; workId: string }[];
+    };
+    expect(body.total).toBe(7);
+    expect(body.items.every((item) => item.workId === 'overgeared')).toBe(true);
+    expect(body.items.some((item) => item.id === 'grid')).toBe(true);
+  });
+
+  it('GET /api/characters filters by q (name/description)', async () => {
+    // 'Jishuka' appears in Jishuka's own name and in Grid's description.
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/characters?q=Jishuka&limit=100',
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { total: number; items: { id: string }[] };
+    expect(body.total).toBe(2);
+    expect(body.items.map((item) => item.id).sort()).toEqual([
+      'grid',
+      'jishuka',
+    ]);
+  });
+
+  it('GET /api/characters/:id returns detail + relationships + appearances + work', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/characters/leo-plove',
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      id: string;
+      name: string;
+      work: { id: string; title: string } | null;
+      relationships: {
+        type: string;
+        direction: string;
+        toCharacter: { id: string; name: string };
+      }[];
+      appearances: unknown[];
+    };
+    expect(body.name).toBe('Leo Plove');
+    expect(body.work?.id).toBe('legendary-hero-academy-honors-student');
+    // Seed: 13 relationships from Leo (2 partner, 1x family x2, rest other).
+    expect(body.relationships.length).toBe(13);
+    const partners = body.relationships.filter(
+      (rel) => rel.type === 'partner',
+    );
+    expect(partners.length).toBe(2);
+    expect(
+      partners.map((rel) => rel.toCharacter.id).sort(),
+    ).toEqual(['luna-rubinance', 'lysinas']);
+    expect(partners.every((rel) => rel.direction === 'outgoing')).toBe(true);
+    // The seed does not fill character_appearances.
+    expect(body.appearances).toEqual([]);
+
+    const missing = await app.inject({
+      method: 'GET',
+      url: '/api/characters/does-not-exist',
+    });
+    expect(missing.statusCode).toBe(404);
+    expect((missing.json() as { error: { code: string } }).error.code).toBe(
+      'NOT_FOUND',
+    );
+  });
+
+  it('GET /api/characters/:id/relationships lists both sides with names', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/characters/lysinas/relationships',
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      type: string;
+      direction: string;
+      fromCharacter: { id: string; name: string };
+      toCharacter: { id: string; name: string };
+    }[];
+    // Lysinas is only ever a target in the seed, so all are incoming.
+    expect(body.length).toBeGreaterThan(0);
+    expect(body.every((rel) => rel.direction === 'incoming')).toBe(true);
+    const partner = body.find((rel) => rel.type === 'partner');
+    expect(partner?.fromCharacter.name).toBe('Leo Plove');
+    expect(partner?.toCharacter.name).toBe('Lysinas');
+
+    const missing = await app.inject({
+      method: 'GET',
+      url: '/api/characters/does-not-exist/relationships',
+    });
+    expect(missing.statusCode).toBe(404);
+  });
+
+  it('POST / PATCH / DELETE a character', async () => {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/characters',
+      payload: {
+        name: 'Karakter Tes',
+        workId: 'overgeared',
+        abilities: ['Tes'],
+        affiliations: ['Guild Tes'],
+      },
+    });
+    expect(created.statusCode).toBe(201);
+    const createdBody = created.json() as {
+      id: string;
+      name: string;
+      abilities: string[];
+    };
+    expect(createdBody.name).toBe('Karakter Tes');
+    expect(createdBody.abilities).toEqual(['Tes']);
+    const { id } = createdBody;
+
+    const patched = await app.inject({
+      method: 'PATCH',
+      url: `/api/characters/${id}`,
+      payload: { name: 'Karakter Tes (diubah)' },
+    });
+    expect(patched.statusCode).toBe(200);
+    expect((patched.json() as { name: string }).name).toBe(
+      'Karakter Tes (diubah)',
+    );
+
+    const deleted = await app.inject({
+      method: 'DELETE',
+      url: `/api/characters/${id}`,
+    });
+    expect(deleted.statusCode).toBe(204);
+    const gone = await app.inject({
+      method: 'GET',
+      url: `/api/characters/${id}`,
+    });
+    expect(gone.statusCode).toBe(404);
+  });
+
+  it('appearances: POST, detail shows work title, duplicate 409, DELETE', async () => {
+    const added = await app.inject({
+      method: 'POST',
+      url: '/api/characters/grid/appearances',
+      payload: {
+        workId: 'damn-reincarnation',
+        role: 'cameo',
+        firstAppearance: 'Ch. 1',
+      },
+    });
+    expect(added.statusCode).toBe(201);
+    const addedBody = added.json() as {
+      id: string;
+      workId: string;
+      workTitle: string;
+      role: string;
+    };
+    expect(addedBody.workTitle).toBe('Damn Reincarnation');
+    expect(addedBody.role).toBe('cameo');
+
+    const detail = await app.inject({
+      method: 'GET',
+      url: '/api/characters/grid',
+    });
+    const detailBody = detail.json() as {
+      appearances: { id: string; workId: string; workTitle: string }[];
+    };
+    expect(detailBody.appearances.length).toBe(1);
+    expect(detailBody.appearances[0]?.workId).toBe('damn-reincarnation');
+
+    const duplicate = await app.inject({
+      method: 'POST',
+      url: '/api/characters/grid/appearances',
+      payload: { workId: 'damn-reincarnation' },
+    });
+    expect(duplicate.statusCode).toBe(409);
+
+    const removed = await app.inject({
+      method: 'DELETE',
+      url: `/api/characters/grid/appearances/${addedBody.id}`,
+    });
+    expect(removed.statusCode).toBe(204);
+
+    const detailAfter = await app.inject({
+      method: 'GET',
+      url: '/api/characters/grid',
+    });
+    expect(
+      (detailAfter.json() as { appearances: unknown[] }).appearances,
+    ).toEqual([]);
+  });
+});
