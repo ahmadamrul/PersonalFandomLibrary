@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { BookOpen, Pencil, Trash2 } from "lucide-react";
 import { deleteWikiPage, getWikiPage, linkedWorkTitle, useWorkOptions } from "../lib/knowledge";
+import { SourceInfo, SpoilerBadge, SpoilerContent } from "../components/Spoiler";
 import Markdown from "../components/Markdown";
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
 
@@ -102,8 +103,15 @@ export default function WikiDetail() {
         </div>
       ) : null}
 
+      <div className="mb-4 flex flex-wrap gap-1.5">
+        <SpoilerBadge level={wikiPage.spoilerLevel} />
+      </div>
+
       <Card>
-        <Markdown content={wikiPage.contentMarkdown} />
+        <SpoilerContent level={wikiPage.spoilerLevel}>
+          <Markdown content={wikiPage.contentMarkdown} />
+        </SpoilerContent>
+        <SourceInfo source={wikiPage} />
       </Card>
     </div>
   );
