@@ -98,7 +98,9 @@ export interface ListWorksParams {
   status?: string;
   tag?: string;
   genre?: string;
-  sort?: "newest" | "oldest" | "title" | "rating";
+  minRating?: number;
+  year?: number;
+  sort?: "newest" | "oldest" | "title" | "rating" | "recent" | "updated";
   page?: number;
   limit?: number;
 }
@@ -153,6 +155,8 @@ export function listWorks(params: ListWorksParams = {}): Promise<WorksPage> {
   if (params.status) search.set("status", params.status);
   if (params.tag) search.set("tag", params.tag);
   if (params.genre) search.set("genre", params.genre);
+  if (params.minRating !== undefined) search.set("minRating", String(params.minRating));
+  if (params.year !== undefined) search.set("year", String(params.year));
   if (params.sort) search.set("sort", params.sort);
   if (params.page !== undefined) search.set("page", String(params.page));
   if (params.limit !== undefined) search.set("limit", String(params.limit));
@@ -208,6 +212,15 @@ export function uploadCover(
     `/works/${encodeURIComponent(id)}/cover`,
     { method: "POST", body: form },
   );
+}
+
+/** Hapus cover karya (PATCH coverPath: null) — kembali ke inisial. */
+export function removeCover(id: string): Promise<Work> {
+  return request<Work>(`/works/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ coverPath: null }),
+  });
 }
 
 export function listTags(): Promise<TagCount[]> {
