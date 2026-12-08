@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { GitBranch, Search } from "lucide-react";
 import {
+  computeLabelSides,
   graphNodeColor,
   graphNodePath,
   graphNodeTypeLabel,
@@ -15,7 +16,7 @@ import {
 } from "../lib/graph";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
 
-const NODE_RADIUS = 18;
+const NODE_RADIUS = 14;
 
 function nodeLabel(node: GraphNode): string {
   return node.label;
@@ -32,6 +33,7 @@ export default function Graph() {
   const [depth, setDepth] = useState<1 | 2>(2);
   const [nodeSearch, setNodeSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showEdgeLabels, setShowEdgeLabels] = useState(false);
 
   const { worksQuery, universesQuery } = useGraphFilterOptions();
   const works = worksQuery.data?.items ?? [];
@@ -51,8 +53,13 @@ export default function Graph() {
   // Ego-graph: karakter fokus di tengah.
   const focusId = characterParam || null;
   const positions = useMemo(
-    () => layoutGraph(nodes, focusId),
-    [nodes, focusId],
+    () => layoutGraph(nodes, focusId, 1000, 700, edges),
+    [nodes, focusId, edges],
+  );
+
+  const labelAbove = useMemo(
+    () => computeLabelSides(nodes, positions),
+    [nodes, positions],
   );
 
   const searchLower = nodeSearch.trim().toLowerCase();
@@ -163,6 +170,15 @@ export default function Graph() {
             </select>
           </label>
           <Button onClick={applyFilters}>Terapkan Filter</Button>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={showEdgeLabels}
+              onChange={(event) => setShowEdgeLabels(event.target.checked)}
+              className="h-4 w-4 accent-[rgb(var(--color-accent))]"
+            />
+            <span className="font-medium">Label relasi</span>
+          </label>
           <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm">
             <span className="font-medium">Cari node</span>
             <span className="relative">
@@ -219,7 +235,7 @@ export default function Graph() {
           {/* SVG graph */}
           <Card className="overflow-x-auto p-2">
             <svg
-              viewBox="0 0 800 600"
+              viewBox="0 0 1000 700"
               role="img"
               aria-label={`Knowledge graph dengan ${nodes.length} node dan ${edges.length} relasi`}
               className="min-w-[560px] w-full"
@@ -232,6 +248,13 @@ export default function Graph() {
                   !selectedNode ||
                   edge.from === selectedNode.id ||
                   edge.to === selectedNode.id;
+                // Label relasi hanya muncul kalau toggle nyala, atau untuk
+                // edge yang nyambung ke node terpilih — kalau semua
+                // ditampilkan, tengah graph ketutup teks.
+                const showLabel =
+                  edge.label &&
+                  (showEdgeLabels ||
+                    (selectedNode !== null && highlighted));
                 return (
                   <g key={edge.id} opacity={highlighted ? 1 : 0.25}>
                     <line
@@ -242,15 +265,20 @@ export default function Graph() {
                       stroke="rgb(var(--color-text-muted))"
                       strokeWidth={selectedNode && highlighted ? 2 : 1}
                     />
-                    {edge.label ? (
+                    {showLabel ? (
                       <text
                         x={(from.x + to.x) / 2}
                         y={(from.y + to.y) / 2 - 4}
                         textAnchor="middle"
                         fontSize={10}
                         fill="rgb(var(--color-text-muted))"
+                        style={{
+                          paintOrder: "stroke",
+                          stroke: "rgb(var(--color-surface))",
+                          strokeWidth: 3,
+                        }}
                       >
-                        {edge.label}
+                        {truncateLabel(edge.label, 26)}
                       </text>
                     ) : null}
                   </g>
@@ -289,12 +317,24 @@ export default function Graph() {
                       stroke={isSelected ? "white" : "transparent"}
                       strokeWidth={isSelected ? 2 : 0}
                     />
+                    {/* Label selang-seling di atas/bawah node (lihat
+                        computeLabelSides) supaya label node yang berdekatan
+                        tidak saling menimpa. */}
                     <text
-                      y={NODE_RADIUS + 16}
+                      y={
+                        labelAbove.get(node.id)
+                          ? -(NODE_RADIUS + 8)
+                          : NODE_RADIUS + 15
+                      }
                       textAnchor="middle"
                       fontSize={11}
                       fontWeight={isSelected ? 700 : 400}
                       fill="rgb(var(--color-text))"
+                      style={{
+                        paintOrder: "stroke",
+                        stroke: "rgb(var(--color-surface))",
+                        strokeWidth: 3,
+                      }}
                     >
                       {truncateLabel(node.label)}
                     </text>
