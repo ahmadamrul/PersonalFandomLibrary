@@ -11,7 +11,7 @@ services:
       API_PORT: "3001"
       DATABASE_PATH: /data/database/pfl.db
       STORAGE_ROOT: /data/storage
-      WEB_ORIGIN: http://localhost:5173
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:5173}
       # Round 3: PFL_MODE=public serves the read-only wiki API only;
       # private (default) serves everything. With a password hash set,
       # the private API requires a login (see docs/deployment.md).
