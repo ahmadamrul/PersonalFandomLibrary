@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  Activity,
   BookOpen,
   FileText,
   GitBranch,
@@ -21,6 +22,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { cn } from "../lib/utils";
+import { THEME_CHANGE_EVENT } from "../lib/settings";
 
 interface NavItem {
   to: string;
@@ -43,6 +45,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/collections", label: "Collections", icon: Tags },
   { to: "/search", label: "Search", icon: Search },
   { to: "/graph", label: "Graph", icon: GitBranch },
+  { to: "/activity", label: "Activity", icon: Activity },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -62,6 +65,16 @@ export default function Layout() {
     document.documentElement.classList.toggle("dark", theme === "dark");
     window.localStorage.setItem("pfl-theme", theme);
   }, [theme]);
+
+  // Sinkron bila tema diubah dari halaman Settings.
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const next = (event as CustomEvent<Theme>).detail;
+      if (next === "dark" || next === "light") setTheme(next);
+    };
+    window.addEventListener(THEME_CHANGE_EVENT, handler);
+    return () => window.removeEventListener(THEME_CHANGE_EVENT, handler);
+  }, []);
 
   const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
 
