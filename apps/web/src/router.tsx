@@ -1,5 +1,6 @@
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, type RouteObject } from "react-router-dom";
 import Layout from "./components/Layout";
+import AuthGuard from "./components/AuthGuard";
 import Activity from "./pages/Activity";
 import CharacterDetail from "./pages/CharacterDetail";
 import CharacterForm from "./pages/CharacterForm";
@@ -14,6 +15,9 @@ import Health from "./pages/Health";
 import Library from "./pages/Library";
 import LocationDetail from "./pages/LocationDetail";
 import Locations from "./pages/Locations";
+// Login.tsx + lib/auth.ts dibuat agent paralel (kontrak password/login,
+// round 3). Halaman ini hanya me-register rutenya di bawah.
+import Login from "./pages/Login";
 import NoteDetail from "./pages/NoteDetail";
 import NoteForm from "./pages/NoteForm";
 import Notes from "./pages/Notes";
@@ -37,10 +41,23 @@ import WikiForm from "./pages/WikiForm";
 import WorkDetail from "./pages/WorkDetail";
 import WorkForm from "./pages/WorkForm";
 
-export const router = createBrowserRouter([
+/**
+ * Router varian PRIVATE (lengkap) — dipakai entry `main.tsx` saja.
+ * Semua rute di bawah Layout dijaga AuthGuard: bila API
+ * /api/auth/status mengembalikan authenticated:false dan password
+ * diaktifkan di server, pengguna diarahkan ke /login. Rute /login
+ * sendiri di luar guard (kalau tidak, redirect akan berputar).
+ * Tanpa password di server, guard fail-open dan aplikasi terbuka
+ * seperti sebelum ada login.
+ */
+export const privateRoutes: RouteObject[] = [
   {
     path: "/",
-    element: <Layout />,
+    element: (
+      <AuthGuard>
+        <Layout />
+      </AuthGuard>
+    ),
     children: [
       { index: true, element: <Dashboard /> },
       { path: "library", element: <Library /> },
@@ -89,4 +106,7 @@ export const router = createBrowserRouter([
       { path: "activity", element: <Activity /> },
     ],
   },
-]);
+  { path: "/login", element: <Login /> },
+];
+
+export const router = createBrowserRouter(privateRoutes);
