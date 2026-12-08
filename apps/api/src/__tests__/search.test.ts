@@ -1,5 +1,8 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { setupTestServer } from './test-server.js';
 
 let app: FastifyInstance;
@@ -65,16 +68,8 @@ describe('search: FTS5 global search', () => {
     const types = new Set(body.results.map((r) => r.entityType));
     expect(types.has('work')).toBe(true);
     expect(types.has('character')).toBe(true);
-    expect(
-      body.results.some(
-        (r) => r.entityType === 'work' && r.id === 'overgeared',
-      ),
-    ).toBe(true);
-    expect(
-      body.results.some(
-        (r) => r.entityType === 'character' && r.id === 'grid',
-      ),
-    ).toBe(true);
+    expect(body.results.some((r) => r.entityType === 'work' && r.id === 'overgeared')).toBe(true);
+    expect(body.results.some((r) => r.entityType === 'character' && r.id === 'grid')).toBe(true);
   });
 
   it('type filter narrows the searched entity types', async () => {
@@ -108,9 +103,7 @@ describe('search: FTS5 global search', () => {
       url: '/api/search?q=',
     });
     expect(empty.statusCode).toBe(400);
-    expect(
-      (empty.json() as { error: { code: string } }).error.code,
-    ).toBe('VALIDATION_ERROR');
+    expect((empty.json() as { error: { code: string } }).error.code).toBe('VALIDATION_ERROR');
 
     const missing = await app.inject({
       method: 'GET',
@@ -174,5 +167,183 @@ describe('search: FTS5 global search', () => {
       url: `/api/search?q=${token}`,
     });
     expect((gone.json() as SearchBody).total).toBe(0);
+  });
+
+  it('new types from migration 0008 are searchable (universe, location, organization, event, discussion)', async () => {
+    const universe = await app.inject({
+      method: 'GET',
+      url: '/api/search?q=hamel&type=universe&limit=50',
+    });
+    expect(universe.statusCode).toBe(200);
+    const universeBody = universe.json() as SearchBody;
+    expect(universeBody.types).toEqual(['universe']);
+    expect(
+      universeBody.results.some(
+        (r) => r.entityType === 'universe' && r.id === 'damn-reincarnation-universe',
+      ),
+    ).toBe(true);
+
+    const location = await app.inject({
+      method: 'GET',
+      url: '/api/search?q=satisfy&type=location&limit=50',
+    });
+    expect(location.statusCode).toBe(200);
+    const locationBody = location.json() as SearchBody;
+    expect(
+      locationBody.results.some((r) => r.entityType === 'location' && r.id === 'satisfy'),
+    ).toBe(true);
+
+    const organization = await app.inject({
+      method: 'GET',
+      url: '/api/search?q=saharan&type=organization&limit=50',
+    });
+    expect(organization.statusCode).toBe(200);
+    const organizationBody = organization.json() as SearchBody;
+    expect(
+      organizationBody.results.some(
+        (r) => r.entityType === 'organization' && r.id === 'kekaisaran-saharan-org',
+      ),
+    ).toBe(true);
+
+    const event = await app.inject({
+      method: 'GET',
+      url: '/api/search?q=nikah&type=event&limit=50',
+    });
+    expect(event.statusCode).toBe(200);
+    const eventBody = event.json() as SearchBody;
+    expect(
+      eventBody.results.some((r) => r.entityType === 'event' && r.id === 'lh-ch-569-nikah-kertas'),
+    ).toBe(true);
+
+    const discussion = await app.inject({
+      method: 'GET',
+      url: '/api/search?q=leo&type=discussion&limit=50',
+    });
+    expect(discussion.statusCode).toBe(200);
+    const discussionBody = discussion.json() as SearchBody;
+    expect(discussionBody.total).toBeGreaterThanOrEqual(1);
+    expect(discussionBody.results.every((r) => r.entityType === 'discussion')).toBe(true);
+  });
+
+  it('FTS5 triggers index new locations and un-index deleted ones', async () => {
+    const token = 'zqxwvlocation';
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/locations',
+      payload: {
+        name: `Kota ${token}`,
+        description: `Daerah ${token} di utara.`,
+      },
+    });
+    expect(created.statusCode).toBe(201);
+    const locationId = (created.json() as { id: string }).id;
+
+    const found = await app.inject({
+      method: 'GET',
+      url: `/api/search?q=${token}&type=location`,
+    });
+    const foundBody = found.json() as SearchBody;
+    expect(foundBody.total).toBe(1);
+    expect(foundBody.results[0]?.entityType).toBe('location');
+    expect(foundBody.results[0]?.id).toBe(locationId);
+
+    expect(
+      (
+        await app.inject({
+          method: 'DELETE',
+          url: `/api/locations/${locationId}`,
+        })
+      ).statusCode,
+    ).toBe(204);
+
+    const gone = await app.inject({
+      method: 'GET',
+      url: `/api/search?q=${token}`,
+    });
+    expect((gone.json() as SearchBody).total).toBe(0);
+  });
+});
+
+// Public mode (PFL_MODE=public): the search endpoint stays public, but
+// the private types (note, theory, discussion) must never leak through
+// it. Same env-before-import pattern as auth.test.ts: config is read at
+// import time, so the mode is set before the dynamic import, and the
+// seeded database is built fresh for this app.
+async function buildPublicApp(): Promise<FastifyInstance> {
+  delete process.env.PFL_MODE;
+  process.env.PFL_MODE = 'public';
+  const dir = mkdtempSync(join(tmpdir(), 'pfl-api-search-public-test-'));
+  process.env.DATABASE_PATH = join(dir, 'test.db');
+  process.env.STORAGE_ROOT = join(dir, 'storage');
+  process.env.NODE_ENV = 'test';
+  vi.resetModules();
+  const { buildServer } = await import('../index.js');
+  const publicApp = await buildServer();
+  await publicApp.ready();
+  const { seed } = await import('../db/seed.js');
+  seed();
+  return publicApp;
+}
+
+describe('search: public mode (PFL_MODE=public)', () => {
+  let publicApp: FastifyInstance;
+
+  beforeAll(async () => {
+    publicApp = await buildPublicApp();
+  });
+
+  afterAll(async () => {
+    await publicApp.close();
+    delete process.env.PFL_MODE;
+  });
+
+  it('private types are rejected with 400 (note, theory, discussion)', async () => {
+    for (const type of ['note', 'theory', 'discussion']) {
+      const res = await publicApp.inject({
+        method: 'GET',
+        url: `/api/search?q=leo&type=${type}`,
+      });
+      expect(res.statusCode).toBe(400);
+      expect((res.json() as { error: { code: string } }).error.code).toBe('VALIDATION_ERROR');
+    }
+  });
+
+  it('no-type search returns only public types', async () => {
+    const res = await publicApp.inject({
+      method: 'GET',
+      url: '/api/search?q=leo&limit=50',
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as SearchBody;
+    expect(body.total).toBeGreaterThan(0);
+    expect(body.types.sort()).toEqual([
+      'character',
+      'event',
+      'location',
+      'organization',
+      'universe',
+      'wiki',
+      'work',
+    ]);
+    expect(
+      body.results.every(
+        (r) =>
+          r.entityType !== 'note' && r.entityType !== 'theory' && r.entityType !== 'discussion',
+      ),
+    ).toBe(true);
+  });
+
+  it('public types still work (universe in public mode)', async () => {
+    const res = await publicApp.inject({
+      method: 'GET',
+      url: '/api/search?q=hamel&type=universe',
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as SearchBody;
+    expect(
+      body.results.some(
+        (r) => r.entityType === 'universe' && r.id === 'damn-reincarnation-universe',
+      ),
+    ).toBe(true);
   });
 });
