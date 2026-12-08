@@ -167,6 +167,12 @@ export const characterAppearances = sqliteTable(
     workId: text('work_id')
       .notNull()
       .references(() => works.id, { onDelete: 'cascade' }),
+    // Role vocabulary: 'main' | 'supporting' | 'npc'. The column is
+    // nullable in DDL (since 0001) but migration 0007 backfilled every
+    // row to a vocabulary value, the seed inserts a role per character,
+    // and the API validates + defaults to 'supporting' — so reads treat
+    // NULL as 'supporting'. Enforced in the app layer (Zod), like
+    // ratings, not by a CHECK constraint.
     role: text('role'),
     firstAppearance: text('first_appearance'),
     createdAt: integer('created_at').notNull(),
