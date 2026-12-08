@@ -32,6 +32,7 @@ const REQUIRED_PUBLIC_PATHS = [
   "/universes",
   "/universes/:id",
   "/timeline",
+  "/events/:id",
   "/graph",
   "/search",
 ];
