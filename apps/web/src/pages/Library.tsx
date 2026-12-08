@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { LayoutGrid, Library as LibraryIcon, List, Plus } from "lucide-react";
 import { MEDIA_TYPES, WORK_STATUSES, type MediaType } from "@pfl/shared";
 import { listGenres, listTags, listWorks, type ListWorksParams } from "../lib/works";
+import { resolveCoverSrc } from "../lib/covers";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
 import { IS_PUBLIC_BUILD } from "../lib/appMode";
 
@@ -13,12 +14,10 @@ const PAGE_LIMIT = 12;
 /* Tab kategori media                                                  */
 /* ------------------------------------------------------------------ */
 
-// API GET /api/works hanya menerima SATU `type` (eq di server), jadi grup
-// multi-tipe (Novel, Manga, Drama & Film) tidak bisa difilter server-side:
-// tab itu mengambil satu halaman besar lalu difilter + dipaginasi di client.
-// TAB_FETCH_LIMIT = 100 adalah MAX_LIMIT API (apps/api/src/lib/pagination.ts)
-// — hitungan tab dan isi tab grup tepat selama karya yang cocok ≤ 100.
-const TAB_FETCH_LIMIT = 100;
+// API GET /api/works menerima `type` koma (mis. "manga,manhwa,manhua"),
+// jadi grup multi-tipe (Novel, Manga, Drama & Film) difilter + dipaginasi
+// server-side seperti tab tunggal — tidak ada lagi fetch 100 + filter
+// client. Hitungan tab memakai `total` dari response limit=1 per tab.
 
 export type MediaTabId =
   | "all"
@@ -123,8 +122,8 @@ export default function Library() {
     );
   }
 
-  // Klik tab = set filter tipe: tab satu tipe diteruskan ke filter server,
-  // grup multi-tipe difilter client-side (lihat clientTypes di bawah).
+  // Klik tab = set filter tipe server-side: tab satu tipe meneruskan
+  // tipenya, grup multi-tipe mengirim `type` koma ke API.
   function applyTab(nextTab: MediaTabId) {
     const tabDef =
       MEDIA_TABS.find((candidate) => candidate.id === nextTab) ?? ALL_TAB;
@@ -158,14 +157,10 @@ export default function Library() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
-  // Grup multi-tipe tanpa penyaring tipe manual difilter di client;
-  // kalau tipe manual sudah dipilih, server sudah menyaring — tidak perlu
-  // filter client lagi (dan tab tetap menunjukkan grup tipe tersebut).
-  const clientTypes: MediaType[] =
-    !type && activeTab.types.length > 1 ? activeTab.types : [];
+  // Tipe yang dikirim ke server: tipe manual bila dipilih, kalau tidak
+  // tipe(-tipe) tab aktif — grup multi-tipe sebagai string koma.
   const serverType =
-    type || (activeTab.types.length === 1 ? activeTab.types[0] : "");
-  const isClientFiltered = clientTypes.length > 0;
+    type || (activeTab.types.length > 0 ? activeTab.types.join(",") : "");
 
   const queryKey = [
     "works",
@@ -178,7 +173,7 @@ export default function Library() {
     year,
     sort,
     tab,
-    isClientFiltered ? 1 : page,
+    page,
   ];
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey,
@@ -192,49 +187,47 @@ export default function Library() {
         minRating: minRating ? Number(minRating) : undefined,
         year: year ? Number(year) : undefined,
         sort,
-        page: isClientFiltered ? 1 : page,
-        limit: isClientFiltered ? TAB_FETCH_LIMIT : PAGE_LIMIT,
+        page,
+        limit: PAGE_LIMIT,
       }),
   });
 
-  // Hitungan per tab — total global (tanpa filter lain), dari satu fetch.
+  // Hitungan per tab — total global (tanpa filter lain), satu fetch
+  // limit=1 per tab; `total` dari response yang dipakai, bukan item.
   const tabCountsQuery = useQuery({
     queryKey: ["works", "tab-counts"],
-    queryFn: () => listWorks({ limit: TAB_FETCH_LIMIT }),
+    queryFn: async () => {
+      const entries = await Promise.all(
+        MEDIA_TABS.map(async (candidate) => {
+          const page = await listWorks({
+            type:
+              candidate.types.length > 0
+                ? candidate.types.join(",")
+                : undefined,
+            limit: 1,
+          });
+          return [candidate.id, page.total] as const;
+        }),
+      );
+      return new Map<MediaTabId, number>(entries);
+    },
     staleTime: 60_000,
   });
   const tabCounts = useMemo(() => {
     const counts = new Map<MediaTabId, number>(
       MEDIA_TABS.map((candidate) => [candidate.id, 0]),
     );
-    for (const work of tabCountsQuery.data?.items ?? []) {
-      counts.set("all", (counts.get("all") ?? 0) + 1);
-      const group = tabForMediaType(work.mediaType);
-      counts.set(group, (counts.get(group) ?? 0) + 1);
+    for (const [tabId, total] of tabCountsQuery.data ?? []) {
+      counts.set(tabId, total);
     }
     return counts;
   }, [tabCountsQuery.data]);
 
-  // Daftar yang ditampilkan: tab grup multi-tipe difilter + dipaginasi
-  // di client; sisanya sudah difilter + dipaginasi server.
-  const groupItems = isClientFiltered
-    ? (data?.items ?? []).filter((work) =>
-        (clientTypes as string[]).includes(work.mediaType),
-      )
-    : (data?.items ?? []);
-  const displayTotal = isClientFiltered ? groupItems.length : (data?.total ?? 0);
-  const displayTotalPages = isClientFiltered
-    ? Math.max(1, Math.ceil(groupItems.length / PAGE_LIMIT))
-    : (data?.totalPages ?? 1);
-  const displayPage = isClientFiltered
-    ? Math.min(page, displayTotalPages)
-    : (data?.page ?? page);
-  const displayItems = isClientFiltered
-    ? groupItems.slice(
-        (displayPage - 1) * PAGE_LIMIT,
-        displayPage * PAGE_LIMIT,
-      )
-    : (data?.items ?? []);
+  // Daftar yang ditampilkan: sudah difilter + dipaginasi server-side.
+  const displayItems = data?.items ?? [];
+  const displayTotal = data?.total ?? 0;
+  const displayTotalPages = data?.totalPages ?? 1;
+  const displayPage = data?.page ?? page;
 
   const tagsQuery = useQuery({
     queryKey: ["tags"],
@@ -492,7 +485,7 @@ export default function Library() {
                   <Card className="flex gap-4 p-3 transition-shadow hover:shadow-md">
                     {work.coverPath ? (
                       <img
-                        src={work.coverPath}
+                        src={resolveCoverSrc(work.coverPath) ?? ""}
                         alt={`Cover ${work.title}`}
                         className="h-20 w-14 shrink-0 rounded object-cover"
                       />
@@ -525,7 +518,7 @@ export default function Library() {
                   <Card className="h-full overflow-hidden p-0 transition-shadow hover:shadow-md">
                     {work.coverPath ? (
                       <img
-                        src={work.coverPath}
+                        src={resolveCoverSrc(work.coverPath) ?? ""}
                         alt={`Cover ${work.title}`}
                         className="aspect-[3/4] w-full object-cover"
                       />
