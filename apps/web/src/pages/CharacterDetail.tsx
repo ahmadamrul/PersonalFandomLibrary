@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Pencil, Trash2, Users } from "lucide-react";
+import { GitBranch, Pencil, Trash2, Users } from "lucide-react";
+import AttachmentsSection from "../components/AttachmentsSection";
 import {
   appearanceWorkTitle,
   deleteCharacter,
@@ -81,6 +82,11 @@ export default function CharacterDetail() {
         description={character.altNames?.join(" · ") || undefined}
         actions={
           <>
+            <Link to={`/graph?character=${character.id}`}>
+              <Button variant="ghost">
+                <GitBranch className="h-4 w-4" /> Lihat di Graph
+              </Button>
+            </Link>
             <Link to={`/characters/${character.id}/edit`}>
               <Button variant="ghost">
                 <Pencil className="h-4 w-4" /> Edit
@@ -241,6 +247,10 @@ export default function CharacterDetail() {
             </ul>
           )}
         </Card>
+      </div>
+
+      <div className="mt-4">
+        <AttachmentsSection entityType="character" entityId={character.id} />
       </div>
     </div>
   );
