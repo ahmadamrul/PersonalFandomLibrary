@@ -56,7 +56,11 @@ const listQuerySchema = z.object({
   status: z.string().optional(),
   tag: z.string().optional(),
   genre: z.string().optional(),
-  sort: z.enum(['newest', 'oldest', 'title', 'rating']).optional(),
+  minRating: z.coerce.number().int().min(0).max(100).optional(),
+  year: z.coerce.number().int().optional(),
+  sort: z
+    .enum(['newest', 'oldest', 'title', 'rating', 'recent', 'updated'])
+    .optional(),
 });
 
 const workInputSchema = z.object({
@@ -76,7 +80,11 @@ const workInputSchema = z.object({
   genres: z.array(z.string().min(1)).optional(),
 });
 
-const workPatchSchema = workInputSchema.partial();
+const workPatchSchema = workInputSchema.partial().extend({
+  // Cover removal: PATCH { coverPath: null } clears the cover. POST never
+  // accepts a cover path (covers go through POST /:id/cover).
+  coverPath: z.string().nullable().optional(),
+});
 
 type WorkInput = z.infer<typeof workInputSchema>;
 
@@ -212,7 +220,7 @@ export function worksRoutes(app: FastifyInstance): void {
       sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
       return;
     }
-    const { q, type, status, tag, genre, sort } = parsed.data;
+    const { q, type, status, tag, genre, minRating, year, sort } = parsed.data;
     const { page, limit } = parsePagination(request.query);
 
     const conditions = [];
@@ -224,6 +232,11 @@ export function worksRoutes(app: FastifyInstance): void {
     }
     if (type !== undefined) conditions.push(eq(works.mediaType, type));
     if (status !== undefined) conditions.push(eq(works.status, status));
+    if (minRating !== undefined) {
+      // rating NULL never satisfies >=, so unrated works are excluded.
+      conditions.push(sql`${works.rating} >= ${minRating}`);
+    }
+    if (year !== undefined) conditions.push(eq(works.releaseYear, year));
     if (tag !== undefined) {
       conditions.push(sql`EXISTS (
         SELECT 1 FROM work_tags wt
@@ -249,7 +262,10 @@ export function worksRoutes(app: FastifyInstance): void {
           ? asc(works.title)
           : sort === 'rating'
             ? desc(works.rating)
-            : desc(works.createdAt);
+            : sort === 'updated'
+              ? desc(works.updatedAt)
+              : // 'newest' and 'recent' both mean latest created first.
+                desc(works.createdAt);
 
     const [totalRows, rows] = await Promise.all([
       db.select({ value: count() }).from(works).where(where),
@@ -370,6 +386,7 @@ export function worksRoutes(app: FastifyInstance): void {
     if (data.studio !== undefined) patch.studio = data.studio;
     if (data.publisher !== undefined) patch.publisher = data.publisher;
     if (data.rating !== undefined) patch.rating = data.rating;
+    if (data.coverPath !== undefined) patch.coverPath = data.coverPath;
 
     db.transaction((tx) => {
       if (data.genres !== undefined) {
