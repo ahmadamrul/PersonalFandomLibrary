@@ -605,6 +605,11 @@ export const SEARCH_TYPES: { value: string; label: string }[] = [
   { value: "wiki", label: "Wiki" },
   { value: "note", label: "Notes" },
   { value: "theory", label: "Teori" },
+  { value: "discussion", label: "Diskusi" },
+  { value: "universe", label: "Universe" },
+  { value: "location", label: "Lokasi" },
+  { value: "organization", label: "Organisasi" },
+  { value: "event", label: "Event" },
 ];
 
 /** Normalisasi respons search: terima array polos, { results } atau { items }.
