@@ -84,8 +84,8 @@ export default function Layout() {
       <aside className="w-full shrink-0 border-b border-[rgb(var(--color-border))] bg-surface md:w-64 md:border-b-0 md:border-r">
         <div className="flex items-center gap-2 px-4 py-4">
           <BookOpen className="h-6 w-6 text-accent" />
-          <span className="text-lg font-bold tracking-tight">
-            Personal Fandom Library
+          <span className="text-lg font-bold tracking-tight" title="Personal Fandom Library">
+            PFL
           </span>
         </div>
         <nav className="flex flex-row flex-wrap gap-1 px-3 pb-3 md:flex-col md:pb-4">
