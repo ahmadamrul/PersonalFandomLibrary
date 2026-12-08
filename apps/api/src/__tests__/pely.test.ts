@@ -151,6 +151,91 @@ describe('pely: intent detection + search over seed data', () => {
   });
 });
 
+describe('pely: round 2 — slang, fuzzy, combined filters, FTS5 fallback', () => {
+  it('exact user query: "mahwa harem ongoing yang blum gua baca" is a filtered search, not UNKNOWN', async () => {
+    const { status, body } = await chat('mahwa harem ongoing yang blum gua baca');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('SEARCH_WORK');
+    // Seed data has no work with genre Harem, so the honest answer is
+    // "tidak ada" for those filters — never UNKNOWN, never invented.
+    expect(body.message.content).toContain('Tidak ada');
+    expect(body.message.content).toContain('Harem');
+    expect(body.message.content).not.toContain('belum paham');
+  });
+
+  it('"cari manhwa harem yg blm tamat" is the same filtered search', async () => {
+    const { status, body } = await chat('cari manhwa harem yg blm tamat');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('SEARCH_WORK');
+    expect(body.message.content).toContain('Tidak ada');
+    expect(body.message.content).not.toContain('belum paham');
+  });
+
+  it('"manhwa fantasi ongoing yang belum selesai" lists the two reading manhwa, not Overgeared', async () => {
+    const { status, body } = await chat('manhwa fantasi ongoing yang belum selesai');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('SEARCH_WORK');
+    expect(body.message.content).toContain('Legendary Hero');
+    expect(body.message.content).toContain('Damn Reincarnation');
+    expect(body.message.content).not.toContain('Overgeared');
+  });
+
+  it('"novel fantasi yang lagi gue baca" is a filtered search (honestly empty: no novel media type in seed)', async () => {
+    const { status, body } = await chat('novel fantasi yang lagi gue baca');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('SEARCH_WORK');
+    expect(body.message.content).toContain('Tidak ada');
+  });
+
+  it('"rekomendasi drama romance yang belum gue tonton" suggests planned dramas, not completed ones', async () => {
+    const { status, body } = await chat('rekomendasi drama romance yang belum gue tonton');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('SEARCH_WORK');
+    expect(body.message.content).toContain('Never Ending Summer');
+    expect(body.message.content).not.toContain('Sunshine Through the Rain');
+  });
+
+  it('"yang belum gue tonton" lists unfinished works only', async () => {
+    const { status, body } = await chat('yang belum gue tonton');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('SEARCH_WORK');
+    expect(body.message.content).toContain('Legendary Hero');
+    expect(body.message.content).not.toContain('Overgeared');
+    expect(body.message.content).not.toContain('Sunshine Through the Rain');
+  });
+
+  it('typo "Overgared" still finds Overgeared via fuzzy matching', async () => {
+    const { status, body } = await chat('cari manhwa Overgared');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('SEARCH_WORK');
+    expect(body.message.content).toContain('Overgeared');
+    expect(body.message.links.some((l) => l.href === '/library/overgeared')).toBe(true);
+  });
+
+  it('"cari teori tentang harem" still goes to SEARCH_THEORY, not the work filter', async () => {
+    const { status, body } = await chat('cari teori tentang harem');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('SEARCH_THEORY');
+    expect(body.message.content).toContain('harem');
+  });
+
+  it('FTS5 fallback: bare keyword "Grid" returns results instead of UNKNOWN', async () => {
+    const { status, body } = await chat('Grid');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('SEARCH_FALLBACK');
+    expect(body.message.content).toContain('Yang aku temukan');
+    expect(body.message.content).toContain('Grid');
+  });
+
+  it('UNKNOWN only when the keyword is nowhere in the data, with suggested questions', async () => {
+    const { status, body } = await chat('asdfqwer zxcv');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('UNKNOWN');
+    expect(body.message.content).toContain('belum paham');
+    expect(body.message.content).toContain('manhwa harem');
+  });
+});
+
 describe('pely: two-step mutations (confirm flow)', () => {
   it('CREATE_NOTE proposes, does not write, then executes on confirm', async () => {
     const before = await app.inject({
