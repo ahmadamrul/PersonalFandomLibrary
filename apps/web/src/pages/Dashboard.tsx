@@ -174,7 +174,7 @@ export default function Dashboard() {
                 <Card className="h-full transition-shadow hover:shadow-md">
                   <p className="font-medium">{item.title}</p>
                   <p className="mt-1 text-sm capitalize text-[rgb(var(--color-text-muted))]">
-                    {item.type.replaceAll("_", " ")}
+                    {item.mediaType.replaceAll("_", " ")}
                   </p>
                 </Card>
               </Link>
