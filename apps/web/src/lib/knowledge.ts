@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import type { TheoryStatus } from "@pfl/shared";
+import type { CharacterRole, TheoryStatus } from "@pfl/shared";
 import { listWorks, request, type Work } from "./works";
 
 /**
@@ -152,8 +152,17 @@ export interface CharacterAppearance {
   workId: string;
   workTitle?: string | null;
   work?: LinkedWork | null;
-  role?: string | null;
+  /** Role di karya itu; NULL dari API lama dibaca sebagai 'supporting'. */
+  role?: CharacterRole | string | null;
   firstAppearance?: string | null;
+}
+
+/** Normalisasi role appearance: nilai di luar kosakata → 'supporting'. */
+export function normalizeCharacterRole(
+  role: string | null | undefined,
+): CharacterRole {
+  if (role === "main" || role === "supporting" || role === "npc") return role;
+  return "supporting";
 }
 
 export interface Character {
@@ -333,20 +342,30 @@ export function listLocations(params: {
   q?: string;
   universeId?: string;
   workId?: string;
+  parentId?: string;
   page?: number;
   limit?: number;
 }): Promise<ListPage<Location>> {
   return list<Location>(`/locations${buildQuery(params)}`);
 }
 
+export function getLocation(id: string): Promise<Location> {
+  return request<Location>(`/locations/${encodeURIComponent(id)}`);
+}
+
 export function listOrganizations(params: {
   q?: string;
   universeId?: string;
   workId?: string;
+  parentId?: string;
   page?: number;
   limit?: number;
 }): Promise<ListPage<Organization>> {
   return list<Organization>(`/organizations${buildQuery(params)}`);
+}
+
+export function getOrganization(id: string): Promise<Organization> {
+  return request<Organization>(`/organizations/${encodeURIComponent(id)}`);
 }
 
 /* ------------------------------------------------------------------ */
