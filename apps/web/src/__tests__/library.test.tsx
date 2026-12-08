@@ -204,6 +204,160 @@ describe("Library", () => {
   });
 });
 
+describe("Library — tab kategori media", () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("menampilkan jumlah karya per tab", async () => {
+    vi.stubGlobal("fetch", mockFetchForWorks(samplePage));
+    renderWithProviders(
+      <Routes>
+        <Route path="/library" element={<Library />} />
+      </Routes>,
+      ["/library"],
+    );
+
+    // samplePage: 1 novel + 1 manhwa.
+    expect(await screen.findByRole("tab", { name: "Semua (2)" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Novel (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Manga (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Anime (0)" })).toBeInTheDocument();
+  });
+
+  it("klik tab Manga memfilter daftar ke manga/manhwa/manhua", async () => {
+    vi.stubGlobal("fetch", mockFetchForWorks(samplePage));
+    renderWithProviders(
+      <Routes>
+        <Route path="/library" element={<Library />} />
+      </Routes>,
+      ["/library"],
+    );
+
+    await screen.findByText("Overgeared");
+    fireEvent.click(screen.getByRole("tab", { name: /Manga/ }));
+
+    // Tunggu hasil filter selesai dimuat (klik tab memicu refetch — selama
+    // loading, daftar kosong sesaat, jadi jangan assert dari ketiadaan saja).
+    expect(await screen.findByText("Solo Leveling")).toBeInTheDocument();
+    expect(screen.queryByText("Overgeared")).not.toBeInTheDocument();
+    expect(screen.getByText("Halaman 1 dari 1 · 1 karya")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Manga/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("klik tab Anime memakai filter server type=anime dan dropdown ikut berubah", async () => {
+    const fetchMock = mockFetchForWorks(samplePage);
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithProviders(
+      <Routes>
+        <Route path="/library" element={<Library />} />
+      </Routes>,
+      ["/library"],
+    );
+
+    await screen.findByText("Overgeared");
+    fireEvent.click(screen.getByRole("tab", { name: /Anime/ }));
+
+    await waitFor(() => {
+      const calls = fetchMock.mock.calls.map((call) => String(call[0]));
+      expect(
+        calls.some(
+          (url) => url.includes("/api/works") && url.includes("type=anime"),
+        ),
+      ).toBe(true);
+    });
+    expect(
+      (screen.getByLabelText("Filter tipe media") as HTMLSelectElement).value,
+    ).toBe("anime");
+    expect(screen.getByRole("tab", { name: /Anime/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("ubah filter tipe manual membuat tab ikut berubah (sinkron dua arah)", async () => {
+    const fetchMock = mockFetchForWorks(samplePage);
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithProviders(
+      <Routes>
+        <Route path="/library" element={<Library />} />
+      </Routes>,
+      ["/library"],
+    );
+
+    await screen.findByText("Overgeared");
+    expect(screen.getByRole("tab", { name: /Semua/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+
+    fireEvent.change(screen.getByLabelText("Filter tipe media"), {
+      target: { value: "manhwa" },
+    });
+    expect(screen.getByRole("tab", { name: /Manga/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await waitFor(() => {
+      const calls = fetchMock.mock.calls.map((call) => String(call[0]));
+      expect(
+        calls.some(
+          (url) => url.includes("/api/works") && url.includes("type=manhwa"),
+        ),
+      ).toBe(true);
+    });
+
+    fireEvent.change(screen.getByLabelText("Filter tipe media"), {
+      target: { value: "" },
+    });
+    expect(screen.getByRole("tab", { name: /Semua/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("?tab=manga di URL langsung mengaktifkan tab Manga", async () => {
+    vi.stubGlobal("fetch", mockFetchForWorks(samplePage));
+    renderWithProviders(
+      <Routes>
+        <Route path="/library" element={<Library />} />
+      </Routes>,
+      ["/library?tab=manga"],
+    );
+
+    // Tunggu data termuat dulu (sebelum itu spinner, Overgeared memang
+    // belum ada — jangan jadikan itu bukti filter bekerja).
+    expect(await screen.findByText("Solo Leveling")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Manga/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await waitFor(() => {
+      expect(screen.queryByText("Overgeared")).not.toBeInTheDocument();
+    });
+  });
+
+  it("?tab tidak valid kembali ke Semua", async () => {
+    vi.stubGlobal("fetch", mockFetchForWorks(samplePage));
+    renderWithProviders(
+      <Routes>
+        <Route path="/library" element={<Library />} />
+      </Routes>,
+      ["/library?tab=ngawur"],
+    );
+
+    expect(await screen.findByText("Overgeared")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Semua/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByText("Solo Leveling")).toBeInTheDocument();
+  });
+});
+
 describe("WorkForm", () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
