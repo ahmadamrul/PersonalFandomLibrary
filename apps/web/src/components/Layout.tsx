@@ -26,6 +26,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { cn } from "../lib/utils";
+import { IS_PUBLIC_BUILD } from "../lib/appMode";
 import { THEME_CHANGE_EVENT } from "../lib/settings";
 import PelyPanel from "./PelyPanel";
 
@@ -41,50 +42,87 @@ interface NavSection {
   items: NavItem[];
 }
 
-const NAV_SECTIONS: NavSection[] = [
-  {
-    title: "Utama",
-    items: [
-      { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
-      { to: "/library", label: "Library", icon: Library },
-      { to: "/tracker", label: "Tracker", icon: Target },
-      { to: "/collections", label: "Collections", icon: Tags },
-    ],
-  },
-  {
-    title: "Ensiklopedia",
-    items: [
-      { to: "/wiki", label: "Wiki", icon: FileText },
-      { to: "/characters", label: "Characters", icon: Users },
-      { to: "/universes", label: "Universes", icon: Globe },
-      { to: "/locations", label: "Locations", icon: MapPin },
-      { to: "/organizations", label: "Organizations", icon: Building2 },
-      { to: "/timeline", label: "Timeline", icon: History },
-    ],
-  },
-  {
-    title: "Knowledge",
-    items: [
-      { to: "/notes", label: "Notes", icon: NotebookPen },
-      { to: "/theories", label: "Theories", icon: Lightbulb },
-      { to: "/discussions", label: "Discussions", icon: MessagesSquare },
-      { to: "/graph", label: "Graph", icon: GitBranch },
-    ],
-  },
-  {
-    title: "Asisten",
-    items: [{ to: "/pely", label: "PELY", icon: Bot }],
-  },
-  {
-    title: "Sistem",
-    items: [
-      { to: "/activity", label: "Activity", icon: Activity },
-      { to: "/health", label: "Health", icon: HeartPulse },
-      { to: "/search", label: "Search", icon: Search },
-      { to: "/settings", label: "Settings", icon: Settings },
-    ],
-  },
-];
+/**
+ * Navigasi per varian build (dipilih saat BUILD, bukan runtime).
+ * Dipisah jadi dua daftar supaya string rute privat ("/tracker",
+ * "/pely", ...) tidak ikut ter-bundle di varian publik.
+ */
+function navSections(): NavSection[] {
+  if (IS_PUBLIC_BUILD) {
+    return [
+      {
+        title: "Utama",
+        items: [
+          { to: "/", label: "Beranda", icon: LayoutDashboard, end: true },
+          { to: "/library", label: "Library", icon: Library },
+        ],
+      },
+      {
+        title: "Ensiklopedia",
+        items: [
+          { to: "/wiki", label: "Wiki", icon: FileText },
+          { to: "/characters", label: "Characters", icon: Users },
+          { to: "/universes", label: "Universes", icon: Globe },
+          { to: "/locations", label: "Locations", icon: MapPin },
+          { to: "/organizations", label: "Organizations", icon: Building2 },
+          { to: "/timeline", label: "Timeline", icon: History },
+        ],
+      },
+      {
+        title: "Knowledge",
+        items: [{ to: "/graph", label: "Knowledge Graph", icon: GitBranch }],
+      },
+      {
+        title: "Sistem",
+        items: [{ to: "/search", label: "Search", icon: Search }],
+      },
+    ];
+  }
+  return [
+    {
+      title: "Utama",
+      items: [
+        { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
+        { to: "/library", label: "Library", icon: Library },
+        { to: "/tracker", label: "Tracker", icon: Target },
+        { to: "/collections", label: "Collections", icon: Tags },
+      ],
+    },
+    {
+      title: "Ensiklopedia",
+      items: [
+        { to: "/wiki", label: "Wiki", icon: FileText },
+        { to: "/characters", label: "Characters", icon: Users },
+        { to: "/universes", label: "Universes", icon: Globe },
+        { to: "/locations", label: "Locations", icon: MapPin },
+        { to: "/organizations", label: "Organizations", icon: Building2 },
+        { to: "/timeline", label: "Timeline", icon: History },
+      ],
+    },
+    {
+      title: "Knowledge",
+      items: [
+        { to: "/notes", label: "Notes", icon: NotebookPen },
+        { to: "/theories", label: "Theories", icon: Lightbulb },
+        { to: "/discussions", label: "Discussions", icon: MessagesSquare },
+        { to: "/graph", label: "Graph", icon: GitBranch },
+      ],
+    },
+    {
+      title: "Asisten",
+      items: [{ to: "/pely", label: "PELY", icon: Bot }],
+    },
+    {
+      title: "Sistem",
+      items: [
+        { to: "/activity", label: "Activity", icon: Activity },
+        { to: "/health", label: "Health", icon: HeartPulse },
+        { to: "/search", label: "Search", icon: Search },
+        { to: "/settings", label: "Settings", icon: Settings },
+      ],
+    },
+  ];
+}
 
 type Theme = "dark" | "light";
 
@@ -126,7 +164,7 @@ export default function Layout() {
           </span>
         </div>
         <nav className="flex flex-col gap-4 px-3 pb-3 md:pb-4">
-          {NAV_SECTIONS.map((section) => (
+          {navSections().map((section) => (
             <div key={section.title}>
               <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-muted))]">
                 {section.title}
@@ -178,25 +216,30 @@ export default function Layout() {
               className="w-full max-w-xs rounded-md border border-[rgb(var(--color-border))] bg-background px-3 py-1.5 text-sm outline-none placeholder:text-[rgb(var(--color-text-muted))] focus:ring-2 focus:ring-accent"
             />
           </form>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Ganti ke tema terang" : "Ganti ke tema gelap"}
-            className="inline-flex items-center gap-2 rounded-md border border-[rgb(var(--color-border))] px-3 py-1.5 text-sm hover:bg-muted"
-          >
-            {theme === "dark" ? (
-              <Sun className="h-4 w-4" />
-            ) : (
-              <Moon className="h-4 w-4" />
-            )}
-            {theme === "dark" ? "Light" : "Dark"}
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === "dark" ? "Ganti ke tema terang" : "Ganti ke tema gelap"}
+              className="inline-flex items-center gap-2 rounded-md border border-[rgb(var(--color-border))] px-3 py-1.5 text-sm hover:bg-muted"
+            >
+              {theme === "dark" ? (
+                <Sun className="h-4 w-4" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
+              {theme === "dark" ? "Light" : "Dark"}
+            </button>
+          </div>
         </header>
         <main className="flex-1 px-4 py-6 md:px-6">
           <Outlet />
         </main>
       </div>
-      <PelyPanel />
+      {/* Panel floating PELY hanya ada di build private — di build publik
+          komponen ini tidak ikut ter-bundle (IS_PUBLIC_BUILD di-inline
+          Vite sebagai literal saat build). */}
+      {!IS_PUBLIC_BUILD && <PelyPanel />}
     </div>
   );
 }
