@@ -19,7 +19,7 @@ import {
   Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { cn } from "../lib/utils";
 
 interface NavItem {
@@ -55,6 +55,8 @@ function getInitialTheme(): Theme {
 
 export default function Layout() {
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
+  const [searchQuery, setSearchQuery] = useState("");
+  const navigate = useNavigate();
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
@@ -97,10 +99,26 @@ export default function Layout() {
 
       {/* Main */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-[rgb(var(--color-border))] bg-surface px-4 py-3 md:px-6">
-          <span className="text-sm font-medium text-[rgb(var(--color-text-muted))]">
-            Personal Fandom Library
-          </span>
+        <header className="flex items-center justify-between gap-3 border-b border-[rgb(var(--color-border))] bg-surface px-4 py-3 md:px-6">
+          <form
+            role="search"
+            className="flex min-w-0 flex-1 items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const query = searchQuery.trim();
+              navigate(query ? `/search?q=${encodeURIComponent(query)}` : "/search");
+            }}
+          >
+            <Search className="h-4 w-4 shrink-0 text-[rgb(var(--color-text-muted))]" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Cari di seluruh library…"
+              aria-label="Cari di seluruh library"
+              className="w-full max-w-xs rounded-md border border-[rgb(var(--color-border))] bg-background px-3 py-1.5 text-sm outline-none placeholder:text-[rgb(var(--color-text-muted))] focus:ring-2 focus:ring-accent"
+            />
+          </form>
           <button
             type="button"
             onClick={toggleTheme}
