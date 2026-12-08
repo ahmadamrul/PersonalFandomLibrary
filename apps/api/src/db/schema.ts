@@ -214,11 +214,16 @@ export const organizations = sqliteTable(
     id: text('id').primaryKey(),
     name: text('name').notNull(),
     description: text('description').notNull().default(''),
+    // Added in Phase 4 (migration 0003): an organization can belong to a
+    // universe directly, mirroring locations.universe_id. Nullable because
+    // the seed does not map organizations to universes (NULL there).
+    universeId: text('universe_id').references(() => universes.id, { onDelete: 'set null' }),
     parentId: text('parent_id').references((): AnySQLiteColumn => organizations.id, { onDelete: 'set null' }),
     workId: text('work_id').references(() => works.id, { onDelete: 'set null' }),
     ...timestamps(),
   },
   (t) => [
+    index('organizations_universe_id_idx').on(t.universeId),
     index('organizations_parent_id_idx').on(t.parentId),
     index('organizations_work_id_idx').on(t.workId),
   ],
