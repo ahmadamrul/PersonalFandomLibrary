@@ -20,6 +20,7 @@ import {
 } from "../lib/tracking";
 import AttachmentsSection from "../components/AttachmentsSection";
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
+import WorkWikiTab from "../components/WorkWikiTab";
 
 function formatLabel(value: string): string {
   return value.replaceAll("_", " ");
@@ -41,6 +42,7 @@ export default function WorkDetail() {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [confirmingRemoveCover, setConfirmingRemoveCover] = useState(false);
   const [coverError, setCoverError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"overview" | "wiki">("overview");
 
   const { data: work, isPending, isError, error } = useQuery({
     queryKey: ["work", id],
@@ -247,6 +249,37 @@ export default function WorkDetail() {
         </Card>
       )}
 
+      <div className="mb-6 flex gap-1 border-b border-[rgb(var(--color-border))]" role="tablist" aria-label="Detail karya">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "overview"}
+          onClick={() => setActiveTab("overview")}
+          className={`border-b-2 px-3 py-2 text-sm font-medium ${
+            activeTab === "overview"
+              ? "border-[rgb(var(--color-accent))] text-accent"
+              : "border-transparent text-[rgb(var(--color-text-muted))] hover:text-[rgb(var(--color-text))]"
+          }`}
+        >
+          Overview
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "wiki"}
+          onClick={() => setActiveTab("wiki")}
+          className={`border-b-2 px-3 py-2 text-sm font-medium ${
+            activeTab === "wiki"
+              ? "border-[rgb(var(--color-accent))] text-accent"
+              : "border-transparent text-[rgb(var(--color-text-muted))] hover:text-[rgb(var(--color-text))]"
+          }`}
+        >
+          Wiki
+        </button>
+      </div>
+
+      {activeTab === "overview" ? (
+        <>
       <div className="grid gap-6 md:grid-cols-[240px_1fr]">
         <div>
           {work.coverPath ? (
@@ -535,7 +568,7 @@ export default function WorkDetail() {
             items: (relatedLocationsQuery.data?.items ?? []).map((item) => ({
               id: item.id,
               label: item.name,
-              href: "/locations",
+              href: `/locations/${item.id}`,
             })),
           },
           {
@@ -543,7 +576,7 @@ export default function WorkDetail() {
             items: (relatedOrganizationsQuery.data?.items ?? []).map((item) => ({
               id: item.id,
               label: item.name,
-              href: "/organizations",
+              href: `/organizations/${item.id}`,
             })),
           },
         ].every((group) => group.items.length === 0) ? (
@@ -607,7 +640,7 @@ export default function WorkDetail() {
                 items: (relatedLocationsQuery.data?.items ?? []).map((item) => ({
                   id: item.id,
                   label: item.name,
-                  href: "/locations",
+                  href: `/locations/${item.id}`,
                 })),
               },
               {
@@ -615,7 +648,7 @@ export default function WorkDetail() {
                 items: (relatedOrganizationsQuery.data?.items ?? []).map((item) => ({
                   id: item.id,
                   label: item.name,
-                  href: "/organizations",
+                  href: `/organizations/${item.id}`,
                 })),
               },
             ]
@@ -643,6 +676,13 @@ export default function WorkDetail() {
       <div className="mt-6">
         <AttachmentsSection entityType="work" entityId={work.id} />
       </div>
+        </>
+      ) : (
+        <WorkWikiTab
+          work={work}
+          wikiPage={relatedWikiQuery.data?.items[0] ?? null}
+        />
+      )}
     </div>
   );
 }
