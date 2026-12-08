@@ -120,8 +120,12 @@ Catatan:
 Dilakukan dengan build produksi kedua varian + grep atas file JS
 `dist/assets/*.js` (satu chunk per varian).
 
-**Build publik** — `dist/index.html` + `index-*.js` 437.007 byte
-(vs privat 568.113 byte — 131 kB lebih kecil):
+**Build publik** — `dist/index.html` + `index-*.js` 439.567 byte
+(vs privat 586.080 byte — 146.513 byte / ~146,5 kB lebih kecil).
+Diukur ulang 8 Des 2026 dengan rebuild kedua varian (Vite
+melaporkan 439,57 kB publik / 586,08 kB privat; angka lama 437.007 /
+568.113 byte berasal dari build round 3 sebelum ada halaman/route
+baru):
 
 | Penanda | Hasil di bundle publik |
 | --- | --- |
@@ -151,7 +155,10 @@ diimpor halaman bersama `Search.tsx` dan `WorkDetail.tsx`:
 `/discussions` (beserta query key `progress`/`notes`/`theories`/
 `discussions` dan pemetaan link `searchResultLink`). Yang TIDAK ada:
 komponen halaman privat, rute privat, tombol tambah/edit/hapus, PELY,
-dan login.
+dan login. **Catatan 8 Des 2026:** string `/events/` (4 hit) di bundle
+publik berasal dari tautan `Timeline.tsx` ke `/events/:id` — bukan
+kode privat; komponen `EventDetail` sendiri 0 hit karena rutenya
+belum didaftarkan (lihat "Rute publik" di atas).
 
 Kenapa ini inert (tidak membocorkan data/fitur):
 
@@ -178,10 +185,12 @@ round ini — batasan di atas didokumentasikan apa adanya.
 - `src/__tests__/buildModes.test.tsx` (menggantikan
   `viewModes.test.tsx` yang dihapus bersama `lib/viewMode.tsx`):
   `resolveAppMode` (default private, nilai lain → private),
-  `PUBLIC_ROUTE_PATHS` tepat 15 rute + tidak memuat rute privat/
-  login/form, objek rute yang benar-benar terdaftar di kedua router
-  (publik hanya rute publik + catch-all; privat memuat `/login` dan
-  semua rute privat), dan `PublicHome` tidak me-render tombol kembali
+  `PUBLIC_ROUTE_PATHS` tepat 16 rute saat ini (17 setelah
+  `/events/:id` ditambahkan — lihat "Rute publik" di atas; tes
+  `REQUIRED_PUBLIC_PATHS` harus ikut ditambah) + tidak memuat rute
+  privat/ login/form, objek rute yang benar-benar terdaftar di kedua
+  router (publik hanya rute publik + catch-all; privat memuat `/login`
+  dan semua rute privat), dan `PublicHome` tidak me-render tombol kembali
   ke private.
 - `src/__tests__/login.test.tsx` (integrator round 3): `AuthGuard`
   mengarahkan ke `/login` bila password aktif dan belum login, membuka
@@ -191,8 +200,8 @@ round ini — batasan di atas didokumentasikan apa adanya.
 - `src/__tests__/app.test.tsx`: menunggu `AuthGuard` selesai
   (cek `/api/auth/status`) sebelum assert — mock fetch menjawab
   tanpa `passwordEnabled` → guard fail-open.
-- `pnpm --filter @pfl/web test`: **85/85 lolos** (13 file, per 8 Des
-  2026 setelah penambahan tes login + objek rute; sebelumnya 76/76).
+- `pnpm --filter @pfl/web test`: **111/111 lolos** (16 file, per 8 Des
+  2026; sebelumnya 85/85 dalam 13 file).
 - `pnpm --filter @pfl/web typecheck`: **bersih**.
 - Dev server varian publik: `VITE_APP_MODE=public vite --port 5199`
   → `http://localhost:5199/index-public.html` **HTTP 200** dan
