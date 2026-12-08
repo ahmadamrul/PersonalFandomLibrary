@@ -18,15 +18,31 @@ berpindah varian dari dalam aplikasi yang sudah di-build.
 | Entry | `apps/web/index.html` → `src/main.tsx` | `apps/web/index-public.html` → `src/main-public.tsx` |
 | Router | `src/router.tsx` | `src/router-public.tsx` |
 | Beranda | Dashboard | `PublicHome` (wiki Fandom) |
-| Rute | Semua (di bawah) | Hanya 15 rute wiki read-only (di bawah) |
+| Rute | Semua (di bawah) | Hanya 17 rute wiki read-only — keadaan yang dituju (di bawah; 16 sudah terdaftar, `/events/:id` menyusul edit router) |
 | Login | Ya (`/login` + `AuthGuard`) | Tidak ada rute/wiring login sama sekali |
 
-### Rute publik (15)
+### Rute publik (17 — keadaan yang dituju)
 
 `/`, `/library`, `/library/:id`, `/wiki`, `/wiki/:id`, `/characters`,
 `/characters/:id`, `/locations`, `/locations/:id`, `/organizations`,
 `/organizations/:id`, `/universes`, `/universes/:id`, `/timeline`,
-`/graph`, `/search`.
+`/events/:id`, `/graph`, `/search`.
+
+> Catatan hitung (8 Des 2026): dokumen lama menyebut "15 rute", tapi
+> daftar yang dienumerasi — dan `PUBLIC_ROUTE_PATHS` di
+> `router-public.tsx` serta `REQUIRED_PUBLIC_PATHS` di
+> `buildModes.test.tsx` — sudah berisi **16** path tanpa
+> `/events/:id`. Jadi penambahan `/events/:id` menghasilkan **17**,
+> bukan 16. Sampai edit router dilakukan, yang aktif adalah 16 rute
+> (daftar di atas tanpa `/events/:id`); halaman `EventDetail.tsx`
+> sudah ada dan `Timeline.tsx` sudah menaut ke `/events/:id`, tapi
+> kedua router (publik maupun privat) belum mendaftarkan path itu —
+> tautan Timeline saat ini mengarah ke catch-all (publik: kembali ke
+> `/`; privat: rute tidak dikenal). Edit pagi: tambahkan
+> `{ path: "events/:id", element: <EventDetail /> }` ke
+> `router-public.tsx` (dan `router.tsx`), tambahkan `/events/:id` ke
+> `PUBLIC_ROUTE_PATHS` + `REQUIRED_PUBLIC_PATHS` di
+> `buildModes.test.tsx`, lalu jalankan ulang tes web.
 
 Path apa pun di luar daftar itu (termasuk link lama ke rute privat,
 mis. `/tracker`) dialihkan ke `/` oleh catch-all di router publik.
