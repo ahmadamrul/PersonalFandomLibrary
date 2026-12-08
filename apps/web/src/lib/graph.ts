@@ -142,6 +142,10 @@ export function graphNodePath(node: GraphNode): string | null {
       return `/characters/${node.id}`;
     case "universe":
       return `/universes/${node.id}`;
+    case "location":
+      return `/locations/${node.id}`;
+    case "organization":
+      return `/organizations/${node.id}`;
     case "note":
       return `/notes/${node.id}`;
     case "theory":
@@ -192,7 +196,10 @@ const MIN_NODE_DISTANCE = 100;
  *
  * Force-directed deterministik (Fruchterman-Reingold):
  * - Posisi awal di lingkaran, urut per tipe lalu label, dengan jitter
- *   dari hash id — stabil antar render dan antar sesi.
+ *   dari hash id — stabil antar render dan antar sesi. Bila
+ *   `initialPositions` diisi, posisi awal diambil dari sana (warm start:
+ *   dipakai "Rapikan" supaya susunan yang sudah dirapikan user tidak
+ *   dibuang) — tetap deterministik untuk input yang sama.
  * - Gaya tolak antar node + gaya tarik sepanjang edge + gravitasi ringan
  *   ke tengah, 400 iterasi dengan temperatur mendingin. Tidak ada
  *   randomness: hasil sama untuk input yang sama.
@@ -206,6 +213,7 @@ export function layoutGraph(
   width = 800,
   height = 600,
   edges: GraphEdge[] = [],
+  initialPositions?: Map<string, GraphPosition>,
 ): Map<string, GraphPosition> {
   const positions = new Map<string, GraphPosition>();
   const cx = width / 2;
@@ -232,10 +240,16 @@ export function layoutGraph(
       a.id.localeCompare(b.id),
   );
 
-  // Posisi awal: lingkaran dengan radius 40% sisi terpendek + jitter hash.
+  // Posisi awal: lingkaran dengan radius 40% sisi terpendek + jitter hash,
+  // kecuali node yang sudah punya posisi awal (warm start).
   const startRadius = Math.min(width, height) * 0.38;
   const pos = new Map<string, { x: number; y: number }>();
   ordered.forEach((node, index) => {
+    const initial = initialPositions?.get(node.id);
+    if (initial) {
+      pos.set(node.id, { x: initial.x, y: initial.y });
+      return;
+    }
     const angle =
       (index / ordered.length) * Math.PI * 2 +
       ((hashString(node.id) % 60) / 60) * 0.6;
@@ -446,4 +460,69 @@ export function computeLabelSides(
     if (!changed) break;
   }
   return above;
+}
+
+/* ------------------------------------------------------------------ */
+/* Transform tampilan (pan/zoom) + drag — murni, bisa di-unit-test     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Transform tampilan graph: `scale` memperbesar/memperkecil, `x`/`y`
+ * menggeser tampilan. Diterapkan sebagai
+ * `translate(x y) scale(scale)` pada <g> pembungkus SVG, jadi semua
+ * koordinat di bawah ini dalam satuan viewBox (1000x700).
+ */
+export interface GraphViewTransform {
+  scale: number;
+  x: number;
+  y: number;
+}
+
+export const GRAPH_ZOOM_MIN = 0.4;
+export const GRAPH_ZOOM_MAX = 2.5;
+/** Gerakan pointer di bawah ambang ini dihitung klik, bukan drag. */
+export const GRAPH_DRAG_THRESHOLD_PX = 5;
+/** Titik tengah viewBox — pusat zoom tombol +/−. */
+export const GRAPH_VIEW_CENTER_X = 500;
+export const GRAPH_VIEW_CENTER_Y = 350;
+
+export const GRAPH_DEFAULT_VIEW: GraphViewTransform = {
+  scale: 1,
+  x: 0,
+  y: 0,
+};
+
+/** Batasi zoom ke 0.4x–2.5x. */
+export function clampZoom(scale: number): number {
+  return Math.min(GRAPH_ZOOM_MAX, Math.max(GRAPH_ZOOM_MIN, scale));
+}
+
+/**
+ * Zoom di sekitar satu titik layar (koordinat viewBox): titik graph yang
+ * ada di bawah kursor tetap di tempat yang sama setelah zoom.
+ * Mengembalikan transform lama bila zoom sudah mentok di batas.
+ */
+export function zoomViewAround(
+  transform: GraphViewTransform,
+  pointX: number,
+  pointY: number,
+  factor: number,
+): GraphViewTransform {
+  const scale = clampZoom(transform.scale * factor);
+  if (scale === transform.scale) return transform;
+  const ratio = scale / transform.scale;
+  return {
+    scale,
+    x: pointX - (pointX - transform.x) * ratio,
+    y: pointY - (pointY - transform.y) * ratio,
+  };
+}
+
+/** Geser tampilan sejauh (dx, dy) dalam satuan viewBox. */
+export function panViewBy(
+  transform: GraphViewTransform,
+  dx: number,
+  dy: number,
+): GraphViewTransform {
+  return { scale: transform.scale, x: transform.x + dx, y: transform.y + dy };
 }
