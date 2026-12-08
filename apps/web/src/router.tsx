@@ -1,9 +1,22 @@
 import { createBrowserRouter } from "react-router-dom";
 import Layout from "./components/Layout";
+import CharacterDetail from "./pages/CharacterDetail";
+import CharacterForm from "./pages/CharacterForm";
+import Characters from "./pages/Characters";
 import Collections from "./pages/Collections";
 import Dashboard from "./pages/Dashboard";
 import Library from "./pages/Library";
 import Placeholder from "./pages/Placeholder";
+import Theories from "./pages/Theories";
+import TheoryDetail from "./pages/TheoryDetail";
+import TheoryForm from "./pages/TheoryForm";
+import Timeline from "./pages/Timeline";
+import UniverseDetail from "./pages/UniverseDetail";
+import UniverseForm from "./pages/UniverseForm";
+import Universes from "./pages/Universes";
+import Wiki from "./pages/Wiki";
+import WikiDetail from "./pages/WikiDetail";
+import WikiForm from "./pages/WikiForm";
 import WorkDetail from "./pages/WorkDetail";
 import WorkForm from "./pages/WorkForm";
 
@@ -17,33 +30,19 @@ export const router = createBrowserRouter([
       { path: "library/new", element: <WorkForm /> },
       { path: "library/:id", element: <WorkDetail /> },
       { path: "library/:id/edit", element: <WorkForm /> },
-      {
-        path: "characters",
-        element: (
-          <Placeholder
-            title="Characters"
-            description="Kelola karakter dari semua judul yang kamu ikuti."
-          />
-        ),
-      },
-      {
-        path: "universes",
-        element: (
-          <Placeholder
-            title="Universes"
-            description="Dunia, aturan, dan lore dari setiap universe."
-          />
-        ),
-      },
-      {
-        path: "timeline",
-        element: (
-          <Placeholder
-            title="Timeline"
-            description="Kronologi event lintas judul dan universe."
-          />
-        ),
-      },
+      { path: "wiki", element: <Wiki /> },
+      { path: "wiki/new", element: <WikiForm /> },
+      { path: "wiki/:id", element: <WikiDetail /> },
+      { path: "wiki/:id/edit", element: <WikiForm /> },
+      { path: "characters", element: <Characters /> },
+      { path: "characters/new", element: <CharacterForm /> },
+      { path: "characters/:id", element: <CharacterDetail /> },
+      { path: "characters/:id/edit", element: <CharacterForm /> },
+      { path: "universes", element: <Universes /> },
+      { path: "universes/new", element: <UniverseForm /> },
+      { path: "universes/:id", element: <UniverseDetail /> },
+      { path: "universes/:id/edit", element: <UniverseForm /> },
+      { path: "timeline", element: <Timeline /> },
       {
         path: "tracker",
         element: (
@@ -62,15 +61,10 @@ export const router = createBrowserRouter([
           />
         ),
       },
-      {
-        path: "theories",
-        element: (
-          <Placeholder
-            title="Theories"
-            description="Teori dan prediksi, beserta status kebenarannya."
-          />
-        ),
-      },
+      { path: "theories", element: <Theories /> },
+      { path: "theories/new", element: <TheoryForm /> },
+      { path: "theories/:id", element: <TheoryDetail /> },
+      { path: "theories/:id/edit", element: <TheoryForm /> },
       {
         path: "discussions",
         element: (
