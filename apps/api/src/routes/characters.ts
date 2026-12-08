@@ -33,10 +33,13 @@ import { paginatedResponse, parsePagination } from '../lib/pagination.js';
 //   /relationships endpoints return BOTH directions for a character, with
 //   `direction` marking which side the requested character is on.
 // - character_appearances is a real table (character_id + work_id, UNIQUE
-//   per pair) but the seed does not fill it — characters only carry their
-//   primary work_id + firstAppearance. Appearances are therefore managed
-//   through POST/DELETE below; the detail endpoint lists them with the
-//   work title attached.
+//   per pair). The seed fills one row per character in its primary work,
+//   with the role from seed-data.json (migration 0007 backfills the same
+//   rows for older databases). Appearances are therefore managed through
+//   POST/DELETE below; the detail endpoint lists them with the work
+//   title attached. Role vocabulary: 'main' | 'supporting' | 'npc',
+//   default 'supporting'; a NULL role read from the DB is reported as
+//   'supporting'.
 
 const listQuerySchema = z.object({
   q: z.string().optional(),
@@ -60,7 +63,7 @@ const characterPatchSchema = characterInputSchema.partial();
 
 const appearanceInputSchema = z.object({
   workId: z.string().min(1),
-  role: z.string().nullable().optional(),
+  role: z.enum(['main', 'supporting', 'npc']).nullable().optional(),
   firstAppearance: z.string().nullable().optional(),
 });
 
@@ -141,11 +144,12 @@ interface AppearanceView {
   id: string;
   workId: string;
   workTitle: string | null;
-  role: string | null;
+  role: string;
   firstAppearance: string | null;
 }
 
-// Appearances for one character, with the work title joined in.
+// Appearances for one character, with the work title joined in. A NULL
+// role (legacy row) is reported as 'supporting', the default.
 async function findAppearances(characterId: string): Promise<AppearanceView[]> {
   const rows = await db
     .select({
@@ -159,7 +163,7 @@ async function findAppearances(characterId: string): Promise<AppearanceView[]> {
     .leftJoin(works, eq(characterAppearances.workId, works.id))
     .where(eq(characterAppearances.characterId, characterId))
     .orderBy(asc(works.title));
-  return rows;
+  return rows.map((row) => ({ ...row, role: row.role ?? 'supporting' }));
 }
 
 export function charactersRoutes(app: FastifyInstance): void {
@@ -354,7 +358,8 @@ export function charactersRoutes(app: FastifyInstance): void {
       id: randomUUID(),
       characterId: id,
       workId: parsed.data.workId,
-      role: parsed.data.role ?? null,
+      // Omitted / null role becomes the default, never NULL.
+      role: parsed.data.role ?? 'supporting',
       firstAppearance: parsed.data.firstAppearance ?? null,
       createdAt: now,
     };
