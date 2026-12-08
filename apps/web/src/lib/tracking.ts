@@ -82,6 +82,8 @@ export interface Progress {
   notes?: string | null;
   /** Fallback bila API mengembalikan bentuk shared (`note`). */
   note?: string | null;
+  startedAt?: number | string | null;
+  completedAt?: number | string | null;
   workTitle?: string | null;
   work?: LinkedWork | null;
   createdAt?: string;
@@ -211,6 +213,93 @@ export function progressStatusMeta(status: ProgressStatus): {
 }
 
 export { PROGRESS_STATUSES };
+
+/* ------------------------------------------------------------------ */
+/* Progress history + Goals (migrasi 0006)                             */
+/* ------------------------------------------------------------------ */
+
+/** Satu snapshot riwayat progress (append-only, terbaru dulu). */
+export interface ProgressHistoryItem {
+  id: string;
+  progressId: string;
+  chapter?: number | null;
+  episode?: number | null;
+  volume?: number | null;
+  season?: number | null;
+  status: string;
+  note?: string | null;
+  createdAt?: number | string;
+}
+
+export function getProgressHistory(
+  progressId: string,
+  params: { page?: number; limit?: number } = {},
+): Promise<ListPage<ProgressHistoryItem>> {
+  return list<ProgressHistoryItem>(
+    `/progress/${encodeURIComponent(progressId)}/history${buildQuery(params)}`,
+  );
+}
+
+export function listProgressHistory(params: {
+  progressId?: string;
+  since?: number;
+  until?: number;
+  page?: number;
+  limit?: number;
+} = {}): Promise<ListPage<ProgressHistoryItem>> {
+  return list<ProgressHistoryItem>(`/progress/history${buildQuery(params)}`);
+}
+
+export type GoalKind =
+  | "chapters_per_week"
+  | "episodes_per_week"
+  | "works_per_month"
+  | "custom";
+
+export const GOAL_KINDS: { value: GoalKind; label: string; period: "week" | "month" }[] = [
+  { value: "chapters_per_week", label: "Chapter per minggu", period: "week" },
+  { value: "episodes_per_week", label: "Episode per minggu", period: "week" },
+  { value: "works_per_month", label: "Karya selesai per bulan", period: "month" },
+  { value: "custom", label: "Target custom", period: "week" },
+];
+
+export interface Goal {
+  id: string;
+  kind: GoalKind;
+  targetValue: number;
+  period: "week" | "month";
+  workId?: string | null;
+  createdAt?: number | string;
+  updatedAt?: number | string;
+}
+
+export interface GoalInput {
+  kind: GoalKind;
+  targetValue: number;
+  period?: "week" | "month";
+  workId?: string;
+}
+
+export function goalKindLabel(kind: GoalKind): string {
+  return GOAL_KINDS.find((entry) => entry.value === kind)?.label ?? kind;
+}
+
+export async function listGoals(): Promise<Goal[]> {
+  const data = await request<unknown>("/goals");
+  return Array.isArray(data) ? (data as Goal[]) : [];
+}
+
+export function createGoal(input: GoalInput): Promise<Goal> {
+  return request<Goal>("/goals", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteGoal(id: string): Promise<void> {
+  await request<void>(`/goals/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
 
 /* ------------------------------------------------------------------ */
 /* Progress stats (Dashboard)                                          */
