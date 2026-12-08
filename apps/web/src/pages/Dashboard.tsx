@@ -30,6 +30,7 @@ import {
 } from "../lib/tracking";
 import { PROGRESS_STATUSES } from "@pfl/shared";
 import { Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
+import { MEDIA_TABS } from "./Library";
 
 const STAT_CARDS = [
   { key: "works", label: "Works", icon: BookOpen },
@@ -160,6 +161,25 @@ export default function Dashboard() {
             <p className="mt-2 text-3xl font-bold tabular-nums">{data[key]}</p>
           </Card>
         ))}
+      </div>
+
+      <div className="mt-8">
+        <h2 className="mb-3 text-lg font-semibold">Library berdasarkan media</h2>
+        <div className="flex flex-wrap gap-2">
+          {MEDIA_TABS.map((tabDef) => (
+            <Link
+              key={tabDef.id}
+              to={
+                tabDef.id === "all"
+                  ? "/library"
+                  : `/library?tab=${tabDef.id}`
+              }
+              className="rounded-full border border-[rgb(var(--color-border))] bg-surface px-3 py-1.5 text-sm font-medium hover:bg-muted"
+            >
+              {tabDef.label}
+            </Link>
+          ))}
+        </div>
       </div>
 
       <div className="mt-8">
