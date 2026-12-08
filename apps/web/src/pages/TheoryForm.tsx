@@ -10,6 +10,12 @@ import {
   useWorkOptions,
   type TheoryInput,
 } from "../lib/knowledge";
+import {
+  SOURCE_VERIFICATIONS,
+  SPOILER_LEVELS,
+  spoilerLabel,
+  verificationLabel,
+} from "../lib/spoiler";
 import { Button, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
 
 interface FormState {
@@ -19,6 +25,11 @@ interface FormState {
   workId: string;
   evidence: string;
   counterarguments: string;
+  spoilerLevel: string;
+  sourceChapter: string;
+  sourceEpisode: string;
+  sourceUrl: string;
+  sourceVerification: string;
 }
 
 const EMPTY_FORM: FormState = {
@@ -28,6 +39,11 @@ const EMPTY_FORM: FormState = {
   workId: "",
   evidence: "",
   counterarguments: "",
+  spoilerLevel: "none",
+  sourceChapter: "",
+  sourceEpisode: "",
+  sourceUrl: "",
+  sourceVerification: "unverified",
 };
 
 const selectClass =
@@ -66,6 +82,11 @@ export default function TheoryForm() {
         workId: existing.workId ?? "",
         evidence: existing.evidence ?? "",
         counterarguments: existing.counterarguments ?? "",
+        spoilerLevel: existing.spoilerLevel ?? "none",
+        sourceChapter: existing.sourceChapter ?? "",
+        sourceEpisode: existing.sourceEpisode ?? "",
+        sourceUrl: existing.sourceUrl ?? "",
+        sourceVerification: existing.sourceVerification ?? "unverified",
       });
       setLoadedId(existing.id);
     }
@@ -96,12 +117,17 @@ export default function TheoryForm() {
       title: form.title.trim(),
       body: form.body.trim(),
       status: form.status,
+      spoilerLevel: form.spoilerLevel,
+      sourceVerification: form.sourceVerification,
     };
     if (form.workId) input.workId = form.workId;
     if (form.evidence.trim()) input.evidence = form.evidence.trim();
     if (form.counterarguments.trim()) {
       input.counterarguments = form.counterarguments.trim();
     }
+    if (form.sourceChapter.trim()) input.sourceChapter = form.sourceChapter.trim();
+    if (form.sourceEpisode.trim()) input.sourceEpisode = form.sourceEpisode.trim();
+    if (form.sourceUrl.trim()) input.sourceUrl = form.sourceUrl.trim();
     mutation.mutate(input);
   };
 
@@ -227,6 +253,88 @@ export default function TheoryForm() {
             placeholder="Apa yang melemahkan teori ini…"
             className={textareaClass}
           />
+        </div>
+
+        <div className="mb-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="theory-spoiler" className={labelClass}>
+              Level spoiler
+            </label>
+            <select
+              id="theory-spoiler"
+              aria-label="Level spoiler"
+              className={selectClass}
+              value={form.spoilerLevel}
+              onChange={(event) => set("spoilerLevel")(event.target.value)}
+            >
+              {SPOILER_LEVELS.map((level) => (
+                <option key={level} value={level}>
+                  {spoilerLabel(level)}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-[rgb(var(--color-text-muted))]">
+              Spoiler besar/full disembunyikan dulu di halaman detail.
+            </p>
+          </div>
+          <div>
+            <label htmlFor="theory-verification" className={labelClass}>
+              Status verifikasi sumber
+            </label>
+            <select
+              id="theory-verification"
+              aria-label="Status verifikasi sumber"
+              className={selectClass}
+              value={form.sourceVerification}
+              onChange={(event) => set("sourceVerification")(event.target.value)}
+            >
+              {SOURCE_VERIFICATIONS.map((verification) => (
+                <option key={verification} value={verification}>
+                  {verificationLabel(verification)}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-[rgb(var(--color-text-muted))]">
+              Spekulasi tetap spekulasi — jangan tandai sebagai canon kalau belum
+              terbukti.
+            </p>
+          </div>
+        </div>
+
+        <div className="mb-4 grid gap-4 sm:grid-cols-3">
+          <div>
+            <label htmlFor="theory-source-chapter" className={labelClass}>
+              Sumber chapter (opsional)
+            </label>
+            <Input
+              id="theory-source-chapter"
+              value={form.sourceChapter}
+              onChange={(event) => set("sourceChapter")(event.target.value)}
+              placeholder="mis. ch. 1262"
+            />
+          </div>
+          <div>
+            <label htmlFor="theory-source-episode" className={labelClass}>
+              Sumber episode (opsional)
+            </label>
+            <Input
+              id="theory-source-episode"
+              value={form.sourceEpisode}
+              onChange={(event) => set("sourceEpisode")(event.target.value)}
+              placeholder="mis. ep. 12"
+            />
+          </div>
+          <div>
+            <label htmlFor="theory-source-url" className={labelClass}>
+              Sumber URL (opsional)
+            </label>
+            <Input
+              id="theory-source-url"
+              value={form.sourceUrl}
+              onChange={(event) => set("sourceUrl")(event.target.value)}
+              placeholder="https://…"
+            />
+          </div>
         </div>
 
         {mutation.isError ? (
