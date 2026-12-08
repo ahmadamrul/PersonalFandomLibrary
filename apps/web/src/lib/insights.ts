@@ -2,8 +2,8 @@ import { request } from "./works";
 
 /**
  * PELY Insights — temuan kualitas data dari GET /api/insights.
- * Semua angka dari API; bila endpoint belum tersedia (mis. route belum
- * di-wire), pemanggil memakai retry: false dan menyembunyikan seksi.
+ * Semua angka dari API; bila query gagal, pemanggil memakai retry: false
+ * dan menyembunyikan seksi.
  */
 
 export type InsightCategory =
