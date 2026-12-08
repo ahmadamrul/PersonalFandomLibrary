@@ -61,6 +61,25 @@ describe('works', () => {
     ).toBe(true);
   });
 
+  it('seed links locations/events to their work universe', async () => {
+    // Derived from universes.workSlug, not invented: every seeded
+    // location/event whose work has a universe must carry that universe.
+    const universe = await app.inject({
+      method: 'GET',
+      url: '/api/universes/overgeared-universe',
+    });
+    expect(universe.statusCode).toBe(200);
+    const detail = universe.json() as {
+      locations: { id: string }[];
+      events: { id: string }[];
+    };
+    expect(detail.locations.map((loc) => loc.id).sort()).toEqual([
+      'kekaisaran-saharan',
+      'satisfy',
+    ]);
+    expect(detail.events.length).toBe(6);
+  });
+
   it('POST /api/works creates a work (201 + id)', async () => {
     const res = await app.inject({
       method: 'POST',
