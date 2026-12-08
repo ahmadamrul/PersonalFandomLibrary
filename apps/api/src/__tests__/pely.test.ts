@@ -430,3 +430,59 @@ describe('pely: conversations + provider', () => {
     expect(accepted.json()).toEqual({ provider: 'local', available: true });
   });
 });
+
+describe('pely: relationship questions (GET_RELATIONSHIPS)', () => {
+  it('exact user query: "istri grid berapa" answers 6 wives from real relationship rows', async () => {
+    const { status, body } = await chat('istri grid berapa');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('GET_RELATIONSHIPS');
+    // All six partner rows for Grid are wives in the seed data — Irene,
+    // Basara, Mercedes, Marie Rose, Yura, Jishuka. Basara is the one the
+    // old FTS5 fallback missed.
+    expect(body.message.content).toContain('6 istri');
+    expect(body.message.content).toContain('Irene');
+    expect(body.message.content).toContain('Basara');
+    expect(body.message.content).toContain('Mercedes');
+    expect(body.message.content).toContain('Marie Rose');
+    expect(body.message.content).toContain('Yura');
+    expect(body.message.content).toContain('Jishuka');
+    expect(
+      body.message.links.some((l) => l.href === '/characters/basara-ella-von-saharan'),
+    ).toBe(true);
+  });
+
+  it('"istri leo berapa" answers 0 wives but 2 lovers — never calls them wives', async () => {
+    const { status, body } = await chat('istri leo berapa');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('GET_RELATIONSHIPS');
+    expect(body.message.content).toContain('belum punya istri');
+    expect(body.message.content).toContain('Lysinas');
+    expect(body.message.content).toContain('Luna Rubinance');
+    expect(body.message.content).not.toMatch(/Leo Plove punya \d+ istri/);
+  });
+
+  it('"pacar leo siapa" lists the two lovers with links', async () => {
+    const { status, body } = await chat('pacar leo siapa');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('GET_RELATIONSHIPS');
+    expect(body.message.content).toContain('Lysinas');
+    expect(body.message.content).toContain('Luna Rubinance');
+    expect(
+      body.message.links.some((l) => l.href === '/characters/lysinas'),
+    ).toBe(true);
+  });
+
+  it('"pasangan zheng yu siapa" lists the drama couple', async () => {
+    const { status, body } = await chat('pasangan zheng yu siapa');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('GET_RELATIONSHIPS');
+    expect(body.message.content).toContain('Chen Yanzhou');
+  });
+
+  it('relationship question without a known character asks for the name', async () => {
+    const { status, body } = await chat('istri zzz siapa');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('GET_RELATIONSHIPS');
+    expect(body.message.content).toContain('nama karakternya');
+  });
+});
