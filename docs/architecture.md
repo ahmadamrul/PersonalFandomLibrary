@@ -31,9 +31,24 @@ Browser ──> apps/web (React SPA, Vite)
 - Migrations: versioned SQL in `apps/api/drizzle/`, applied by
   `apps/api/src/db/migrate.ts` and tracked in `_migrations`. Never edit a
   migration that has already been applied; add a new one instead.
+  Current migrations: `0001` core tables, `0002` work↔genre link,
+  `0003` organizations↔universe, `0004` FTS5 index, `0005` PELY tables
+  (`pely_conversations`, `pely_messages`, `pely_action_logs`) +
+  `application_settings`, `0006` `progress_history` + `goals` + spoiler/
+  source columns on `wiki_pages`, `theories`, `events`. 30 tables in
+  total — see [DATABASE.md](DATABASE.md).
 - IDs are UUID strings (TEXT), timestamps are epoch milliseconds (UTC).
 - JSON-valued columns are stored as TEXT containing JSON.
 - Full-text search uses SQLite **FTS5** (Phase 6).
+- `progress_history` is append-only: one snapshot per progress change
+  (chapter/episode/volume/season/status), written automatically by the
+  progress routes. `goals` are simple weekly/monthly targets with no
+  gamification (`kind`, `targetValue`, `period`, optional `workId`).
+- Spoiler/source metadata (`spoiler_level` none/mild/major/full,
+  `source_chapter`/`source_episode`/`source_url`,
+  `source_verification` unverified/canon/official/community/personal/
+  speculation) lives on `wiki_pages`, `theories`, and `events`; values
+  are validated in the app layer (Zod), not by CHECK constraints.
 - The live database is **never** committed and **never** placed on a
   network share. Seed data ships as `apps/api/src/db/seed-data.json`
   (parsed from the previous static site), not as a database file.
@@ -59,18 +74,91 @@ Browser ──> apps/web (React SPA, Vite)
   details (stacks, SQL) are never exposed.
 - Pagination: `?page=&limit=` (default 20, max 100 — larger values are
   clamped to 100), response `{ items, total, page, limit, totalPages }`.
-  Exception: `GET /api/collections` returns a plain array.
+  Exception: `GET /api/collections` and `GET /api/goals` return plain
+  arrays.
 - Uploads: `@fastify/multipart`, size limit from `MAX_UPLOAD_BYTES`,
   stored under `STORAGE_ROOT` with safe random filenames; the database
   only stores the relative path. Path traversal is rejected.
+- Insights: `GET /api/insights` computes data-quality findings from the
+  real database (works without cover/description/metadata, characters
+  without relationships, unresolved theories, works without progress,
+  potential duplicates by normalized title). Read-only by design — no
+  merge/delete endpoint sits behind the findings.
+- Goals & history: `GET/POST/DELETE /api/goals` (plain array, no PATCH)
+  and `GET /api/progress/history` (+ per-progress
+  `GET /api/progress/:id/history`) expose the append-only
+  `progress_history`; goal progress is computed client-side from that
+  history.
+
+## PELY (local assistant)
+
+PELY is the built-in assistant: local, rule-based, no external AI and
+no API key. Full documentation: [PELY.md](PELY.md).
+
+```text
+POST /api/pely/chat
+  → routes/pely.ts (stores the user message, owns the HTTP contract)
+  → lib/pely/service.ts — handlePelyMessage()
+      → lib/pely/intents.ts — detectIntent() (keyword/regex, ordered rules)
+      → executeIntent() — reads real DB rows, builds the reply;
+        mutations only PROPOSE (row in pely_action_logs, status 'pending')
+      → lib/pely/provider.ts — LocalProvider.generateResponse()
+        (pass-through: the local provider generates no text)
+  → routes/pely.ts (stores PELY's reply, returns it)
+```
+
+- **Provider seam:** `AIProvider` (`name`, `isAvailable()`,
+  `generateResponse()`). `LocalProvider` is the only implementation
+  today; it always reports available and passes the service's verified
+  result through unchanged. The active provider name is stored in
+  `application_settings` (`pely_provider`); only `'local'` is accepted
+  by `PUT /api/pely/provider`, and the service currently always
+  constructs `LocalProvider` directly. A future provider (e.g. LYRA API
+  or OpenAI-compatible) plugs into the same interface — it is not
+  hardwired, and local stays the default/offline fallback.
+- **Intent engine:** 19 intents (`SEARCH_WORK`, `SEARCH_CHARACTER`,
+  `SEARCH_UNIVERSE`, `SEARCH_EVENT`, `SEARCH_NOTE`, `SEARCH_DISCUSSION`,
+  `SEARCH_THEORY`, `GET_PROGRESS`, `GET_LIBRARY_STATS`,
+  `FIND_INCOMPLETE_DATA`, `FIND_DUPLICATES`, `CREATE_NOTE`,
+  `UPDATE_PROGRESS`, `UPDATE_WORK_STATUS`, `CREATE_THEORY`,
+  `CREATE_DISCUSSION`, `ADD_TO_COLLECTION`, `HELP`, `UNKNOWN`). Rules
+  are tried in order, specific before generic; entity matching is pure
+  functions over rows the service loaded, so a match is always a real
+  record. PELY never invents data.
+- **Two-step mutations:** `POST /api/pely/chat` only proposes (pending
+  action `{ actionId, summary, danger }`); the write happens only after
+  `POST /api/pely/chat/confirm` with `confirmed: true`, and the stored
+  payload is re-validated with Zod before execution. Only a still-pending
+  action can be confirmed/cancelled. Delete requests are refused
+  outright (`isDeleteRequest` → `refuseDelete()`), and every proposed
+  action is audited in `pely_action_logs` (`pending` → `executed` /
+  `cancelled`).
+- **Conversations:** `pely_conversations` + `pely_messages` (role
+  `user`/`pely`, `links_json`, detected `intent`); deleting a
+  conversation cascades to its messages and action logs.
 
 ## Frontend design
 
 - Dark theme first (class strategy, default dark), light theme toggle.
-- Sidebar navigation; pages fetch through TanStack Query + a small
-  `apiGet` client (`apps/web/src/lib/api.ts`).
+- Sidebar navigation, grouped: Utama (Dashboard, Library, Tracker,
+  Collections), Ensiklopedia (Wiki, Characters, Universes, Locations,
+  Organizations, Timeline), Knowledge (Notes, Theories, Discussions,
+  Graph), Asisten (PELY), Sistem (Activity, Health, Search, Settings);
+  pages fetch through TanStack Query + a small `apiGet` client
+  (`apps/web/src/lib/api.ts`).
 - Every page handles loading, empty, and error states; no invented
   numbers — the dashboard renders only what `/api/dashboard` returns.
+- PELY UI: page `/pely` (`PelyChat` + conversation list, selected via
+  `?c=<id>`) and a floating `PelyPanel` rendered in `Layout`, so the
+  assistant is reachable from every page. Dashboard sections: Continue
+  (active progress), Recently Updated, PELY Insights (from
+  `/api/insights`). Health is the Data Quality page over the same
+  endpoint.
+- Spoiler handling: `SpoilerContent` renders `major`/`full` content
+  collapsed by default (manual reveal); `SpoilerBadge`/`SourceInfo`
+  label the spoiler level and verification status. Library covers use
+  a 3/4 aspect ratio with an initials fallback; the Library page has a
+  grid/list toggle and type/status/genre/tag/rating/year filters.
 
 ## Storage
 
