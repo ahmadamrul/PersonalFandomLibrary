@@ -151,7 +151,12 @@ export default function UniverseDetail() {
             <ul className="space-y-3">
               {locations.map((location) => (
                 <li key={location.id} className="text-sm">
-                  <p className="font-medium">{location.name}</p>
+                  <Link
+                    to={`/locations/${location.id}`}
+                    className="font-medium text-accent underline underline-offset-2"
+                  >
+                    {location.name}
+                  </Link>
                   <p className="text-[rgb(var(--color-text-muted))]">
                     {location.description || "—"}
                   </p>
@@ -169,7 +174,12 @@ export default function UniverseDetail() {
             <ul className="space-y-3">
               {organizations.map((organization) => (
                 <li key={organization.id} className="text-sm">
-                  <p className="font-medium">{organization.name}</p>
+                  <Link
+                    to={`/organizations/${organization.id}`}
+                    className="font-medium text-accent underline underline-offset-2"
+                  >
+                    {organization.name}
+                  </Link>
                   <p className="text-[rgb(var(--color-text-muted))]">
                     {organization.description || "—"}
                   </p>
