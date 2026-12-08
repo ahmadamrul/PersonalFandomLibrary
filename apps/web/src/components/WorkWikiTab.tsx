@@ -11,6 +11,7 @@ import {
 import Markdown from "./Markdown";
 import { SourceInfo, SpoilerBadge, SpoilerContent } from "./Spoiler";
 import { Badge, Card, EmptyState, Spinner } from "./ui";
+import { resolveCoverSrc } from "../lib/covers";
 
 /**
  * Tab "Wiki" di WorkDetail — wiki per karya ala Fandom: infobox,
@@ -133,7 +134,7 @@ export default function WorkWikiTab({
         <Card className="overflow-hidden p-0">
           {work.coverPath ? (
             <img
-              src={work.coverPath}
+              src={resolveCoverSrc(work.coverPath) ?? ""}
               alt={`Cover ${work.title}`}
               className="aspect-[3/4] w-full object-cover"
             />
