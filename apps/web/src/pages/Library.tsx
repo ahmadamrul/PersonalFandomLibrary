@@ -5,6 +5,7 @@ import { LayoutGrid, Library as LibraryIcon, List, Plus } from "lucide-react";
 import { MEDIA_TYPES, WORK_STATUSES, type MediaType } from "@pfl/shared";
 import { listGenres, listTags, listWorks, type ListWorksParams } from "../lib/works";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
+import { IS_PUBLIC_BUILD } from "../lib/appMode";
 
 const PAGE_LIMIT = 12;
 
@@ -254,11 +255,13 @@ export default function Library() {
         title="Library"
         description="Semua judul yang kamu koleksi — novel, manga, anime, dan lainnya."
         actions={
-          <Link to="/library/new">
-            <Button>
-              <Plus className="h-4 w-4" /> Tambah Karya
-            </Button>
-          </Link>
+          IS_PUBLIC_BUILD ? undefined : (
+            <Link to="/library/new">
+              <Button>
+                <Plus className="h-4 w-4" /> Tambah Karya
+              </Button>
+            </Link>
+          )
         }
       />
 
@@ -377,20 +380,23 @@ export default function Library() {
             </option>
           ))}
         </select>
-        <select
-          aria-label="Rating minimal"
-          className={selectClass}
-          value={minRating}
-          onChange={(event) => {
-            setMinRating(event.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">Rating apa pun</option>
-          <option value="50">★ 50+</option>
-          <option value="70">★ 70+</option>
-          <option value="90">★ 90+</option>
-        </select>
+        {/* Mode publik: filter rating minimal adalah data pribadi. */}
+        {!IS_PUBLIC_BUILD && (
+          <select
+            aria-label="Rating minimal"
+            className={selectClass}
+            value={minRating}
+            onChange={(event) => {
+              setMinRating(event.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">Rating apa pun</option>
+            <option value="50">★ 50+</option>
+            <option value="70">★ 70+</option>
+            <option value="90">★ 90+</option>
+          </select>
+        )}
         <Input
           type="number"
           placeholder="Tahun rilis"
@@ -416,7 +422,8 @@ export default function Library() {
           <option value="updated">Baru diperbarui</option>
           <option value="oldest">Terlama</option>
           <option value="title">Judul (A–Z)</option>
-          <option value="rating">Rating tertinggi</option>
+          {/* Mode publik: urutan rating adalah data pribadi. */}
+          {!IS_PUBLIC_BUILD && <option value="rating">Rating tertinggi</option>}
         </select>
         <div className="flex rounded-md border border-[rgb(var(--color-border))] p-0.5" role="group" aria-label="Tampilan">
           <button
@@ -464,12 +471,16 @@ export default function Library() {
             minRating ||
             year
               ? "Tidak ada karya yang cocok dengan filter ini."
-              : "Tambahkan judul pertama kamu dari tombol Tambah Karya."
+              : IS_PUBLIC_BUILD
+                ? "Belum ada judul di library."
+                : "Tambahkan judul pertama kamu dari tombol Tambah Karya."
           }
           action={
-            <Link to="/library/new">
-              <Button>Tambah Karya</Button>
-            </Link>
+            IS_PUBLIC_BUILD ? undefined : (
+              <Link to="/library/new">
+                <Button>Tambah Karya</Button>
+              </Link>
+            )
           }
         />
       ) : (
@@ -498,7 +509,7 @@ export default function Library() {
                       </div>
                       <p className="mt-1.5 text-sm text-[rgb(var(--color-text-muted))]">
                         {work.releaseYear ?? "—"}
-                        {work.rating !== undefined && work.rating !== null
+                        {!IS_PUBLIC_BUILD && work.rating !== undefined && work.rating !== null
                           ? ` · ★ ${work.rating}/100`
                           : ""}
                       </p>
@@ -531,7 +542,7 @@ export default function Library() {
                       </div>
                       <p className="mt-2 text-sm text-[rgb(var(--color-text-muted))]">
                         {work.releaseYear ?? "—"}
-                        {work.rating !== undefined && work.rating !== null
+                        {!IS_PUBLIC_BUILD && work.rating !== undefined && work.rating !== null
                           ? ` · ★ ${work.rating}/100`
                           : ""}
                       </p>
