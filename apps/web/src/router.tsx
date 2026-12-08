@@ -1,8 +1,11 @@
 import { createBrowserRouter } from "react-router-dom";
 import Layout from "./components/Layout";
+import Collections from "./pages/Collections";
 import Dashboard from "./pages/Dashboard";
 import Library from "./pages/Library";
 import Placeholder from "./pages/Placeholder";
+import WorkDetail from "./pages/WorkDetail";
+import WorkForm from "./pages/WorkForm";
 
 export const router = createBrowserRouter([
   {
@@ -11,6 +14,9 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Dashboard /> },
       { path: "library", element: <Library /> },
+      { path: "library/new", element: <WorkForm /> },
+      { path: "library/:id", element: <WorkDetail /> },
+      { path: "library/:id/edit", element: <WorkForm /> },
       {
         path: "characters",
         element: (
@@ -74,15 +80,8 @@ export const router = createBrowserRouter([
           />
         ),
       },
-      {
-        path: "collections",
-        element: (
-          <Placeholder
-            title="Collections"
-            description="Kumpulan judul yang kamu kurasi sendiri."
-          />
-        ),
-      },
+      { path: "collections", element: <Collections /> },
+      { path: "collections/:id", element: <Collections /> },
       {
         path: "search",
         element: (
