@@ -17,11 +17,13 @@ import {
   listDiscussions,
   listNotes,
   progressStatusMeta,
+  workProgressPercent,
 } from "../lib/tracking";
 import AttachmentsSection from "../components/AttachmentsSection";
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
 import WorkWikiTab from "../components/WorkWikiTab";
 import { IS_PUBLIC_BUILD } from "../lib/appMode";
+import { resolveCoverSrc } from "../lib/covers";
 
 function formatLabel(value: string): string {
   return value.replaceAll("_", " ");
@@ -236,7 +238,7 @@ export default function WorkDetail() {
       items: (relatedEventsQuery.data?.items ?? []).map((item) => ({
         id: item.id,
         label: item.title,
-        href: "/timeline",
+        href: `/events/${item.id}`,
       })),
     },
     ...(IS_PUBLIC_BUILD
@@ -369,7 +371,7 @@ export default function WorkDetail() {
         <div>
           {work.coverPath ? (
             <img
-              src={work.coverPath}
+              src={resolveCoverSrc(work.coverPath) ?? ""}
               alt={`Cover ${work.title}`}
               className="aspect-[3/4] w-full rounded-lg border border-[rgb(var(--color-border))] object-cover"
             />
@@ -524,6 +526,21 @@ export default function WorkDetail() {
                   .filter(Boolean)
                   .join(" · ") || "Belum mulai"}
               </p>
+              {(() => {
+                const percent = workProgressPercent(progress, work);
+                if (percent === null) return null;
+                return (
+                  <>
+                    <p className="mt-2 text-sm tabular-nums">{percent}% selesai</p>
+                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-accent"
+                        style={{ width: `${percent}%` }}
+                      />
+                    </div>
+                  </>
+                );
+              })()}
               {progress.updatedAt ? (
                 <p className="mt-1 text-xs text-[rgb(var(--color-text-muted))]">
                   Terakhir update:{" "}
