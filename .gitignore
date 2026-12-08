@@ -19,6 +19,7 @@ build/
 data/database/
 data/storage/uploads/
 data/storage/attachments/
+data/storage/covers/
 
 # Logs & temp
 logs/
