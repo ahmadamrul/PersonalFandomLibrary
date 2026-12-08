@@ -1,5 +1,6 @@
 import { createBrowserRouter } from "react-router-dom";
 import Layout from "./components/Layout";
+import Activity from "./pages/Activity";
 import CharacterDetail from "./pages/CharacterDetail";
 import CharacterForm from "./pages/CharacterForm";
 import Characters from "./pages/Characters";
@@ -8,13 +9,14 @@ import Dashboard from "./pages/Dashboard";
 import DiscussionDetail from "./pages/DiscussionDetail";
 import DiscussionForm from "./pages/DiscussionForm";
 import Discussions from "./pages/Discussions";
+import Graph from "./pages/Graph";
 import Library from "./pages/Library";
 import NoteDetail from "./pages/NoteDetail";
 import NoteForm from "./pages/NoteForm";
 import Notes from "./pages/Notes";
-import Placeholder from "./pages/Placeholder";
 import ProgressForm from "./pages/ProgressForm";
 import Search from "./pages/Search";
+import Settings from "./pages/Settings";
 import Theories from "./pages/Theories";
 import TheoryDetail from "./pages/TheoryDetail";
 import TheoryForm from "./pages/TheoryForm";
@@ -70,24 +72,9 @@ export const router = createBrowserRouter([
       { path: "collections", element: <Collections /> },
       { path: "collections/:id", element: <Collections /> },
       { path: "search", element: <Search /> },
-      {
-        path: "graph",
-        element: (
-          <Placeholder
-            title="Graph"
-            description="Visualisasi relasi antar karakter dan judul."
-          />
-        ),
-      },
-      {
-        path: "settings",
-        element: (
-          <Placeholder
-            title="Settings"
-            description="Pengaturan aplikasi dan data."
-          />
-        ),
-      },
+      { path: "graph", element: <Graph /> },
+      { path: "settings", element: <Settings /> },
+      { path: "activity", element: <Activity /> },
     ],
   },
 ]);
