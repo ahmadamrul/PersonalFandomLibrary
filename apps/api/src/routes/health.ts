@@ -1,6 +1,7 @@
 import { count, desc, eq, inArray } from 'drizzle-orm';
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { FastifyInstance } from 'fastify';
+import { config } from '../config.js';
 import { db } from '../db/index.js';
 import {
   characters,
@@ -26,6 +27,37 @@ export function healthRoutes(app: FastifyInstance): void {
   }));
 
   app.get('/api/dashboard', async () => {
+    // Public mode serves a scrubbed dashboard: only the counts and the
+    // recently-added list the public wiki shows. Private fields (notes,
+    // discussions, theories, reading progress) are omitted entirely, not
+    // zeroed, so the public build cannot mistake them for real data.
+    // See PublicDashboardStats in @pfl/shared.
+    if (config.pflMode === 'public') {
+      const [worksCount, charactersCount, universesCount, eventsCount, recentWorks] =
+        await Promise.all([
+          countRows(works),
+          countRows(characters),
+          countRows(universes),
+          countRows(events),
+          db
+            .select({
+              id: works.id,
+              title: works.title,
+              mediaType: works.mediaType,
+            })
+            .from(works)
+            .orderBy(desc(works.createdAt))
+            .limit(5),
+        ]);
+      return {
+        works: worksCount,
+        characters: charactersCount,
+        universes: universesCount,
+        events: eventsCount,
+        recentlyAdded: recentWorks,
+      };
+    }
+
     const [
       worksCount,
       charactersCount,
