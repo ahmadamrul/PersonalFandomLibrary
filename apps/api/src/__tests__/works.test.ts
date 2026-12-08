@@ -56,9 +56,7 @@ describe('works', () => {
     expect(res.statusCode).toBe(200);
     const body = res.json() as { total: number; items: { id: string }[] };
     expect(body.total).toBe(11);
-    expect(
-      body.items.some((item) => item.id === 'overgeared'),
-    ).toBe(true);
+    expect(body.items.some((item) => item.id === 'overgeared')).toBe(true);
   });
 
   it('seed links locations/events to their work universe', async () => {
@@ -73,10 +71,7 @@ describe('works', () => {
       locations: { id: string }[];
       events: { id: string }[];
     };
-    expect(detail.locations.map((loc) => loc.id).sort()).toEqual([
-      'kekaisaran-saharan',
-      'satisfy',
-    ]);
+    expect(detail.locations.map((loc) => loc.id).sort()).toEqual(['kekaisaran-saharan', 'satisfy']);
     expect(detail.events.length).toBe(6);
   });
 
@@ -156,25 +151,16 @@ describe('works', () => {
     }[];
     // 7 seeded Overgeared characters: Grid main, the six wives supporting.
     expect(body.length).toBe(7);
-    expect(body[0]).toEqual(
-      expect.objectContaining({ characterId: 'grid', role: 'main' }),
-    );
-    expect(
-      body.filter((row) => row.role === 'main').map((row) => row.characterId),
-    ).toEqual(['grid']);
+    expect(body[0]).toEqual(expect.objectContaining({ characterId: 'grid', role: 'main' }));
+    expect(body.filter((row) => row.role === 'main').map((row) => row.characterId)).toEqual([
+      'grid',
+    ]);
     expect(
       body
         .filter((row) => row.role === 'supporting')
         .map((row) => row.characterId)
         .sort(),
-    ).toEqual([
-      'basara-ella-von-saharan',
-      'irene',
-      'jishuka',
-      'marie-rose',
-      'mercedes',
-      'yura',
-    ]);
+    ).toEqual(['basara-ella-von-saharan', 'irene', 'jishuka', 'marie-rose', 'mercedes', 'yura']);
     // Main first, then supporting by name.
     expect(body.map((row) => row.role)).toEqual([
       'main',
@@ -194,9 +180,7 @@ describe('works', () => {
     });
     expect(res.statusCode).toBe(200);
     const body = res.json() as { characterId: string; role: string }[];
-    expect(
-      body.map((row) => [row.characterId, row.role]).sort(),
-    ).toEqual([
+    expect(body.map((row) => [row.characterId, row.role]).sort()).toEqual([
       ['sang-yan', 'main'],
       ['wen-yifan', 'main'],
     ]);
@@ -286,12 +270,7 @@ describe('works', () => {
       headers: {
         'content-type': `multipart/form-data; boundary=${boundary}`,
       },
-      payload: multipartBody(
-        boundary,
-        'evil.txt',
-        'text/plain',
-        Buffer.from('hello', 'utf8'),
-      ),
+      payload: multipartBody(boundary, 'evil.txt', 'text/plain', Buffer.from('hello', 'utf8')),
     });
     expect(res.statusCode).toBe(400);
     const body = res.json() as { error: { code: string } };
@@ -332,12 +311,10 @@ describe('works', () => {
       items: { id: string; title: string }[];
     };
     expect(body.total).toBeGreaterThan(0);
-    expect(
-      body.items.some((work) => work.id === 'legendary-hero-academy-honors-student'),
-    ).toBe(true);
-    expect(
-      body.items.some((work) => work.id === 'sunshine-through-the-rain'),
-    ).toBe(false);
+    expect(body.items.some((work) => work.id === 'legendary-hero-academy-honors-student')).toBe(
+      true,
+    );
+    expect(body.items.some((work) => work.id === 'sunshine-through-the-rain')).toBe(false);
   });
 
   it('collections: list, create, detail with items', async () => {
@@ -408,9 +385,7 @@ describe('works: filters and sort', () => {
     expect(res.statusCode).toBe(200);
     const body = res.json() as { total: number; items: { id: string }[] };
     expect(body.total).toBe(3);
-    expect(
-      body.items.map((item) => item.id).sort(),
-    ).toEqual([
+    expect(body.items.map((item) => item.id).sort()).toEqual([
       'love-for-you',
       'never-ending-summer',
       'sunshine-through-the-rain',
@@ -463,5 +438,151 @@ describe('works: filters and sort', () => {
     });
     expect(patched.statusCode).toBe(200);
     expect((patched.json() as { coverPath: string | null }).coverPath).toBeNull();
+  });
+});
+
+describe('works: multi-type filter', () => {
+  it('GET /api/works?type=manhwa,drama returns both types with a correct total', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/works?type=manhwa,drama&limit=100',
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      total: number;
+      items: { id: string; mediaType: string }[];
+    };
+    // Seed: 3 manhwa + 8 drama = 11 (the works created by earlier tests
+    // in this file are novels, so they do not change this count).
+    expect(body.total).toBe(11);
+    expect(body.items.length).toBe(11);
+    expect(
+      body.items.every((item) => item.mediaType === 'manhwa' || item.mediaType === 'drama'),
+    ).toBe(true);
+    expect(body.items.some((item) => item.id === 'overgeared')).toBe(true);
+    expect(body.items.some((item) => item.id === 'the-first-frost')).toBe(true);
+  });
+
+  it('GET /api/works?type=manga,manhwa combines an empty type with a real one', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/works?type=manga,manhwa&limit=100',
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      total: number;
+      items: { mediaType: string }[];
+    };
+    expect(body.total).toBe(3);
+    expect(body.items.every((item) => item.mediaType === 'manhwa')).toBe(true);
+  });
+
+  it('single type still works, duplicates are de-duplicated', async () => {
+    const single = await app.inject({
+      method: 'GET',
+      url: '/api/works?type=manhwa&limit=100',
+    });
+    expect((single.json() as { total: number }).total).toBe(3);
+
+    const dup = await app.inject({
+      method: 'GET',
+      url: '/api/works?type=manhwa,manhwa&limit=100',
+    });
+    expect((dup.json() as { total: number }).total).toBe(3);
+  });
+
+  it('unknown media type is 400', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/works?type=manhwa,bogus',
+    });
+    expect(res.statusCode).toBe(400);
+    const body = res.json() as { error: { code: string } };
+    expect(body.error.code).toBe('VALIDATION_ERROR');
+  });
+});
+
+describe('works: total counts (migration 0009)', () => {
+  it('POST accepts totals and GET returns them, null when unknown', async () => {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/works',
+      payload: {
+        title: 'Work Total Tes',
+        mediaType: 'novel',
+        status: 'reading',
+        totalChapter: 100,
+        totalVolume: 10,
+      },
+    });
+    expect(created.statusCode).toBe(201);
+    const body = created.json() as {
+      id: string;
+      totalChapter: number | null;
+      totalEpisode: number | null;
+      totalVolume: number | null;
+      totalSeason: number | null;
+    };
+    expect(body.totalChapter).toBe(100);
+    expect(body.totalVolume).toBe(10);
+    expect(body.totalEpisode).toBeNull();
+    expect(body.totalSeason).toBeNull();
+
+    // Seeded works have no totals: NULL, not a guessed number.
+    const seeded = await app.inject({
+      method: 'GET',
+      url: '/api/works/overgeared',
+    });
+    const seededBody = seeded.json() as {
+      totalChapter: number | null;
+      totalEpisode: number | null;
+      totalVolume: number | null;
+      totalSeason: number | null;
+    };
+    expect(seededBody.totalChapter).toBeNull();
+    expect(seededBody.totalEpisode).toBeNull();
+    expect(seededBody.totalVolume).toBeNull();
+    expect(seededBody.totalSeason).toBeNull();
+
+    // PATCH can set and clear totals.
+    const patched = await app.inject({
+      method: 'PATCH',
+      url: `/api/works/${body.id}`,
+      payload: { totalEpisode: 12, totalChapter: null },
+    });
+    expect(patched.statusCode).toBe(200);
+    const patchedBody = patched.json() as {
+      totalChapter: number | null;
+      totalEpisode: number | null;
+    };
+    expect(patchedBody.totalEpisode).toBe(12);
+    expect(patchedBody.totalChapter).toBeNull();
+
+    const fetched = await app.inject({
+      method: 'GET',
+      url: `/api/works/${body.id}`,
+    });
+    expect((fetched.json() as { totalEpisode: number | null }).totalEpisode).toBe(12);
+  });
+
+  it('negative totals are rejected on POST and PATCH', async () => {
+    const badPost = await app.inject({
+      method: 'POST',
+      url: '/api/works',
+      payload: {
+        title: 'Work Total Negatif',
+        mediaType: 'novel',
+        status: 'planned',
+        totalChapter: -1,
+      },
+    });
+    expect(badPost.statusCode).toBe(400);
+
+    const badPatch = await app.inject({
+      method: 'PATCH',
+      url: '/api/works/overgeared',
+      payload: { totalSeason: -3 },
+    });
+    expect(badPatch.statusCode).toBe(400);
   });
 });
