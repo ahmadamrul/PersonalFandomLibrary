@@ -1,18 +1,26 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { GitBranch, Search } from "lucide-react";
 import {
+  GRAPH_DEFAULT_VIEW,
+  GRAPH_DRAG_THRESHOLD_PX,
+  GRAPH_VIEW_CENTER_X,
+  GRAPH_VIEW_CENTER_Y,
   computeLabelSides,
   graphNodeColor,
   graphNodePath,
   graphNodeTypeLabel,
   layoutGraph,
+  panViewBy,
   truncateLabel,
   useCharacterGraph,
   useGraph,
   useGraphFilterOptions,
+  zoomViewAround,
   type GraphData,
   type GraphNode,
+  type GraphPosition,
+  type GraphViewTransform,
 } from "../lib/graph";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
 
@@ -52,10 +60,221 @@ export default function Graph() {
 
   // Ego-graph: karakter fokus di tengah.
   const focusId = characterParam || null;
-  const positions = useMemo(
+  const basePositions = useMemo(
     () => layoutGraph(nodes, focusId, 1000, 700, edges),
     [nodes, focusId, edges],
   );
+
+  // Posisi node yang digeser user (state komponen saja, bukan DB).
+  // Digabung di atas layout dasar; override untuk node yang sudah tidak
+  // ada (mis. setelah ganti filter) diabaikan.
+  const [positionOverrides, setPositionOverrides] = useState<
+    Map<string, GraphPosition>
+  >(new Map());
+  const positions = useMemo(() => {
+    if (positionOverrides.size === 0) return basePositions;
+    const merged = new Map(basePositions);
+    for (const [id, pos] of positionOverrides) {
+      if (merged.has(id)) merged.set(id, pos);
+    }
+    return merged;
+  }, [basePositions, positionOverrides]);
+
+  // Transform tampilan (pan/zoom), diterapkan ke <g> pembungkus SVG.
+  const [view, setView] = useState<GraphViewTransform>(GRAPH_DEFAULT_VIEW);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+
+  const svgRef = useRef<SVGSVGElement | null>(null);
+
+  // Status drag yang sedang berjalan (ref, supaya tidak memicu render
+  // tiap gerakan pointer). Klik vs drag dibedakan dengan ambang gerakan
+  // GRAPH_DRAG_THRESHOLD_PX.
+  type DragState = {
+    kind: "node" | "pan";
+    id?: string;
+    startClientX: number;
+    startClientY: number;
+    lastClientX: number;
+    lastClientY: number;
+    moved: boolean;
+  };
+  const dragRef = useRef<DragState | null>(null);
+  // Setelah drag node, event click yang menyusul wajib diabaikan supaya
+  // node yang digeser tidak ikut terpilih.
+  const suppressClickRef = useRef(false);
+
+  // Konversi koordinat client (px layar) ke koordinat viewBox (1000x700).
+  // Di jsdom getBoundingClientRect() mengembalikan 0 — fallback skala 1
+  // supaya drag tetap terhitung di test.
+  const clientToViewBox = (clientX: number, clientY: number) => {
+    const svg = svgRef.current;
+    if (!svg) return { x: clientX, y: clientY };
+    const rect = svg.getBoundingClientRect();
+    const scaleX = rect.width > 0 ? 1000 / rect.width : 1;
+    const scaleY = rect.height > 0 ? 700 / rect.height : 1;
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY,
+    };
+  };
+
+  const capturePointer = (event: React.PointerEvent) => {
+    const target = event.currentTarget as unknown as {
+      setPointerCapture?: (pointerId: number) => void;
+    };
+    try {
+      target.setPointerCapture?.(event.pointerId);
+    } catch {
+      // jsdom / pointer tidak aktif — drag tetap jalan lewat bubbling.
+    }
+  };
+
+  const handleNodePointerDown = (
+    event: React.PointerEvent,
+    nodeId: string,
+  ) => {
+    // button undefined (mis. pointer event sintetis) dianggap klik primer.
+    if (event.button !== undefined && event.button !== 0) return;
+    suppressClickRef.current = false;
+    dragRef.current = {
+      kind: "node",
+      id: nodeId,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      lastClientX: event.clientX,
+      lastClientY: event.clientY,
+      moved: false,
+    };
+    capturePointer(event);
+  };
+
+  const handleSvgPointerDown = (event: React.PointerEvent) => {
+    if (event.button !== undefined && event.button !== 0) return;
+    // Pointerdown node sudah lebih dulu mengisi dragRef (bubbling) —
+    // jangan mulai pan di atas node.
+    if (dragRef.current) return;
+    dragRef.current = {
+      kind: "pan",
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      lastClientX: event.clientX,
+      lastClientY: event.clientY,
+      moved: false,
+    };
+    capturePointer(event);
+  };
+
+  const handleSvgPointerMove = (event: React.PointerEvent) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const current = clientToViewBox(event.clientX, event.clientY);
+    const last = clientToViewBox(drag.lastClientX, drag.lastClientY);
+    drag.lastClientX = event.clientX;
+    drag.lastClientY = event.clientY;
+    if (
+      !drag.moved &&
+      Math.hypot(
+        event.clientX - drag.startClientX,
+        event.clientY - drag.startClientY,
+      ) > GRAPH_DRAG_THRESHOLD_PX
+    ) {
+      drag.moved = true;
+    }
+    const dx = current.x - last.x;
+    const dy = current.y - last.y;
+    if (dx === 0 && dy === 0) return;
+    if (drag.kind === "pan") {
+      setView((prev) => panViewBy(prev, dx, dy));
+      return;
+    }
+    if (!drag.id) return;
+    // Posisi node dalam koordinat graph: delta layar dibagi skala zoom.
+    const scale = viewRef.current.scale;
+    const nodeId = drag.id;
+    setPositionOverrides((prev) => {
+      const next = new Map(prev);
+      const currentPos = prev.get(nodeId) ?? basePositions.get(nodeId);
+      if (!currentPos) return prev;
+      next.set(nodeId, {
+        x: currentPos.x + dx / scale,
+        y: currentPos.y + dy / scale,
+      });
+      return next;
+    });
+  };
+
+  const handleSvgPointerUp = () => {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (!drag || drag.kind !== "node" || !drag.id) return;
+    if (drag.moved) {
+      // Drag selesai — abaikan click yang menyusul pointerup.
+      suppressClickRef.current = true;
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 0);
+      return;
+    }
+    // Klik murni (gerakan di bawah ambang): pilih node.
+    setSelectedId(drag.id);
+  };
+
+  const handleSvgPointerCancel = () => {
+    dragRef.current = null;
+  };
+
+  // Zoom roda mouse di sekitar posisi kursor. Listener native dengan
+  // passive: false supaya preventDefault() menahan scroll halaman.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const factor = event.deltaY < 0 ? 1.15 : 1 / 1.15;
+      const rect = svg.getBoundingClientRect();
+      const pointX =
+        rect.width > 0
+          ? (event.clientX - rect.left) * (1000 / rect.width)
+          : GRAPH_VIEW_CENTER_X;
+      const pointY =
+        rect.height > 0
+          ? (event.clientY - rect.top) * (700 / rect.height)
+          : GRAPH_VIEW_CENTER_Y;
+      setView((prev) => zoomViewAround(prev, pointX, pointY, factor));
+    };
+    svg.addEventListener("wheel", onWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", onWheel);
+  }, [query.isPending]);
+
+  // Zoom tombol +/− di sekitar tengah tampilan.
+  const zoomBy = (factor: number) => {
+    setView((prev) =>
+      zoomViewAround(
+        prev,
+        prev.x + prev.scale * GRAPH_VIEW_CENTER_X,
+        prev.y + prev.scale * GRAPH_VIEW_CENTER_Y,
+        factor,
+      ),
+    );
+  };
+
+  // Reset: layout default deterministik + zoom/pan awal.
+  const handleReset = () => {
+    setPositionOverrides(new Map());
+    setView(GRAPH_DEFAULT_VIEW);
+  };
+
+  // Rapikan: jalankan ulang layout force-directed dengan posisi saat ini
+  // sebagai titik awal (warm start). Dipilih supaya susunan manual user
+  // tidak dibuang sia-sia — layout hanya merapikan (mengurai tumpukan,
+  // menyeimbangkan jarak), bukan mengacak dari nol. Deterministik untuk
+  // posisi awal yang sama.
+  const handleTidy = () => {
+    setPositionOverrides(
+      layoutGraph(nodes, focusId, 1000, 700, edges, positions),
+    );
+  };
 
   const labelAbove = useMemo(
     () => computeLabelSides(nodes, positions),
@@ -234,13 +453,67 @@ export default function Graph() {
         <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
           {/* SVG graph */}
           <Card className="overflow-x-auto p-2">
-            <svg
-              viewBox="0 0 1000 700"
-              role="img"
-              aria-label={`Knowledge graph dengan ${nodes.length} node dan ${edges.length} relasi`}
-              className="min-w-[560px] w-full"
-            >
-              {edges.map((edge) => {
+            <div className="relative">
+              {/* Kontrol tampilan di pojok kanan atas area graph */}
+              <div className="pointer-events-none absolute right-2 top-2 z-10 flex items-center gap-1">
+                <span
+                  className="pointer-events-auto rounded-md border border-[rgb(var(--color-border))] bg-surface px-2 py-1 text-xs tabular-nums"
+                  aria-label={`Zoom ${Math.round(view.scale * 100)} persen`}
+                >
+                  {Math.round(view.scale * 100)}%
+                </span>
+                <button
+                  type="button"
+                  aria-label="Perkecil"
+                  title="Perkecil (zoom out)"
+                  onClick={() => zoomBy(1 / 1.25)}
+                  className="pointer-events-auto rounded-md border border-[rgb(var(--color-border))] bg-surface px-2 py-1 text-xs font-bold shadow-sm"
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  aria-label="Perbesar"
+                  title="Perbesar (zoom in)"
+                  onClick={() => zoomBy(1.25)}
+                  className="pointer-events-auto rounded-md border border-[rgb(var(--color-border))] bg-surface px-2 py-1 text-xs font-bold shadow-sm"
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  onClick={handleTidy}
+                  title="Jalankan ulang layout dari posisi saat ini"
+                  className="pointer-events-auto rounded-md border border-[rgb(var(--color-border))] bg-surface px-2 py-1 text-xs shadow-sm"
+                >
+                  Rapikan
+                </button>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  title="Kembalikan ke layout default dan zoom/pan awal"
+                  className="pointer-events-auto rounded-md border border-[rgb(var(--color-border))] bg-surface px-2 py-1 text-xs shadow-sm"
+                >
+                  Reset
+                </button>
+              </div>
+              <svg
+                ref={svgRef}
+                viewBox="0 0 1000 700"
+                role="img"
+                aria-label={`Knowledge graph dengan ${nodes.length} node dan ${edges.length} relasi`}
+                className="min-w-[560px] w-full"
+                style={{ touchAction: "none" }}
+                onPointerDown={handleSvgPointerDown}
+                onPointerMove={handleSvgPointerMove}
+                onPointerUp={handleSvgPointerUp}
+                onPointerCancel={handleSvgPointerCancel}
+              >
+                <g
+                  data-testid="graph-viewport"
+                  transform={`translate(${view.x} ${view.y}) scale(${view.scale})`}
+                >
+                  {edges.map((edge) => {
                 const from = positions.get(edge.from);
                 const to = positions.get(edge.to);
                 if (!from || !to) return null;
@@ -299,7 +572,15 @@ export default function Graph() {
                     key={node.id}
                     transform={`translate(${pos.x}, ${pos.y})`}
                     opacity={dimmed ? 0.25 : 1}
-                    onClick={() => setSelectedId(node.id)}
+                    onPointerDown={(event) => handleNodePointerDown(event, node.id)}
+                    onClick={() => {
+                      // Abaikan click yang menyusul drag node.
+                      if (suppressClickRef.current) {
+                        suppressClickRef.current = false;
+                        return;
+                      }
+                      setSelectedId(node.id);
+                    }}
                     onKeyDown={(event) => {
                       if (event.key === "Enter" || event.key === " ") {
                         event.preventDefault();
@@ -309,7 +590,7 @@ export default function Graph() {
                     tabIndex={0}
                     role="button"
                     aria-label={`${graphNodeTypeLabel(node.type)}: ${node.label}`}
-                    style={{ cursor: "pointer" }}
+                    style={{ cursor: "grab" }}
                   >
                     <circle
                       r={isSelected ? NODE_RADIUS + 4 : NODE_RADIUS}
@@ -342,9 +623,13 @@ export default function Graph() {
                   </g>
                 );
               })}
-            </svg>
+                </g>
+              </svg>
+            </div>
             <p className="px-2 pb-1 text-xs text-[rgb(var(--color-text-muted))]">
-              Klik node (atau tekan Enter saat node terfokus) untuk melihat detail.
+              Seret node untuk memindah, seret latar untuk menggeser tampilan,
+              scroll untuk zoom. Klik node (atau tekan Enter saat node
+              terfokus) untuk melihat detail.
               {nodes.length} node · {edges.length} relasi
             </p>
           </Card>
