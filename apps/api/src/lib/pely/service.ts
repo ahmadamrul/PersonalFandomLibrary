@@ -1,0 +1,1556 @@
+// ---------------------------------------------------------------------------
+// PELY service — executes intents against the real library data.
+// ---------------------------------------------------------------------------
+// Rules that matter:
+// - Never invent data: every name, number and link comes from a DB row.
+//   When nothing matches, the reply says so ("tidak ada").
+// - Mutations are TWO-STEP: this service only PROPOSES them (a row in
+//   pely_action_logs with status 'pending'); executePendingAction() runs
+//   only after the user confirms via POST /api/pely/chat/confirm.
+// - Destructive actions (delete) are REFUSED outright — PELY points the
+//   user at the relevant page instead.
+// - Replies are short Indonesian, in PELY's voice: friendly, calm, tidy.
+
+import { randomUUID } from 'node:crypto';
+import { asc, count, desc, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { db } from '../../db/index.js';
+import {
+  characterAppearances,
+  characters,
+  collectionItems,
+  collections,
+  discussions,
+  events,
+  locations,
+  notes,
+  organizations,
+  pelyActionLogs,
+  readingProgress,
+  theories,
+  universes,
+  works,
+  type Character,
+  type Discussion,
+  type Event,
+  type Note,
+  type PelyActionLog,
+  type Theory,
+  type Universe,
+  type Work,
+} from '../../db/schema.js';
+import { logActivity } from '../activity.js';
+import {
+  detectIntent,
+  findMentioned,
+  searchByName,
+  searchByNameOrBody,
+  type DetectedIntent,
+  type NamedRow,
+} from './intents.js';
+import {
+  LocalProvider,
+  type AIResponse,
+  type PelyLink,
+  type PelyPendingAction,
+} from './provider.js';
+
+const PROGRESS_STATUSES = [
+  'planned',
+  'reading',
+  'watching',
+  'completed',
+  'paused',
+  'dropped',
+  'on_hold',
+] as const;
+
+type ProgressStatus = (typeof PROGRESS_STATUSES)[number];
+
+const progressStatusSchema = z.enum(PROGRESS_STATUSES);
+
+// --- Pending-action payloads (validated with Zod before execution) --------
+const createNotePayloadSchema = z.object({
+  type: z.literal('CREATE_NOTE'),
+  entityType: z.string().min(1),
+  entityId: z.string().min(1),
+  title: z.string().min(1),
+  body: z.string(),
+});
+const updateProgressPayloadSchema = z.object({
+  type: z.literal('UPDATE_PROGRESS'),
+  workId: z.string().min(1),
+  status: progressStatusSchema.optional(),
+  currentChapter: z.number().int().min(0).optional(),
+  currentEpisode: z.number().int().min(0).optional(),
+  currentVolume: z.number().int().min(0).optional(),
+  currentSeason: z.number().int().min(0).optional(),
+});
+const updateWorkStatusPayloadSchema = z.object({
+  type: z.literal('UPDATE_WORK_STATUS'),
+  workId: z.string().min(1),
+  status: progressStatusSchema,
+});
+const createTheoryPayloadSchema = z.object({
+  type: z.literal('CREATE_THEORY'),
+  workId: z.string().min(1),
+  title: z.string().min(1),
+  body: z.string(),
+});
+const createDiscussionPayloadSchema = z.object({
+  type: z.literal('CREATE_DISCUSSION'),
+  workId: z.string().nullable(),
+  title: z.string().min(1),
+  topic: z.string(),
+  content: z.string(),
+});
+const addToCollectionPayloadSchema = z.object({
+  type: z.literal('ADD_TO_COLLECTION'),
+  collectionId: z.string().min(1),
+  entityType: z.string().min(1),
+  entityId: z.string().min(1),
+});
+
+const pendingPayloadSchema = z.discriminatedUnion('type', [
+  createNotePayloadSchema,
+  updateProgressPayloadSchema,
+  updateWorkStatusPayloadSchema,
+  createTheoryPayloadSchema,
+  createDiscussionPayloadSchema,
+  addToCollectionPayloadSchema,
+]);
+
+export type PendingPayload = z.infer<typeof pendingPayloadSchema>;
+
+// --- Result -----------------------------------------------------------------
+
+export interface IntentResult {
+  content: string;
+  links?: PelyLink[];
+  pendingAction?: PelyPendingAction | null;
+  entities?: Record<string, unknown>;
+}
+
+// --- Small helpers -----------------------------------------------------------
+
+function truncate(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${lastSpace > max / 2 ? cut.slice(0, lastSpace) : cut}…`;
+}
+
+function workLink(work: Work): PelyLink {
+  return { label: work.title, href: `/library/${work.id}` };
+}
+
+function characterLink(character: Character): PelyLink {
+  return { label: character.name, href: `/characters/${character.id}` };
+}
+
+function listText(
+  intro: string,
+  items: { label: string; href: string }[],
+  outro: string,
+): IntentResult {
+  const shown = items.slice(0, 8);
+  const lines = shown.map((item, i) => `${i + 1}. ${item.label}`).join('\n');
+  const extra =
+    items.length > shown.length
+      ? `\n…dan ${items.length - shown.length} lagi.`
+      : '';
+  return {
+    content: `${intro}\n${lines}${extra}\n${outro}`,
+    links: shown,
+  };
+}
+
+function noMatch(kind: string, query: string): IntentResult {
+  return {
+    content:
+      `Aku cari di library, tapi tidak ada ${kind} yang cocok dengan ` +
+      `'${query}'. Coba kata kunci lain, atau cek lagi ejaannya ya.`,
+  };
+}
+
+/** Rows whose name matches the query (searchByName over a name mapping). */
+function pickByName<T extends { id: string }>(
+  rows: T[],
+  getName: (row: T) => string,
+  query: string,
+): T[] {
+  const named: NamedRow[] = rows.map((row) => ({ id: row.id, name: getName(row) }));
+  const matched = searchByName(named, query);
+  const ids = new Set(matched.map((m) => m.id));
+  return rows.filter((row) => ids.has(row.id));
+}
+
+/** Rows the user mentioned in free text, best match first. */
+function pickMentioned<T extends { id: string }>(
+  rows: T[],
+  getName: (row: T) => string,
+  text: string,
+): T[] {
+  const named: NamedRow[] = rows.map((row) => ({ id: row.id, name: getName(row) }));
+  const matched = findMentioned(named, text);
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const out: T[] = [];
+  for (const m of matched) {
+    const row = byId.get(m.id);
+    if (row !== undefined) out.push(row);
+  }
+  return out;
+}
+
+function stripPhrases(text: string, phrases: string[]): string {
+  let out = text;
+  for (const phrase of phrases) {
+    if (phrase === '') continue;
+    out = out.replace(new RegExp(escapeRegExp(phrase), 'gi'), ' ');
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Remainder of the message after the entity name + intent words. */
+function remainderAfter(
+  raw: string,
+  entityName: string,
+  intentPhrases: string[],
+): string {
+  let out = stripPhrases(raw, intentPhrases);
+  out = stripPhrases(out, [entityName]);
+  out = stripPhrases(out, ['buat', 'untuk', 'tentang', 'ke', 'di', ':', '—', '-']);
+  return out.replace(/^[:\-–—\s]+/, '').trim();
+}
+
+function parseProgressNumbers(raw: string): {
+  currentChapter?: number;
+  currentEpisode?: number;
+  currentVolume?: number;
+  currentSeason?: number;
+} {
+  const out: {
+    currentChapter?: number;
+    currentEpisode?: number;
+    currentVolume?: number;
+    currentSeason?: number;
+  } = {};
+  const chapter = raw.match(/chapter\s*(\d+)/i)?.[1];
+  const episode = raw.match(/episode\s*(\d+)/i)?.[1];
+  const volume = raw.match(/volume\s*(\d+)/i)?.[1];
+  const season = raw.match(/season\s*(\d+)/i)?.[1];
+  if (chapter !== undefined) out.currentChapter = Number(chapter);
+  if (episode !== undefined) out.currentEpisode = Number(episode);
+  if (volume !== undefined) out.currentVolume = Number(volume);
+  if (season !== undefined) out.currentSeason = Number(season);
+  return out;
+}
+
+function parseStatusWord(raw: string): ProgressStatus | null {
+  const lower = raw.toLowerCase();
+  if (/selesai|tamat|completed/.test(lower)) return 'completed';
+  if (/lagi nonton|watching/.test(lower)) return 'watching';
+  if (/lagi baca|reading/.test(lower)) return 'reading';
+  if (/pause|jeda|paused/.test(lower)) return 'paused';
+  if (/\bdrop\b|dropped/.test(lower)) return 'dropped';
+  if (/ditahan|on.?hold/.test(lower)) return 'on_hold';
+  if (/rencana|planned/.test(lower)) return 'planned';
+  return null;
+}
+
+const STATUS_LABEL: Record<ProgressStatus, string> = {
+  planned: 'rencana',
+  reading: 'lagi dibaca',
+  watching: 'lagi ditonton',
+  completed: 'selesai',
+  paused: 'dijeda',
+  dropped: 'di-drop',
+  on_hold: 'ditahan',
+};
+
+async function entityDisplayName(
+  entityType: string,
+  entityId: string,
+): Promise<string> {
+  if (entityType === 'work') {
+    const rows = await db.select().from(works).where(eq(works.id, entityId)).limit(1);
+    return rows[0]?.title ?? entityId;
+  }
+  if (entityType === 'character') {
+    const rows = await db
+      .select()
+      .from(characters)
+      .where(eq(characters.id, entityId))
+      .limit(1);
+    return rows[0]?.name ?? entityId;
+  }
+  if (entityType === 'universe') {
+    const rows = await db
+      .select()
+      .from(universes)
+      .where(eq(universes.id, entityId))
+      .limit(1);
+    return rows[0]?.name ?? entityId;
+  }
+  return entityId;
+}
+
+async function proposeAction(
+  conversationId: string,
+  action: string,
+  summary: string,
+  payload: PendingPayload,
+): Promise<{ pendingAction: PelyPendingAction; content: string }> {
+  const id = randomUUID();
+  await db.insert(pelyActionLogs).values({
+    id,
+    conversationId,
+    action,
+    summary,
+    payloadJson: JSON.stringify(payload),
+    status: 'pending',
+    createdAt: Date.now(),
+  });
+  return {
+    pendingAction: { actionId: id, summary, danger: false },
+    content:
+      `Aku akan ${summary}. ` +
+      `Konfirmasi dulu ya sebelum aku simpan — kalau setuju, tekan konfirmasi.`,
+  };
+}
+
+// --- Read handlers -----------------------------------------------------------
+
+async function searchWorks(detected: DetectedIntent): Promise<IntentResult> {
+  const all = await db.select().from(works).orderBy(asc(works.title));
+  const query = detected.quoted ?? detected.query;
+  const matches = pickByName(all, (w) => w.title, query);
+  if (query === '' || detected.query === '') {
+    return listText(
+      'Ini semua karya di library:',
+      all.map(workLink),
+      'Mau lihat yang mana? Sebutkan judulnya.',
+    );
+  }
+  if (matches.length === 0) {
+    const result = noMatch('karya', query);
+    // Helpful cross-hint (still real data): same words may match a character.
+    const chars = await db.select().from(characters);
+    const charMatches = pickByName(chars, (c) => c.name, query);
+    if (charMatches.length > 0) {
+      result.content += ` Tapi ada karakter yang cocok: ${charMatches
+        .slice(0, 3)
+        .map((c) => c.name)
+        .join(', ')}.`;
+      result.links = charMatches.slice(0, 3).map(characterLink);
+    }
+    return result;
+  }
+  if (matches.length === 1) {
+    const work = matches[0];
+    if (work === undefined) return noMatch('karya', query);
+    const progressRows = await db
+      .select()
+      .from(readingProgress)
+      .where(eq(readingProgress.workId, work.id))
+      .limit(1);
+    const progress = progressRows[0];
+    const lines = [
+      `${work.title}`,
+      `${work.mediaType} · status ${work.status}` +
+        (work.releaseYear !== null ? ` · ${work.releaseYear}` : '') +
+        (work.author !== '' ? ` · ${work.author}` : '') +
+        (work.rating !== null ? ` · rating ${work.rating}/100` : ''),
+    ];
+    if (work.description !== '') lines.push(truncate(work.description, 240));
+    if (progress !== undefined) {
+      const bits = [`status ${STATUS_LABEL[progress.status as ProgressStatus] ?? progress.status}`];
+      if (progress.currentChapter !== null) bits.push(`chapter ${progress.currentChapter}`);
+      if (progress.currentEpisode !== null) bits.push(`episode ${progress.currentEpisode}`);
+      lines.push(`Progress: ${bits.join(', ')}.`);
+    }
+    return {
+      content: `Ketemu nih:\n${lines.join('\n')}`,
+      links: [workLink(work), { label: 'Tracker', href: '/tracker' }],
+    };
+  }
+  return listText(
+    `Ada beberapa karya yang cocok dengan '${query}':`,
+    matches.map(workLink),
+    'Yang mana yang kamu maksud? Sebutkan judul lengkapnya.',
+  );
+}
+
+async function searchCharacters(
+  detected: DetectedIntent,
+  raw: string,
+): Promise<IntentResult> {
+  const all = await db.select().from(characters).orderBy(asc(characters.name));
+  const query = detected.quoted ?? detected.query;
+  // "karakter dari <karya>": list characters of the mentioned work instead
+  // of matching the work title against character names.
+  if (/\bdari\b/i.test(raw) && query !== '') {
+    const workRows = await db.select().from(works);
+    const mentioned = findMentioned(
+      workRows.map((w) => ({ id: w.id, name: w.title })),
+      query,
+    );
+    const work = mentioned[0];
+    if (work !== undefined) {
+      const workRow = workRows.find((w) => w.id === work.id);
+      const appearanceRows = await db
+        .select()
+        .from(characterAppearances)
+        .where(eq(characterAppearances.workId, work.id));
+      const ids = new Set<string>(appearanceRows.map((a) => a.characterId));
+      for (const c of all) {
+        if (c.workId === work.id) ids.add(c.id);
+      }
+      const cast = all.filter((c) => ids.has(c.id));
+      if (cast.length === 0) {
+        return {
+          content: `Aku tidak menemukan karakter dari ${workRow?.title ?? 'karya itu'} di library.`,
+          links: workRow !== undefined ? [workLink(workRow)] : [],
+        };
+      }
+      return listText(
+        `Karakter dari ${workRow?.title ?? 'karya itu'}:`,
+        cast.map(characterLink),
+        'Mau lihat siapa? Sebutkan namanya.',
+      );
+    }
+  }
+  if (query === '') {
+    return listText(
+      'Ini semua karakter di library:',
+      all.map(characterLink),
+      'Mau lihat siapa? Sebutkan namanya.',
+    );
+  }
+  const matches = pickByName(all, (c) => c.name, query);
+  if (matches.length === 0) return noMatch('karakter', query);
+  if (matches.length === 1) {
+    const character = matches[0];
+    if (character === undefined) return noMatch('karakter', query);
+    const lines = [`${character.name}`];
+    if (character.description !== '') {
+      lines.push(truncate(character.description, 240));
+    }
+    if (character.affiliations !== null && character.affiliations.length > 0) {
+      lines.push(`Afiliasi: ${character.affiliations.join(', ')}.`);
+    }
+    if (character.abilities !== null && character.abilities.length > 0) {
+      lines.push(`Kemampuan: ${character.abilities.join(', ')}.`);
+    }
+    const links: PelyLink[] = [characterLink(character)];
+    if (character.workId !== null) {
+      const workRows = await db
+        .select()
+        .from(works)
+        .where(eq(works.id, character.workId))
+        .limit(1);
+      const work = workRows[0];
+      if (work !== undefined) links.push(workLink(work));
+    }
+    return { content: `Ketemu nih:\n${lines.join('\n')}`, links };
+  }
+  return listText(
+    `Ada beberapa karakter yang cocok dengan '${query}':`,
+    matches.map(characterLink),
+    'Siapa yang kamu maksud? Sebutkan nama lengkapnya.',
+  );
+}
+
+async function searchUniverses(detected: DetectedIntent): Promise<IntentResult> {
+  const all = await db.select().from(universes).orderBy(asc(universes.name));
+  const query = detected.quoted ?? detected.query;
+  if (query === '') {
+    return listText(
+      'Ini semua universe di library:',
+      all.map((u) => ({ label: u.name, href: `/universes/${u.id}` })),
+      'Mau lihat yang mana?',
+    );
+  }
+  const matches = pickByName(all, (u) => u.name, query);
+  if (matches.length === 0) return noMatch('universe', query);
+  if (matches.length === 1) {
+    const universe = matches[0];
+    if (universe === undefined) return noMatch('universe', query);
+    const lines = [`${universe.name}`];
+    if (universe.description !== '') lines.push(truncate(universe.description, 240));
+    const links: PelyLink[] = [
+      { label: universe.name, href: `/universes/${universe.id}` },
+    ];
+    if (universe.workId !== null) {
+      const workRows = await db
+        .select()
+        .from(works)
+        .where(eq(works.id, universe.workId))
+        .limit(1);
+      const work = workRows[0];
+      if (work !== undefined) links.push(workLink(work));
+    }
+    return { content: `Ketemu nih:\n${lines.join('\n')}`, links };
+  }
+  return listText(
+    `Ada beberapa universe yang cocok dengan '${query}':`,
+    matches.map((u) => ({ label: u.name, href: `/universes/${u.id}` })),
+    'Yang mana yang kamu maksud?',
+  );
+}
+
+async function searchEvents(detected: DetectedIntent): Promise<IntentResult> {
+  const all = await db.select().from(events).orderBy(asc(events.sortOrder));
+  const query = detected.quoted ?? detected.query;
+  const matches =
+    query === ''
+      ? all
+      : searchByNameOrBody(
+          all.map((e) => ({ id: e.id, name: e.title, body: e.description })),
+          query,
+        ).map((m) => all.find((e) => e.id === m.id) as Event);
+  if (matches.length === 0) return noMatch('event', query);
+  if (matches.length === 1) {
+    const event = matches[0];
+    if (event === undefined) return noMatch('event', query);
+    const lines = [`${event.title}`];
+    if (event.dateText !== null && event.dateText !== '') {
+      lines.push(`Waktu: ${event.dateText}.`);
+    }
+    if (event.description !== '') lines.push(truncate(event.description, 240));
+    return { content: `Ketemu nih:\n${lines.join('\n')}` };
+  }
+  return listText(
+    query === ''
+      ? 'Ini semua event di library:'
+      : `Ada beberapa event yang cocok dengan '${query}':`,
+    matches.map((e) => ({ label: e.title, href: '/tracker' })),
+    'Mau lihat yang mana?',
+  );
+}
+
+async function searchNotes(detected: DetectedIntent): Promise<IntentResult> {
+  const all = await db.select().from(notes).orderBy(desc(notes.updatedAt));
+  const query = detected.quoted ?? detected.query;
+  const matches =
+    query === ''
+      ? all
+      : searchByNameOrBody(
+          all.map((n) => ({ id: n.id, name: n.title, body: n.bodyMarkdown })),
+          query,
+        ).map((m) => all.find((n) => n.id === m.id) as Note);
+  if (matches.length === 0) return noMatch('catatan', query);
+  if (matches.length === 1) {
+    const note = matches[0];
+    if (note === undefined) return noMatch('catatan', query);
+    const lines = [`${note.title}`];
+    if (note.bodyMarkdown !== '') lines.push(truncate(note.bodyMarkdown, 240));
+    return {
+      content: `Ketemu nih:\n${lines.join('\n')}`,
+      links: [{ label: note.title, href: `/notes/${note.id}` }],
+    };
+  }
+  return listText(
+    query === ''
+      ? 'Ini semua catatan di library:'
+      : `Ada beberapa catatan yang cocok dengan '${query}':`,
+    matches.map((n) => ({ label: n.title, href: `/notes/${n.id}` })),
+    'Mau baca yang mana?',
+  );
+}
+
+async function searchDiscussions(detected: DetectedIntent): Promise<IntentResult> {
+  const all = await db.select().from(discussions).orderBy(desc(discussions.updatedAt));
+  const query = detected.quoted ?? detected.query;
+  const matches =
+    query === ''
+      ? all
+      : searchByNameOrBody(
+          all.map((d) => ({
+            id: d.id,
+            name: d.title,
+            body: `${d.topic} ${d.content}`,
+          })),
+          query,
+        ).map((m) => all.find((d) => d.id === m.id) as Discussion);
+  if (matches.length === 0) return noMatch('diskusi', query);
+  if (matches.length === 1) {
+    const discussion = matches[0];
+    if (discussion === undefined) return noMatch('diskusi', query);
+    const lines = [`${discussion.title}`];
+    if (discussion.topic !== '') lines.push(`Topik: ${discussion.topic}.`);
+    if (discussion.content !== '') lines.push(truncate(discussion.content, 240));
+    if (discussion.conclusions !== null && discussion.conclusions !== '') {
+      lines.push(`Kesimpulan: ${truncate(discussion.conclusions, 160)}`);
+    }
+    return {
+      content: `Ketemu nih:\n${lines.join('\n')}`,
+      links: [{ label: discussion.title, href: `/discussions/${discussion.id}` }],
+    };
+  }
+  return listText(
+    query === ''
+      ? 'Ini semua diskusi di library:'
+      : `Ada beberapa diskusi yang cocok dengan '${query}':`,
+    matches.map((d) => ({ label: d.title, href: `/discussions/${d.id}` })),
+    'Mau baca yang mana?',
+  );
+}
+
+async function searchTheories(detected: DetectedIntent): Promise<IntentResult> {
+  const all = await db.select().from(theories).orderBy(desc(theories.updatedAt));
+  const query = detected.quoted ?? detected.query;
+  const matches =
+    query === ''
+      ? all
+      : searchByNameOrBody(
+          all.map((t) => ({
+            id: t.id,
+            name: t.title,
+            body: `${t.body} ${t.evidence ?? ''}`,
+          })),
+          query,
+        ).map((m) => all.find((t) => t.id === m.id) as Theory);
+  if (matches.length === 0) return noMatch('teori', query);
+  if (matches.length === 1) {
+    const theory = matches[0];
+    if (theory === undefined) return noMatch('teori', query);
+    const lines = [`${theory.title}`, `Status teori: ${theory.status}.`];
+    if (theory.body !== '') lines.push(truncate(theory.body, 240));
+    return {
+      content: `Ketemu nih:\n${lines.join('\n')}`,
+      links: [{ label: theory.title, href: `/theories/${theory.id}` }],
+    };
+  }
+  return listText(
+    query === ''
+      ? 'Ini semua teori di library:'
+      : `Ada beberapa teori yang cocok dengan '${query}':`,
+    matches.map((t) => ({ label: t.title, href: `/theories/${t.id}` })),
+    'Mau baca yang mana?',
+  );
+}
+
+async function getProgress(detected: DetectedIntent, raw: string): Promise<IntentResult> {
+  const allWorks = await db.select().from(works);
+  const mentioned = pickMentioned(allWorks, (w) => w.title, raw);
+  const allProgress = await db.select().from(readingProgress);
+  const workById = new Map(allWorks.map((w) => [w.id, w]));
+
+  if (mentioned.length > 0) {
+    const work = mentioned[0];
+    if (work === undefined) {
+      return { content: 'Aku tidak menemukan karya yang kamu maksud.' };
+    }
+    const progress = allProgress.find((p) => p.workId === work.id);
+    if (progress === undefined) {
+      return {
+        content: `Belum ada progress tercatat untuk ${work.title}.`,
+        links: [workLink(work), { label: 'Tracker', href: '/tracker' }],
+      };
+    }
+    const bits = [`status ${STATUS_LABEL[progress.status as ProgressStatus] ?? progress.status}`];
+    if (progress.currentChapter !== null) bits.push(`chapter ${progress.currentChapter}`);
+    if (progress.currentEpisode !== null) bits.push(`episode ${progress.currentEpisode}`);
+    if (progress.currentVolume !== null) bits.push(`volume ${progress.currentVolume}`);
+    if (progress.currentSeason !== null) bits.push(`season ${progress.currentSeason}`);
+    return {
+      content: `Progress ${work.title}: ${bits.join(', ')}.`,
+      links: [workLink(work), { label: 'Tracker', href: '/tracker' }],
+    };
+  }
+
+  const active = allProgress.filter(
+    (p) => p.status === 'reading' || p.status === 'watching',
+  );
+  if (active.length === 0) {
+    const byStatus = new Map<string, number>();
+    for (const p of allProgress) byStatus.set(p.status, (byStatus.get(p.status) ?? 0) + 1);
+    const summary = [...byStatus.entries()]
+      .map(([s, n]) => `${STATUS_LABEL[s as ProgressStatus] ?? s}: ${n}`)
+      .join(', ');
+    return {
+      content:
+        `Saat ini tidak ada yang sedang dibaca atau ditonton.` +
+        (summary !== '' ? ` Ringkasannya — ${summary}.` : ''),
+      links: [{ label: 'Tracker', href: '/tracker' }],
+    };
+  }
+  const items = active.map((p) => {
+    const work = workById.get(p.workId);
+    const title = work?.title ?? p.workId;
+    const bits = [`status ${STATUS_LABEL[p.status as ProgressStatus] ?? p.status}`];
+    if (p.currentChapter !== null) bits.push(`chapter ${p.currentChapter}`);
+    if (p.currentEpisode !== null) bits.push(`episode ${p.currentEpisode}`);
+    return { label: `${title} — ${bits.join(', ')}`, href: `/library/${p.workId}` };
+  });
+  return listText(
+    'Yang lagi berjalan:',
+    items,
+    'Mau update progress salah satunya? Bilang saja, misalnya "update progress Damn Reincarnation sampai chapter 22".',
+  );
+}
+
+async function getLibraryStats(): Promise<IntentResult> {
+  const [worksCount, charsCount, universesCount, locationsCount, orgsCount,
+    eventsCount, notesCount, theoriesCount, discussionsCount, collectionsCount,
+    progressByStatus] = await Promise.all([
+    db.select({ value: count() }).from(works),
+    db.select({ value: count() }).from(characters),
+    db.select({ value: count() }).from(universes),
+    db.select({ value: count() }).from(locations),
+    db.select({ value: count() }).from(organizations),
+    db.select({ value: count() }).from(events),
+    db.select({ value: count() }).from(notes),
+    db.select({ value: count() }).from(theories),
+    db.select({ value: count() }).from(discussions),
+    db.select({ value: count() }).from(collections),
+    db
+      .select({ status: readingProgress.status, value: count() })
+      .from(readingProgress)
+      .groupBy(readingProgress.status),
+  ]);
+  const n = (rows: { value: number }[]) => rows[0]?.value ?? 0;
+  const byStatus = new Map(progressByStatus.map((r) => [r.status, r.value]));
+  const progressSummary = PROGRESS_STATUSES.filter((s) => (byStatus.get(s) ?? 0) > 0)
+    .map((s) => `${STATUS_LABEL[s]} ${byStatus.get(s)}`)
+    .join(', ');
+  return {
+    content:
+      `Di library kamu ada ${n(worksCount)} karya, ${n(charsCount)} karakter, ` +
+      `${n(universesCount)} universe, ${n(locationsCount)} lokasi, ${n(orgsCount)} organisasi, ` +
+      `${n(eventsCount)} event, ${n(notesCount)} catatan, ${n(theoriesCount)} teori, ` +
+      `${n(discussionsCount)} diskusi, dan ${n(collectionsCount)} koleksi.` +
+      (progressSummary !== '' ? ` Progress bacaan: ${progressSummary}.` : ''),
+    links: [{ label: 'Tracker', href: '/tracker' }],
+  };
+}
+
+async function findIncompleteData(detected: DetectedIntent, raw: string): Promise<IntentResult> {
+  const lower = raw.toLowerCase();
+  const wantCover = /cover|gambar/.test(lower);
+  const wantDesc = /deskripsi/.test(lower);
+  const focusAll = !wantCover && !wantDesc;
+
+  const allWorks = await db.select().from(works);
+  const noCover = allWorks.filter((w) => w.coverPath === null || w.coverPath === '');
+  const noDesc = allWorks.filter((w) => w.description.trim() === '');
+  const allChars = await db.select().from(characters);
+  const noPortrait = allChars.filter((c) => c.portraitPath === null || c.portraitPath === '');
+
+  const sections: string[] = [];
+  const links: PelyLink[] = [];
+  if (focusAll || wantCover) {
+    if (noCover.length === 0) {
+      sections.push('Semua karya sudah punya cover.');
+    } else {
+      sections.push(
+        `${noCover.length} karya belum punya cover: ${noCover
+          .slice(0, 5)
+          .map((w) => w.title)
+          .join(', ')}${noCover.length > 5 ? `, dan ${noCover.length - 5} lagi` : ''}.`,
+      );
+      links.push(...noCover.slice(0, 5).map(workLink));
+    }
+  }
+  if (focusAll || wantDesc) {
+    if (noDesc.length === 0) {
+      sections.push('Semua karya sudah punya deskripsi.');
+    } else {
+      sections.push(
+        `${noDesc.length} karya belum punya deskripsi: ${noDesc
+          .slice(0, 5)
+          .map((w) => w.title)
+          .join(', ')}.`,
+      );
+      links.push(...noDesc.slice(0, 5).map(workLink));
+    }
+  }
+  if (focusAll) {
+    if (noPortrait.length === 0) {
+      sections.push('Semua karakter sudah punya portrait.');
+    } else {
+      sections.push(
+        `${noPortrait.length} karakter belum punya portrait: ${noPortrait
+          .slice(0, 5)
+          .map((c) => c.name)
+          .join(', ')}${noPortrait.length > 5 ? `, dan ${noPortrait.length - 5} lagi` : ''}.`,
+      );
+      links.push(...noPortrait.slice(0, 5).map(characterLink));
+    }
+  }
+  return { content: sections.join(' '), links };
+}
+
+async function findDuplicates(): Promise<IntentResult> {
+  const dupes: string[] = [];
+  const check = <T extends { id: string }>(
+    label: string,
+    rows: T[],
+    getName: (row: T) => string,
+  ) => {
+    const groups = new Map<string, string[]>();
+    for (const row of rows) {
+      const key = getName(row).trim().toLowerCase();
+      const list = groups.get(key) ?? [];
+      list.push(getName(row));
+      groups.set(key, list);
+    }
+    for (const names of groups.values()) {
+      if (names.length > 1) dupes.push(`${label} "${names[0]}" (${names.length}x)`);
+    }
+  };
+  const [allWorks, allChars, allCollections] = await Promise.all([
+    db.select().from(works),
+    db.select().from(characters),
+    db.select().from(collections),
+  ]);
+  check('Karya', allWorks, (w) => w.title);
+  check('Karakter', allChars, (c) => c.name);
+  check('Koleksi', allCollections, (c) => c.name);
+  if (dupes.length === 0) {
+    return {
+      content:
+        'Aku cek judul karya, nama karakter, dan nama koleksi — tidak ada duplikat. Rapi semua.',
+    };
+  }
+  return { content: `Ketemu duplikat:\n${dupes.map((d) => `- ${d}`).join('\n')}` };
+}
+
+function helpText(): IntentResult {
+  return {
+    content:
+      'Aku PELY, asisten lokal library kamu. Aku bisa bantu:\n' +
+      '• Cari karya, karakter, universe, event, teori, diskusi, atau catatan — contoh: "cari novel Overgeared".\n' +
+      '• Cek progress — "lagi baca apa?" atau "progress Damn Reincarnation".\n' +
+      '• Statistik library — "berapa banyak karya di library?".\n' +
+      '• Cek data yang belum lengkap — "karya tanpa cover" — atau duplikat — "ada duplikat?".\n' +
+      '• Buat catatan, teori, diskusi, update progress, atau tambah ke koleksi — aku minta konfirmasi dulu sebelum menyimpan.\n' +
+      'Aku tidak bisa menghapus data; hapus langsung dari halaman terkait ya.',
+  };
+}
+
+// --- Mutation proposals (step 1 of 2 — nothing is written yet) --------------
+
+async function createNote(
+  conversationId: string,
+  detected: DetectedIntent,
+  raw: string,
+): Promise<IntentResult> {
+  const allWorks = await db.select().from(works);
+  const allChars = await db.select().from(characters);
+  const allUniverses = await db.select().from(universes);
+  // One entity only: prefer a work match, then a character, then a
+  // universe — the body text may mention other names (e.g. a character
+  // inside a note about a work), and those must not create ambiguity.
+  const candidates: { entityType: string; entityId: string; name: string }[] = [];
+  const workMatches = pickMentioned(allWorks, (x) => x.title, raw);
+  if (workMatches.length > 0) {
+    for (const w of workMatches) {
+      candidates.push({ entityType: 'work', entityId: w.id, name: w.title });
+    }
+  } else {
+    const charMatches = pickMentioned(allChars, (x) => x.name, raw);
+    if (charMatches.length > 0) {
+      for (const c of charMatches) {
+        candidates.push({ entityType: 'character', entityId: c.id, name: c.name });
+      }
+    } else {
+      for (const u of pickMentioned(allUniverses, (x) => x.name, raw)) {
+        candidates.push({ entityType: 'universe', entityId: u.id, name: u.name });
+      }
+    }
+  }
+  if (candidates.length === 0) {
+    return {
+      content:
+        'Catatannya buat karya, karakter, atau universe apa? Sebutkan judul atau namanya ya.',
+    };
+  }
+  const target = candidates[0];
+  if (target === undefined) {
+    return { content: 'Aku tidak menemukan yang kamu maksud.' };
+  }
+  if (candidates.length > 1) {
+    return listText(
+      'Ada beberapa yang cocok:',
+      candidates.map((c) => ({
+        label: c.name,
+        href:
+          c.entityType === 'work'
+            ? `/library/${c.entityId}`
+            : c.entityType === 'character'
+              ? `/characters/${c.entityId}`
+              : `/universes/${c.entityId}`,
+      })),
+      'Catatannya buat yang mana? Sebutkan satu saja.',
+    );
+  }
+
+  const quotedMatches = raw.match(/["“”']([^"“”']+)["“”']/g) ?? [];
+  let body = detected.quoted ?? '';
+  if (body === '') {
+    body = remainderAfter(raw, target.name, [
+      'tambah catatan',
+      'tambahin catatan',
+      'buat catatan',
+      'bikin catatan',
+      'catatan baru',
+      'tulis catatan',
+    ]);
+  }
+  // If the quoted text was the entity name itself, it is not the body.
+  if (quotedMatches.length > 0 && body !== '' && target.name.toLowerCase().includes(body.toLowerCase())) {
+    body = '';
+  }
+  if (body === '') {
+    return {
+      content: `Isi catatannya buat ${target.name} apa? Tulis isi catatannya ya.`,
+    };
+  }
+  const title = truncate(body, 40);
+  const summary = `menambah catatan "${title}" untuk ${target.name}`;
+  const { pendingAction, content } = await proposeAction(
+    conversationId,
+    'CREATE_NOTE',
+    summary,
+    {
+      type: 'CREATE_NOTE',
+      entityType: target.entityType,
+      entityId: target.entityId,
+      title,
+      body,
+    },
+  );
+  return { content, pendingAction };
+}
+
+async function updateProgress(
+  conversationId: string,
+  _detected: DetectedIntent,
+  raw: string,
+): Promise<IntentResult> {
+  const allWorks = await db.select().from(works);
+  const mentioned = pickMentioned(allWorks, (w) => w.title, raw);
+  if (mentioned.length === 0) {
+    return {
+      content: 'Progress karya apa yang mau diubah? Sebutkan judulnya ya.',
+    };
+  }
+  const work = mentioned[0];
+  if (work === undefined) {
+    return { content: 'Aku tidak menemukan karya yang kamu maksud.' };
+  }
+  const numbers = parseProgressNumbers(raw);
+  const status = parseStatusWord(raw);
+  if (
+    status === null &&
+    numbers.currentChapter === undefined &&
+    numbers.currentEpisode === undefined &&
+    numbers.currentVolume === undefined &&
+    numbers.currentSeason === undefined
+  ) {
+    return {
+      content:
+        `Mau diubah ke chapter atau episode berapa untuk ${work.title}? ` +
+        `Atau sebutkan statusnya, misalnya "selesai" atau "lagi baca".`,
+    };
+  }
+  const existing = await db
+    .select()
+    .from(readingProgress)
+    .where(eq(readingProgress.workId, work.id))
+    .limit(1);
+  const parts: string[] = [];
+  if (numbers.currentChapter !== undefined) parts.push(`chapter ${numbers.currentChapter}`);
+  if (numbers.currentEpisode !== undefined) parts.push(`episode ${numbers.currentEpisode}`);
+  if (numbers.currentVolume !== undefined) parts.push(`volume ${numbers.currentVolume}`);
+  if (numbers.currentSeason !== undefined) parts.push(`season ${numbers.currentSeason}`);
+  if (status !== null) parts.push(`status ${STATUS_LABEL[status]}`);
+  const summary =
+    (existing.length === 0 ? `membuat progress baru untuk ${work.title} (${parts.join(', ')})` : `mengubah progress ${work.title} menjadi ${parts.join(', ')}`);
+  const payload: PendingPayload = {
+    type: 'UPDATE_PROGRESS',
+    workId: work.id,
+    ...(status !== null ? { status } : {}),
+    ...numbers,
+  };
+  const { pendingAction, content } = await proposeAction(
+    conversationId,
+    'UPDATE_PROGRESS',
+    summary,
+    payload,
+  );
+  return { content, pendingAction, links: [workLink(work)] };
+}
+
+async function updateWorkStatus(
+  conversationId: string,
+  _detected: DetectedIntent,
+  raw: string,
+): Promise<IntentResult> {
+  const allWorks = await db.select().from(works);
+  const mentioned = pickMentioned(allWorks, (w) => w.title, raw);
+  if (mentioned.length === 0) {
+    return {
+      content: 'Status karya apa yang mau diubah? Sebutkan judulnya ya.',
+    };
+  }
+  const work = mentioned[0];
+  if (work === undefined) {
+    return { content: 'Aku tidak menemukan karya yang kamu maksud.' };
+  }
+  const status = parseStatusWord(raw);
+  if (status === null) {
+    return {
+      content:
+        `Mau diubah ke status apa untuk ${work.title}? ` +
+        `Pilihannya: rencana, lagi dibaca, lagi ditonton, selesai, dijeda, di-drop, atau ditahan.`,
+    };
+  }
+  const summary = `mengubah status ${work.title} menjadi ${STATUS_LABEL[status]}`;
+  const { pendingAction, content } = await proposeAction(
+    conversationId,
+    'UPDATE_WORK_STATUS',
+    summary,
+    { type: 'UPDATE_WORK_STATUS', workId: work.id, status },
+  );
+  return { content, pendingAction, links: [workLink(work)] };
+}
+
+async function createTheory(
+  conversationId: string,
+  detected: DetectedIntent,
+  raw: string,
+): Promise<IntentResult> {
+  const allWorks = await db.select().from(works);
+  const mentioned = pickMentioned(allWorks, (w) => w.title, raw);
+  if (mentioned.length === 0) {
+    return {
+      content: 'Teorinya tentang karya apa? Sebutkan judulnya ya.',
+    };
+  }
+  const work = mentioned[0];
+  if (work === undefined) {
+    return { content: 'Aku tidak menemukan karya yang kamu maksud.' };
+  }
+  const quotedParts =
+    raw.match(/["“”']([^"“”']+)["“”']/g)?.map((q) => q.replace(/["“”']/g, '').trim()) ?? [];
+  let title = detected.quoted ?? '';
+  if (title === '') {
+    title = remainderAfter(raw, work.title, [
+      'tambah teori',
+      'tambahin teori',
+      'buat teori',
+      'bikin teori',
+      'teori baru',
+      'punya teori',
+    ]);
+  }
+  if (title === '') {
+    return { content: `Judul teorinya tentang ${work.title} apa?` };
+  }
+  const body = quotedParts.length > 1 ? (quotedParts[1] ?? '') : '';
+  const summary = `menambah teori "${truncate(title, 40)}" untuk ${work.title}`;
+  const { pendingAction, content } = await proposeAction(
+    conversationId,
+    'CREATE_THEORY',
+    summary,
+    { type: 'CREATE_THEORY', workId: work.id, title, body },
+  );
+  return { content, pendingAction, links: [workLink(work)] };
+}
+
+async function createDiscussion(
+  conversationId: string,
+  detected: DetectedIntent,
+  raw: string,
+): Promise<IntentResult> {
+  const allWorks = await db.select().from(works);
+  const mentioned = pickMentioned(allWorks, (w) => w.title, raw);
+  const work = mentioned[0];
+  const quotedParts =
+    raw.match(/["“”']([^"“”']+)["“”']/g)?.map((q) => q.replace(/["“”']/g, '').trim()) ?? [];
+  let title = detected.quoted ?? '';
+  if (title === '' && work !== undefined) {
+    title = remainderAfter(raw, work.title, [
+      'tambah diskusi',
+      'tambahin diskusi',
+      'buat diskusi',
+      'bikin diskusi',
+      'diskusi baru',
+      'mulai diskusi',
+    ]);
+  } else if (title === '') {
+    title = remainderAfter(raw, '', [
+      'tambah diskusi',
+      'tambahin diskusi',
+      'buat diskusi',
+      'bikin diskusi',
+      'diskusi baru',
+      'mulai diskusi',
+    ]);
+  }
+  if (title === '') {
+    return { content: 'Judul diskusinya apa? Tulis judulnya ya.' };
+  }
+  const content = quotedParts.length > 1 ? (quotedParts[1] ?? '') : '';
+  const summary =
+    work !== undefined
+      ? `menambah diskusi "${truncate(title, 40)}" untuk ${work.title}`
+      : `menambah diskusi "${truncate(title, 40)}"`;
+  const { pendingAction, content: reply } = await proposeAction(
+    conversationId,
+    'CREATE_DISCUSSION',
+    summary,
+    {
+      type: 'CREATE_DISCUSSION',
+      workId: work?.id ?? null,
+      title,
+      topic: title,
+      content,
+    },
+  );
+  return {
+    content: reply,
+    pendingAction,
+    links: work !== undefined ? [workLink(work)] : [],
+  };
+}
+
+async function addToCollection(
+  conversationId: string,
+  _detected: DetectedIntent,
+  raw: string,
+): Promise<IntentResult> {
+  const allCollections = await db.select().from(collections);
+  const collectionMatches = pickMentioned(allCollections, (c) => c.name, raw);
+  const collection = collectionMatches[0];
+  if (collection === undefined) {
+    return listText(
+      'Koleksi apa? Yang ada di library:',
+      allCollections.map((c) => ({ label: c.name, href: `/collections/${c.id}` })),
+      'Sebutkan nama koleksinya ya.',
+    );
+  }
+  const allWorks = await db.select().from(works);
+  const allChars = await db.select().from(characters);
+  const workMatch = pickMentioned(allWorks, (w) => w.title, raw)[0];
+  const charMatch = pickMentioned(allChars, (c) => c.name, raw)[0];
+  const entity =
+    workMatch !== undefined
+      ? { entityType: 'work', entityId: workMatch.id, name: workMatch.title }
+      : charMatch !== undefined
+        ? { entityType: 'character', entityId: charMatch.id, name: charMatch.name }
+        : undefined;
+  if (entity === undefined) {
+    return {
+      content: `Mau menambahkan apa ke koleksi "${collection.name}"? Sebutkan judul karya atau nama karakternya ya.`,
+    };
+  }
+  const existing = await db
+    .select()
+    .from(collectionItems)
+    .where(eq(collectionItems.collectionId, collection.id));
+  if (
+    existing.some(
+      (item) => item.entityType === entity.entityType && item.entityId === entity.entityId,
+    )
+  ) {
+    return {
+      content: `${entity.name} sudah ada di koleksi "${collection.name}" kok.`,
+      links: [{ label: collection.name, href: `/collections/${collection.id}` }],
+    };
+  }
+  const summary = `menambahkan ${entity.name} ke koleksi "${collection.name}"`;
+  const { pendingAction, content } = await proposeAction(
+    conversationId,
+    'ADD_TO_COLLECTION',
+    summary,
+    {
+      type: 'ADD_TO_COLLECTION',
+      collectionId: collection.id,
+      entityType: entity.entityType,
+      entityId: entity.entityId,
+    },
+  );
+  return {
+    content,
+    pendingAction,
+    links: [{ label: collection.name, href: `/collections/${collection.id}` }],
+  };
+}
+
+// --- Delete refusal ----------------------------------------------------------
+
+function isDeleteRequest(raw: string): boolean {
+  return /\b(hapus|delete|buang|hilangkan)\b/i.test(raw);
+}
+
+function refuseDelete(): IntentResult {
+  return {
+    content:
+      'Maaf, aku tidak bisa menghapus data — biar aman, penghapusan dilakukan ' +
+      'langsung dari halaman terkait saja ya. Kalau kamu kasih tahu itemnya, ' +
+      'aku bisa carikan halamannya.',
+  };
+}
+
+// --- Entry points ------------------------------------------------------------
+
+async function executeIntent(
+  conversationId: string,
+  detected: DetectedIntent,
+  raw: string,
+): Promise<IntentResult> {
+  switch (detected.intent) {
+    case 'SEARCH_WORK':
+      return searchWorks(detected);
+    case 'SEARCH_CHARACTER':
+      return searchCharacters(detected, raw);
+    case 'SEARCH_UNIVERSE':
+      return searchUniverses(detected);
+    case 'SEARCH_EVENT':
+      return searchEvents(detected);
+    case 'SEARCH_NOTE':
+      return searchNotes(detected);
+    case 'SEARCH_DISCUSSION':
+      return searchDiscussions(detected);
+    case 'SEARCH_THEORY':
+      return searchTheories(detected);
+    case 'GET_PROGRESS':
+      return getProgress(detected, raw);
+    case 'GET_LIBRARY_STATS':
+      return getLibraryStats();
+    case 'FIND_INCOMPLETE_DATA':
+      return findIncompleteData(detected, raw);
+    case 'FIND_DUPLICATES':
+      return findDuplicates();
+    case 'HELP':
+      return helpText();
+    case 'CREATE_NOTE':
+      return createNote(conversationId, detected, raw);
+    case 'UPDATE_PROGRESS':
+      return updateProgress(conversationId, detected, raw);
+    case 'UPDATE_WORK_STATUS':
+      return updateWorkStatus(conversationId, detected, raw);
+    case 'CREATE_THEORY':
+      return createTheory(conversationId, detected, raw);
+    case 'CREATE_DISCUSSION':
+      return createDiscussion(conversationId, detected, raw);
+    case 'ADD_TO_COLLECTION':
+      return addToCollection(conversationId, detected, raw);
+    case 'UNKNOWN':
+    default:
+      return {
+        content:
+          'Hmm, aku belum paham maksudmu. Coba tanya misalnya "cari novel Overgeared", ' +
+          '"lagi baca apa?", atau "bantu" untuk lihat semua yang bisa aku lakukan.',
+      };
+  }
+}
+
+/**
+ * Handle one user message: detect intent, run it against the library, and
+ * render the reply through the local provider. Mutations only ever produce
+ * a pendingAction here — nothing is written until confirm.
+ */
+export async function handlePelyMessage(
+  conversationId: string,
+  message: string,
+): Promise<AIResponse> {
+  const detected = detectIntent(message);
+  const result: IntentResult = isDeleteRequest(message)
+    ? refuseDelete()
+    : await executeIntent(conversationId, detected, message);
+  const intent = isDeleteRequest(message) ? 'UNKNOWN' : detected.intent;
+  const provider = new LocalProvider();
+  return provider.generateResponse({
+    conversationId,
+    message,
+    context: {
+      intent,
+      entities: result.entities ?? {},
+      data: {
+        content: result.content,
+        links: result.links ?? [],
+        pendingAction: result.pendingAction ?? null,
+      },
+    },
+  });
+}
+
+// --- Pending-action execution (step 2 of 2 — only via confirm) --------------
+
+export async function findActionLog(
+  conversationId: string,
+  actionId: string,
+): Promise<PelyActionLog | undefined> {
+  const rows = await db
+    .select()
+    .from(pelyActionLogs)
+    .where(eq(pelyActionLogs.id, actionId))
+    .limit(1);
+  const row = rows[0];
+  if (row === undefined || row.conversationId !== conversationId) return undefined;
+  return row;
+}
+
+export async function setActionStatus(
+  actionId: string,
+  status: 'executed' | 'cancelled',
+): Promise<void> {
+  await db
+    .update(pelyActionLogs)
+    .set({ status })
+    .where(eq(pelyActionLogs.id, actionId));
+}
+
+/**
+ * Execute a pending action (already confirmed by the user). Validates the
+ * stored payload with Zod first; throws on an invalid/unknown payload so
+ * the route can answer 500 instead of writing garbage.
+ */
+export async function executePendingAction(
+  actionLog: PelyActionLog,
+): Promise<{ content: string; links: PelyLink[] }> {
+  let parsedJson: unknown = null;
+  try {
+    parsedJson = actionLog.payloadJson === null ? null : JSON.parse(actionLog.payloadJson);
+  } catch {
+    parsedJson = null;
+  }
+  const parsed = pendingPayloadSchema.safeParse(parsedJson);
+  if (!parsed.success) {
+    throw new Error(`invalid pending action payload for ${actionLog.id}`);
+  }
+  const payload = parsed.data;
+  const now = Date.now();
+
+  switch (payload.type) {
+    case 'CREATE_NOTE': {
+      const id = randomUUID();
+      const name = await entityDisplayName(payload.entityType, payload.entityId);
+      await db.insert(notes).values({
+        id,
+        entityType: payload.entityType,
+        entityId: payload.entityId,
+        title: payload.title,
+        bodyMarkdown: payload.body,
+        tags: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+      await logActivity('create', 'note', id, { via: 'pely' });
+      return {
+        content: `Sudah aku simpan catatan "${payload.title}" untuk ${name}.`,
+        links: [{ label: payload.title, href: `/notes/${id}` }],
+      };
+    }
+    case 'UPDATE_PROGRESS': {
+      const workRows = await db
+        .select()
+        .from(works)
+        .where(eq(works.id, payload.workId))
+        .limit(1);
+      const work = workRows[0];
+      if (work === undefined) throw new Error(`work ${payload.workId} not found`);
+      const existing = await db
+        .select()
+        .from(readingProgress)
+        .where(eq(readingProgress.workId, payload.workId))
+        .limit(1);
+      const patch: {
+        status?: ProgressStatus;
+        currentChapter?: number;
+        currentEpisode?: number;
+        currentVolume?: number;
+        currentSeason?: number;
+        updatedAt: number;
+      } = { updatedAt: now };
+      if (payload.status !== undefined) patch.status = payload.status;
+      if (payload.currentChapter !== undefined) patch.currentChapter = payload.currentChapter;
+      if (payload.currentEpisode !== undefined) patch.currentEpisode = payload.currentEpisode;
+      if (payload.currentVolume !== undefined) patch.currentVolume = payload.currentVolume;
+      if (payload.currentSeason !== undefined) patch.currentSeason = payload.currentSeason;
+      let progressId: string;
+      if (existing.length > 0 && existing[0] !== undefined) {
+        progressId = existing[0].id;
+        await db
+          .update(readingProgress)
+          .set(patch)
+          .where(eq(readingProgress.id, progressId));
+      } else {
+        progressId = randomUUID();
+        await db.insert(readingProgress).values({
+          id: progressId,
+          workId: payload.workId,
+          status: payload.status ?? 'reading',
+          currentChapter: payload.currentChapter ?? null,
+          currentEpisode: payload.currentEpisode ?? null,
+          currentVolume: payload.currentVolume ?? null,
+          currentSeason: payload.currentSeason ?? null,
+          startedAt: null,
+          completedAt: null,
+          rating: null,
+          notes: null,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+      await logActivity('update', 'reading_progress', progressId, { via: 'pely' });
+      const bits: string[] = [];
+      if (payload.currentChapter !== undefined) bits.push(`chapter ${payload.currentChapter}`);
+      if (payload.currentEpisode !== undefined) bits.push(`episode ${payload.currentEpisode}`);
+      if (payload.status !== undefined) bits.push(`status ${STATUS_LABEL[payload.status]}`);
+      return {
+        content: `Progress ${work.title} sudah diubah${bits.length > 0 ? `: ${bits.join(', ')}` : ''}.`,
+        links: [workLink(work), { label: 'Tracker', href: '/tracker' }],
+      };
+    }
+    case 'UPDATE_WORK_STATUS': {
+      const workRows = await db
+        .select()
+        .from(works)
+        .where(eq(works.id, payload.workId))
+        .limit(1);
+      const work = workRows[0];
+      if (work === undefined) throw new Error(`work ${payload.workId} not found`);
+      const existing = await db
+        .select()
+        .from(readingProgress)
+        .where(eq(readingProgress.workId, payload.workId))
+        .limit(1);
+      if (existing.length > 0 && existing[0] !== undefined) {
+        await db
+          .update(readingProgress)
+          .set({ status: payload.status, updatedAt: now })
+          .where(eq(readingProgress.id, existing[0].id));
+      } else {
+        await db.insert(readingProgress).values({
+          id: randomUUID(),
+          workId: payload.workId,
+          status: payload.status,
+          currentChapter: null,
+          currentEpisode: null,
+          currentVolume: null,
+          currentSeason: null,
+          startedAt: null,
+          completedAt: null,
+          rating: null,
+          notes: null,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+      await db
+        .update(works)
+        .set({ status: payload.status, updatedAt: now })
+        .where(eq(works.id, payload.workId));
+      await logActivity('update', 'work', payload.workId, {
+        via: 'pely',
+        status: payload.status,
+      });
+      return {
+        content: `Status ${work.title} sekarang ${STATUS_LABEL[payload.status]}.`,
+        links: [workLink(work), { label: 'Tracker', href: '/tracker' }],
+      };
+    }
+    case 'CREATE_THEORY': {
+      const id = randomUUID();
+      const workRows = await db
+        .select()
+        .from(works)
+        .where(eq(works.id, payload.workId))
+        .limit(1);
+      const work = workRows[0];
+      if (work === undefined) throw new Error(`work ${payload.workId} not found`);
+      await db.insert(theories).values({
+        id,
+        workId: payload.workId,
+        title: payload.title,
+        body: payload.body,
+        status: 'open',
+        evidence: null,
+        counterarguments: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+      await logActivity('create', 'theory', id, { via: 'pely' });
+      return {
+        content: `Teori "${payload.title}" sudah aku simpan untuk ${work.title}.`,
+        links: [{ label: payload.title, href: `/theories/${id}` }],
+      };
+    }
+    case 'CREATE_DISCUSSION': {
+      const id = randomUUID();
+      await db.insert(discussions).values({
+        id,
+        title: payload.title,
+        dateText: null,
+        workId: payload.workId,
+        topic: payload.topic,
+        content: payload.content,
+        conclusions: null,
+        unresolved: null,
+        source: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+      await logActivity('create', 'discussion', id, { via: 'pely' });
+      const workName =
+        payload.workId === null
+          ? null
+          : (await db.select().from(works).where(eq(works.id, payload.workId)).limit(1))[0]
+              ?.title ?? null;
+      return {
+        content: `Diskusi "${payload.title}" sudah aku simpan${workName !== null ? ` untuk ${workName}` : ''}.`,
+        links: [{ label: payload.title, href: `/discussions/${id}` }],
+      };
+    }
+    case 'ADD_TO_COLLECTION': {
+      const collectionRows = await db
+        .select()
+        .from(collections)
+        .where(eq(collections.id, payload.collectionId))
+        .limit(1);
+      const collection = collectionRows[0];
+      if (collection === undefined) {
+        throw new Error(`collection ${payload.collectionId} not found`);
+      }
+      const name = await entityDisplayName(payload.entityType, payload.entityId);
+      const existing = await db
+        .select()
+        .from(collectionItems)
+        .where(eq(collectionItems.collectionId, payload.collectionId));
+      if (
+        existing.some(
+          (item) =>
+            item.entityType === payload.entityType && item.entityId === payload.entityId,
+        )
+      ) {
+        return {
+          content: `${name} sudah ada di koleksi "${collection.name}" kok.`,
+          links: [{ label: collection.name, href: `/collections/${collection.id}` }],
+        };
+      }
+      const id = randomUUID();
+      await db.insert(collectionItems).values({
+        id,
+        collectionId: payload.collectionId,
+        entityType: payload.entityType,
+        entityId: payload.entityId,
+        createdAt: now,
+      });
+      await logActivity('create', 'collection_item', id, { via: 'pely' });
+      return {
+        content: `Sudah aku tambahkan ${name} ke koleksi "${collection.name}".`,
+        links: [{ label: collection.name, href: `/collections/${collection.id}` }],
+      };
+    }
+  }
+}
