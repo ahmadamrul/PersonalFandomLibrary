@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { db } from './index.js';
 import { migrate } from './migrate.js';
 import {
+  characterAppearances,
   characterRelationships,
   characters,
   collectionItems,
@@ -42,6 +43,9 @@ import {
 //   so it is multiplied by 10 and rounded. null stays null.
 // - events.importance in the JSON is 'low' | 'medium' | 'high'; the schema
 //   stores an INTEGER, mapped low=1, medium=2, high=3.
+// - characters.role (seed-data.json) becomes one character_appearances
+//   row per character in its primary work (migration 0007 backfills the
+//   same rows for databases seeded before appearances existed).
 // - works.notes / characters.notes have no target column in the Phase 1
 //   schema, so they are NOT seeded (no invented derived rows).
 // - works.externalLinks ARE seeded into external_references (entityType
@@ -81,6 +85,11 @@ interface SeedWork {
 interface SeedCharacter {
   slug: string;
   workSlug: string;
+  // Role in the primary work: 'main' | 'supporting' | 'npc'.
+  // Missing or out-of-vocabulary values fall back to 'supporting'
+  // (see normalizeSeedRole). Only roles the seed data supports are
+  // recorded in seed-data.json — nothing is invented here.
+  role?: string;
   name: string;
   altNames: string[];
   description: string;
@@ -199,6 +208,17 @@ const IMPORTANCE_SCORES: Record<string, number> = {
   medium: 2,
   high: 3,
 };
+
+// Role vocabulary for character_appearances (migration 0007). Anything
+// outside it — including a missing role — is 'supporting', the safe
+// default, so a typo in seed-data.json can never invent a new role.
+const CHARACTER_ROLES = new Set(['main', 'supporting', 'npc']);
+
+function normalizeSeedRole(role: string | undefined): string {
+  return role !== undefined && CHARACTER_ROLES.has(role)
+    ? role
+    : 'supporting';
+}
 
 function slugifyName(name: string): string {
   const slug = name
@@ -346,6 +366,24 @@ export function seed(): void {
           updatedAt: now,
         })),
       )
+      .run();
+
+    // One appearance per character in its primary work, carrying the
+    // role from seed-data.json (migration 0007 does the same backfill
+    // for databases seeded before this existed).
+    tx
+      .insert(characterAppearances)
+      .values(
+        data.characters.map((character) => ({
+          id: randomUUID(),
+          characterId: character.slug,
+          workId: character.workSlug,
+          role: normalizeSeedRole(character.role),
+          firstAppearance: character.firstAppearance || null,
+          createdAt: now,
+        })),
+      )
+      .onConflictDoNothing()
       .run();
 
     if (data.relationships.length > 0) {
@@ -594,6 +632,7 @@ export function seed(): void {
 
   console.log(
     `seed: done (works=${data.works.length}, characters=${data.characters.length}, ` +
+      `appearances=${data.characters.length}, ` +
       `relationships=${data.relationships.length}, universes=${data.universes.length}, ` +
       `locations=${data.locations.length}, organizations=${data.organizations.length}, ` +
       `events=${data.events.length}, progress=${data.progress.length}, ` +
