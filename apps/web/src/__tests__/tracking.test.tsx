@@ -314,3 +314,97 @@ describe("Dashboard progress stats", () => {
     expect(screen.getByText(/SEDANG DIBACA: 2/)).toBeInTheDocument();
   });
 });
+
+describe("workProgressPercent", () => {
+  it("21 dari total 100 → 21%", async () => {
+    const { workProgressPercent, searchResultLink } = await import(
+      "../lib/tracking"
+    );
+    expect(
+      workProgressPercent({ currentChapter: 21 }, { totalChapter: 100 }),
+    ).toBe(21);
+    expect(
+      workProgressPercent({ currentEpisode: 5 }, { totalEpisode: 12 }),
+    ).toBe(42);
+    // Chapter diprioritaskan; episode dipakai bila chapter tak punya total.
+    expect(
+      workProgressPercent(
+        { currentChapter: 10, currentEpisode: 5 },
+        { totalEpisode: 10 },
+      ),
+    ).toBe(50);
+    // Posisi melebihi total dibatasi 100%.
+    expect(
+      workProgressPercent({ currentChapter: 150 }, { totalChapter: 100 }),
+    ).toBe(100);
+  });
+
+  it("tanpa total → null; total 0 → null (tidak bagi-nol)", async () => {
+    const { workProgressPercent } = await import("../lib/tracking");
+    expect(workProgressPercent({ currentChapter: 21 }, {})).toBeNull();
+    expect(
+      workProgressPercent({ currentChapter: 21 }, { totalChapter: 0 }),
+    ).toBeNull();
+    expect(
+      workProgressPercent({ currentChapter: 21 }, { totalChapter: null }),
+    ).toBeNull();
+    expect(workProgressPercent({}, { totalChapter: 100 })).toBeNull();
+  });
+
+  it("searchResultLink event mengembalikan /events/:id", async () => {
+    const { searchResultLink } = await import("../lib/tracking");
+    expect(
+      searchResultLink({ entityType: "event", id: "ev-1", title: "Duel" }),
+    ).toBe("/events/ev-1");
+  });
+});
+
+describe("Tracker — % progress", () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("menampilkan % bila total karya tersedia", async () => {
+    const worksWithTotals: WorksPage = {
+      ...worksPage,
+      items: worksPage.items.map((work) =>
+        work.id === "legendary-hero-academy-honors-student"
+          ? { ...work, totalChapter: 100 }
+          : work,
+      ),
+    };
+    const progressWithChapter: ListPage<Progress> = {
+      items: [
+        {
+          id: "prog-1",
+          workId: "legendary-hero-academy-honors-student",
+          status: "reading",
+          currentChapter: 21,
+          currentEpisode: null,
+          rating: 90,
+        },
+      ],
+      total: 1,
+      page: 1,
+      limit: 12,
+      totalPages: 1,
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        if (url.includes("/api/works")) return jsonResponse(worksWithTotals);
+        if (url.includes("/api/progress")) return jsonResponse(progressWithChapter);
+        return jsonResponse({});
+      }),
+    );
+    renderWithProviders(
+      <Routes>
+        <Route path="/tracker" element={<Tracker />} />
+      </Routes>,
+      ["/tracker"],
+    );
+
+    expect(await screen.findByText("Legendary Hero")).toBeInTheDocument();
+    expect(screen.getByText("Ch. 21 · 21%")).toBeInTheDocument();
+  });
+});
