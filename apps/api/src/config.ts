@@ -54,6 +54,11 @@ export const config = {
   webOrigin: process.env.WEB_ORIGIN ?? 'http://localhost:5173',
   maxUploadBytes: envInt('MAX_UPLOAD_BYTES', 10485760),
   nodeEnv: process.env.NODE_ENV ?? 'development',
+  // Optional TMDB API key for the import lookup (POST /api/import/lookup
+  // and /api/import/confirm with provider "tmdb"). Empty/unset = the
+  // TMDB provider is disabled and answers 503; Jikan needs no key.
+  // Never commit a real key — put it in .env only.
+  tmdbApiKey: process.env.TMDB_API_KEY?.trim() || '',
   // Round 3 — API mode + private password auth (see docs/PRIVATE_AUTH.md).
   // PFL_MODE: 'private' (default, full app) or 'public' (read-only wiki).
   // Any value other than 'public' is treated as 'private'.
