@@ -240,6 +240,12 @@ export const events = sqliteTable(
     dateText: text('date_text'),
     sortOrder: integer('sort_order').notNull().default(0),
     importance: integer('importance').notNull().default(0),
+    // Added in migration 0006: spoiler/source metadata (see wikiPages).
+    spoilerLevel: text('spoiler_level').notNull().default('none'),
+    sourceChapter: text('source_chapter'),
+    sourceEpisode: text('source_episode'),
+    sourceUrl: text('source_url'),
+    sourceVerification: text('source_verification').notNull().default('unverified'),
     ...timestamps(),
   },
   (t) => [
@@ -278,6 +284,15 @@ export const wikiPages = sqliteTable('wiki_pages', {
     .references(() => works.id, { onDelete: 'cascade' }),
   title: text('title').notNull(),
   contentMarkdown: text('content_markdown').notNull().default(''),
+  // Added in migration 0006: spoiler_level none|mild|major|full;
+  // source_verification unverified|canon|official|community|personal|
+  // speculation. A page is never presented as canon when its source is
+  // speculation — the web UI labels the verification status explicitly.
+  spoilerLevel: text('spoiler_level').notNull().default('none'),
+  sourceChapter: text('source_chapter'),
+  sourceEpisode: text('source_episode'),
+  sourceUrl: text('source_url'),
+  sourceVerification: text('source_verification').notNull().default('unverified'),
   ...timestamps(),
 });
 
@@ -325,6 +340,12 @@ export const theories = sqliteTable(
     status: text('status').notNull().default('open'),
     evidence: text('evidence'),
     counterarguments: text('counterarguments'),
+    // Added in migration 0006: spoiler/source metadata (see wikiPages).
+    spoilerLevel: text('spoiler_level').notNull().default('none'),
+    sourceChapter: text('source_chapter'),
+    sourceEpisode: text('source_episode'),
+    sourceUrl: text('source_url'),
+    sourceVerification: text('source_verification').notNull().default('unverified'),
     ...timestamps(),
   },
   (t) => [
@@ -385,6 +406,47 @@ export const readingProgress = sqliteTable(
   (t) => [index('reading_progress_status_idx').on(t.status)],
 );
 
+// Added in migration 0006 (append-only: defined after readingProgress).
+// progress_history is append-only: one snapshot row per progress change
+// (chapter/episode/volume/season/status). Reading a progress row's
+// history is newest-first; deleting the progress cascades its history.
+export const progressHistory = sqliteTable(
+  'progress_history',
+  {
+    id: text('id').primaryKey(),
+    progressId: text('progress_id')
+      .notNull()
+      .references(() => readingProgress.id, { onDelete: 'cascade' }),
+    chapter: integer('chapter'),
+    episode: integer('episode'),
+    volume: integer('volume'),
+    season: integer('season'),
+    status: text('status').notNull(),
+    note: text('note'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('progress_history_progress_id_idx').on(t.progressId),
+    index('progress_history_created_at_idx').on(t.createdAt),
+  ],
+);
+
+// Goals are simple targets, no gamification: kind
+// chapters_per_week | episodes_per_week | works_per_month | custom,
+// period 'week' | 'month'. work_id is optional (a goal can be global).
+export const goals = sqliteTable(
+  'goals',
+  {
+    id: text('id').primaryKey(),
+    kind: text('kind').notNull(),
+    targetValue: integer('target_value').notNull(),
+    period: text('period').notNull().default('week'),
+    workId: text('work_id').references(() => works.id, { onDelete: 'set null' }),
+    ...timestamps(),
+  },
+  (t) => [index('goals_kind_idx').on(t.kind)],
+);
+
 export const attachments = sqliteTable(
   'attachments',
   {
@@ -432,6 +494,67 @@ export const activityLogs = sqliteTable(
 );
 
 // ---------------------------------------------------------------------------
+// PELY — local assistant (no external AI). Tables added in migration
+// 0005_pely.sql. pely_action_logs is the pending-action store: a mutation
+// proposed by PELY sits here with status 'pending' until the user confirms
+// it via POST /api/pely/chat/confirm; only then is it executed.
+// application_settings is a generic key/value store; PELY uses it for the
+// 'pely_provider' key ('local' is the only accepted value).
+// ---------------------------------------------------------------------------
+
+export const pelyConversations = sqliteTable('pely_conversations', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  ...timestamps(),
+});
+
+export const pelyMessages = sqliteTable(
+  'pely_messages',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => pelyConversations.id, { onDelete: 'cascade' }),
+    // 'user' | 'pely'
+    role: text('role').notNull(),
+    content: text('content').notNull(),
+    // JSON string of { label, href }[] (nullable).
+    linksJson: text('links_json'),
+    intent: text('intent'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('pely_messages_conversation_id_idx').on(t.conversationId)],
+);
+
+export const pelyActionLogs = sqliteTable(
+  'pely_action_logs',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id').references(() => pelyConversations.id, {
+      onDelete: 'cascade',
+    }),
+    // Intent that produced the action, e.g. 'CREATE_NOTE'.
+    action: text('action').notNull(),
+    summary: text('summary').notNull(),
+    // JSON string of the validated mutation payload (nullable).
+    payloadJson: text('payload_json'),
+    // 'pending' | 'executed' | 'cancelled'
+    status: text('status').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('pely_action_logs_conversation_id_idx').on(t.conversationId),
+    index('pely_action_logs_status_idx').on(t.status),
+  ],
+);
+
+export const applicationSettings = sqliteTable('application_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+// ---------------------------------------------------------------------------
 // Inferred row types (select / insert)
 // ---------------------------------------------------------------------------
 
@@ -477,9 +600,21 @@ export type CollectionItem = typeof collectionItems.$inferSelect;
 export type NewCollectionItem = typeof collectionItems.$inferInsert;
 export type ReadingProgress = typeof readingProgress.$inferSelect;
 export type NewReadingProgress = typeof readingProgress.$inferInsert;
+export type ProgressHistory = typeof progressHistory.$inferSelect;
+export type NewProgressHistory = typeof progressHistory.$inferInsert;
+export type Goal = typeof goals.$inferSelect;
+export type NewGoal = typeof goals.$inferInsert;
 export type Attachment = typeof attachments.$inferSelect;
 export type NewAttachment = typeof attachments.$inferInsert;
 export type ExternalReference = typeof externalReferences.$inferSelect;
 export type NewExternalReference = typeof externalReferences.$inferInsert;
 export type ActivityLog = typeof activityLogs.$inferSelect;
 export type NewActivityLog = typeof activityLogs.$inferInsert;
+export type PelyConversation = typeof pelyConversations.$inferSelect;
+export type NewPelyConversation = typeof pelyConversations.$inferInsert;
+export type PelyMessage = typeof pelyMessages.$inferSelect;
+export type NewPelyMessage = typeof pelyMessages.$inferInsert;
+export type PelyActionLog = typeof pelyActionLogs.$inferSelect;
+export type NewPelyActionLog = typeof pelyActionLogs.$inferInsert;
+export type ApplicationSetting = typeof applicationSettings.$inferSelect;
+export type NewApplicationSetting = typeof applicationSettings.$inferInsert;
