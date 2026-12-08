@@ -36,6 +36,9 @@ All `GET` only:
 - `/api/wiki`, `/api/wiki/:id`
 - `/api/search`
 - `/api/graph`, `/api/graph/character/:id`
+- `/api/covers/:file` — serves a stored work cover (public on purpose:
+  the public wiki shows covers; only files inside `STORAGE_ROOT/covers/`
+  are ever served)
 - `/api/auth/status` — always `{ authenticated: false, passwordEnabled: false }`
   (so the web app can call it unconditionally).
 
