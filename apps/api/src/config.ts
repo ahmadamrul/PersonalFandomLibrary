@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 
-// No dotenv dependency in Phase 1: the process environment (or .env loaded
-// by the runner, e.g. pnpm/tsx) is the only source of configuration.
+// `.env` (repo root) is loaded automatically via Node's built-in
+// process.loadEnvFile — no dotenv dependency. Existing process
+// environment variables win over .env values. See loadDotEnv() below.
 
 function envInt(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -29,6 +30,21 @@ function resolveRepoRelative(value: string): string {
   if (isAbsolute(value)) return value;
   return resolve(findRepoRoot(process.cwd()), value);
 }
+
+// Load `.env` from the repo root at import time, before any other module
+// reads config. Guarded: if Node is too old for loadEnvFile, or no .env
+// file exists, nothing happens and the defaults below apply.
+function loadDotEnv(): void {
+  try {
+    if (typeof process.loadEnvFile !== 'function') return;
+    const envFile = resolve(findRepoRoot(process.cwd()), '.env');
+    if (existsSync(envFile)) process.loadEnvFile(envFile);
+  } catch {
+    // A missing or unreadable .env is not fatal — defaults apply.
+  }
+}
+
+loadDotEnv();
 
 export const config = {
   apiHost: process.env.API_HOST ?? '127.0.0.1',
