@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { config } from '../config.js';
 import { sqlite } from '../db/index.js';
 import { sendError } from '../lib/errors.js';
 
@@ -6,8 +7,9 @@ import { sendError } from '../lib/errors.js';
 // Global Search API (Phase 6) — real FTS5, not LIKE.
 // ---------------------------------------------------------------------------
 // The index lives in the `search_fts` FTS5 virtual table created by
-// migration 0004_fts5_search.sql, kept in sync by DB triggers on works,
-// characters, wiki_pages, notes and theories (plus a backfill for rows
+// migration 0004_fts5_search.sql and widened by 0008_fts5_search_broad.sql
+// (universes, locations, organizations, discussions, events), kept in
+// sync by DB triggers on every source table (plus a backfill for rows
 // that predate the migration). This route reads it through the raw
 // node:sqlite handle because Drizzle has no MATCH / snippet / bm25
 // builders.
@@ -22,7 +24,8 @@ import { sendError } from '../lib/errors.js';
 // Response:
 //   { q, types: [...], total, results: [
 //       { entityType, id, title, snippet, rank } ] }
-// - entityType is one of work | character | wiki | note | theory.
+// - entityType is one of work | character | wiki | note | theory |
+//   universe | location | organization | discussion | event.
 // - title is the row's own title/name (never highlighted).
 // - snippet is snippet() over the body column with <b>...</b> around the
 //   match; when the match is only in the title (or the body is empty),
@@ -32,15 +35,41 @@ import { sendError } from '../lib/errors.js';
 // - types echoes exactly which entity types were searched.
 // - total is the number of results returned (after the limit).
 
-const ALLOWED_TYPES = ['work', 'character', 'wiki', 'note', 'theory'] as const;
+const ALLOWED_TYPES = [
+  'work',
+  'character',
+  'wiki',
+  'note',
+  'theory',
+  'universe',
+  'location',
+  'organization',
+  'discussion',
+  'event',
+] as const;
 type SearchEntityType = (typeof ALLOWED_TYPES)[number];
+
+// Public mode (PFL_MODE=public) is the read-only wiki: notes, theories
+// and discussions are private content and must never leak through search,
+// even though GET /api/search itself is a public endpoint (the mode-guard
+// allowlists its prefix and cannot filter by type). So in public mode the
+// searchable types are the wiki types only — a request for a private type
+// is a 400, and a request with no type searches the public types only.
+// Private mode keeps all ten types. (config.pflMode is the single source
+// of truth for the mode; see lib/mode-guard.ts.)
+const PUBLIC_ALLOWED_TYPES = [
+  'work',
+  'character',
+  'wiki',
+  'universe',
+  'location',
+  'organization',
+  'event',
+] as const;
+type PublicSearchEntityType = (typeof PUBLIC_ALLOWED_TYPES)[number];
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;
-
-function isSearchEntityType(value: string): value is SearchEntityType {
-  return (ALLOWED_TYPES as readonly string[]).includes(value);
-}
 
 // Extract searchable words (Unicode letters/digits) and build a safe
 // FTS5 MATCH expression: "word1" OR "word2". Returns null when there is
@@ -48,9 +77,7 @@ function isSearchEntityType(value: string): value is SearchEntityType {
 function buildMatchQuery(q: string): string | null {
   const tokens = q.match(/[\p{L}\p{N}]+/gu) ?? [];
   if (tokens.length === 0) return null;
-  return tokens
-    .map((token) => `"${token.replace(/"/g, '""')}"`)
-    .join(' OR ');
+  return tokens.map((token) => `"${token.replace(/"/g, '""')}"`).join(' OR ');
 }
 
 function parseLimit(query: Record<string, unknown>): number {
@@ -66,28 +93,32 @@ export function searchRoutes(app: FastifyInstance): void {
 
     const matchQuery = buildMatchQuery(rawQ);
     if (matchQuery === null) {
-      sendError(
-        reply,
-        400,
-        'VALIDATION_ERROR',
-        'q: Required (at least one searchable word)',
-      );
+      sendError(reply, 400, 'VALIDATION_ERROR', 'q: Required (at least one searchable word)');
       return;
     }
 
-    let types: SearchEntityType[] = [...ALLOWED_TYPES];
+    // In public mode only the wiki types are searchable (see
+    // PUBLIC_ALLOWED_TYPES above); a private type is rejected, and the
+    // no-type default is the public list, not the full list.
+    const allowedTypes: readonly string[] =
+      config.pflMode === 'public' ? PUBLIC_ALLOWED_TYPES : ALLOWED_TYPES;
+    const isAllowedType = (value: string): boolean => allowedTypes.includes(value);
+
+    let types: SearchEntityType[] | PublicSearchEntityType[] = [
+      ...allowedTypes,
+    ] as SearchEntityType[];
     if (typeof query.type === 'string' && query.type.trim() !== '') {
       const requested = query.type
         .split(',')
         .map((t) => t.trim())
         .filter((t) => t !== '');
-      const unknown = requested.filter((t) => !isSearchEntityType(t));
+      const unknown = requested.filter((t) => !isAllowedType(t));
       if (unknown.length > 0) {
         sendError(
           reply,
           400,
           'VALIDATION_ERROR',
-          `type: unknown entity type(s): ${unknown.join(', ')} (allowed: ${ALLOWED_TYPES.join(', ')})`,
+          `type: unknown entity type(s): ${unknown.join(', ')} (allowed: ${allowedTypes.join(', ')})`,
         );
         return;
       }
@@ -110,8 +141,7 @@ export function searchRoutes(app: FastifyInstance): void {
 
     const results = rows.map((row) => {
       const title = typeof row.title === 'string' ? row.title : '';
-      const snippet =
-        typeof row.snippet === 'string' ? row.snippet : '';
+      const snippet = typeof row.snippet === 'string' ? row.snippet : '';
       return {
         entityType: String(row.entity_type ?? ''),
         id: String(row.entity_id ?? ''),
