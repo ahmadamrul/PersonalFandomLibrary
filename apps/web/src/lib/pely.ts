@@ -43,11 +43,6 @@ export interface PelyConfirmResponse {
   message: PelyMessage;
 }
 
-export interface PelyProviderInfo {
-  provider: "local";
-  available: boolean;
-}
-
 /* ------------------------------------------------------------------ */
 /* API PELY                                                            */
 /* ------------------------------------------------------------------ */
@@ -86,8 +81,4 @@ export function getConversation(
 
 export function deleteConversation(id: string): Promise<void> {
   return apiDelete<void>(`/pely/conversations/${encodeURIComponent(id)}`);
-}
-
-export function getProvider(): Promise<PelyProviderInfo> {
-  return apiGet<PelyProviderInfo>("/pely/provider");
 }
