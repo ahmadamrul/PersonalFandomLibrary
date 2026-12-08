@@ -35,7 +35,7 @@ apps/api/src/lib/pely/service.ts  — handlePelyMessage()
   │  1. cek permintaan hapus → ditolak (lihat Keamanan)
   │  2. detectIntent() → intent + query + quoted + filters (kombinasi)
   │  3. executeIntent() → baca DB, susun jawaban (+ usulan aksi bila mutasi);
-  │     bila intent UNKNOWN → fallbackSearch() dulu (FTS5 + diskusi),
+  │     bila intent UNKNOWN → fallbackSearch() dulu (FTS5 10 tipe),
   │     UNKNOWN hanya bila pencarian itu juga kosong
   ▼
 apps/api/src/lib/pely/provider.ts — LocalProvider.generateResponse()
@@ -66,13 +66,13 @@ interface AIProvider {
   membawa `content`, `links` (tautan `{ label, href }` ke halaman
   terkait), `intent`, dan `pendingAction` bila ada usulan mutasi.
 - **Pilihan provider** disimpan di tabel `application_settings` dengan
-  key `pely_provider` (lihat [API](#api-pely) di bawah). Hari ini hanya
+  key `pely_provider` (lihat [API](#routes-appsapisrcroutespelyts) di bawah). Hari ini hanya
   `'local'` yang diterima — `PUT /api/pely/provider` menolak nilai lain
   dengan 400. Service saat ini selalu memakai `LocalProvider`; setting
   provider adalah tempat pilihan masa depan akan disimpan, bukan saklar
   yang sudah mengubah perilaku service. Provider lain (mis. LYRA API
   atau API yang kompatibel dengan OpenAI) **tidak di-hardwire** dan belum
-  tersedia — lihat [Rencana integrasi AI](#rencana-integrasi-ai).
+  tersedia — lihat [Rencana integrasi AI](#rencana-integrasi-ai-di-masa-depan).
 
 ### Intent engine (`apps/api/src/lib/pely/intents.ts`)
 
@@ -161,10 +161,11 @@ baris yang benar-benar ada.
   permintaan hapus, deteksi intent, jalankan intent, render lewat
   provider. Bila intent `UNKNOWN`, jalankan dulu `fallbackSearch`
   (FTS5 + diskusi) sebelum menjawab tidak paham.
-- `executeIntent(...)` — switch atas 19 intent; tiap handler membaca
-  tabel yang relevan (works, characters, universes, events, notes,
-  theories, discussions, readingProgress, collections, …) dan mengembalikan
-  `{ content, links?, pendingAction? }`.
+- `executeIntent(...)` — switch atas 20 intent (`SEARCH_FALLBACK`
+  bukan case — ditangani lewat `fallbackSearch`, lihat di bawah); tiap
+  handler membaca tabel yang relevan (works, characters, universes,
+  events, notes, theories, discussions, readingProgress, collections,
+  …) dan mengembalikan `{ content, links?, pendingAction? }`.
 - `searchWorksFiltered(detected, all)` — pencarian karya berfilter
   kombinasi (`WorkFilters` dari `parseWorkFilters`): media type,
   genre (lewat `work_genres`), status karya, dan progress
@@ -172,10 +173,14 @@ baris yang benar-benar ada.
   memakai progress `planned`/`reading`/`watching`.
 - `fallbackSearch(detected, raw)` — pencarian umum saat tidak ada
   intent yang cocok: query FTS5 yang sama seperti `/api/search`
-  (kata kunci dikutip, di-OR, diurutkan `bm25`) atas works, karakter,
-  wiki, catatan, dan teori, ditambah pencocokan teks atas diskusi
-  (tidak ada di indeks FTS5). Mengembalikan hasil sebagai "Yang aku
-  temukan"; `null` bila benar-benar tidak ada yang cocok.
+  (kata kunci dikutip, di-OR, diurutkan `bm25`) atas 10 tipe entitas
+  (works, karakter, wiki, catatan, teori, universe, lokasi,
+  organisasi, diskusi, event — diskusi dan event masuk indeks lewat
+  migrasi 0008). Diskusi tetap dicocokkan juga lewat substring atas
+  judul/topik/isi (peninggalan dari sebelum migrasi 0008 — kini
+  redundan karena diskusi sudah ada di indeks FTS5, dan bisa
+  menghasilkan entri diskusi ganda). Mengembalikan hasil sebagai
+  "Yang aku temukan"; `null` bila benar-benar tidak ada yang cocok.
 - `unknownReply()` — jawaban UNKNOWN: bilang belum paham + pencarian
   juga kosong, sertakan 2–3 contoh pertanyaan yang bisa dicoba.
 - `proposeAction(...)` — untuk intent mutasi: tulis baris
@@ -287,8 +292,9 @@ satu pesan chat. Alurnya:
 - **Tidak ada rahasia.** PELY lokal tidak memakai API key dan tidak
   mengirim apa pun ke luar server. Percakapan tersimpan di database lokal
   yang sama dengan library; perlakukan seperti data library lainnya
-  (aplikasi ini single-user tanpa autentikasi — jangan diekspos ke
-  internet publik).
+  (aplikasi ini single-user dengan kunci password opsional di mode
+  privat sejak round 3 — lihat [PRIVATE_AUTH.md](PRIVATE_AUTH.md);
+  jangan diekspos ke internet publik tanpa VPN/Tailscale).
 
 ## Cara pakai
 
