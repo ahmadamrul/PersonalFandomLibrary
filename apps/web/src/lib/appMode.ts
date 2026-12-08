@@ -31,6 +31,3 @@ export const APP_MODE: AppMode = resolveAppMode(
 /** True hanya di build publik. Dipakai halaman/nav bersama untuk
  *  menyembunyikan tombol tambah/edit/hapus dan query data personal. */
 export const IS_PUBLIC_BUILD = APP_MODE === "public";
-
-/** True hanya di build privat (lengkap). */
-export const IS_PRIVATE_BUILD = APP_MODE === "private";
