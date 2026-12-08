@@ -48,10 +48,7 @@ describe('characters', () => {
     expect(res.statusCode).toBe(200);
     const body = res.json() as { total: number; items: { id: string }[] };
     expect(body.total).toBe(2);
-    expect(body.items.map((item) => item.id).sort()).toEqual([
-      'grid',
-      'jishuka',
-    ]);
+    expect(body.items.map((item) => item.id).sort()).toEqual(['grid', 'jishuka']);
   });
 
   it('GET /api/characters/:id returns detail + relationships + appearances + work', async () => {
@@ -75,13 +72,9 @@ describe('characters', () => {
     expect(body.work?.id).toBe('legendary-hero-academy-honors-student');
     // Seed: 13 relationships from Leo (2 partner, 1x family x2, rest other).
     expect(body.relationships.length).toBe(13);
-    const partners = body.relationships.filter(
-      (rel) => rel.type === 'partner',
-    );
+    const partners = body.relationships.filter((rel) => rel.type === 'partner');
     expect(partners.length).toBe(2);
-    expect(
-      partners.map((rel) => rel.toCharacter.id).sort(),
-    ).toEqual(['luna-rubinance', 'lysinas']);
+    expect(partners.map((rel) => rel.toCharacter.id).sort()).toEqual(['luna-rubinance', 'lysinas']);
     expect(partners.every((rel) => rel.direction === 'outgoing')).toBe(true);
     // The seed fills one appearance per character in its primary work
     // (migration 0007 backfills the same for older databases).
@@ -97,9 +90,7 @@ describe('characters', () => {
       url: '/api/characters/does-not-exist',
     });
     expect(missing.statusCode).toBe(404);
-    expect((missing.json() as { error: { code: string } }).error.code).toBe(
-      'NOT_FOUND',
-    );
+    expect((missing.json() as { error: { code: string } }).error.code).toBe('NOT_FOUND');
   });
 
   it('GET /api/characters/:id/relationships lists both sides with names', async () => {
@@ -155,9 +146,7 @@ describe('characters', () => {
       payload: { name: 'Karakter Tes (diubah)' },
     });
     expect(patched.statusCode).toBe(200);
-    expect((patched.json() as { name: string }).name).toBe(
-      'Karakter Tes (diubah)',
-    );
+    expect((patched.json() as { name: string }).name).toBe('Karakter Tes (diubah)');
 
     const deleted = await app.inject({
       method: 'DELETE',
@@ -200,14 +189,10 @@ describe('characters', () => {
     };
     // Seed row (overgeared, main) + the row just added.
     expect(detailBody.appearances.length).toBe(2);
-    expect(
-      detailBody.appearances.find((row) => row.workId === 'overgeared')
-        ?.role,
-    ).toBe('main');
-    expect(
-      detailBody.appearances.find((row) => row.workId === 'damn-reincarnation')
-        ?.role,
-    ).toBe('npc');
+    expect(detailBody.appearances.find((row) => row.workId === 'overgeared')?.role).toBe('main');
+    expect(detailBody.appearances.find((row) => row.workId === 'damn-reincarnation')?.role).toBe(
+      'npc',
+    );
 
     const duplicate = await app.inject({
       method: 'POST',
@@ -227,10 +212,9 @@ describe('characters', () => {
       url: '/api/characters/grid',
     });
     // Only the seeded overgeared appearance remains.
-    expect(
-      (detailAfter.json() as { appearances: { workId: string }[] })
-        .appearances,
-    ).toEqual([expect.objectContaining({ workId: 'overgeared' })]);
+    expect((detailAfter.json() as { appearances: { workId: string }[] }).appearances).toEqual([
+      expect.objectContaining({ workId: 'overgeared' }),
+    ]);
   });
 
   it('appearances: role defaults to supporting, unknown role is 400', async () => {
@@ -253,5 +237,41 @@ describe('characters', () => {
       method: 'DELETE',
       url: `/api/characters/irene/appearances/${(added.json() as { id: string }).id}`,
     });
+  });
+});
+
+describe('characters: backfilled descriptions (migration 0010)', () => {
+  it('the three Damn Reincarnation wives now have descriptions', async () => {
+    const cases: [string, string, string][] = [
+      ['sienna-merdein', 'Archmage jenius dari keluarga Merdein', 'Keluarga Merdein'],
+      ['anise-slywood', 'Saintess Yuras', 'Yuras'],
+      ['kristina-rogeris', 'Saint Yuras saat ini', 'Lionhearts'],
+    ];
+    for (const [id, descriptionPart, affiliation] of cases) {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/characters/${id}`,
+      });
+      expect(res.statusCode).toBe(200);
+      const body = res.json() as {
+        description: string;
+        affiliations: string[] | null;
+      };
+      expect(body.description).toContain(descriptionPart);
+      expect(body.affiliations ?? []).toContain(affiliation);
+    }
+  });
+
+  it('no seeded character is left without a description', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/characters?limit=100',
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      items: { id: string; description: string }[];
+    };
+    const empty = body.items.filter((item) => item.description.trim() === '');
+    expect(empty).toEqual([]);
   });
 });
