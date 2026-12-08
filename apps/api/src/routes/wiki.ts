@@ -22,17 +22,37 @@ import { paginatedResponse, parsePagination } from '../lib/pagination.js';
 // - A second page for the same work violates the UNIQUE constraint and is
 //   answered 409 CONFLICT (see isUniqueConstraintError).
 
+const spoilerLevelSchema = z.enum(['none', 'mild', 'major', 'full']);
+const sourceVerificationSchema = z.enum([
+  'unverified',
+  'canon',
+  'official',
+  'community',
+  'personal',
+  'speculation',
+]);
+
+const spoilerFieldsSchema = z.object({
+  spoilerLevel: spoilerLevelSchema.optional(),
+  sourceChapter: z.string().nullable().optional(),
+  sourceEpisode: z.string().nullable().optional(),
+  sourceUrl: z.string().nullable().optional(),
+  sourceVerification: sourceVerificationSchema.optional(),
+});
+
 const listQuerySchema = z.object({
   q: z.string().optional(),
   workId: z.string().optional(),
   sort: z.enum(['newest', 'oldest', 'title']).optional(),
 });
 
-const wikiInputSchema = z.object({
-  title: z.string().min(1),
-  contentMarkdown: z.string().optional(),
-  workId: z.string().nullable().optional(),
-});
+const wikiInputSchema = z
+  .object({
+    title: z.string().min(1),
+    contentMarkdown: z.string().optional(),
+    workId: z.string().nullable().optional(),
+  })
+  .merge(spoilerFieldsSchema);
 
 const wikiPatchSchema = wikiInputSchema.partial();
 
@@ -117,6 +137,11 @@ export function wikiRoutes(app: FastifyInstance): void {
       title: data.title,
       contentMarkdown: data.contentMarkdown ?? '',
       workId: data.workId ?? null,
+      spoilerLevel: data.spoilerLevel ?? 'none',
+      sourceChapter: data.sourceChapter ?? null,
+      sourceEpisode: data.sourceEpisode ?? null,
+      sourceUrl: data.sourceUrl ?? null,
+      sourceVerification: data.sourceVerification ?? 'unverified',
       createdAt: now,
       updatedAt: now,
     };
@@ -164,6 +189,19 @@ export function wikiRoutes(app: FastifyInstance): void {
       patch.contentMarkdown = data.contentMarkdown;
     }
     if (data.workId !== undefined) patch.workId = data.workId;
+    if (data.spoilerLevel !== undefined) {
+      patch.spoilerLevel = data.spoilerLevel;
+    }
+    if (data.sourceChapter !== undefined) {
+      patch.sourceChapter = data.sourceChapter;
+    }
+    if (data.sourceEpisode !== undefined) {
+      patch.sourceEpisode = data.sourceEpisode;
+    }
+    if (data.sourceUrl !== undefined) patch.sourceUrl = data.sourceUrl;
+    if (data.sourceVerification !== undefined) {
+      patch.sourceVerification = data.sourceVerification;
+    }
 
     try {
       await db.update(wikiPages).set(patch).where(eq(wikiPages.id, id));
