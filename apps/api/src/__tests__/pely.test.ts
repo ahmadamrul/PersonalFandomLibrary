@@ -1,0 +1,347 @@
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { setupTestServer } from './test-server.js';
+
+// PELY tests. pelyRoutes is wired into routes/index.ts, so the shared
+// setupTestServer (temp DB + seed) is all this file needs.
+
+let app: FastifyInstance;
+
+beforeAll(async () => {
+  app = await setupTestServer('pely');
+});
+
+afterAll(async () => {
+  await app.close();
+});
+
+interface ChatReply {
+  conversationId: string;
+  message: { id: string; role: string; content: string; links: { label: string; href: string }[]; createdAt: number };
+  intent: string;
+  pendingConfirmation?: { actionId: string; summary: string; danger: boolean };
+}
+
+async function chat(
+  message: string,
+  conversationId?: string,
+): Promise<{ status: number; body: ChatReply }> {
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/pely/chat',
+    payload: conversationId === undefined ? { message } : { message, conversationId },
+  });
+  return { status: res.statusCode, body: res.json() as ChatReply };
+}
+
+async function confirm(
+  conversationId: string,
+  actionId: string,
+  confirmed: boolean,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/pely/chat/confirm',
+    payload: { conversationId, actionId, confirmed },
+  });
+  return { status: res.statusCode, body: res.json() as Record<string, unknown> };
+}
+
+describe('pely: intent detection + search over seed data', () => {
+  it('SEARCH_WORK finds the seeded Overgeared work', async () => {
+    const { status, body } = await chat('cari novel Overgeared');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('SEARCH_WORK');
+    expect(body.message.content).toContain('Overgeared');
+    expect(body.message.links.some((l) => l.href === '/library/overgeared')).toBe(true);
+  });
+
+  it('SEARCH_CHARACTER finds the seeded Grid character', async () => {
+    const { status, body } = await chat('cari karakter Grid');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('SEARCH_CHARACTER');
+    expect(body.message.content).toContain('Grid');
+    expect(body.message.links.some((l) => l.href === '/characters/grid')).toBe(true);
+  });
+
+  it('SEARCH_THEORY finds the 1312 theory', async () => {
+    const { status, body } = await chat('cari teori 1312');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('SEARCH_THEORY');
+    expect(body.message.content).toContain('1312');
+  });
+
+  it('SEARCH_UNIVERSE finds the Satisfy universe', async () => {
+    const { status, body } = await chat('cari universe Satisfy');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('SEARCH_UNIVERSE');
+    expect(body.message.content).toContain('Satisfy');
+  });
+
+  it('GET_PROGRESS lists what is currently being read', async () => {
+    const { status, body } = await chat('lagi baca apa');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('GET_PROGRESS');
+    expect(body.message.content).toContain('Legendary Hero');
+  });
+
+  it('"apa yang lagi gue baca" maps to GET_PROGRESS', async () => {
+    const { status, body } = await chat('Apa yang lagi gue baca?');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('GET_PROGRESS');
+    expect(body.message.content).toContain('Legendary Hero');
+  });
+
+  it('"periksa library gue" maps to FIND_INCOMPLETE_DATA', async () => {
+    const { status, body } = await chat('Periksa library gue');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('FIND_INCOMPLETE_DATA');
+    expect(body.message.content).toContain('belum punya cover');
+  });
+
+  it('"cari karakter dari Overgeared" lists that work\'s characters', async () => {
+    const { status, body } = await chat('Cari karakter dari Overgeared');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('SEARCH_CHARACTER');
+    expect(body.message.content).toContain('Grid');
+    expect(body.message.links.some((l) => l.href === '/characters/grid')).toBe(true);
+  });
+
+  it('GET_LIBRARY_STATS reports real seed counts', async () => {
+    const { status, body } = await chat('berapa banyak karya di library');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('GET_LIBRARY_STATS');
+    expect(body.message.content).toContain('11 karya');
+    expect(body.message.content).toContain('30 karakter');
+  });
+
+  it('FIND_INCOMPLETE_DATA lists works without a cover', async () => {
+    const { status, body } = await chat('karya tanpa cover');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('FIND_INCOMPLETE_DATA');
+    expect(body.message.content).toContain('belum punya cover');
+    expect(body.message.content).toContain('Overgeared');
+  });
+
+  it('FIND_DUPLICATES reports no duplicates in the seed', async () => {
+    const { status, body } = await chat('ada duplikat nggak');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('FIND_DUPLICATES');
+    expect(body.message.content).toContain('tidak ada duplikat');
+  });
+
+  it('empty search says "tidak ada" without inventing data', async () => {
+    const { status, body } = await chat('cari novel zzzqqq tidak ada');
+    expect(status).toBe(200);
+    expect(body.message.content).toContain('tidak ada');
+  });
+
+  it('multi-match returns choices instead of guessing one', async () => {
+    const { status, body } = await chat('cari karakter a');
+    expect(status).toBe(200);
+    expect(body.message.content).toContain('beberapa');
+    expect(body.message.links.length).toBeGreaterThan(1);
+  });
+
+  it('HELP explains what PELY can do', async () => {
+    const { status, body } = await chat('bantu dong');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('HELP');
+    expect(body.message.content).toContain('PELY');
+  });
+});
+
+describe('pely: two-step mutations (confirm flow)', () => {
+  it('CREATE_NOTE proposes, does not write, then executes on confirm', async () => {
+    const before = await app.inject({
+      method: 'GET',
+      url: '/api/notes?workId=overgeared&limit=100',
+    });
+    expect((before.json() as { total: number }).total).toBe(0);
+
+    const { status, body } = await chat(
+      'tambah catatan buat Overgeared: "Grid itu pandai besi"',
+    );
+    expect(status).toBe(200);
+    expect(body.intent).toBe('CREATE_NOTE');
+    expect(body.pendingConfirmation).toBeDefined();
+    expect(body.pendingConfirmation?.summary).toContain('menambah catatan');
+
+    // Without confirm nothing changed.
+    const mid = await app.inject({
+      method: 'GET',
+      url: '/api/notes?workId=overgeared&limit=100',
+    });
+    expect((mid.json() as { total: number }).total).toBe(0);
+
+    const confirmed = await confirm(
+      body.conversationId,
+      body.pendingConfirmation?.actionId ?? '',
+      true,
+    );
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body.status).toBe('executed');
+
+    const after = await app.inject({
+      method: 'GET',
+      url: '/api/notes?workId=overgeared&limit=100',
+    });
+    const afterBody = after.json() as { total: number; items: { title: string }[] };
+    expect(afterBody.total).toBe(1);
+    expect(afterBody.items[0]?.title).toBe('Grid itu pandai besi');
+  });
+
+  it('UPDATE_PROGRESS proposes, does not write, then executes on confirm', async () => {
+    const before = await app.inject({
+      method: 'GET',
+      url: '/api/progress/work/damn-reincarnation',
+    });
+    expect((before.json() as { currentChapter: number }).currentChapter).toBe(21);
+
+    const { status, body } = await chat(
+      'update progress Damn Reincarnation sampai chapter 22',
+    );
+    expect(status).toBe(200);
+    expect(body.intent).toBe('UPDATE_PROGRESS');
+    expect(body.pendingConfirmation).toBeDefined();
+
+    const mid = await app.inject({
+      method: 'GET',
+      url: '/api/progress/work/damn-reincarnation',
+    });
+    expect((mid.json() as { currentChapter: number }).currentChapter).toBe(21);
+
+    const confirmed = await confirm(
+      body.conversationId,
+      body.pendingConfirmation?.actionId ?? '',
+      true,
+    );
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body.status).toBe('executed');
+
+    const after = await app.inject({
+      method: 'GET',
+      url: '/api/progress/work/damn-reincarnation',
+    });
+    expect((after.json() as { currentChapter: number }).currentChapter).toBe(22);
+  });
+
+  it('declining a confirmation cancels without writing', async () => {
+    const before = await app.inject({
+      method: 'GET',
+      url: '/api/notes?workId=overgeared&limit=100',
+    });
+    const beforeTotal = (before.json() as { total: number }).total;
+
+    const { body } = await chat('tambah catatan buat Overgeared: "catatan yang batal"');
+    expect(body.pendingConfirmation).toBeDefined();
+
+    const declined = await confirm(
+      body.conversationId,
+      body.pendingConfirmation?.actionId ?? '',
+      false,
+    );
+    expect(declined.status).toBe(200);
+    expect(declined.body.status).toBe('cancelled');
+
+    const after = await app.inject({
+      method: 'GET',
+      url: '/api/notes?workId=overgeared&limit=100',
+    });
+    expect((after.json() as { total: number }).total).toBe(beforeTotal);
+  });
+
+  it('confirming a fake actionId returns 404', async () => {
+    const { body } = await chat('cari novel Overgeared');
+    const res = await confirm(body.conversationId, 'action-yang-tidak-ada', true);
+    expect(res.status).toBe(404);
+  });
+
+  it('delete requests are refused and nothing is deleted', async () => {
+    const { status, body } = await chat('hapus novel Overgeared');
+    expect(status).toBe(200);
+    expect(body.message.content).toContain('tidak bisa menghapus');
+
+    const works = await app.inject({ method: 'GET', url: '/api/works?limit=100' });
+    expect((works.json() as { total: number }).total).toBe(11);
+  });
+});
+
+describe('pely: conversations + provider', () => {
+  it('conversation title comes from the first message; list + detail work', async () => {
+    const { body } = await chat('cari novel Overgeared');
+    expect(body.conversationId).toBeTruthy();
+
+    const list = await app.inject({ method: 'GET', url: '/api/pely/conversations' });
+    expect(list.statusCode).toBe(200);
+    const listBody = list.json() as {
+      conversations: { id: string; title: string }[];
+    };
+    const found = listBody.conversations.find((c) => c.id === body.conversationId);
+    expect(found?.title).toBe('cari novel Overgeared');
+
+    const detail = await app.inject({
+      method: 'GET',
+      url: `/api/pely/conversations/${body.conversationId}`,
+    });
+    expect(detail.statusCode).toBe(200);
+    const detailBody = detail.json() as {
+      conversation: { id: string };
+      messages: { role: string; content: string }[];
+    };
+    expect(detailBody.conversation.id).toBe(body.conversationId);
+    expect(detailBody.messages.length).toBe(2);
+    expect(detailBody.messages[0]?.role).toBe('user');
+    expect(detailBody.messages[1]?.role).toBe('pely');
+  });
+
+  it('continuing a conversation appends to it', async () => {
+    const first = await chat('lagi baca apa');
+    const second = await chat('berapa banyak karya di library', first.body.conversationId);
+    expect(second.status).toBe(200);
+    expect(second.body.conversationId).toBe(first.body.conversationId);
+
+    const detail = await app.inject({
+      method: 'GET',
+      url: `/api/pely/conversations/${first.body.conversationId}`,
+    });
+    const detailBody = detail.json() as { messages: unknown[] };
+    expect(detailBody.messages.length).toBe(4);
+  });
+
+  it('deleting a conversation removes it (messages cascade)', async () => {
+    const { body } = await chat('cari teori 1312');
+    const deleted = await app.inject({
+      method: 'DELETE',
+      url: `/api/pely/conversations/${body.conversationId}`,
+    });
+    expect(deleted.statusCode).toBe(204);
+
+    const gone = await app.inject({
+      method: 'GET',
+      url: `/api/pely/conversations/${body.conversationId}`,
+    });
+    expect(gone.statusCode).toBe(404);
+  });
+
+  it('provider is local; other providers are rejected with 400', async () => {
+    const current = await app.inject({ method: 'GET', url: '/api/pely/provider' });
+    expect(current.statusCode).toBe(200);
+    expect(current.json()).toEqual({ provider: 'local', available: true });
+
+    const rejected = await app.inject({
+      method: 'PUT',
+      url: '/api/pely/provider',
+      payload: { provider: 'openai' },
+    });
+    expect(rejected.statusCode).toBe(400);
+
+    const accepted = await app.inject({
+      method: 'PUT',
+      url: '/api/pely/provider',
+      payload: { provider: 'local' },
+    });
+    expect(accepted.statusCode).toBe(200);
+    expect(accepted.json()).toEqual({ provider: 'local', available: true });
+  });
+});
