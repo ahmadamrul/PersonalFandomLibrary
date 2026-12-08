@@ -15,9 +15,8 @@ import {
   Menu,
   MessagesSquare,
   Moon,
+  MoreHorizontal,
   NotebookPen,
-  PanelLeftClose,
-  PanelLeftOpen,
   Search,
   Settings,
   Sun,
@@ -238,7 +237,7 @@ export default function Layout() {
             title="Sembunyikan sidebar"
             className="hidden rounded-md p-1.5 hover:bg-muted md:inline-flex"
           >
-            <PanelLeftClose className="h-5 w-5" />
+            <MoreHorizontal className="h-5 w-5" />
           </button>
         </div>
         <nav className="flex flex-col gap-4 px-3 pb-3 md:pb-4">
@@ -296,7 +295,7 @@ export default function Layout() {
                 title="Tampilkan sidebar"
                 className="hidden shrink-0 rounded-md p-1.5 hover:bg-muted md:inline-flex"
               >
-                <PanelLeftOpen className="h-5 w-5" />
+                <MoreHorizontal className="h-5 w-5" />
               </button>
             )}
           </div>
