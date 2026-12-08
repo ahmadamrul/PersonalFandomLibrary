@@ -47,6 +47,13 @@ const theoryInputSchema = z.object({
   status: theoryStatusSchema.optional(),
   evidence: z.string().nullable().optional(),
   counterarguments: z.string().nullable().optional(),
+  spoilerLevel: z.enum(['none', 'mild', 'major', 'full']).optional(),
+  sourceChapter: z.string().nullable().optional(),
+  sourceEpisode: z.string().nullable().optional(),
+  sourceUrl: z.string().nullable().optional(),
+  sourceVerification: z
+    .enum(['unverified', 'canon', 'official', 'community', 'personal', 'speculation'])
+    .optional(),
 });
 
 const theoryPatchSchema = theoryInputSchema.partial();
@@ -132,6 +139,11 @@ export function theoriesRoutes(app: FastifyInstance): void {
       status: data.status ?? 'open',
       evidence: data.evidence ?? null,
       counterarguments: data.counterarguments ?? null,
+      spoilerLevel: data.spoilerLevel ?? 'none',
+      sourceChapter: data.sourceChapter ?? null,
+      sourceEpisode: data.sourceEpisode ?? null,
+      sourceUrl: data.sourceUrl ?? null,
+      sourceVerification: data.sourceVerification ?? 'unverified',
       createdAt: now,
       updatedAt: now,
     };
@@ -165,6 +177,19 @@ export function theoriesRoutes(app: FastifyInstance): void {
     if (data.evidence !== undefined) patch.evidence = data.evidence;
     if (data.counterarguments !== undefined) {
       patch.counterarguments = data.counterarguments;
+    }
+    if (data.spoilerLevel !== undefined) {
+      patch.spoilerLevel = data.spoilerLevel;
+    }
+    if (data.sourceChapter !== undefined) {
+      patch.sourceChapter = data.sourceChapter;
+    }
+    if (data.sourceEpisode !== undefined) {
+      patch.sourceEpisode = data.sourceEpisode;
+    }
+    if (data.sourceUrl !== undefined) patch.sourceUrl = data.sourceUrl;
+    if (data.sourceVerification !== undefined) {
+      patch.sourceVerification = data.sourceVerification;
     }
     await db.update(theories).set(patch).where(eq(theories.id, id));
     const updated = await findTheory(id);
