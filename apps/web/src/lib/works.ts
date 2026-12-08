@@ -141,7 +141,7 @@ async function parseResponse<T>(res: Response): Promise<T> {
   return data as T;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, init);
   return parseResponse<T>(res);
 }
