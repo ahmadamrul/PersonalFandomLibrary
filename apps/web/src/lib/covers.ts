@@ -1,0 +1,19 @@
+/**
+ * Helper cover karya.
+ *
+ * Kontrak import (round 4): cover lokal di DB tersimpan sebagai
+ * coverPath "covers/<nama-file>" dan disajikan API lewat
+ * GET /api/covers/:file. Cover eksternal (URL http(s)) dipakai langsung.
+ * Semua pemakaian coverPath karya di web harus lewat sini supaya cover
+ * lokal tidak rusak (sebelumnya coverPath dipakai mentah sebagai src).
+ * Portrait karakter sengaja TIDAK lewat sini.
+ */
+export function resolveCoverSrc(
+  coverPath: string | null | undefined,
+): string | null {
+  if (!coverPath) return null;
+  if (coverPath.startsWith("covers/")) {
+    return `/api/covers/${coverPath.slice("covers/".length)}`;
+  }
+  return coverPath;
+}
