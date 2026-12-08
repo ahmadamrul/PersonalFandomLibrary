@@ -21,6 +21,9 @@ COPY apps/api/package.json apps/api/
 RUN pnpm install --filter @pfl/api --prod
 COPY --from=build /app/apps/api/dist apps/api/dist
 COPY --from=build /app/apps/api/drizzle apps/api/drizzle
+# tsc does not copy JSON: seed-data.json must be placed next to the
+# compiled seed script or `node dist/db/seed.js` fails with ENOENT.
+COPY --from=build /app/apps/api/src/db/seed-data.json apps/api/dist/db/seed-data.json
 RUN mkdir -p /data/database /data/storage
 EXPOSE 3001
 CMD ["node", "apps/api/dist/index.js"]
