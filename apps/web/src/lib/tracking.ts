@@ -160,6 +160,41 @@ export function progressWorkTitle(
   return progress.workId;
 }
 
+/**
+ * % progress sebuah karya dari posisi saat ini vs total karya.
+ * Prioritas: chapter dulu, lalu episode, volume, season — yang ada
+ * totalnya. Mengembalikan null bila tidak ada total (tampil seperti
+ * semula, tanpa %), bila total 0 (hindari bagi-nol), atau bila posisi
+ * saat ini tidak tercatat. Hasil dibulatkan dan dibatasi 0–100.
+ */
+export function workProgressPercent(
+  current: {
+    currentChapter?: number | null;
+    currentEpisode?: number | null;
+    currentVolume?: number | null;
+    currentSeason?: number | null;
+  },
+  totals: {
+    totalChapter?: number | null;
+    totalEpisode?: number | null;
+    totalVolume?: number | null;
+    totalSeason?: number | null;
+  },
+): number | null {
+  const pairs: Array<[number | null | undefined, number | null | undefined]> = [
+    [current.currentChapter, totals.totalChapter],
+    [current.currentEpisode, totals.totalEpisode],
+    [current.currentVolume, totals.totalVolume],
+    [current.currentSeason, totals.totalSeason],
+  ];
+  for (const [value, total] of pairs) {
+    if (value === null || value === undefined) continue;
+    if (total === null || total === undefined || total <= 0) continue;
+    return Math.min(100, Math.max(0, Math.round((value / total) * 100)));
+  }
+  return null;
+}
+
 /** Label status progress + kelas badge-nya. */
 export function progressStatusMeta(status: ProgressStatus): {
   label: string;
@@ -632,7 +667,8 @@ export function groupSearchResults(
   }));
 }
 
-/** Route detail untuk sebuah hasil search. Event tidak punya halaman detail — ke Timeline. */
+/** Route detail untuk sebuah hasil search. Event punya halaman detail
+ *  sendiri (/events/:id) sejak EventDetail ditambahkan. */
 export function searchResultLink(result: SearchResult): string {
   switch (result.entityType) {
     case "work":
@@ -650,7 +686,7 @@ export function searchResultLink(result: SearchResult): string {
     case "universe":
       return `/universes/${result.id}`;
     case "event":
-      return "/timeline";
+      return `/events/${result.id}`;
     default:
       return "/";
   }
