@@ -1,0 +1,45 @@
+# Setup
+
+## Prerequisites
+
+- Node.js ≥ 20 (22.5+ for `node:sqlite`; developed on Node 24)
+- pnpm ≥ 9 (`npm install -g pnpm@10` if missing)
+
+## Local development
+
+```bash
+git clone https://github.com/ahmadamrul/PersonalFandomLibrary.git
+cd PersonalFandomLibrary
+pnpm install
+cp .env.example .env   # adjust ports/paths if needed
+pnpm db:migrate        # creates data/database/pfl.db
+pnpm dev               # API on :3001, web on :5173
+```
+
+Open http://localhost:5173 — the dashboard shows live counts from the API.
+
+## Useful commands
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` / `pnpm dev:api` / `pnpm dev:web` | Dev servers |
+| `pnpm build` | Production builds (all workspaces) |
+| `pnpm test` | Vitest in all workspaces |
+| `pnpm typecheck` | `tsc --noEmit` in all workspaces |
+| `pnpm db:generate` | New migration from schema changes |
+| `pnpm db:migrate` | Apply pending migrations |
+| `pnpm db:seed` | Seed data (real seed lands in Phase 2) |
+| `pnpm format` | Prettier across the repo |
+
+## Troubleshooting
+
+- **`pnpm install` fails with `EPERM ... chown ... pnpm-lock.yaml.*`** —
+  the sandbox user-namespace rejects `chown` during pnpm's atomic
+  lockfile write. Workaround: delete `pnpm-lock.yaml` and run
+  `pnpm install` again; the fresh write succeeds and the lockfile is
+  regenerated. The error on `node_modules/.pnpm/lock.yaml` is cosmetic.
+- **`drizzle-orm/node-sqlite` not found** — you are on stable Drizzle
+  0.45; the driver only exists in the 1.0 RC line. The project pins
+  `drizzle-orm` and `drizzle-kit` to `1.0.0-rc.6`.
+- **Port already in use** — change `API_PORT` / Vite port in `.env` and
+  `apps/web/vite.config.ts`.
