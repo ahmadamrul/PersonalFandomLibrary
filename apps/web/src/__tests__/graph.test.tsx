@@ -5,11 +5,16 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import Graph from "../pages/Graph";
 import {
   clampZoom,
+  computeLabelSides,
+  countLabelOverlaps,
   hashString,
   layoutGraph,
   panViewBy,
+  truncateLabel,
   zoomViewAround,
   type GraphData,
+  type GraphNode,
+  type GraphPosition,
 } from "../lib/graph";
 import type { ListPage } from "../lib/knowledge";
 import type { WorksPage } from "../lib/works";
@@ -301,5 +306,71 @@ describe("graph view transform", () => {
       x: 15,
       y: 13,
     });
+  });
+});
+
+describe("truncateLabel dan computeLabelSides", () => {
+  it("truncateLabel memotong label panjang dan membiarkan label pendek", () => {
+    expect(truncateLabel("Grid")).toBe("Grid");
+    expect(truncateLabel("Karakter Dengan Nama Sangat Panjang")).toBe(
+      "Karakter Deng…",
+    );
+    expect(truncateLabel(null)).toBe("");
+    expect(truncateLabel("")).toBe("");
+  });
+
+  it("dua label bertumpuk di posisi sama tidak bertumpuk setelah compute", () => {
+    const nodes: GraphNode[] = [
+      { id: "a-1", type: "character", label: "Karakter Panjang Sekali" },
+      { id: "a-2", type: "character", label: "Karakter Panjang Sekali" },
+    ];
+    const positions = new Map<string, GraphPosition>([
+      ["a-1", { x: 400, y: 300 }],
+      ["a-2", { x: 400, y: 300 }],
+    ]);
+    const sides = computeLabelSides(nodes, positions);
+    expect(countLabelOverlaps(nodes, positions, sides)).toBe(0);
+  });
+
+  it("computeLabelSides deterministik", () => {
+    const nodes: GraphNode[] = [
+      { id: "a-1", type: "character", label: "Grid" },
+      { id: "a-2", type: "character", label: "Kraugel" },
+      { id: "a-3", type: "work", label: "Overgeared" },
+    ];
+    const positions = new Map<string, GraphPosition>([
+      ["a-1", { x: 400, y: 300 }],
+      ["a-2", { x: 410, y: 300 }],
+      ["a-3", { x: 400, y: 310 }],
+    ]);
+    const first = computeLabelSides(nodes, positions);
+    const second = computeLabelSides(nodes, positions);
+    expect([...first.entries()]).toEqual([...second.entries()]);
+  });
+
+  it("45 node (posisi layoutGraph): tabrakan sisi awal teratasi jadi 0", () => {
+    const nodes: GraphNode[] = Array.from({ length: 45 }, (_, i) => ({
+      id: `node-${String(i).padStart(2, "0")}`,
+      type: "character" as const,
+      label: `Karakter Panjang Nomor ${i}`,
+    }));
+    // Posisi realistis dari layoutGraph (jarak minimum antar node 100px),
+    // bukan klaster buatan yang lebih padat dari layout sebenarnya.
+    const positions = layoutGraph(nodes);
+    // Sisi awal (hash id) — kondisi sebelum perbaikan sisi.
+    const initial = new Map<string, boolean>();
+    for (const node of nodes) {
+      initial.set(node.id, hashString(node.id) % 2 === 1);
+    }
+    const before = countLabelOverlaps(nodes, positions, initial);
+    const after = countLabelOverlaps(
+      nodes,
+      positions,
+      computeLabelSides(nodes, positions),
+    );
+    // eslint-disable-next-line no-console
+    console.log(`label overlaps 45 node — sebelum: ${before}, sesudah: ${after}`);
+    expect(before).toBeGreaterThan(0);
+    expect(after).toBe(0);
   });
 });
