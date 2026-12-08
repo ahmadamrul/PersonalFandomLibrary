@@ -10,9 +10,13 @@ import {
   NotebookPen,
   PlayCircle,
   History,
+  Star,
+  Target,
   Users,
 } from "lucide-react";
 import { getDashboard } from "../lib/api";
+import { getProgressStats, progressStatusMeta } from "../lib/tracking";
+import { PROGRESS_STATUSES } from "@pfl/shared";
 import { Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
 
 const STAT_CARDS = [
@@ -32,6 +36,15 @@ export default function Dashboard() {
     queryKey: ["dashboard"],
     queryFn: getDashboard,
   });
+
+  // Statistik tracking (Fase 5) — query terpisah supaya dashboard yang lama
+  // tetap jalan walau endpoint /api/progress/stats belum tersedia.
+  const progressStatsQuery = useQuery({
+    queryKey: ["progress-stats"],
+    queryFn: getProgressStats,
+    retry: false,
+  });
+  const progressStats = progressStatsQuery.data;
 
   if (isPending) {
     return (
@@ -71,6 +84,79 @@ export default function Dashboard() {
             <p className="mt-2 text-3xl font-bold tabular-nums">{data[key]}</p>
           </Card>
         ))}
+      </div>
+
+      <div className="mt-8">
+        <h2 className="mb-3 text-lg font-semibold">Tracking</h2>
+        {progressStats ? (
+          <>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+              <Card>
+                <div className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-muted))]">
+                  <Target className="h-4 w-4" />
+                  Di-track
+                </div>
+                <p className="mt-2 text-3xl font-bold tabular-nums">
+                  {progressStats.totalTracked}
+                </p>
+              </Card>
+              <Card>
+                <div className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-muted))]">
+                  <BookOpen className="h-4 w-4" />
+                  Total chapter
+                </div>
+                <p className="mt-2 text-3xl font-bold tabular-nums">
+                  {progressStats.totalChapters.toLocaleString("id-ID")}
+                </p>
+              </Card>
+              <Card>
+                <div className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-muted))]">
+                  <PlayCircle className="h-4 w-4" />
+                  Total episode
+                </div>
+                <p className="mt-2 text-3xl font-bold tabular-nums">
+                  {progressStats.totalEpisodes.toLocaleString("id-ID")}
+                </p>
+              </Card>
+              <Card>
+                <div className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-muted))]">
+                  <Star className="h-4 w-4" />
+                  Rata-rata rating
+                </div>
+                <p className="mt-2 text-3xl font-bold tabular-nums">
+                  {progressStats.averageRating !== null
+                    ? `${progressStats.averageRating}/100`
+                    : "—"}
+                </p>
+              </Card>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {PROGRESS_STATUSES.map((status) => {
+                const count = progressStats.byStatus[status] ?? 0;
+                if (count === 0) return null;
+                return (
+                  <span
+                    key={status}
+                    className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium"
+                  >
+                    {progressStatusMeta(status).label}: {count}
+                  </span>
+                );
+              })}
+              <Link to="/tracker" className="text-sm font-medium text-accent hover:underline">
+                Lihat Tracker →
+              </Link>
+            </div>
+          </>
+        ) : progressStatsQuery.isPending ? (
+          <div className="flex items-center py-4">
+            <Spinner className="h-6 w-6" />
+          </div>
+        ) : (
+          <p className="text-sm text-[rgb(var(--color-text-muted))]">
+            Statistik tracking belum tersedia.
+          </p>
+        )}
       </div>
 
       <div className="mt-8">
