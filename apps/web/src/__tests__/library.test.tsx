@@ -39,10 +39,30 @@ function mockFetchForWorks(page: WorksPage) {
       });
     }
     if (url.includes("/api/works")) {
+      // Mock sadar parameter: filter `type` (tunggal maupun koma),
+      // paginasi server-side via page/limit, `total` = jumlah cocok.
+      const parsed = new URL(url, "http://localhost");
+      const typeParam = parsed.searchParams.get("type");
+      const limit = Number(parsed.searchParams.get("limit") ?? "12");
+      const pageNum = Number(parsed.searchParams.get("page") ?? "1");
+      let items = page.items;
+      if (typeParam) {
+        const types = typeParam.split(",");
+        items = items.filter((work) => types.includes(work.mediaType));
+      }
+      const total = items.length;
       return Promise.resolve({
         ok: true,
         status: 200,
-        json: () => Promise.resolve(page),
+        json: () =>
+          Promise.resolve({
+            ...page,
+            items: items.slice((pageNum - 1) * limit, pageNum * limit),
+            total,
+            page: pageNum,
+            limit,
+            totalPages: Math.max(1, Math.ceil(total / limit)),
+          }),
       });
     }
     return Promise.resolve({
@@ -223,6 +243,46 @@ describe("Library — tab kategori media", () => {
     expect(screen.getByRole("tab", { name: "Novel (1)" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Manga (1)" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Anime (0)" })).toBeInTheDocument();
+  });
+
+  it("klik tab Manga mengirim type koma + paginasi server-side", async () => {
+    const fetchMock = mockFetchForWorks(samplePage);
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithProviders(
+      <Routes>
+        <Route path="/library" element={<Library />} />
+      </Routes>,
+      ["/library"],
+    );
+
+    await screen.findByText("Overgeared");
+    fireEvent.click(screen.getByRole("tab", { name: /Manga/ }));
+
+    await waitFor(() => {
+      const calls = fetchMock.mock.calls.map((call) => String(call[0]));
+      expect(
+        calls.some(
+          (url) =>
+            url.includes("/api/works") &&
+            url.includes("type=manga") &&
+            url.includes("manhwa") &&
+            url.includes("manhua") &&
+            url.includes("limit=12"),
+        ),
+      ).toBe(true);
+    });
+    // Hitungan tab memakai `total` dari response limit=1 per tab.
+    await waitFor(() => {
+      const calls = fetchMock.mock.calls.map((call) => String(call[0]));
+      expect(
+        calls.some(
+          (url) =>
+            url.includes("/api/works") &&
+            url.includes("type=manga") &&
+            url.includes("limit=1"),
+        ),
+      ).toBe(true);
+    });
   });
 
   it("klik tab Manga memfilter daftar ke manga/manhwa/manhua", async () => {
