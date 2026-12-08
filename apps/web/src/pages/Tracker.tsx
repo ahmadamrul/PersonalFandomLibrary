@@ -14,6 +14,7 @@ import {
   progressStatusMeta,
   progressWorkTitle,
   progressNotes,
+  workProgressPercent,
   updateProgress,
   type GoalKind,
   type Progress,
@@ -399,6 +400,10 @@ export default function Tracker() {
               const notes = progressNotes(progress);
               const chapter = progress.currentChapter ?? 0;
               const episode = progress.currentEpisode ?? 0;
+              const work = works.find((item) => item.id === progress.workId);
+              const percent = work
+                ? workProgressPercent(progress, work)
+                : null;
               return (
                 <Card key={progress.id} className="flex flex-col">
                   <div className="flex flex-wrap gap-1.5">
@@ -415,7 +420,16 @@ export default function Tracker() {
                   </Link>
                   <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">
                     {formatPosition(progress)}
+                    {percent !== null ? ` · ${percent}%` : ""}
                   </p>
+                  {percent !== null ? (
+                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-accent"
+                        style={{ width: `${percent}%` }}
+                      />
+                    </div>
+                  ) : null}
                   {notes ? (
                     <p className="mt-2 line-clamp-3 text-sm text-[rgb(var(--color-text-muted))]">
                       {notes}
