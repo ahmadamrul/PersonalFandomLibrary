@@ -83,8 +83,14 @@ describe('characters', () => {
       partners.map((rel) => rel.toCharacter.id).sort(),
     ).toEqual(['luna-rubinance', 'lysinas']);
     expect(partners.every((rel) => rel.direction === 'outgoing')).toBe(true);
-    // The seed does not fill character_appearances.
-    expect(body.appearances).toEqual([]);
+    // The seed fills one appearance per character in its primary work
+    // (migration 0007 backfills the same for older databases).
+    expect(body.appearances).toEqual([
+      expect.objectContaining({
+        workId: 'legendary-hero-academy-honors-student',
+        role: 'main',
+      }),
+    ]);
 
     const missing = await app.inject({
       method: 'GET',
@@ -171,7 +177,7 @@ describe('characters', () => {
       url: '/api/characters/grid/appearances',
       payload: {
         workId: 'damn-reincarnation',
-        role: 'cameo',
+        role: 'npc',
         firstAppearance: 'Ch. 1',
       },
     });
@@ -183,17 +189,25 @@ describe('characters', () => {
       role: string;
     };
     expect(addedBody.workTitle).toBe('Damn Reincarnation');
-    expect(addedBody.role).toBe('cameo');
+    expect(addedBody.role).toBe('npc');
 
     const detail = await app.inject({
       method: 'GET',
       url: '/api/characters/grid',
     });
     const detailBody = detail.json() as {
-      appearances: { id: string; workId: string; workTitle: string }[];
+      appearances: { id: string; workId: string; workTitle: string; role: string }[];
     };
-    expect(detailBody.appearances.length).toBe(1);
-    expect(detailBody.appearances[0]?.workId).toBe('damn-reincarnation');
+    // Seed row (overgeared, main) + the row just added.
+    expect(detailBody.appearances.length).toBe(2);
+    expect(
+      detailBody.appearances.find((row) => row.workId === 'overgeared')
+        ?.role,
+    ).toBe('main');
+    expect(
+      detailBody.appearances.find((row) => row.workId === 'damn-reincarnation')
+        ?.role,
+    ).toBe('npc');
 
     const duplicate = await app.inject({
       method: 'POST',
@@ -212,8 +226,32 @@ describe('characters', () => {
       method: 'GET',
       url: '/api/characters/grid',
     });
+    // Only the seeded overgeared appearance remains.
     expect(
-      (detailAfter.json() as { appearances: unknown[] }).appearances,
-    ).toEqual([]);
+      (detailAfter.json() as { appearances: { workId: string }[] })
+        .appearances,
+    ).toEqual([expect.objectContaining({ workId: 'overgeared' })]);
+  });
+
+  it('appearances: role defaults to supporting, unknown role is 400', async () => {
+    const added = await app.inject({
+      method: 'POST',
+      url: '/api/characters/irene/appearances',
+      payload: { workId: 'damn-reincarnation' },
+    });
+    expect(added.statusCode).toBe(201);
+    expect((added.json() as { role: string }).role).toBe('supporting');
+
+    const invalid = await app.inject({
+      method: 'POST',
+      url: '/api/characters/irene/appearances',
+      payload: { workId: 'legendary-hero-academy-honors-student', role: 'cameo' },
+    });
+    expect(invalid.statusCode).toBe(400);
+
+    await app.inject({
+      method: 'DELETE',
+      url: `/api/characters/irene/appearances/${(added.json() as { id: string }).id}`,
+    });
   });
 });
