@@ -12,11 +12,12 @@
 // - Replies are short Indonesian, in PELY's voice: friendly, calm, tidy.
 
 import { randomUUID } from 'node:crypto';
-import { asc, count, desc, eq } from 'drizzle-orm';
+import { asc, count, desc, eq, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, sqlite } from '../../db/index.js';
 import {
   characterAppearances,
+  characterRelationships,
   characters,
   collectionItems,
   collections,
@@ -846,6 +847,110 @@ async function getProgress(detected: DetectedIntent, raw: string): Promise<Inten
   );
 }
 
+async function getRelationships(
+  detected: DetectedIntent,
+  raw: string,
+): Promise<IntentResult> {
+  const allChars = await db.select().from(characters).orderBy(asc(characters.name));
+  // Nama disebut langsung ("istri Grid") ketemu lewat pickMentioned; nama
+  // pendek ("Leo" saja) butuh searchByName karena pickMentioned menuntut
+  // kata pembeda yang panjang.
+  let mentioned = pickMentioned(allChars, (c) => c.name, raw);
+  if (mentioned.length === 0) {
+    const q = detected.quoted ?? detected.query;
+    if (q !== '') mentioned = pickByName(allChars, (c) => c.name, q);
+  }
+  const character = mentioned[0];
+  if (character === undefined) {
+    return {
+      content:
+        'Pasangan atau istri siapa yang kamu maksud? Sebutkan nama karakternya ya.',
+    };
+  }
+  // Relasi tersimpan satu arah (grid → irene), jadi cek kedua arah dan
+  // ambil ujung yang satunya sebagai pasangan.
+  const rels = await db
+    .select()
+    .from(characterRelationships)
+    .where(
+      or(
+        eq(characterRelationships.fromId, character.id),
+        eq(characterRelationships.toId, character.id),
+      ),
+    );
+  const partners = rels.filter((r) => r.type === 'partner');
+  if (partners.length === 0) {
+    return {
+      content: `Tidak ada pasangan yang tercatat untuk ${character.name} di library.`,
+      links: [characterLink(character)],
+    };
+  }
+  const byId = new Map(allChars.map((c) => [c.id, c]));
+  // "Istri" vs "pacar" dibedakan dari deskripsi relasi di data — bukan
+  // ditebak: deskripsi yang bilang "bukan istri" = pacar; yang bilang
+  // "Istri …; nikah ch. …" = istri.
+  const isWife = (description: string | null): boolean => {
+    if (description === null) return false;
+    const lower = description.toLowerCase();
+    if (lower.includes('bukan istri')) return false;
+    return lower.includes('istri') || lower.includes('nikah');
+  };
+  const isLover = (description: string | null): boolean => {
+    if (description === null) return false;
+    const lower = description.toLowerCase();
+    return (
+      lower.includes('pacar') ||
+      lower.includes('lover') ||
+      lower.includes('bukan istri')
+    );
+  };
+  const wives = partners.filter((r) => isWife(r.description));
+  const lovers = partners.filter(
+    (r) => !isWife(r.description) && isLover(r.description),
+  );
+  const others = partners.filter(
+    (r) => !isWife(r.description) && !isLover(r.description),
+  );
+  const lines: string[] = [];
+  const links: PelyLink[] = [];
+  let shown = 0;
+  const pushGroup = (group: typeof partners) => {
+    for (const rel of group) {
+      if (shown >= 8) break;
+      const otherId =
+        rel.fromId === character.id ? rel.toId : rel.fromId;
+      const other = byId.get(otherId);
+      const name = other?.name ?? otherId;
+      lines.push(
+        `${shown + 1}. ${name}${rel.description !== null && rel.description !== '' ? ` — ${rel.description}` : ''}`,
+      );
+      if (other !== undefined) links.push(characterLink(other));
+      shown += 1;
+    }
+  };
+  pushGroup(wives);
+  pushGroup(lovers);
+  pushGroup(others);
+  const extra =
+    partners.length > shown ? `\n…dan ${partners.length - shown} lagi.` : '';
+  let intro: string;
+  if (wives.length > 0 && lovers.length === 0 && others.length === 0) {
+    intro = `${character.name} punya ${wives.length} istri:`;
+  } else if (wives.length === 0 && lovers.length > 0 && others.length === 0) {
+    intro = `${character.name} belum punya istri yang tercatat di library. Pacarnya ada ${lovers.length}:`;
+  } else {
+    const parts: string[] = [];
+    if (wives.length > 0) parts.push(`${wives.length} istri`);
+    if (lovers.length > 0) parts.push(`${lovers.length} pacar`);
+    if (others.length > 0) parts.push(`${others.length} pasangan`);
+    intro = `Pasangan ${character.name} yang tercatat (${parts.join(', ')}):`;
+  }
+  return {
+    content: `${intro}\n${lines.join('\n')}${extra}`,
+    links,
+  };
+}
+
 async function getLibraryStats(): Promise<IntentResult> {
   const [worksCount, charsCount, universesCount, locationsCount, orgsCount,
     eventsCount, notesCount, theoriesCount, discussionsCount, collectionsCount,
@@ -977,6 +1082,7 @@ function helpText(): IntentResult {
     content:
       'Aku PELY, asisten lokal library kamu. Aku bisa bantu:\n' +
       '• Cari karya, karakter, universe, event, teori, diskusi, atau catatan — contoh: "cari novel Overgeared".\n' +
+      '• Tanya pasangan karakter — "istri Grid ada berapa?" atau "pacar Leo siapa?".\n' +
       '• Cari karya pakai beberapa filter sekaligus — contoh: "manhwa harem ongoing yang belum gue baca" atau "drama romance yang belum gue tonton".\n' +
       '• Minta rekomendasi — "rekomendasi drama romance yang belum gue tonton".\n' +
       '• Cek progress — "lagi baca apa?" atau "progress Damn Reincarnation".\n' +
@@ -1016,6 +1122,7 @@ const SUGGESTED_QUESTIONS = [
   'manhwa harem ongoing yang belum gue baca',
   'rekomendasi drama romance yang belum gue tonton',
   'lagi baca apa?',
+  'istri Grid ada berapa?',
 ];
 
 export function unknownReply(): IntentResult {
@@ -1479,6 +1586,8 @@ async function executeIntent(
       return searchTheories(detected);
     case 'GET_PROGRESS':
       return getProgress(detected, raw);
+    case 'GET_RELATIONSHIPS':
+      return getRelationships(detected, raw);
     case 'GET_LIBRARY_STATS':
       return getLibraryStats();
     case 'FIND_INCOMPLETE_DATA':
