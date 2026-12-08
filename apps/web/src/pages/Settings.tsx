@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Database, Download, Settings as SettingsIcon, Upload } from "lucide-react";
+import { Database, Download, Eye, Settings as SettingsIcon, Upload } from "lucide-react";
+import { APP_MODE } from "../lib/appMode";
 import { getHealth } from "../lib/api";
 import {
   applyTheme,
@@ -274,6 +275,29 @@ export default function Settings() {
           <p className="mt-3 text-xs text-[rgb(var(--color-text-muted))]">
             Export mengunduh seluruh data sebagai JSON. Backup mengunduh file
             database (.db) apa adanya — simpan di tempat aman.
+          </p>
+        </Card>
+
+        {/* Varian Build */}
+        <Card>
+          <h2 className="mb-4 flex items-center gap-2 text-base font-semibold">
+            <Eye className="h-4 w-4" /> Varian Build
+          </h2>
+
+          <p className="mb-3 text-sm text-[rgb(var(--color-text-muted))]">
+            Build ini adalah varian{" "}
+            <span className="font-medium text-current">
+              {APP_MODE === "public" ? "Publik" : "Private"}
+            </span>{" "}
+            — aplikasi lengkap (tracker, catatan, teori, diskusi, PELY, dan
+            pengaturan). Varian Publik adalah build terpisah dari codebase
+            yang sama (<code>VITE_APP_MODE=public</code>) dan hanya berisi
+            halaman wiki read-only; tidak ada cara berpindah varian dari
+            dalam aplikasi — lihat docs/BUILD_MODES.md.
+          </p>
+
+          <p className="text-sm text-[rgb(var(--color-text-muted))]">
+            Halaman ini sendiri hanya ada di varian Private.
           </p>
         </Card>
       </div>
