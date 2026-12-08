@@ -2,7 +2,22 @@ import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { BookOpen, Pencil, Trash2 } from "lucide-react";
-import { deleteWork, getWork, uploadCover } from "../lib/works";
+import { deleteWork, getWork, removeCover, uploadCover } from "../lib/works";
+import {
+  listCharacters,
+  listEvents,
+  listLocations,
+  listOrganizations,
+  listTheories,
+  listWikiPages,
+} from "../lib/knowledge";
+import {
+  getProgressByWork,
+  getProgressHistory,
+  listDiscussions,
+  listNotes,
+  progressStatusMeta,
+} from "../lib/tracking";
 import AttachmentsSection from "../components/AttachmentsSection";
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
 
@@ -24,12 +39,78 @@ export default function WorkDetail() {
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [confirmingRemoveCover, setConfirmingRemoveCover] = useState(false);
   const [coverError, setCoverError] = useState<string | null>(null);
 
   const { data: work, isPending, isError, error } = useQuery({
     queryKey: ["work", id],
     queryFn: () => getWork(id ?? ""),
     enabled: Boolean(id),
+  });
+
+  // Progress + riwayat (404 = belum di-track, bukan error halaman).
+  const progressQuery = useQuery({
+    queryKey: ["progress", "work", id],
+    queryFn: () => getProgressByWork(id ?? ""),
+    enabled: Boolean(id),
+    retry: false,
+  });
+  const progress = progressQuery.data;
+  const historyQuery = useQuery({
+    queryKey: ["progress-history", progress?.id],
+    queryFn: () => getProgressHistory(progress?.id ?? "", { limit: 5 }),
+    enabled: Boolean(progress?.id),
+    retry: false,
+  });
+
+  // Related — semua dari endpoint list yang sudah ada (filter workId).
+  const relatedCharactersQuery = useQuery({
+    queryKey: ["characters", "work", id],
+    queryFn: () => listCharacters({ workId: id, page: 1, limit: 10 }),
+    enabled: Boolean(id),
+    retry: false,
+  });
+  const relatedWikiQuery = useQuery({
+    queryKey: ["wiki", "work", id],
+    queryFn: () => listWikiPages({ workId: id, page: 1, limit: 5 }),
+    enabled: Boolean(id),
+    retry: false,
+  });
+  const relatedEventsQuery = useQuery({
+    queryKey: ["events", "work", id],
+    queryFn: () => listEvents({ workId: id, page: 1, limit: 5 }),
+    enabled: Boolean(id),
+    retry: false,
+  });
+  const relatedTheoriesQuery = useQuery({
+    queryKey: ["theories", "work", id],
+    queryFn: () => listTheories({ workId: id, page: 1, limit: 5 }),
+    enabled: Boolean(id),
+    retry: false,
+  });
+  const relatedNotesQuery = useQuery({
+    queryKey: ["notes", "work", id],
+    queryFn: () => listNotes({ entityType: "work", entityId: id, page: 1, limit: 5 }),
+    enabled: Boolean(id),
+    retry: false,
+  });
+  const relatedDiscussionsQuery = useQuery({
+    queryKey: ["discussions", "work", id],
+    queryFn: () => listDiscussions({ workId: id, page: 1, limit: 5 }),
+    enabled: Boolean(id),
+    retry: false,
+  });
+  const relatedLocationsQuery = useQuery({
+    queryKey: ["locations", "work", id],
+    queryFn: () => listLocations({ workId: id, page: 1, limit: 5 }),
+    enabled: Boolean(id),
+    retry: false,
+  });
+  const relatedOrganizationsQuery = useQuery({
+    queryKey: ["organizations", "work", id],
+    queryFn: () => listOrganizations({ workId: id, page: 1, limit: 5 }),
+    enabled: Boolean(id),
+    retry: false,
   });
 
   const deleteMutation = useMutation({
@@ -51,6 +132,20 @@ export default function WorkDetail() {
     onError: (mutationError) => {
       setCoverError(
         mutationError instanceof Error ? mutationError.message : "Gagal mengunggah cover.",
+      );
+    },
+  });
+
+  const removeCoverMutation = useMutation({
+    mutationFn: () => removeCover(id ?? ""),
+    onSuccess: () => {
+      setConfirmingRemoveCover(false);
+      void queryClient.invalidateQueries({ queryKey: ["work", id] });
+      void queryClient.invalidateQueries({ queryKey: ["works"] });
+    },
+    onError: (mutationError) => {
+      setCoverError(
+        mutationError instanceof Error ? mutationError.message : "Gagal menghapus cover.",
       );
     },
   });
@@ -158,10 +253,10 @@ export default function WorkDetail() {
             <img
               src={work.coverPath}
               alt={`Cover ${work.title}`}
-              className="w-full rounded-lg border border-[rgb(var(--color-border))] object-cover"
+              className="aspect-[3/4] w-full rounded-lg border border-[rgb(var(--color-border))] object-cover"
             />
           ) : (
-            <div className="flex h-72 w-full items-center justify-center rounded-lg border border-[rgb(var(--color-border))] bg-muted text-5xl font-bold text-[rgb(var(--color-text-muted))]">
+            <div className="flex aspect-[3/4] w-full items-center justify-center rounded-lg border border-[rgb(var(--color-border))] bg-muted text-5xl font-bold text-[rgb(var(--color-text-muted))]">
               {initials(work.title)}
             </div>
           )}
@@ -188,6 +283,31 @@ export default function WorkDetail() {
           >
             {coverMutation.isPending ? "Mengunggah…" : "Ganti Cover"}
           </Button>
+          {work.coverPath ? (
+            confirmingRemoveCover ? (
+              <div className="mt-2 flex gap-2">
+                <Button
+                  variant="danger"
+                  className="flex-1"
+                  disabled={removeCoverMutation.isPending}
+                  onClick={() => removeCoverMutation.mutate()}
+                >
+                  Ya, hapus cover
+                </Button>
+                <Button variant="ghost" onClick={() => setConfirmingRemoveCover(false)}>
+                  Batal
+                </Button>
+              </div>
+            ) : (
+              <Button
+                variant="ghost"
+                className="mt-2 w-full"
+                onClick={() => setConfirmingRemoveCover(true)}
+              >
+                Hapus Cover
+              </Button>
+            )
+          ) : null}
           {coverError && <p className="mt-2 text-sm text-red-600">{coverError}</p>}
         </div>
 
@@ -235,6 +355,289 @@ export default function WorkDetail() {
             </div>
           )}
         </div>
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <Card>
+          <h2 className="mb-3 text-base font-semibold">Progress</h2>
+          {progressQuery.isPending ? (
+            <div className="flex items-center py-4">
+              <Spinner className="h-6 w-6" />
+            </div>
+          ) : !progress ? (
+            <p className="text-sm text-[rgb(var(--color-text-muted))]">
+              Belum di-track.{" "}
+              <Link to="/tracker/new" className="font-medium text-accent hover:underline">
+                Tambah progress →
+              </Link>
+            </p>
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-1.5">
+                <Badge className={progressStatusMeta(progress.status).badgeClass}>
+                  {progressStatusMeta(progress.status).label}
+                </Badge>
+                {progress.rating !== null && progress.rating !== undefined ? (
+                  <Badge>{progress.rating}/100</Badge>
+                ) : null}
+              </div>
+              <p className="mt-3 text-sm">
+                {[
+                  progress.currentChapter !== null && progress.currentChapter !== undefined
+                    ? `Chapter ${progress.currentChapter}`
+                    : null,
+                  progress.currentEpisode !== null && progress.currentEpisode !== undefined
+                    ? `Episode ${progress.currentEpisode}`
+                    : null,
+                  progress.currentVolume !== null && progress.currentVolume !== undefined
+                    ? `Volume ${progress.currentVolume}`
+                    : null,
+                  progress.currentSeason !== null && progress.currentSeason !== undefined
+                    ? `Season ${progress.currentSeason}`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "Belum mulai"}
+              </p>
+              {progress.updatedAt ? (
+                <p className="mt-1 text-xs text-[rgb(var(--color-text-muted))]">
+                  Terakhir update:{" "}
+                  {new Date(Number(progress.updatedAt)).toLocaleString("id-ID")}
+                </p>
+              ) : null}
+              {historyQuery.data && historyQuery.data.items.length > 0 ? (
+                <div className="mt-4">
+                  <h3 className="mb-2 text-sm font-semibold">Riwayat progress</h3>
+                  <ul className="space-y-1 text-sm text-[rgb(var(--color-text-muted))]">
+                    {historyQuery.data.items.map((entry) => (
+                      <li key={entry.id}>
+                        {new Date(Number(entry.createdAt)).toLocaleDateString("id-ID")}
+                        {" — "}
+                        {[
+                          entry.chapter !== null && entry.chapter !== undefined
+                            ? `Ch. ${entry.chapter}`
+                            : null,
+                          entry.episode !== null && entry.episode !== undefined
+                            ? `Ep. ${entry.episode}`
+                            : null,
+                          entry.volume !== null && entry.volume !== undefined
+                            ? `Vol. ${entry.volume}`
+                            : null,
+                          entry.season !== null && entry.season !== undefined
+                            ? `S${entry.season}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || "—"}
+                        {` (${entry.status})`}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              <Link
+                to={`/tracker/${progress.id}/edit`}
+                className="mt-4 inline-block text-sm font-medium text-accent hover:underline"
+              >
+                Update progress →
+              </Link>
+            </>
+          )}
+        </Card>
+
+        <Card>
+          <h2 className="mb-3 text-base font-semibold">Personal</h2>
+          <p className="text-sm">
+            Rating karya:{" "}
+            <span className="font-medium">
+              {work.rating !== undefined && work.rating !== null
+                ? `${work.rating}/100`
+                : "belum dinilai"}
+            </span>
+          </p>
+          <p className="mt-1 text-sm">
+            Rating progress:{" "}
+            <span className="font-medium">
+              {progress?.rating !== null && progress?.rating !== undefined
+                ? `${progress.rating}/100`
+                : "belum dinilai"}
+            </span>
+          </p>
+          {progress?.notes ? (
+            <p className="mt-3 whitespace-pre-line text-sm leading-relaxed">
+              {progress.notes}
+            </p>
+          ) : (
+            <p className="mt-3 text-sm text-[rgb(var(--color-text-muted))]">
+              Belum ada catatan/review pribadi.
+            </p>
+          )}
+          <p className="mt-3 text-xs text-[rgb(var(--color-text-muted))]">
+            Tidak ada field favorit di data — rating di atas yang dipakai sebagai
+            penanda pribadi.
+          </p>
+        </Card>
+      </div>
+
+      <div className="mt-6">
+        <h2 className="mb-3 text-lg font-semibold">Terkait</h2>
+        {[
+          {
+            label: "Karakter",
+            items: (relatedCharactersQuery.data?.items ?? []).map((item) => ({
+              id: item.id,
+              label: item.name,
+              href: `/characters/${item.id}`,
+            })),
+          },
+          {
+            label: "Wiki",
+            items: (relatedWikiQuery.data?.items ?? []).map((item) => ({
+              id: item.id,
+              label: item.title,
+              href: `/wiki/${item.id}`,
+            })),
+          },
+          {
+            label: "Event",
+            items: (relatedEventsQuery.data?.items ?? []).map((item) => ({
+              id: item.id,
+              label: item.title,
+              href: "/timeline",
+            })),
+          },
+          {
+            label: "Teori",
+            items: (relatedTheoriesQuery.data?.items ?? []).map((item) => ({
+              id: item.id,
+              label: item.title,
+              href: `/theories/${item.id}`,
+            })),
+          },
+          {
+            label: "Note",
+            items: (relatedNotesQuery.data?.items ?? []).map((item) => ({
+              id: item.id,
+              label: item.title,
+              href: `/notes/${item.id}`,
+            })),
+          },
+          {
+            label: "Diskusi",
+            items: (relatedDiscussionsQuery.data?.items ?? []).map((item) => ({
+              id: item.id,
+              label: item.title,
+              href: `/discussions/${item.id}`,
+            })),
+          },
+          {
+            label: "Lokasi",
+            items: (relatedLocationsQuery.data?.items ?? []).map((item) => ({
+              id: item.id,
+              label: item.name,
+              href: "/locations",
+            })),
+          },
+          {
+            label: "Organisasi",
+            items: (relatedOrganizationsQuery.data?.items ?? []).map((item) => ({
+              id: item.id,
+              label: item.name,
+              href: "/organizations",
+            })),
+          },
+        ].every((group) => group.items.length === 0) ? (
+          <p className="text-sm text-[rgb(var(--color-text-muted))]">
+            Belum ada karakter, wiki, event, teori, note, diskusi, lokasi, atau
+            organisasi yang terkait dengan karya ini.
+          </p>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                label: "Karakter",
+                items: (relatedCharactersQuery.data?.items ?? []).map((item) => ({
+                  id: item.id,
+                  label: item.name,
+                  href: `/characters/${item.id}`,
+                })),
+              },
+              {
+                label: "Wiki",
+                items: (relatedWikiQuery.data?.items ?? []).map((item) => ({
+                  id: item.id,
+                  label: item.title,
+                  href: `/wiki/${item.id}`,
+                })),
+              },
+              {
+                label: "Event",
+                items: (relatedEventsQuery.data?.items ?? []).map((item) => ({
+                  id: item.id,
+                  label: item.title,
+                  href: "/timeline",
+                })),
+              },
+              {
+                label: "Teori",
+                items: (relatedTheoriesQuery.data?.items ?? []).map((item) => ({
+                  id: item.id,
+                  label: item.title,
+                  href: `/theories/${item.id}`,
+                })),
+              },
+              {
+                label: "Note",
+                items: (relatedNotesQuery.data?.items ?? []).map((item) => ({
+                  id: item.id,
+                  label: item.title,
+                  href: `/notes/${item.id}`,
+                })),
+              },
+              {
+                label: "Diskusi",
+                items: (relatedDiscussionsQuery.data?.items ?? []).map((item) => ({
+                  id: item.id,
+                  label: item.title,
+                  href: `/discussions/${item.id}`,
+                })),
+              },
+              {
+                label: "Lokasi",
+                items: (relatedLocationsQuery.data?.items ?? []).map((item) => ({
+                  id: item.id,
+                  label: item.name,
+                  href: "/locations",
+                })),
+              },
+              {
+                label: "Organisasi",
+                items: (relatedOrganizationsQuery.data?.items ?? []).map((item) => ({
+                  id: item.id,
+                  label: item.name,
+                  href: "/organizations",
+                })),
+              },
+            ]
+              .filter((group) => group.items.length > 0)
+              .map((group) => (
+                <Card key={group.label}>
+                  <h3 className="mb-2 text-sm font-semibold">
+                    {group.label} ({group.items.length})
+                  </h3>
+                  <ul className="space-y-1">
+                    {group.items.map((item) => (
+                      <li key={item.id} className="text-sm">
+                        <Link to={item.href} className="text-accent hover:underline">
+                          {item.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              ))}
+          </div>
+        )}
       </div>
 
       <div className="mt-6">
