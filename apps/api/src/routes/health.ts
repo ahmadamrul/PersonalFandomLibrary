@@ -1,4 +1,4 @@
-import { count, eq, inArray } from 'drizzle-orm';
+import { count, desc, eq, inArray } from 'drizzle-orm';
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { FastifyInstance } from 'fastify';
 import { db } from '../db/index.js';
@@ -36,6 +36,7 @@ export function healthRoutes(app: FastifyInstance): void {
       theoriesCount,
       inProgressRows,
       completedRows,
+      recentWorks,
     ] = await Promise.all([
       countRows(works),
       countRows(characters),
@@ -52,6 +53,15 @@ export function healthRoutes(app: FastifyInstance): void {
         .select({ value: count() })
         .from(readingProgress)
         .where(eq(readingProgress.status, 'completed')),
+      db
+        .select({
+          id: works.id,
+          title: works.title,
+          mediaType: works.mediaType,
+        })
+        .from(works)
+        .orderBy(desc(works.createdAt))
+        .limit(5),
     ]);
 
     return {
@@ -64,10 +74,7 @@ export function healthRoutes(app: FastifyInstance): void {
       theories: theoriesCount,
       inProgress: inProgressRows[0]?.value ?? 0,
       completed: completedRows[0]?.value ?? 0,
-      // Phase 1: no list endpoints yet, so there is no "recently added"
-      // feed to return. Phase 2 fills this from works/notes ordered by
-      // created_at.
-      recentlyAdded: [],
+      recentlyAdded: recentWorks,
     };
   });
 }
