@@ -5,6 +5,7 @@ import { getDashboard } from "../lib/api";
 import { listCharacters } from "../lib/knowledge";
 import { listWorks } from "../lib/works";
 import { Badge, Button, Card, Spinner } from "../components/ui";
+import { resolveCoverSrc } from "../lib/covers";
 import { MEDIA_TABS } from "./Library";
 
 /**
@@ -119,7 +120,7 @@ export default function PublicHome() {
                 <Card className="h-full overflow-hidden p-0 transition-shadow hover:shadow-md">
                   {work.coverPath ? (
                     <img
-                      src={work.coverPath}
+                      src={resolveCoverSrc(work.coverPath) ?? ""}
                       alt={`Cover ${work.title}`}
                       className="aspect-[3/4] w-full object-cover"
                     />
