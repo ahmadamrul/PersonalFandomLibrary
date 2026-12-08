@@ -4,8 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import Graph from "../pages/Graph";
 import {
+  clampZoom,
   hashString,
   layoutGraph,
+  panViewBy,
+  zoomViewAround,
   type GraphData,
 } from "../lib/graph";
 import type { ListPage } from "../lib/knowledge";
@@ -142,6 +145,99 @@ describe("Graph", () => {
     expect(screen.queryByRole("button", { name: "Grid" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Kraugel" })).toBeInTheDocument();
   });
+
+  it("tombol zoom, Rapikan, dan Reset ada; zoom lalu Reset mengembalikan tampilan awal", async () => {
+    vi.stubGlobal("fetch", mockFetch());
+    const { container } = renderWithProviders(
+      <Routes>
+        <Route path="/graph" element={<Graph />} />
+      </Routes>,
+      ["/graph"],
+    );
+
+    await screen.findAllByText("Grid");
+    const viewport = container.querySelector('[data-testid="graph-viewport"]');
+    expect(viewport).not.toBeNull();
+    expect(viewport?.getAttribute("transform")).toBe("translate(0 0) scale(1)");
+
+    expect(screen.getByRole("button", { name: "Perbesar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Perkecil" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Rapikan" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reset" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Perbesar" }));
+    expect(viewport?.getAttribute("transform")).toContain("scale(1.25)");
+    expect(screen.getByLabelText(/Zoom 125 persen/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(viewport?.getAttribute("transform")).toBe("translate(0 0) scale(1)");
+  });
+
+  it("Rapikan bisa diklik tanpa merusak graph", async () => {
+    vi.stubGlobal("fetch", mockFetch());
+    renderWithProviders(
+      <Routes>
+        <Route path="/graph" element={<Graph />} />
+      </Routes>,
+      ["/graph"],
+    );
+
+    await screen.findAllByText("Grid");
+    fireEvent.click(screen.getByRole("button", { name: "Rapikan" }));
+    // Node tetap tampil setelah layout dihitung ulang dari posisi saat ini.
+    expect(screen.getAllByText("Grid").length).toBeGreaterThan(0);
+    expect(screen.getByText(/4 node · 3 relasi/)).toBeInTheDocument();
+  });
+
+  it("drag node memindahkan node tanpa memilihnya; klik tanpa gerak memilih node", async () => {
+    vi.stubGlobal("fetch", mockFetch());
+    const { container } = renderWithProviders(
+      <Routes>
+        <Route path="/graph" element={<Graph />} />
+      </Routes>,
+      ["/graph"],
+    );
+
+    await screen.findAllByText("Grid");
+    // jsdom tidak punya konstruktor PointerEvent: fireEvent.pointer*
+    // menghasilkan event tanpa clientX/button. Dispatch MouseEvent
+    // bertipe pointer* sebagai gantinya — React tetap memprosesnya
+    // sebagai pointer event, dengan clientX/button yang benar.
+    const firePointer = (
+      target: Element,
+      type: "pointerdown" | "pointermove" | "pointerup",
+      clientX: number,
+      clientY: number,
+    ) => {
+      fireEvent(
+        target,
+        new window.MouseEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          clientX,
+          clientY,
+          button: 0,
+        }),
+      );
+    };
+    const svg = screen.getByRole("img", { name: /Knowledge graph/ });
+    const gridNode = screen.getByRole("button", { name: "Karakter: Grid" });
+    const before = gridNode.getAttribute("transform");
+    expect(container.querySelector('[data-testid="graph-viewport"]')).not.toBeNull();
+
+    // Drag: pointerdown di node, gerak jauh, pointerup — node pindah,
+    // panel detail TIDAK terbuka (klik vs drag dibedakan).
+    firePointer(gridNode, "pointerdown", 100, 100);
+    firePointer(svg, "pointermove", 160, 100);
+    firePointer(svg, "pointerup", 160, 100);
+    expect(gridNode.getAttribute("transform")).not.toBe(before);
+    expect(screen.queryByText("Buka Halaman Detail")).not.toBeInTheDocument();
+
+    // Klik murni (tanpa gerak berarti): node terpilih, panel detail terbuka.
+    firePointer(gridNode, "pointerdown", 100, 100);
+    firePointer(svg, "pointerup", 100, 100);
+    expect(screen.getByText("Buka Halaman Detail")).toBeInTheDocument();
+  });
 });
 
 describe("layoutGraph", () => {
@@ -156,5 +252,54 @@ describe("layoutGraph", () => {
     // Node fokus ego-graph di tengah viewBox 800x600.
     const ego = layoutGraph(graphData.nodes, "char-1");
     expect(ego.get("char-1")).toEqual({ x: 400, y: 300 });
+  });
+
+  it("warm start deterministik: posisi awal sama menghasilkan layout sama; fokus tetap di tengah", () => {
+    const initial = new Map([
+      ["work-1", { x: 100, y: 100 }],
+      ["char-1", { x: 200, y: 200 }],
+      ["char-2", { x: 300, y: 300 }],
+      ["uni-1", { x: 400, y: 400 }],
+    ]);
+    const first = layoutGraph(graphData.nodes, null, 1000, 700, graphData.edges, initial);
+    const second = layoutGraph(graphData.nodes, null, 1000, 700, graphData.edges, initial);
+    for (const node of graphData.nodes) {
+      expect(first.get(node.id)).toEqual(second.get(node.id));
+    }
+    const ego = layoutGraph(graphData.nodes, "char-1", 1000, 700, graphData.edges, initial);
+    expect(ego.get("char-1")).toEqual({ x: 500, y: 350 });
+  });
+});
+
+describe("graph view transform", () => {
+  it("clampZoom membatasi 0.4x–2.5x", () => {
+    expect(clampZoom(0.1)).toBe(0.4);
+    expect(clampZoom(5)).toBe(2.5);
+    expect(clampZoom(1)).toBe(1);
+    expect(clampZoom(2.5)).toBe(2.5);
+  });
+
+  it("zoomViewAround menjaga titik di bawah kursor tetap di tempat", () => {
+    const before = { scale: 1, x: 0, y: 0 };
+    const after = zoomViewAround(before, 500, 350, 2);
+    expect(after.scale).toBe(2);
+    // Titik graph di bawah kursor (500, 350) sebelum zoom:
+    // layar = 0 + 1*500 = 500; sesudah: x + 2*500 harus tetap 500.
+    expect(after.x + after.scale * 500).toBe(before.x + before.scale * 500);
+    expect(after.y + after.scale * 350).toBe(before.y + before.scale * 350);
+    // Zoom yang mentok di batas mengembalikan transform yang sama.
+    expect(zoomViewAround({ scale: 2.5, x: 0, y: 0 }, 500, 350, 2)).toEqual({
+      scale: 2.5,
+      x: 0,
+      y: 0,
+    });
+  });
+
+  it("panViewBy menggeser tampilan", () => {
+    expect(panViewBy({ scale: 1, x: 10, y: 20 }, 5, -7)).toEqual({
+      scale: 1,
+      x: 15,
+      y: 13,
+    });
   });
 });
