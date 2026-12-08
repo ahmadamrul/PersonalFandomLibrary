@@ -9,6 +9,7 @@ import {
   theoryStatusMeta,
   useWorkOptions,
 } from "../lib/knowledge";
+import { SourceInfo, SpoilerBadge, SpoilerContent } from "../components/Spoiler";
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
 
 export default function TheoryDetail() {
@@ -99,6 +100,7 @@ export default function TheoryDetail() {
 
       <div className="mb-4 flex flex-wrap gap-1.5">
         <Badge className={meta.badgeClass}>{meta.label}</Badge>
+        <SpoilerBadge level={theory.spoilerLevel} />
         {workTitle && theory.workId ? (
           <Link to={`/library/${theory.workId}`}>
             <Badge>{workTitle}</Badge>
@@ -106,26 +108,37 @@ export default function TheoryDetail() {
         ) : null}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <h2 className="mb-3 text-base font-semibold">Teori</h2>
-          <p className="whitespace-pre-wrap text-sm leading-relaxed">{theory.body}</p>
-        </Card>
-        <div className="space-y-4">
+      <SpoilerContent level={theory.spoilerLevel}>
+        <div className="grid gap-4 lg:grid-cols-2">
           <Card>
-            <h2 className="mb-3 text-base font-semibold">Bukti pendukung</h2>
-            <p className="whitespace-pre-wrap text-sm leading-relaxed">
-              {theory.evidence || "Belum ada bukti tercatat."}
-            </p>
+            <h2 className="mb-3 text-base font-semibold">Teori</h2>
+            <p className="whitespace-pre-wrap text-sm leading-relaxed">{theory.body}</p>
           </Card>
-          <Card>
-            <h2 className="mb-3 text-base font-semibold">Argumen penentang</h2>
-            <p className="whitespace-pre-wrap text-sm leading-relaxed">
-              {theory.counterarguments || "Belum ada argumen penentang tercatat."}
-            </p>
-          </Card>
+          <div className="space-y-4">
+            <Card>
+              <h2 className="mb-3 text-base font-semibold">Bukti pendukung</h2>
+              <p className="whitespace-pre-wrap text-sm leading-relaxed">
+                {theory.evidence || "Belum ada bukti tercatat."}
+              </p>
+            </Card>
+            <Card>
+              <h2 className="mb-3 text-base font-semibold">Argumen penentang</h2>
+              <p className="whitespace-pre-wrap text-sm leading-relaxed">
+                {theory.counterarguments || "Belum ada argumen penentang tercatat."}
+              </p>
+            </Card>
+          </div>
         </div>
-      </div>
+      </SpoilerContent>
+
+      {(theory.sourceChapter ||
+        theory.sourceEpisode ||
+        theory.sourceUrl ||
+        (theory.sourceVerification && theory.sourceVerification !== "unverified")) ? (
+        <Card className="mt-4">
+          <SourceInfo source={theory} />
+        </Card>
+      ) : null}
     </div>
   );
 }
