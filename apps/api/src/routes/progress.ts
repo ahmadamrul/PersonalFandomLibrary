@@ -1,0 +1,342 @@
+import { randomUUID } from 'node:crypto';
+import { and, asc, avg, count, desc, eq, sum } from 'drizzle-orm';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { db } from '../db/index.js';
+import {
+  readingProgress,
+  works,
+  type NewReadingProgress,
+  type ReadingProgress,
+} from '../db/schema.js';
+import { formatZodError, isUniqueConstraintError, sendError } from '../lib/errors.js';
+import { paginatedResponse, parsePagination } from '../lib/pagination.js';
+
+// ---------------------------------------------------------------------------
+// Reading Progress API (Phase 5)
+// ---------------------------------------------------------------------------
+// One row per work: reading_progress.work_id is UNIQUE in the schema, so a
+// work can only ever have one active progress row. POST with a workId that
+// already has a row is answered 409 CONFLICT (via the unique constraint,
+// like wiki.ts does for one-page-per-work).
+//
+// Status vocabulary — taken from the Phase 1 schema comment, NOT invented:
+//   planned | reading | watching | completed | paused | dropped | on_hold
+// The seed (seed-data.json) uses only three of them: reading (2 rows),
+// completed (3) and planned (6). There is NO watching / paused / dropped /
+// on_hold row in the seed, so filtering by those returns an empty list on
+// a fresh seed until a user creates one via POST/PATCH.
+//
+// GET /api/progress/work/:workId returns 404 NOT_FOUND when the work has
+// no progress row yet (instead of a null body), consistent with every
+// other GET-by-id endpoint in this API: a missing row is a 404, and the
+// client creates it with POST /api/progress.
+//
+// Rating uses the same 0-100 integer scale as works.rating (Phase 2
+// convention); chapter/episode/volume/season counters are integers >= 0.
+
+const progressStatusSchema = z.enum([
+  'planned',
+  'reading',
+  'watching',
+  'completed',
+  'paused',
+  'dropped',
+  'on_hold',
+]);
+
+const ALL_STATUSES = [
+  'planned',
+  'reading',
+  'watching',
+  'completed',
+  'paused',
+  'dropped',
+  'on_hold',
+] as const;
+
+const listQuerySchema = z.object({
+  workId: z.string().optional(),
+  status: progressStatusSchema.optional(),
+  sort: z.enum(['newest', 'oldest']).optional(),
+});
+
+const progressInputSchema = z.object({
+  workId: z.string().min(1),
+  status: progressStatusSchema.optional(),
+  currentChapter: z.number().int().min(0).nullable().optional(),
+  currentEpisode: z.number().int().min(0).nullable().optional(),
+  currentVolume: z.number().int().min(0).nullable().optional(),
+  currentSeason: z.number().int().min(0).nullable().optional(),
+  startedAt: z.number().int().nullable().optional(),
+  completedAt: z.number().int().nullable().optional(),
+  rating: z.number().int().min(0).max(100).nullable().optional(),
+  notes: z.string().nullable().optional(),
+});
+
+// workId is immutable: a progress row belongs to one work forever, so
+// PATCH never accepts it (omitted here; a workId in a PATCH body is
+// ignored, not applied).
+const progressPatchSchema = progressInputSchema.omit({ workId: true }).partial();
+
+type ProgressInput = z.infer<typeof progressInputSchema>;
+
+async function findProgress(id: string): Promise<ReadingProgress | undefined> {
+  const rows = await db
+    .select()
+    .from(readingProgress)
+    .where(eq(readingProgress.id, id))
+    .limit(1);
+  const row = rows[0];
+  return row === undefined ? undefined : row;
+}
+
+async function findProgressByWork(
+  workId: string,
+): Promise<ReadingProgress | undefined> {
+  const rows = await db
+    .select()
+    .from(readingProgress)
+    .where(eq(readingProgress.workId, workId))
+    .limit(1);
+  const row = rows[0];
+  return row === undefined ? undefined : row;
+}
+
+export function progressRoutes(app: FastifyInstance): void {
+  app.get('/api/progress', async (request, reply) => {
+    const parsed = listQuerySchema.safeParse(request.query);
+    if (!parsed.success) {
+      sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
+      return;
+    }
+    const { workId, status, sort } = parsed.data;
+    const { page, limit } = parsePagination(request.query);
+
+    const conditions = [];
+    if (workId !== undefined) {
+      conditions.push(eq(readingProgress.workId, workId));
+    }
+    if (status !== undefined) {
+      conditions.push(eq(readingProgress.status, status));
+    }
+
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
+    const orderBy =
+      sort === 'oldest'
+        ? asc(readingProgress.updatedAt)
+        : desc(readingProgress.updatedAt);
+
+    const [totalRows, rows] = await Promise.all([
+      db.select({ value: count() }).from(readingProgress).where(where),
+      db
+        .select()
+        .from(readingProgress)
+        .where(where)
+        .orderBy(orderBy)
+        .limit(limit)
+        .offset((page - 1) * limit),
+    ]);
+
+    return paginatedResponse(rows, totalRows[0]?.value ?? 0, page, limit);
+  });
+
+  // Registered before /api/progress/:id so the static segment is never
+  // shadowed by the param route (Fastify prefers static segments anyway;
+  // the order makes the intent explicit).
+  app.get('/api/progress/stats', async () => {
+    const [totalRows, byStatusRows, chapterRows, episodeRows, ratingRows] =
+      await Promise.all([
+        db.select({ value: count() }).from(readingProgress),
+        db
+          .select({
+            status: readingProgress.status,
+            value: count(),
+          })
+          .from(readingProgress)
+          .groupBy(readingProgress.status),
+        db
+          .select({ value: sum(readingProgress.currentChapter) })
+          .from(readingProgress),
+        db
+          .select({ value: sum(readingProgress.currentEpisode) })
+          .from(readingProgress),
+        db
+          .select({
+            // count(column) counts non-NULL ratings only, and unlike a
+            // raw sql`count(...)` it comes back as a number, not a
+            // BigInt (which Fastify cannot JSON-serialize).
+            ratedCount: count(readingProgress.rating),
+            average: avg(readingProgress.rating),
+          })
+          .from(readingProgress),
+      ]);
+
+    // Every vocabulary status is present, even with 0 — the client can
+    // render a full breakdown without guessing which keys exist.
+    const byStatus: Record<string, number> = Object.fromEntries(
+      ALL_STATUSES.map((status) => [status, 0]),
+    );
+    for (const row of byStatusRows) {
+      byStatus[row.status] = row.value;
+    }
+
+    const ratingRow = ratingRows[0];
+    const ratedCount = ratingRow?.ratedCount ?? 0;
+    const rawAverage =
+      ratingRow?.average === null || ratingRow?.average === undefined
+        ? null
+        : Number(ratingRow.average);
+
+    return {
+      totalTracked: totalRows[0]?.value ?? 0,
+      byStatus,
+      // sum() comes back as a string from node:sqlite, hence Number().
+      totalChaptersRead: Number(chapterRows[0]?.value ?? 0),
+      totalEpisodesWatched: Number(episodeRows[0]?.value ?? 0),
+      ratedCount,
+      // null when nothing has been rated yet (the seed rates nothing);
+      // otherwise rounded to 1 decimal so 85.55 does not leak raw floats.
+      averageRating:
+        rawAverage === null ? null : Math.round(rawAverage * 10) / 10,
+    };
+  });
+
+  app.get('/api/progress/work/:workId', async (request, reply) => {
+    const { workId } = request.params as { workId: string };
+    const row = await findProgressByWork(workId);
+    if (row === undefined) {
+      sendError(
+        reply,
+        404,
+        'NOT_FOUND',
+        `no reading progress for work ${workId}`,
+      );
+      return;
+    }
+    return row;
+  });
+
+  app.get('/api/progress/:id', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const row = await findProgress(id);
+    if (row === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `reading progress ${id} not found`);
+      return;
+    }
+    return row;
+  });
+
+  app.post('/api/progress', async (request, reply) => {
+    const parsed = progressInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
+      return;
+    }
+    const data: ProgressInput = parsed.data;
+
+    // A progress row points at a real work; an unknown workId is a 404,
+    // not a foreign-key 500.
+    const workRows = await db
+      .select({ id: works.id })
+      .from(works)
+      .where(eq(works.id, data.workId))
+      .limit(1);
+    if (workRows.length === 0) {
+      sendError(reply, 404, 'NOT_FOUND', `work ${data.workId} not found`);
+      return;
+    }
+
+    const now = Date.now();
+    const id = randomUUID();
+    const values: NewReadingProgress = {
+      id,
+      workId: data.workId,
+      status: data.status ?? 'planned',
+      currentChapter: data.currentChapter ?? null,
+      currentEpisode: data.currentEpisode ?? null,
+      currentVolume: data.currentVolume ?? null,
+      currentSeason: data.currentSeason ?? null,
+      startedAt: data.startedAt ?? null,
+      completedAt: data.completedAt ?? null,
+      rating: data.rating ?? null,
+      notes: data.notes ?? null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    try {
+      await db.insert(readingProgress).values(values);
+    } catch (err) {
+      if (isUniqueConstraintError(err)) {
+        sendError(
+          reply,
+          409,
+          'CONFLICT',
+          `reading progress already exists for work ${data.workId}`,
+        );
+        return;
+      }
+      throw err;
+    }
+    const created = await findProgress(id);
+    if (created === undefined) {
+      sendError(reply, 500, 'INTERNAL_ERROR', 'reading progress was not created');
+      return;
+    }
+    return reply.status(201).send(created);
+  });
+
+  app.patch('/api/progress/:id', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const parsed = progressPatchSchema.safeParse(request.body);
+    if (!parsed.success) {
+      sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
+      return;
+    }
+    const existing = await findProgress(id);
+    if (existing === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `reading progress ${id} not found`);
+      return;
+    }
+    const data = parsed.data;
+    const patch: Partial<NewReadingProgress> = { updatedAt: Date.now() };
+    if (data.status !== undefined) patch.status = data.status;
+    if (data.currentChapter !== undefined) {
+      patch.currentChapter = data.currentChapter;
+    }
+    if (data.currentEpisode !== undefined) {
+      patch.currentEpisode = data.currentEpisode;
+    }
+    if (data.currentVolume !== undefined) {
+      patch.currentVolume = data.currentVolume;
+    }
+    if (data.currentSeason !== undefined) {
+      patch.currentSeason = data.currentSeason;
+    }
+    if (data.startedAt !== undefined) patch.startedAt = data.startedAt;
+    if (data.completedAt !== undefined) patch.completedAt = data.completedAt;
+    if (data.rating !== undefined) patch.rating = data.rating;
+    if (data.notes !== undefined) patch.notes = data.notes;
+    await db
+      .update(readingProgress)
+      .set(patch)
+      .where(eq(readingProgress.id, id));
+    const updated = await findProgress(id);
+    if (updated === undefined) {
+      sendError(reply, 500, 'INTERNAL_ERROR', 'reading progress was not updated');
+      return;
+    }
+    return updated;
+  });
+
+  app.delete('/api/progress/:id', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const existing = await findProgress(id);
+    if (existing === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `reading progress ${id} not found`);
+      return;
+    }
+    await db.delete(readingProgress).where(eq(readingProgress.id, id));
+    return reply.status(204).send();
+  });
+}
