@@ -6,6 +6,7 @@ import { deleteWikiPage, getWikiPage, linkedWorkTitle, useWorkOptions } from "..
 import { SourceInfo, SpoilerBadge, SpoilerContent } from "../components/Spoiler";
 import Markdown from "../components/Markdown";
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
+import { IS_PUBLIC_BUILD } from "../lib/appMode";
 
 export default function WikiDetail() {
   const { id } = useParams<{ id: string }>();
@@ -61,35 +62,37 @@ export default function WikiDetail() {
         title={wikiPage.title}
         description={workTitle ? `Terkait: ${workTitle}` : undefined}
         actions={
-          <>
-            <Link to={`/wiki/${wikiPage.id}/edit`}>
-              <Button variant="ghost">
-                <Pencil className="h-4 w-4" /> Edit
-              </Button>
-            </Link>
-            {confirmingDelete ? (
-              <>
-                <Button
-                  variant="danger"
-                  disabled={deleteMutation.isPending}
-                  onClick={() => deleteMutation.mutate()}
-                >
-                  Ya, hapus
+          IS_PUBLIC_BUILD ? undefined : (
+            <>
+              <Link to={`/wiki/${wikiPage.id}/edit`}>
+                <Button variant="ghost">
+                  <Pencil className="h-4 w-4" /> Edit
                 </Button>
-                <Button variant="ghost" onClick={() => setConfirmingDelete(false)}>
-                  Batal
+              </Link>
+              {confirmingDelete ? (
+                <>
+                  <Button
+                    variant="danger"
+                    disabled={deleteMutation.isPending}
+                    onClick={() => deleteMutation.mutate()}
+                  >
+                    Ya, hapus
+                  </Button>
+                  <Button variant="ghost" onClick={() => setConfirmingDelete(false)}>
+                    Batal
+                  </Button>
+                </>
+              ) : (
+                <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
+                  <Trash2 className="h-4 w-4" /> Hapus
                 </Button>
-              </>
-            ) : (
-              <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
-                <Trash2 className="h-4 w-4" /> Hapus
-              </Button>
-            )}
-          </>
+              )}
+            </>
+          )
         }
       />
 
-      {deleteMutation.isError ? (
+      {!IS_PUBLIC_BUILD && deleteMutation.isError ? (
         <p className="mb-4 text-sm text-red-600">
           Gagal menghapus halaman wiki. Coba lagi.
         </p>
