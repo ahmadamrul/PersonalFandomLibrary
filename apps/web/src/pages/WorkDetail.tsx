@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { BookOpen, Pencil, Trash2 } from "lucide-react";
 import { deleteWork, getWork, uploadCover } from "../lib/works";
+import AttachmentsSection from "../components/AttachmentsSection";
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
 
 function formatLabel(value: string): string {
@@ -234,6 +235,10 @@ export default function WorkDetail() {
             </div>
           )}
         </div>
+      </div>
+
+      <div className="mt-6">
+        <AttachmentsSection entityType="work" entityId={work.id} />
       </div>
     </div>
   );
