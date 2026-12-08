@@ -404,17 +404,16 @@ Be honest about this before calling the deployment "done":
   the app code (which passes typecheck, 290 tests — API 179/179 dalam
   17 file, web 111/111 dalam 16 file, per 8 Des 2026 — and a full smoke
   test from a fresh database — see Phase 9 report, updated in round 3).
-- **CI sudah jalan, tapi run terakhir di main MERAH (per 8 Des 2026
-  ~23:17 WIB, commit 79032e3).** Perbaikan lama sudah mendarat —
-  `pnpm/action-setup` tidak lagi memakai input `version: 10` (yang
-  dulu membuat CI gagal "Multiple versions of pnpm specified";
-  action-setup kini membaca pnpm@10.34.9 dari `packageManager`) —
-  tapi run terakhir gagal di langkah `pnpm typecheck`. Typecheck yang
-  sama lolos lokal di workdir ini (api + web, exit 0, 8 Des 2026),
-  jadi penyebab gagalnya di CI belum diketahui dan perlu diselidiki
-  (lihat log run di tab Actions) sebelum pipeline dipercaya. Sampai
-  hijau, jalankan `pnpm typecheck && pnpm test && pnpm build` secara
-  lokal sebelum setiap push.
+- **CI hijau (per 8 Des 2026 ~23:35 WIB).** `pnpm/action-setup` tidak
+  lagi memakai input `version: 10` (yang dulu membuat CI gagal
+  "Multiple versions of pnpm specified"; action-setup kini membaca
+  pnpm@10.34.9 dari `packageManager`). Satu run sempat merah di
+  langkah `pnpm typecheck` (commit 79032e3, ~23:17 WIB) — penyebabnya
+  hampir pasti CI yang terpicu di tengah batch push per-file (pohon
+  yang dicek saat itu belum lengkap); tiga run berikutnya di atas
+  kode yang sama + docs sudah hijau berturut-turut, jadi bukan
+  masalah kode. Tetap jalankan `pnpm typecheck && pnpm test &&
+  pnpm build` secara lokal sebelum setiap push.
 - **Uploads above 10 MB were never tested live**, and the 12 MB nginx
   limit is sized from the config default, not from a live test.
 - **The systemd bare-metal path has no shipped unit file** and has
