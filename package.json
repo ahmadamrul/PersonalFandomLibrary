@@ -1,0 +1,32 @@
+{
+  "description": "Personal Fandom Library \u2014 private encyclopedia, media library, wiki, tracker, and discussion archive.",
+  "devDependencies": {
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.3"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "name": "personal-fandom-library",
+  "packageManager": "pnpm@10.34.9",
+  "private": true,
+  "scripts": {
+    "build": "pnpm -r run build",
+    "db:generate": "pnpm --filter @pfl/api db:generate",
+    "db:migrate": "pnpm --filter @pfl/api db:migrate",
+    "db:seed": "pnpm --filter @pfl/api db:seed",
+    "dev": "pnpm --parallel -r run dev",
+    "dev:api": "pnpm --filter @pfl/api dev",
+    "dev:web": "pnpm --filter @pfl/web dev",
+    "format": "prettier --write \"**/*.{ts,tsx,json,md,css,html}\"",
+    "lint": "pnpm -r run lint",
+    "test": "pnpm -r run test",
+    "typecheck": "pnpm -r run typecheck"
+  },
+  "version": "0.1.0",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}
