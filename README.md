@@ -6,14 +6,17 @@ TV series, drama, and games. It combines a media library, a fandom wiki, a
 character database, lore and timelines, a reading/watching tracker, notes,
 theories, a discussion archive, global search, and a knowledge graph.
 
-> **Status: Phase 9 — Deployment Readiness (all 9 phases complete).**
-> The monorepo builds, typechecks, and passes 121 tests; the API serves all
-> 80 routes from a real SQLite database seeded with the legacy static-site
-> data; the web app covers every module. The app is **ready to deploy to
+> **Status: Phase 9 + PELY (8 Des 2026).**
+> The monorepo builds, typechecks, and passes 176 tests (API 130, web
+> 46); the API serves all 95 routes from a real SQLite database seeded
+> with the legacy static-site data; the web app covers every module,
+> including the local assistant PELY, data-quality insights, reading
+> goals, and spoiler/source metadata. The app is **ready to deploy to
 > the homelab, but has not been deployed anywhere yet** — see
 > [docs/deployment.md](docs/deployment.md), and
 > [Known limitations](#known-limitations) for what is still unvalidated
-> (notably: the Docker images have never been built, and CI has never run).
+> (notably: the Docker images have never been built, and the CI run
+> status has not been verified).
 
 ## Tech stack
 
@@ -37,16 +40,18 @@ personal-fandom-library/
 ├── apps/
 │   ├── web/        # React frontend (Vite)
 │   └── api/        # Fastify backend (REST + Zod)
-│       ├── drizzle/    # Versioned SQL migrations (0001–0004)
+│       ├── drizzle/    # Versioned SQL migrations (0001–0006)
 │       └── src/db/seed-data.json  # Seed data (legacy static-site export)
 ├── packages/
 │   └── shared/     # Shared types + Zod schemas
 ├── data/
 │   ├── database/   # SQLite file (created at runtime, never committed)
 │   └── storage/    # Uploaded covers/attachments (never committed)
-├── docs/           # Architecture, setup, deployment, backup
+├── docs/           # Architecture, setup, deployment, backup, API,
+│                   # database, PELY
 ├── docker/         # Dockerfiles + nginx config
-├── .github/        # CI workflow (see Known limitations — not live yet)
+├── .github/        # CI workflow (see Known limitations — run status
+│                   # not verified yet)
 ├── docker-compose.yml
 ├── pnpm-workspace.yaml
 └── .env.example
@@ -97,20 +102,35 @@ tests.
 
 | Module                                      | API                                             | Web pages                                 |
 | ------------------------------------------- | ----------------------------------------------- | ----------------------------------------- |
-| Dashboard                                   | `GET /api/dashboard` (counts + recently added)  | Dashboard                                 |
-| Library (works)                             | CRUD + cover upload, genres, tags               | Library, work detail/form                 |
-| Wiki                                        | CRUD                                            | Wiki, wiki detail/form                    |
+| Dashboard                                   | `GET /api/dashboard` (counts + recently added) + `GET /api/insights` (PELY Insights) | Dashboard (Continue, Recently Updated, PELY Insights) |
+| Library (works)                             | CRUD + cover upload, genres, tags; filter `minRating`, `year`, sort `recent`/`updated` | Library (grid/list toggle, filter type/status/genre/tag/rating/tahun, sort), work detail/form |
+| Wiki                                        | CRUD + spoiler level + source/verification    | Wiki, wiki detail/form                    |
 | Characters                                  | CRUD + relationships + appearances              | Characters, character detail/form         |
-| Universes, locations, organizations, events | CRUD (+ event participants)                     | Universes, universe detail/form, Timeline |
-| Tracker (reading/watching progress)         | CRUD + per-work progress + stats                | Tracker, progress form                    |
+| Universes, locations, organizations, events | CRUD (+ event participants); events + spoiler/source metadata | Universes, universe detail/form, Locations, Organizations, Timeline |
+| Tracker (reading/watching progress)         | CRUD + per-work progress + stats + history + goals | Tracker (goals), progress form            |
 | Notes                                       | CRUD                                            | Notes, note detail/form                   |
-| Theories                                    | CRUD                                            | Theories, theory detail/form              |
+| Theories                                    | CRUD + spoiler level + source/verification    | Theories, theory detail/form              |
 | Discussions                                 | CRUD                                            | Discussions, discussion detail/form       |
 | Collections                                 | List, detail, create (no edit/delete yet)       | Collections                               |
 | Search                                      | FTS5 global search (`/api/search?q=…`)          | Search                                    |
 | Knowledge graph                             | Full graph + per-character subgraph             | Graph                                     |
+| Data quality                                | `GET /api/insights` (7 categories)              | Health                                    |
+| PELY (local assistant)                      | Chat + two-step confirm, conversations, provider (`local` only) | PELY page + floating panel on every page  |
 | Attachments                                 | Upload, list, download, delete (≤ 10 MB)        | Attachments section                       |
 | Export / import / backup                    | JSON export/import, SQLite backup, activity log | Settings                                  |
+
+## PELY
+
+PELY (Personal Encyclopedia & Library Yielder) is the built-in local
+assistant: a bookish early-20s character who answers in natural
+Indonesian from the real library data — no external AI, no API key,
+nothing leaves the server. It detects 19 intents (search works/
+characters/universes/events/notes/discussions/theories, progress,
+library stats, incomplete data, duplicates, help, plus 6 mutation
+intents) with a rule-based, keyword engine. Mutations are always
+two-step (propose → confirm); PELY never deletes anything and every
+proposed action is audited in `pely_action_logs`. Full documentation:
+[docs/PELY.md](docs/PELY.md).
 
 ## Database
 
@@ -125,6 +145,11 @@ one instead.
 | `0002_work_genres.sql`            | Work↔genre link table                                |
 | `0003_organizations_universe.sql` | Organizations + universe links                       |
 | `0004_fts5_search.sql`            | FTS5 full-text search index                          |
+| `0005_pely.sql`                   | PELY tables + `application_settings`                 |
+| `0006_progress_spoiler.sql`       | `progress_history`, `goals`, spoiler/source columns on wiki_pages, theories, events |
+
+Full table list (30 tables), relations, FTS5, and seed data:
+[docs/DATABASE.md](docs/DATABASE.md).
 
 ```bash
 pnpm db:generate   # generate a migration from schema changes (drizzle-kit)
@@ -135,7 +160,7 @@ pnpm db:seed       # seed data from apps/api/src/db/seed-data.json
 ## Testing and build
 
 ```bash
-pnpm test           # all workspaces — 121 tests (API 91, web 30)
+pnpm test           # all workspaces — 176 tests (API 130, web 46)
 pnpm typecheck      # tsc --noEmit in all workspaces
 pnpm build          # all workspaces (api: tsc -> apps/api/dist,
                     #   web: vite -> apps/web/dist)
@@ -178,11 +203,13 @@ database — the DB only stores paths, not file contents. Full procedures
 
 ## API
 
-80 routes in total. Errors always use the envelope
+95 routes in total (counted from `apps/api/src/routes/*.ts`). Full
+reference: [docs/API.md](docs/API.md). Errors always use the envelope
 `{ error: { code, message } }` and never leak internal details.
 Pagination: `?page=&limit=` (default 20, max 100 — larger values are
 clamped to 100), response `{ items, total, page, limit, totalPages }`
-(`GET /api/collections` is the one exception: it returns a plain array).
+(`GET /api/collections` and `GET /api/goals` are the exceptions: they
+return plain arrays).
 
 | Endpoint                                                                                                                | Description                                 |
 | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
@@ -201,6 +228,12 @@ clamped to 100), response `{ items, total, page, limit, totalPages }`
 | `POST /api/events/:id/participants`                                                                                     | Add an event participant                    |
 | `GET/POST/PATCH/DELETE /api/progress/:id` (+ list)                                                                      | Reading/watching progress                   |
 | `GET /api/progress/stats`, `GET /api/progress/work/:workId`                                                             | Progress stats / per-work progress          |
+| `GET /api/progress/history`, `GET /api/progress/:id/history`                                                            | Progress history (append-only snapshots)    |
+| `GET/POST/DELETE /api/goals`                                                                                            | Reading goals (no edit; plain array)        |
+| `GET /api/insights`                                                                                                     | Data-quality findings (7 categories)        |
+| `POST /api/pely/chat`, `POST /api/pely/chat/confirm`                                                                    | PELY chat + two-step confirm                |
+| `GET/DELETE /api/pely/conversations/:id` (+ list)                                                                       | PELY conversations                          |
+| `GET/PUT /api/pely/provider`                                                                                            | PELY provider (`local` only)                |
 | `GET/POST/PATCH/DELETE /api/notes/:id`, `/api/theories/:id`, `/api/discussions/:id` (+ lists)                           | Notes, theories, discussions                |
 | `GET /api/search?q=…`                                                                                                   | FTS5 global search (400 without `q`)        |
 | `GET /api/graph`, `GET /api/graph/character/:id`                                                                        | Knowledge graph                             |
@@ -226,11 +259,21 @@ Honest list — these are real, not hidden:
   limit would have rejected 10 MB uploads), but a real
   `docker compose up --build` on the homelab is still the first true
   validation.
-- **CI has never run.** `.github/workflows/ci.yml` exists locally but
-  cannot be pushed: the GitHub token used for this repo has Contents
-  read+write only, no Workflows permission (pushing the workflow file
-  returns 403). The repo owner must add the workflow file manually
-  (or with a token that has workflow scope) before CI runs.
+- **CI has never run (status unverified).** `.github/workflows/ci.yml`
+  has been pushed, but no CI run status has been verified yet — check
+  the Actions tab on GitHub before trusting the pipeline.
+- **Work detail shows no progress percentage.** There is no total
+  chapter/episode field on works, so progress can only show the current
+  chapter/episode number, not a percent.
+- **The Tracker goal form only creates global goals.** The API already
+  supports per-work goals (`workId`), but the web form does not expose
+  it yet.
+- **PELY is keyword-based.** The local assistant matches Indonesian
+  keyword patterns; it does not understand complex sentences, follow-up
+  references ("yang kedua?"), or languages other than Indonesian.
+- **The knowledge graph still has an estimated ~1 label collision**
+  on a 45-node dataset (down from 13 after the force-directed layout
+  fix) — small, still readable, but not zero.
 - **No authentication.** Single-user local app by design. Do not expose
   it to the public internet; keep it on the home LAN / behind Tailscale.
   Anyone who can reach the API can read, change, and delete everything.
