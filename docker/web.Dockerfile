@@ -1,5 +1,8 @@
 # syntax=docker/dockerfile:1
 FROM node:24-alpine AS build
+# Round 3: VITE_APP_MODE=public builds the read-only wiki variant,
+# private (default) builds the full app. Passed via compose build args.
+ARG VITE_APP_MODE=private
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@10.34.9 --activate
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
@@ -9,7 +12,9 @@ RUN pnpm install --filter @pfl/web --prod=false
 COPY tsconfig.base.json ./
 COPY packages/shared packages/shared
 COPY apps/web apps/web
-RUN pnpm --filter @pfl/web build
+# build:public renames dist/index-public.html to dist/index.html; the
+# plain build with VITE_APP_MODE=public would leave index-public.html.
+RUN if [ "$VITE_APP_MODE" = "public" ]; then pnpm --filter @pfl/web build:public; else pnpm --filter @pfl/web build; fi
 
 FROM nginx:1.27-alpine AS run
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
