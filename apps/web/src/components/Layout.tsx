@@ -2,12 +2,16 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   BookOpen,
+  Bot,
+  Building2,
   FileText,
   GitBranch,
   Globe,
+  HeartPulse,
   LayoutDashboard,
   Library,
   Lightbulb,
+  MapPin,
   MessagesSquare,
   Moon,
   NotebookPen,
@@ -23,6 +27,7 @@ import type { LucideIcon } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { cn } from "../lib/utils";
 import { THEME_CHANGE_EVENT } from "../lib/settings";
+import PelyPanel from "./PelyPanel";
 
 interface NavItem {
   to: string;
@@ -31,22 +36,54 @@ interface NavItem {
   end?: boolean;
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
-  { to: "/library", label: "Library", icon: Library },
-  { to: "/wiki", label: "Wiki", icon: FileText },
-  { to: "/characters", label: "Characters", icon: Users },
-  { to: "/universes", label: "Universes", icon: Globe },
-  { to: "/timeline", label: "Timeline", icon: History },
-  { to: "/tracker", label: "Tracker", icon: Target },
-  { to: "/notes", label: "Notes", icon: NotebookPen },
-  { to: "/theories", label: "Theories", icon: Lightbulb },
-  { to: "/discussions", label: "Discussions", icon: MessagesSquare },
-  { to: "/collections", label: "Collections", icon: Tags },
-  { to: "/search", label: "Search", icon: Search },
-  { to: "/graph", label: "Graph", icon: GitBranch },
-  { to: "/activity", label: "Activity", icon: Activity },
-  { to: "/settings", label: "Settings", icon: Settings },
+interface NavSection {
+  title: string;
+  items: NavItem[];
+}
+
+const NAV_SECTIONS: NavSection[] = [
+  {
+    title: "Utama",
+    items: [
+      { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
+      { to: "/library", label: "Library", icon: Library },
+      { to: "/tracker", label: "Tracker", icon: Target },
+      { to: "/collections", label: "Collections", icon: Tags },
+    ],
+  },
+  {
+    title: "Ensiklopedia",
+    items: [
+      { to: "/wiki", label: "Wiki", icon: FileText },
+      { to: "/characters", label: "Characters", icon: Users },
+      { to: "/universes", label: "Universes", icon: Globe },
+      { to: "/locations", label: "Locations", icon: MapPin },
+      { to: "/organizations", label: "Organizations", icon: Building2 },
+      { to: "/timeline", label: "Timeline", icon: History },
+    ],
+  },
+  {
+    title: "Knowledge",
+    items: [
+      { to: "/notes", label: "Notes", icon: NotebookPen },
+      { to: "/theories", label: "Theories", icon: Lightbulb },
+      { to: "/discussions", label: "Discussions", icon: MessagesSquare },
+      { to: "/graph", label: "Graph", icon: GitBranch },
+    ],
+  },
+  {
+    title: "Asisten",
+    items: [{ to: "/pely", label: "PELY", icon: Bot }],
+  },
+  {
+    title: "Sistem",
+    items: [
+      { to: "/activity", label: "Activity", icon: Activity },
+      { to: "/health", label: "Health", icon: HeartPulse },
+      { to: "/search", label: "Search", icon: Search },
+      { to: "/settings", label: "Settings", icon: Settings },
+    ],
+  },
 ];
 
 type Theme = "dark" | "light";
@@ -88,24 +125,33 @@ export default function Layout() {
             PFL
           </span>
         </div>
-        <nav className="flex flex-row flex-wrap gap-1 px-3 pb-3 md:flex-col md:pb-4">
-          {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end ?? false}
-              className={({ isActive }) =>
-                cn(
-                  "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                  isActive
-                    ? "bg-muted text-current"
-                    : "text-[rgb(var(--color-text-muted))] hover:bg-muted hover:text-current",
-                )
-              }
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              {label}
-            </NavLink>
+        <nav className="flex flex-col gap-4 px-3 pb-3 md:pb-4">
+          {NAV_SECTIONS.map((section) => (
+            <div key={section.title}>
+              <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-muted))]">
+                {section.title}
+              </p>
+              <div className="flex flex-row flex-wrap gap-1 md:flex-col">
+                {section.items.map(({ to, label, icon: Icon, end }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    end={end ?? false}
+                    className={({ isActive }) =>
+                      cn(
+                        "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                        isActive
+                          ? "bg-muted text-current"
+                          : "text-[rgb(var(--color-text-muted))] hover:bg-muted hover:text-current",
+                      )
+                    }
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {label}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
       </aside>
@@ -150,6 +196,7 @@ export default function Layout() {
           <Outlet />
         </main>
       </div>
+      <PelyPanel />
     </div>
   );
 }
