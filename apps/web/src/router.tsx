@@ -10,6 +10,7 @@ import Dashboard from "./pages/Dashboard";
 import DiscussionDetail from "./pages/DiscussionDetail";
 import DiscussionForm from "./pages/DiscussionForm";
 import Discussions from "./pages/Discussions";
+import EventDetail from "./pages/EventDetail";
 import Graph from "./pages/Graph";
 import Health from "./pages/Health";
 import Import from "./pages/Import";
@@ -82,6 +83,7 @@ export const privateRoutes: RouteObject[] = [
       { path: "universes/:id", element: <UniverseDetail /> },
       { path: "universes/:id/edit", element: <UniverseForm /> },
       { path: "timeline", element: <Timeline /> },
+      { path: "events/:id", element: <EventDetail /> },
       { path: "tracker", element: <Tracker /> },
       { path: "tracker/new", element: <ProgressForm /> },
       { path: "tracker/:id/edit", element: <ProgressForm /> },
