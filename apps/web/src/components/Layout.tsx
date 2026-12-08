@@ -12,9 +12,12 @@ import {
   Library,
   Lightbulb,
   MapPin,
+  Menu,
   MessagesSquare,
   Moon,
   NotebookPen,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   Settings,
   Sun,
@@ -22,6 +25,7 @@ import {
   Target,
   History,
   Users,
+  X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
@@ -131,10 +135,48 @@ function getInitialTheme(): Theme {
   return window.localStorage.getItem("pfl-theme") === "light" ? "light" : "dark";
 }
 
+const SIDEBAR_COLLAPSED_KEY = "pfl-sidebar-collapsed";
+
+function getInitialCollapsed(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
+}
+
 export default function Layout() {
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
   const [searchQuery, setSearchQuery] = useState("");
+  // Sidebar desktop: sembunyi total (konten jadi lega), pilihan tersimpan.
+  const [collapsed, setCollapsed] = useState<boolean>(getInitialCollapsed);
+  // Sidebar mobile: drawer off-canvas, default tersembunyi (auto-hide).
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    window.localStorage.setItem(
+      SIDEBAR_COLLAPSED_KEY,
+      collapsed ? "1" : "0",
+    );
+  }, [collapsed]);
+
+  // Tutup drawer dengan Escape, dan otomatis saat layar membesar ke desktop.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [drawerOpen]);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia("(min-width: 768px)");
+    const onChange = (event: MediaQueryListEvent) => {
+      if (event.matches) setDrawerOpen(false);
+    };
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
@@ -155,13 +197,49 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background md:flex-row">
-      {/* Sidebar / topbar */}
-      <aside className="w-full shrink-0 border-b border-[rgb(var(--color-border))] bg-surface md:w-64 md:border-b-0 md:border-r">
+      {/* Backdrop drawer mobile */}
+      {drawerOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/50 md:hidden"
+          aria-hidden="true"
+          onClick={() => setDrawerOpen(false)}
+        />
+      )}
+
+      {/* Sidebar: drawer off-canvas di mobile (default tersembunyi),
+          sidebar sticky di desktop yang bisa di-hide total. */}
+      <aside
+        aria-label="Navigasi utama"
+        className={cn(
+          "fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-[rgb(var(--color-border))] bg-surface transition-transform duration-200 md:sticky md:top-0 md:z-auto md:h-screen md:overflow-y-auto md:transition-none",
+          drawerOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
+          collapsed ? "md:hidden" : "md:flex",
+        )}
+      >
         <div className="flex items-center gap-2 px-4 py-4">
-          <BookOpen className="h-6 w-6 text-accent" />
-          <span className="text-lg font-bold tracking-tight" title="Personal Fandom Library">
+          <BookOpen className="h-6 w-6 shrink-0 text-accent" />
+          <span className="flex-1 text-lg font-bold tracking-tight" title="Personal Fandom Library">
             PFL
           </span>
+          {/* Tutup drawer (mobile saja) */}
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(false)}
+            aria-label="Tutup menu"
+            className="inline-flex rounded-md p-1.5 hover:bg-muted md:hidden"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          {/* Hide sidebar (desktop saja) */}
+          <button
+            type="button"
+            onClick={() => setCollapsed(true)}
+            aria-label="Sembunyikan sidebar"
+            title="Sembunyikan sidebar"
+            className="hidden rounded-md p-1.5 hover:bg-muted md:inline-flex"
+          >
+            <PanelLeftClose className="h-5 w-5" />
+          </button>
         </div>
         <nav className="flex flex-col gap-4 px-3 pb-3 md:pb-4">
           {navSections().map((section) => (
@@ -169,12 +247,13 @@ export default function Layout() {
               <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-muted))]">
                 {section.title}
               </p>
-              <div className="flex flex-row flex-wrap gap-1 md:flex-col">
+              <div className="flex flex-col gap-1">
                 {section.items.map(({ to, label, icon: Icon, end }) => (
                   <NavLink
                     key={to}
                     to={to}
                     end={end ?? false}
+                    onClick={() => setDrawerOpen(false)}
                     className={({ isActive }) =>
                       cn(
                         "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
@@ -197,6 +276,30 @@ export default function Layout() {
       {/* Main */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between gap-3 border-b border-[rgb(var(--color-border))] bg-surface px-4 py-3 md:px-6">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            {/* Buka drawer (mobile saja — sidebar auto-hide di layar kecil) */}
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Buka menu"
+              aria-expanded={drawerOpen}
+              className="inline-flex shrink-0 rounded-md p-1.5 hover:bg-muted md:hidden"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            {/* Tampilkan lagi sidebar yang di-hide (desktop saja) */}
+            {collapsed && (
+              <button
+                type="button"
+                onClick={() => setCollapsed(false)}
+                aria-label="Tampilkan sidebar"
+                title="Tampilkan sidebar"
+                className="hidden shrink-0 rounded-md p-1.5 hover:bg-muted md:inline-flex"
+              >
+                <PanelLeftOpen className="h-5 w-5" />
+              </button>
+            )}
+          </div>
           <form
             role="search"
             className="flex min-w-0 flex-1 items-center gap-2"
