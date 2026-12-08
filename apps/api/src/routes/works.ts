@@ -1,16 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  like,
-  or,
-  sql,
-} from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, like, or, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { config } from '../config.js';
@@ -28,6 +17,7 @@ import {
 } from '../db/schema.js';
 import { formatZodError, sendError } from '../lib/errors.js';
 import { paginatedResponse, parsePagination } from '../lib/pagination.js';
+import { ALLOWED_COVER_MIME_TYPES, CoverError, saveCoverBuffer } from '../lib/storage.js';
 
 // ---------------------------------------------------------------------------
 // Works CRUD + tags/genres + cover upload
@@ -40,17 +30,24 @@ import { paginatedResponse, parsePagination } from '../lib/pagination.js';
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-const ALLOWED_COVER_MIME_TYPES = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-]);
+export type WorksTransaction = Transaction;
 
-const COVER_EXTENSION_BY_MIME: Record<string, string> = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-};
+// Media-type vocabulary for the ?type= filter — kept in sync with
+// MEDIA_TYPES in packages/shared/src/index.ts (the API does not depend
+// on @pfl/shared, so the list is mirrored here; update both together).
+const MEDIA_TYPE_VALUES = [
+  'novel',
+  'light_novel',
+  'manga',
+  'manhwa',
+  'manhua',
+  'anime',
+  'movie',
+  'series',
+  'drama',
+  'game',
+  'other',
+] as const;
 
 const listQuerySchema = z.object({
   q: z.string().optional(),
@@ -60,9 +57,7 @@ const listQuerySchema = z.object({
   genre: z.string().optional(),
   minRating: z.coerce.number().int().min(0).max(100).optional(),
   year: z.coerce.number().int().optional(),
-  sort: z
-    .enum(['newest', 'oldest', 'title', 'rating', 'recent', 'updated'])
-    .optional(),
+  sort: z.enum(['newest', 'oldest', 'title', 'rating', 'recent', 'updated']).optional(),
 });
 
 const workInputSchema = z.object({
@@ -78,6 +73,12 @@ const workInputSchema = z.object({
   studio: z.string().optional(),
   publisher: z.string().optional(),
   rating: z.number().int().min(0).max(100).nullable().optional(),
+  // Known totals for progress % (migration 0009). NULL = total not
+  // known yet; never a guessed number. Integer >= 0 or null.
+  totalChapter: z.number().int().min(0).nullable().optional(),
+  totalEpisode: z.number().int().min(0).nullable().optional(),
+  totalVolume: z.number().int().min(0).nullable().optional(),
+  totalSeason: z.number().int().min(0).nullable().optional(),
   tags: z.array(z.string().min(1)).optional(),
   genres: z.array(z.string().min(1)).optional(),
 });
@@ -90,7 +91,7 @@ const workPatchSchema = workInputSchema.partial().extend({
 
 type WorkInput = z.infer<typeof workInputSchema>;
 
-function slugifyName(name: string): string {
+export function slugifyName(name: string): string {
   const slug = name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
@@ -99,11 +100,7 @@ function slugifyName(name: string): string {
 }
 
 async function findWork(id: string): Promise<Work | undefined> {
-  const rows = await db
-    .select()
-    .from(works)
-    .where(eq(works.id, id))
-    .limit(1);
+  const rows = await db.select().from(works).where(eq(works.id, id)).limit(1);
   const row = rows[0];
   return row === undefined ? undefined : row;
 }
@@ -119,7 +116,8 @@ async function findWorkTags(workId: string): Promise<string[]> {
 }
 
 // Upsert vocabulary rows (genres or tags) and return id by name.
-function upsertVocabulary(
+// Exported: the import routes reuse it so genre/tag ids stay consistent.
+export function upsertVocabulary(
   tx: Transaction,
   table: typeof genres | typeof tags,
   names: string[],
@@ -129,8 +127,7 @@ function upsertVocabulary(
   const unique = [...new Set(names)];
   for (const name of unique) idByName.set(name, slugifyName(name));
   if (unique.length > 0) {
-    tx
-      .insert(table)
+    tx.insert(table)
       .values(
         unique.map((name) => ({
           id: idByName.get(name) ?? slugifyName(name),
@@ -145,7 +142,7 @@ function upsertVocabulary(
   return idByName;
 }
 
-function replaceWorkTags(
+export function replaceWorkTags(
   tx: Transaction,
   workId: string,
   tagNames: string[],
@@ -154,8 +151,7 @@ function replaceWorkTags(
   tx.delete(workTags).where(eq(workTags.workId, workId)).run();
   if (tagNames.length === 0) return;
   const idByName = upsertVocabulary(tx, tags, tagNames, now);
-  tx
-    .insert(workTags)
+  tx.insert(workTags)
     .values(
       [...new Set(tagNames)].map((name) => ({
         id: randomUUID(),
@@ -178,7 +174,7 @@ async function findWorkGenres(workId: string): Promise<string[]> {
   return rows.map((row) => row.name);
 }
 
-function replaceWorkGenres(
+export function replaceWorkGenres(
   tx: Transaction,
   workId: string,
   genreNames: string[],
@@ -187,8 +183,7 @@ function replaceWorkGenres(
   tx.delete(workGenres).where(eq(workGenres.workId, workId)).run();
   if (genreNames.length === 0) return;
   const idByName = upsertVocabulary(tx, genres, genreNames, now);
-  tx
-    .insert(workGenres)
+  tx.insert(workGenres)
     .values(
       [...new Set(genreNames)].map((name) => ({
         id: randomUUID(),
@@ -199,20 +194,6 @@ function replaceWorkGenres(
     )
     .onConflictDoNothing()
     .run();
-}
-
-// Strip any directory/path tricks and unsafe characters from an uploaded
-// file name. Only [a-z0-9._-] survives; the extension is forced from the
-// validated MIME type, never from the client-supplied name.
-function sanitizeCoverFilename(original: string, mimeType: string): string {
-  const ext = COVER_EXTENSION_BY_MIME[mimeType] ?? 'bin';
-  const base = original.split(/[\\/]/).pop() ?? '';
-  const stem = base.replace(/\.[^.]*$/, '');
-  const clean = stem
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, '-')
-    .replace(/^[.-]+|[.-]+$/g, '');
-  return `${clean === '' ? 'cover' : clean}.${ext}`;
 }
 
 export function worksRoutes(app: FastifyInstance): void {
@@ -228,11 +209,32 @@ export function worksRoutes(app: FastifyInstance): void {
     const conditions = [];
     if (q !== undefined && q !== '') {
       const pattern = `%${q}%`;
-      conditions.push(
-        or(like(works.title, pattern), like(works.description, pattern)),
-      );
+      conditions.push(or(like(works.title, pattern), like(works.description, pattern)));
     }
-    if (type !== undefined) conditions.push(eq(works.mediaType, type));
+    // `type` accepts one media type or a comma-separated list
+    // (?type=manga,manhwa,manhua). Each value is validated against the
+    // media-type vocabulary; an unknown value is a 400. A single value
+    // behaves exactly as before (eq → inArray with one element).
+    // A blank `type` is ignored (no filter) rather than matching nothing.
+    if (type !== undefined && type.trim() !== '') {
+      const requested = type
+        .split(',')
+        .map((t) => t.trim())
+        .filter((t) => t !== '');
+      const unknown = requested.filter(
+        (t) => !(MEDIA_TYPE_VALUES as readonly string[]).includes(t),
+      );
+      if (unknown.length > 0) {
+        sendError(
+          reply,
+          400,
+          'VALIDATION_ERROR',
+          `type: unknown media type(s): ${unknown.join(', ')} (allowed: ${MEDIA_TYPE_VALUES.join(', ')})`,
+        );
+        return;
+      }
+      conditions.push(inArray(works.mediaType, [...new Set(requested)]));
+    }
     if (status !== undefined) conditions.push(eq(works.status, status));
     if (minRating !== undefined) {
       // rating NULL never satisfies >=, so unrated works are excluded.
@@ -280,12 +282,7 @@ export function worksRoutes(app: FastifyInstance): void {
         .offset((page - 1) * limit),
     ]);
 
-    return paginatedResponse(
-      rows,
-      totalRows[0]?.value ?? 0,
-      page,
-      limit,
-    );
+    return paginatedResponse(rows, totalRows[0]?.value ?? 0, page, limit);
   });
 
   app.get('/api/works/:id', async (request, reply) => {
@@ -323,10 +320,7 @@ export function worksRoutes(app: FastifyInstance): void {
         firstAppearance: characterAppearances.firstAppearance,
       })
       .from(characterAppearances)
-      .innerJoin(
-        characters,
-        eq(characterAppearances.characterId, characters.id),
-      )
+      .innerJoin(characters, eq(characterAppearances.characterId, characters.id))
       .where(eq(characterAppearances.workId, id));
     const roleOrder: Record<string, number> = {
       main: 0,
@@ -337,8 +331,7 @@ export function worksRoutes(app: FastifyInstance): void {
       .map((row) => ({ ...row, role: row.role ?? 'supporting' }))
       .sort(
         (a, b) =>
-          (roleOrder[a.role] ?? 1) - (roleOrder[b.role] ?? 1) ||
-          a.name.localeCompare(b.name),
+          (roleOrder[a.role] ?? 1) - (roleOrder[b.role] ?? 1) || a.name.localeCompare(b.name),
       );
   });
 
@@ -353,8 +346,7 @@ export function worksRoutes(app: FastifyInstance): void {
     const id = randomUUID();
 
     db.transaction((tx) => {
-      tx
-        .insert(works)
+      tx.insert(works)
         .values({
           id,
           title: data.title,
@@ -369,6 +361,10 @@ export function worksRoutes(app: FastifyInstance): void {
           studio: data.studio ?? '',
           publisher: data.publisher ?? '',
           rating: data.rating ?? null,
+          totalChapter: data.totalChapter ?? null,
+          totalEpisode: data.totalEpisode ?? null,
+          totalVolume: data.totalVolume ?? null,
+          totalSeason: data.totalSeason ?? null,
           coverPath: null,
           createdAt: now,
           updatedAt: now,
@@ -428,6 +424,18 @@ export function worksRoutes(app: FastifyInstance): void {
     if (data.studio !== undefined) patch.studio = data.studio;
     if (data.publisher !== undefined) patch.publisher = data.publisher;
     if (data.rating !== undefined) patch.rating = data.rating;
+    if (data.totalChapter !== undefined) {
+      patch.totalChapter = data.totalChapter;
+    }
+    if (data.totalEpisode !== undefined) {
+      patch.totalEpisode = data.totalEpisode;
+    }
+    if (data.totalVolume !== undefined) {
+      patch.totalVolume = data.totalVolume;
+    }
+    if (data.totalSeason !== undefined) {
+      patch.totalSeason = data.totalSeason;
+    }
     if (data.coverPath !== undefined) patch.coverPath = data.coverPath;
 
     db.transaction((tx) => {
@@ -551,32 +559,23 @@ export function worksRoutes(app: FastifyInstance): void {
       );
       return;
     }
-    if (buffer.length > config.maxUploadBytes) {
-      sendError(
-        reply,
-        413,
-        'FILE_TOO_LARGE',
-        `cover exceeds the ${config.maxUploadBytes} byte limit`,
-      );
+
+    // Validation + persistence live in lib/storage.ts (shared with the
+    // import routes); the MIME check above keeps the error identical
+    // to the pre-refactor behaviour for a wrong file type.
+    let coverPath: string;
+    try {
+      coverPath = saveCoverBuffer(buffer, file.mimetype, file.filename);
+    } catch (err) {
+      if (err instanceof CoverError) {
+        sendError(reply, err.status, err.code, err.message);
+        return;
+      }
+      sendError(reply, 500, 'INTERNAL_ERROR', 'could not save cover');
       return;
     }
 
-    const storedName = `${randomUUID()}-${sanitizeCoverFilename(file.filename, file.mimetype)}`;
-    const coversDir = join(config.storageRoot, 'covers');
-    const storedPath = resolve(coversDir, storedName);
-    // Defense in depth: the sanitized name must stay inside covers/.
-    if (!storedPath.startsWith(resolve(coversDir))) {
-      sendError(reply, 400, 'INVALID_FILE_NAME', 'unsafe cover file name');
-      return;
-    }
-    mkdirSync(coversDir, { recursive: true });
-    writeFileSync(storedPath, buffer);
-
-    const coverPath = `covers/${storedName}`;
-    await db
-      .update(works)
-      .set({ coverPath, updatedAt: Date.now() })
-      .where(eq(works.id, id));
+    await db.update(works).set({ coverPath, updatedAt: Date.now() }).where(eq(works.id, id));
     return { coverPath };
   });
 }
