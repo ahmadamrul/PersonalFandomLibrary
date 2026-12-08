@@ -20,6 +20,7 @@ export type PelyIntent =
   | 'SEARCH_THEORY'
   | 'SEARCH_FALLBACK'
   | 'GET_PROGRESS'
+  | 'GET_RELATIONSHIPS'
   | 'GET_LIBRARY_STATS'
   | 'FIND_INCOMPLETE_DATA'
   | 'FIND_DUPLICATES'
@@ -83,6 +84,8 @@ const FILLER_WORDS = new Set([
   'kronologi', 'siapa', 'berapa', 'banyak', 'koleksi', 'library', 'tambah',
   'tambahin', 'masukin', 'masukkan', 'bikin', 'tulis', 'baru', 'list', 'semua',
   'lagi', 'udah', 'sudah', 'belum', 'tanpa',
+  // Kata hubungan — intent-nya sendiri, bukan nama entity.
+  'istri', 'suami', 'pacar', 'pasangan', 'menikah', 'nikah', 'kekasih', 'jodoh',
 ]);
 
 // Each rule is tried in order; the first match wins. Patterns run against
@@ -100,6 +103,16 @@ const EARLY_RULES: { intent: PelyIntent; patterns: RegExp[] }[] = [
       /\bbantu\b/, /\bhelp\b/, /bisa apa/, /apa (aja|saja) yang bisa/,
       /apa yang bisa kamu/, /\bperintah\b/, /cara pakai/, /cara pake/,
       /gimana cara/, /bagaimana cara/,
+    ],
+  },
+  {
+    // Hubungan romantis karakter — dicek lebih dulu supaya "istri Grid
+    // berapa" tidak jatuh ke GET_LIBRARY_STATS ("berapa") atau ke
+    // pencarian karya ("istri" bukan kata kunci karya).
+    intent: 'GET_RELATIONSHIPS',
+    patterns: [
+      /\bistri\b/, /\bsuami\b/, /\bpacar\b/, /\bpasangan\b/,
+      /\bmenikah\b/, /\bnikah\b/, /\bkekasih\b/, /\bjodoh\b/,
     ],
   },
   {
