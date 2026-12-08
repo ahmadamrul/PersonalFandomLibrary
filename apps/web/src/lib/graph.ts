@@ -146,6 +146,8 @@ export function graphNodePath(node: GraphNode): string | null {
       return `/locations/${node.id}`;
     case "organization":
       return `/organizations/${node.id}`;
+    case "event":
+      return `/events/${node.id}`;
     case "note":
       return `/notes/${node.id}`;
     case "theory":
@@ -406,7 +408,9 @@ export function computeLabelSides(
   }
   const box = (node: GraphNode) => {
     const p = positions.get(node.id);
-    const w = truncateLabel(node.label).length * 6.5;
+    // Estimasi lebar konservatif 7px/karakter (font 11px, label bisa
+    // tebal/terpilih) supaya kotak tabrakan tidak kekecilan.
+    const w = truncateLabel(node.label).length * 7;
     if (!p) return { x1: 0, x2: 0, y1: 0, y2: 0 };
     const isAbove = above.get(node.id) ?? false;
     return {
@@ -423,8 +427,10 @@ export function computeLabelSides(
 
   // Ulangi beberapa pass: membalik satu pasangan bisa menciptakan tabrakan
   // baru dengan pasangan yang sudah diproses — ulangi sampai stabil.
+  // 10 pass (dulu 4): pasangan yang baru bertabrakan setelah pass awal
+  // masih sempat diperbaiki tanpa mengubah layout/drag/zoom.
   const sorted = [...nodes].sort((a, b) => a.id.localeCompare(b.id));
-  for (let pass = 0; pass < 4; pass += 1) {
+  for (let pass = 0; pass < 10; pass += 1) {
     let changed = false;
     for (let i = 0; i < sorted.length; i += 1) {
       for (let j = i + 1; j < sorted.length; j += 1) {
@@ -460,6 +466,46 @@ export function computeLabelSides(
     if (!changed) break;
   }
   return above;
+}
+
+/**
+ * Jumlah pasangan label yang bertumpuk menurut kotak yang sama dengan
+ * computeLabelSides — dipakai test untuk mengukur tabrakan sebelum dan
+ * sesudah perbaikan sisi. Sisi label hanya atas/bawah, jadi klaster
+ * yang sangat padat tetap bisa menyisakan tabrakan (bukan 0).
+ */
+export function countLabelOverlaps(
+  nodes: GraphNode[],
+  positions: Map<string, GraphPosition>,
+  above: Map<string, boolean>,
+): number {
+  const box = (node: GraphNode) => {
+    const p = positions.get(node.id);
+    const w = truncateLabel(node.label).length * 7;
+    if (!p) return { x1: 0, x2: 0, y1: 0, y2: 0 };
+    const isAbove = above.get(node.id) ?? false;
+    return {
+      x1: p.x - w / 2,
+      x2: p.x + w / 2,
+      y1: isAbove ? p.y - 30 : p.y + 16,
+      y2: isAbove ? p.y - 8 : p.y + 30,
+    };
+  };
+  let count = 0;
+  const sorted = [...nodes].sort((a, b) => a.id.localeCompare(b.id));
+  for (let i = 0; i < sorted.length; i += 1) {
+    for (let j = i + 1; j < sorted.length; j += 1) {
+      const a = sorted[i];
+      const b = sorted[j];
+      if (!a || !b) continue;
+      const boxA = box(a);
+      const boxB = box(b);
+      if (boxA.x1 < boxB.x2 && boxB.x1 < boxA.x2 && boxA.y1 < boxB.y2 && boxB.y1 < boxA.y2) {
+        count += 1;
+      }
+    }
+  }
+  return count;
 }
 
 /* ------------------------------------------------------------------ */
