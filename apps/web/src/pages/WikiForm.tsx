@@ -8,15 +8,35 @@ import {
   useWorkOptions,
   type WikiInput,
 } from "../lib/knowledge";
+import {
+  SOURCE_VERIFICATIONS,
+  SPOILER_LEVELS,
+  spoilerLabel,
+  verificationLabel,
+} from "../lib/spoiler";
 import { Button, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
 
 interface FormState {
   title: string;
   contentMarkdown: string;
   workId: string;
+  spoilerLevel: string;
+  sourceChapter: string;
+  sourceEpisode: string;
+  sourceUrl: string;
+  sourceVerification: string;
 }
 
-const EMPTY_FORM: FormState = { title: "", contentMarkdown: "", workId: "" };
+const EMPTY_FORM: FormState = {
+  title: "",
+  contentMarkdown: "",
+  workId: "",
+  spoilerLevel: "none",
+  sourceChapter: "",
+  sourceEpisode: "",
+  sourceUrl: "",
+  sourceVerification: "unverified",
+};
 
 const selectClass =
   "w-full rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent";
@@ -49,6 +69,11 @@ export default function WikiForm() {
         title: existing.title,
         contentMarkdown: existing.contentMarkdown,
         workId: existing.workId ?? "",
+        spoilerLevel: existing.spoilerLevel ?? "none",
+        sourceChapter: existing.sourceChapter ?? "",
+        sourceEpisode: existing.sourceEpisode ?? "",
+        sourceUrl: existing.sourceUrl ?? "",
+        sourceVerification: existing.sourceVerification ?? "unverified",
       });
       setLoadedId(existing.id);
     }
@@ -80,8 +105,13 @@ export default function WikiForm() {
     const input: WikiInput = {
       title: form.title.trim(),
       contentMarkdown: form.contentMarkdown,
+      spoilerLevel: form.spoilerLevel,
+      sourceVerification: form.sourceVerification,
     };
     if (form.workId) input.workId = form.workId;
+    if (form.sourceChapter.trim()) input.sourceChapter = form.sourceChapter.trim();
+    if (form.sourceEpisode.trim()) input.sourceEpisode = form.sourceEpisode.trim();
+    if (form.sourceUrl.trim()) input.sourceUrl = form.sourceUrl.trim();
     mutation.mutate(input);
   };
 
@@ -161,6 +191,84 @@ export default function WikiForm() {
           {errors.contentMarkdown ? (
             <p className="mt-1 text-sm text-red-600">{errors.contentMarkdown}</p>
           ) : null}
+        </div>
+
+        <div className="mb-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="wiki-spoiler" className={labelClass}>
+              Level spoiler
+            </label>
+            <select
+              id="wiki-spoiler"
+              aria-label="Level spoiler"
+              className={selectClass}
+              value={form.spoilerLevel}
+              onChange={(event) => set("spoilerLevel")(event.target.value)}
+            >
+              {SPOILER_LEVELS.map((level) => (
+                <option key={level} value={level}>
+                  {spoilerLabel(level)}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-[rgb(var(--color-text-muted))]">
+              Spoiler besar/full disembunyikan dulu di halaman detail.
+            </p>
+          </div>
+          <div>
+            <label htmlFor="wiki-verification" className={labelClass}>
+              Status verifikasi sumber
+            </label>
+            <select
+              id="wiki-verification"
+              aria-label="Status verifikasi sumber"
+              className={selectClass}
+              value={form.sourceVerification}
+              onChange={(event) => set("sourceVerification")(event.target.value)}
+            >
+              {SOURCE_VERIFICATIONS.map((verification) => (
+                <option key={verification} value={verification}>
+                  {verificationLabel(verification)}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="mb-4 grid gap-4 sm:grid-cols-3">
+          <div>
+            <label htmlFor="wiki-source-chapter" className={labelClass}>
+              Sumber chapter (opsional)
+            </label>
+            <Input
+              id="wiki-source-chapter"
+              value={form.sourceChapter}
+              onChange={(event) => set("sourceChapter")(event.target.value)}
+              placeholder="mis. ch. 1262"
+            />
+          </div>
+          <div>
+            <label htmlFor="wiki-source-episode" className={labelClass}>
+              Sumber episode (opsional)
+            </label>
+            <Input
+              id="wiki-source-episode"
+              value={form.sourceEpisode}
+              onChange={(event) => set("sourceEpisode")(event.target.value)}
+              placeholder="mis. ep. 12"
+            />
+          </div>
+          <div>
+            <label htmlFor="wiki-source-url" className={labelClass}>
+              Sumber URL (opsional)
+            </label>
+            <Input
+              id="wiki-source-url"
+              value={form.sourceUrl}
+              onChange={(event) => set("sourceUrl")(event.target.value)}
+              placeholder="https://…"
+            />
+          </div>
         </div>
 
         {mutation.isError ? (
