@@ -2,8 +2,8 @@
 
 ## Prerequisites
 
-- Node.js ≥ 20 (22.5+ for `node:sqlite`; developed on Node 24)
-- pnpm ≥ 9 (`npm install -g pnpm@10` if missing)
+- Node.js ≥ 20 (22.5+ for `node:sqlite`; developed on Node 24.22.1)
+- pnpm 10.34.9 (`corepack enable && corepack prepare pnpm@10.34.9 --activate`)
 
 ## Local development
 
@@ -11,8 +11,10 @@
 git clone https://github.com/ahmadamrul/PersonalFandomLibrary.git
 cd PersonalFandomLibrary
 pnpm install
-cp .env.example .env   # adjust ports/paths if needed
+cp .env.example .env   # adjust ports/paths if needed; the API loads
+                       # .env from the repo root automatically on startup
 pnpm db:migrate        # creates data/database/pfl.db
+pnpm db:seed           # demo data from the legacy static site (idempotent)
 pnpm dev               # API on :3001, web on :5173
 ```
 
@@ -20,16 +22,16 @@ Open http://localhost:5173 — the dashboard shows live counts from the API.
 
 ## Useful commands
 
-| Command | What it does |
-|---|---|
-| `pnpm dev` / `pnpm dev:api` / `pnpm dev:web` | Dev servers |
-| `pnpm build` | Production builds (all workspaces) |
-| `pnpm test` | Vitest in all workspaces |
-| `pnpm typecheck` | `tsc --noEmit` in all workspaces |
-| `pnpm db:generate` | New migration from schema changes |
-| `pnpm db:migrate` | Apply pending migrations |
-| `pnpm db:seed` | Seed data (real seed lands in Phase 2) |
-| `pnpm format` | Prettier across the repo |
+| Command                                      | What it does                                                                                  |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `pnpm dev` / `pnpm dev:api` / `pnpm dev:web` | Dev servers                                                                                   |
+| `pnpm build`                                 | Production builds (all workspaces)                                                            |
+| `pnpm test`                                  | Vitest in all workspaces                                                                      |
+| `pnpm typecheck`                             | `tsc --noEmit` in all workspaces                                                              |
+| `pnpm db:generate`                           | New migration from schema changes                                                             |
+| `pnpm db:migrate`                            | Apply pending migrations                                                                      |
+| `pnpm db:seed`                               | Seed demo data (11 works, 30 characters, …) from `apps/api/src/db/seed-data.json`; idempotent |
+| `pnpm format`                                | Prettier across the repo                                                                      |
 
 ## Troubleshooting
 
