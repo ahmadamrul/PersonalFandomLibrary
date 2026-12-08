@@ -9,6 +9,7 @@ import {
 } from "../lib/knowledge";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
 import Pagination from "../components/Pagination";
+import { IS_PUBLIC_BUILD } from "../lib/appMode";
 
 const PAGE_LIMIT = 12;
 
@@ -49,11 +50,13 @@ export default function Universes() {
         title="Universes"
         description="Dunia, aturan, dan lore dari setiap universe."
         actions={
-          <Link to="/universes/new">
-            <Button>
-              <Plus className="h-4 w-4" /> Tambah Universe
-            </Button>
-          </Link>
+          IS_PUBLIC_BUILD ? undefined : (
+            <Link to="/universes/new">
+              <Button>
+                <Plus className="h-4 w-4" /> Tambah Universe
+              </Button>
+            </Link>
+          )
         }
       />
 
@@ -102,12 +105,16 @@ export default function Universes() {
           description={
             debouncedSearch || workId
               ? "Tidak ada universe yang cocok dengan filter ini."
-              : "Tambahkan universe pertama kamu dari tombol Tambah Universe."
+              : IS_PUBLIC_BUILD
+                ? "Belum ada universe tercatat."
+                : "Tambahkan universe pertama kamu dari tombol Tambah Universe."
           }
           action={
-            <Link to="/universes/new">
-              <Button>Tambah Universe</Button>
-            </Link>
+            IS_PUBLIC_BUILD ? undefined : (
+              <Link to="/universes/new">
+                <Button>Tambah Universe</Button>
+              </Link>
+            )
           }
         />
       ) : (
