@@ -1,0 +1,288 @@
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join, resolve, sep } from 'node:path';
+import { config } from '../config.js';
+
+// ---------------------------------------------------------------------------
+// Shared cover storage (extracted from routes/works.ts — the cover upload
+// endpoint and the import routes both use these helpers, so they live
+// here instead of being duplicated).
+// ---------------------------------------------------------------------------
+// Covers are stored under STORAGE_ROOT/covers/ and referenced from the
+// DB by the relative path "covers/<file>" (works.coverPath). The web
+// serves them through GET /api/covers/:file (routes/imports.ts), which
+// only ever reads inside that directory.
+
+export const ALLOWED_COVER_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
+
+export const COVER_EXTENSION_BY_MIME: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+
+export const COVER_CONTENT_TYPE_BY_EXTENSION: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+};
+
+// Hosts a remote cover may be downloaded from (downloadCoverToStorage).
+// Arsip covers are generally hosted on Supabase; Jikan covers live on
+// cdn.myanimelist.net and TMDB posters on image.tmdb.org. Anything else
+// is refused — notably komiku / kurostream / readku, which are reading
+// sites, not direct cover hosts. A wildcard entry is written "*.domain"
+// and matches the bare domain too.
+export const COVER_DOWNLOAD_ALLOWED_HOSTS: readonly string[] = [
+  'cdn.myanimelist.net',
+  'image.tmdb.org',
+  '*.supabase.co',
+] as const;
+
+export const COVER_DOWNLOAD_TIMEOUT_MS = 15_000;
+const COVER_DOWNLOAD_MAX_REDIRECTS = 5;
+
+// Error carrying an HTTP status + API error code, so the cover upload
+// endpoint can map storage failures onto its existing error envelope
+// without string-matching.
+export class CoverError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = 'CoverError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+// Strip any directory/path tricks and unsafe characters from an uploaded
+// file name. Only [a-z0-9._-] survives; the extension is forced from the
+// validated MIME type, never from the client-supplied name.
+export function sanitizeCoverFilename(
+  original: string,
+  mimeType: string,
+): string {
+  const ext = COVER_EXTENSION_BY_MIME[mimeType] ?? 'bin';
+  const base = original.split(/[\\/]/).pop() ?? '';
+  const stem = base.replace(/\.[^.]*$/, '');
+  const clean = stem
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/^[.-]+|[.-]+$/g, '');
+  return `${clean === '' ? 'cover' : clean}.${ext}`;
+}
+
+// Resolve `segments` under `root` and refuse anything that escapes it
+// (path traversal). Throws CoverError(400, INVALID_PATH).
+export function resolveInsideRoot(root: string, ...segments: string[]): string {
+  const resolvedRoot = resolve(root);
+  const target = resolve(resolvedRoot, ...segments);
+  if (target !== resolvedRoot && !target.startsWith(resolvedRoot + sep)) {
+    throw new CoverError(400, 'INVALID_PATH', 'path escapes the storage root');
+  }
+  return target;
+}
+
+// Validate + persist a cover image buffer under STORAGE_ROOT/covers/.
+// Returns the DB-relative path "covers/<file>". Throws CoverError on a
+// bad MIME type or an over-limit buffer.
+export function saveCoverBuffer(
+  buffer: Buffer,
+  mimeType: string,
+  originalName?: string,
+): string {
+  if (!ALLOWED_COVER_MIME_TYPES.has(mimeType)) {
+    throw new CoverError(
+      400,
+      'INVALID_FILE_TYPE',
+      `cover must be image/jpeg, image/png or image/webp (got ${mimeType})`,
+    );
+  }
+  if (buffer.length > config.maxUploadBytes) {
+    throw new CoverError(
+      413,
+      'FILE_TOO_LARGE',
+      `cover exceeds the ${config.maxUploadBytes} byte limit`,
+    );
+  }
+  const storedName = `${randomUUID()}-${sanitizeCoverFilename(originalName ?? 'cover', mimeType)}`;
+  const coversDir = join(config.storageRoot, 'covers');
+  // Defense in depth: the sanitized name must stay inside covers/.
+  const storedPath = resolveInsideRoot(coversDir, storedName);
+  mkdirSync(coversDir, { recursive: true });
+  writeFileSync(storedPath, buffer);
+  return `covers/${storedName}`;
+}
+
+function isAllowedCoverHost(
+  hostname: string,
+  allowedHosts: readonly string[] = COVER_DOWNLOAD_ALLOWED_HOSTS,
+): boolean {
+  const host = hostname.toLowerCase();
+  for (const entry of allowedHosts) {
+    if (entry.startsWith('*.')) {
+      const suffix = entry.slice(1); // ".supabase.co"
+      if (host === entry.slice(2) || host.endsWith(suffix)) return true;
+    } else if (host === entry.toLowerCase()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export type CoverDownloadResult = { coverPath: string } | { error: string };
+
+// Download a remote cover image into STORAGE_ROOT/covers/.
+// Never throws for a download problem: every failure is returned as
+// { error } so the caller (import) can still create the work without a
+// cover and report the failure instead of aborting the import.
+// Rules: http(s) only, host must be on the allowlist (checked again
+// after every redirect), redirects followed manually (max 5), 15 s
+// timeout, content-type must be a supported image MIME, body read as a
+// stream with a hard cap at config.maxUploadBytes.
+export async function downloadCoverToStorage(
+  url: string,
+  options: { allowedHosts?: readonly string[] } = {},
+): Promise<CoverDownloadResult> {
+  const allowedHosts = options.allowedHosts ?? COVER_DOWNLOAD_ALLOWED_HOSTS;
+  let current: string;
+  try {
+    current = new URL(url).toString();
+  } catch {
+    return { error: `invalid cover URL: ${url}` };
+  }
+
+  for (let hop = 0; hop <= COVER_DOWNLOAD_MAX_REDIRECTS; hop++) {
+    let parsed: URL;
+    try {
+      parsed = new URL(current);
+    } catch {
+      return { error: `invalid cover URL: ${current}` };
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return { error: `cover URL must use http(s): ${current}` };
+    }
+    if (!isAllowedCoverHost(parsed.hostname, allowedHosts)) {
+      return {
+        error: `cover host not allowed: ${parsed.hostname} (allowed: ${allowedHosts.join(', ')})`,
+      };
+    }
+
+    let res: Response;
+    try {
+      res = await fetch(current, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(COVER_DOWNLOAD_TIMEOUT_MS),
+      });
+    } catch (err) {
+      const timedOut =
+        typeof err === 'object' &&
+        err !== null &&
+        'name' in err &&
+        err.name === 'TimeoutError';
+      return {
+        error: timedOut
+          ? `cover download timed out after ${COVER_DOWNLOAD_TIMEOUT_MS / 1000}s: ${current}`
+          : `could not download cover from ${current}: ${err instanceof Error ? err.message : 'unknown error'}`,
+      };
+    }
+
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get('location');
+      if (location === null || location === '') {
+        return { error: `cover download redirect without a location: ${current}` };
+      }
+      if (hop === COVER_DOWNLOAD_MAX_REDIRECTS) {
+        return { error: `too many redirects while downloading cover: ${url}` };
+      }
+      try {
+        current = new URL(location, current).toString();
+      } catch {
+        return { error: `invalid redirect location while downloading cover: ${location}` };
+      }
+      continue;
+    }
+
+    if (!res.ok) {
+      return { error: `cover download failed with status ${res.status}: ${current}` };
+    }
+
+    const contentType = (res.headers.get('content-type') ?? '')
+      .split(';')[0]
+      ?.trim()
+      .toLowerCase();
+    if (
+      contentType === undefined ||
+      contentType === '' ||
+      !contentType.startsWith('image/') ||
+      !ALLOWED_COVER_MIME_TYPES.has(contentType)
+    ) {
+      return {
+        error:
+          `cover is not a supported image (content-type: ${contentType === '' || contentType === undefined ? 'unknown' : contentType})`,
+      };
+    }
+
+    // Stream the body with a hard size cap — abort as soon as the cap
+    // is crossed instead of buffering an unbounded response.
+    const chunks: Buffer[] = [];
+    let total = 0;
+    try {
+      if (res.body === null) {
+        const buf = Buffer.from(await res.arrayBuffer());
+        if (buf.length > config.maxUploadBytes) {
+          return {
+            error: `cover exceeds the ${config.maxUploadBytes} byte limit`,
+          };
+        }
+        chunks.push(buf);
+        total = buf.length;
+      } else {
+        const reader = res.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          if (total > config.maxUploadBytes) {
+            try {
+              await reader.cancel();
+            } catch {
+              // Best-effort; the cap error is what matters.
+            }
+            return {
+              error: `cover exceeds the ${config.maxUploadBytes} byte limit`,
+            };
+          }
+          chunks.push(Buffer.from(value));
+        }
+      }
+    } catch (err) {
+      return {
+        error: `could not read cover from ${current}: ${err instanceof Error ? err.message : 'unknown error'}`,
+      };
+    }
+
+    const originalName = parsed.pathname.split('/').pop() ?? 'cover';
+    try {
+      const coverPath = saveCoverBuffer(
+        Buffer.concat(chunks, total),
+        contentType,
+        originalName,
+      );
+      return { coverPath };
+    } catch (err) {
+      if (err instanceof CoverError) return { error: err.message };
+      return {
+        error: `could not save cover: ${err instanceof Error ? err.message : 'unknown error'}`,
+      };
+    }
+  }
+  return { error: `too many redirects while downloading cover: ${url}` };
+}
