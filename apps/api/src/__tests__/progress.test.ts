@@ -250,3 +250,159 @@ describe('progress: CRUD', () => {
     ).toBe(404);
   });
 });
+
+describe('progress: history', () => {
+  it('PATCH that changes chapter writes a history row; GET /api/progress/:id/history reads it', async () => {
+    const row = await app.inject({
+      method: 'GET',
+      url: '/api/progress/work/overgeared',
+    });
+    const progressId = (row.json() as { id: string }).id;
+
+    const empty = await app.inject({
+      method: 'GET',
+      url: `/api/progress/${progressId}/history`,
+    });
+    expect(empty.statusCode).toBe(200);
+    expect((empty.json() as { total: number }).total).toBe(0);
+
+    const patched = await app.inject({
+      method: 'PATCH',
+      url: `/api/progress/${progressId}`,
+      payload: { currentChapter: 2060 },
+    });
+    expect(patched.statusCode).toBe(200);
+
+    const history = await app.inject({
+      method: 'GET',
+      url: `/api/progress/${progressId}/history`,
+    });
+    expect(history.statusCode).toBe(200);
+    const body = history.json() as {
+      total: number;
+      items: { chapter: number; status: string }[];
+    };
+    expect(body.total).toBe(1);
+    expect(body.items[0]?.chapter).toBe(2060);
+    expect(body.items[0]?.status).toBe('completed');
+  });
+
+  it('PATCH that changes nothing (rating only) writes no history row', async () => {
+    const row = await app.inject({
+      method: 'GET',
+      url: '/api/progress/work/overgeared',
+    });
+    const progressId = (row.json() as { id: string }).id;
+    const before = (await app.inject({
+      method: 'GET',
+      url: `/api/progress/${progressId}/history`,
+    })).json() as { total: number };
+
+    const patched = await app.inject({
+      method: 'PATCH',
+      url: `/api/progress/${progressId}`,
+      payload: { rating: 95 },
+    });
+    expect(patched.statusCode).toBe(200);
+
+    const after = (await app.inject({
+      method: 'GET',
+      url: `/api/progress/${progressId}/history`,
+    })).json() as { total: number };
+    expect(after.total).toBe(before.total);
+  });
+
+  it('GET /api/progress/:id/history for a missing row is 404', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/progress/does-not-exist/history',
+    });
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('POST writes an initial history snapshot', async () => {
+    const work = await app.inject({
+      method: 'POST',
+      url: '/api/works',
+      payload: { title: 'Work Tes History', mediaType: 'novel', status: 'reading' },
+    });
+    const workId = (work.json() as { id: string }).id;
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/progress',
+      payload: { workId, status: 'reading', currentChapter: 3 },
+    });
+    const progressId = (created.json() as { id: string }).id;
+    const history = await app.inject({
+      method: 'GET',
+      url: `/api/progress/${progressId}/history`,
+    });
+    const body = history.json() as {
+      total: number;
+      items: { chapter: number; status: string }[];
+    };
+    expect(body.total).toBe(1);
+    expect(body.items[0]?.chapter).toBe(3);
+    expect(body.items[0]?.status).toBe('reading');
+  });
+});
+
+describe('goals', () => {
+  it('POST creates a goal; GET lists it; DELETE removes it', async () => {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/goals',
+      payload: { kind: 'chapters_per_week', targetValue: 10, period: 'week' },
+    });
+    expect(created.statusCode).toBe(201);
+    const goal = created.json() as { id: string; kind: string; targetValue: number };
+    expect(goal.kind).toBe('chapters_per_week');
+    expect(goal.targetValue).toBe(10);
+
+    const listed = await app.inject({ method: 'GET', url: '/api/goals' });
+    expect(listed.statusCode).toBe(200);
+    const items = listed.json() as { id: string }[];
+    expect(items.some((item) => item.id === goal.id)).toBe(true);
+
+    const deleted = await app.inject({
+      method: 'DELETE',
+      url: `/api/goals/${goal.id}`,
+    });
+    expect(deleted.statusCode).toBe(204);
+    const relisted = (await app.inject({ method: 'GET', url: '/api/goals' })).json() as {
+      id: string;
+    }[];
+    expect(relisted.some((item) => item.id === goal.id)).toBe(false);
+  });
+
+  it('POST goal validation: bad kind, target 0, unknown workId', async () => {
+    const badKind = await app.inject({
+      method: 'POST',
+      url: '/api/goals',
+      payload: { kind: 'streak', targetValue: 5 },
+    });
+    expect(badKind.statusCode).toBe(400);
+
+    const zeroTarget = await app.inject({
+      method: 'POST',
+      url: '/api/goals',
+      payload: { kind: 'chapters_per_week', targetValue: 0 },
+    });
+    expect(zeroTarget.statusCode).toBe(400);
+
+    const unknownWork = await app.inject({
+      method: 'POST',
+      url: '/api/goals',
+      payload: { kind: 'custom', targetValue: 3, workId: 'tidak-ada' },
+    });
+    expect(unknownWork.statusCode).toBe(404);
+  });
+
+  it('DELETE of a missing goal is 404', async () => {
+    const res = await app.inject({
+      method: 'DELETE',
+      url: '/api/goals/does-not-exist',
+    });
+    expect(res.statusCode).toBe(404);
+  });
+});
