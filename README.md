@@ -6,9 +6,9 @@ TV series, drama, and games. It combines a media library, a fandom wiki, a
 character database, lore and timelines, a reading/watching tracker, notes,
 theories, a discussion archive, global search, and a knowledge graph.
 
-> **Status: Phase 9 + PELY + round 3 (8 Des 2026).**
-> The monorepo builds, typechecks, and passes 233 tests (API 148, web
-> 85); the API serves all 99 routes from a real SQLite database seeded
+> **Status: Phase 9 + PELY + round 3 (8 Des 2026) + Import (9 Des 2026).**
+> The monorepo builds, typechecks, and passes 290 tests (API 179, web
+> 111); the API serves all 104 routes from a real SQLite database seeded
 > with the legacy static-site data; the web app covers every module,
 > including the local assistant PELY, data-quality insights, reading
 > goals, and spoiler/source metadata. Round 3 split the app into two
@@ -108,7 +108,7 @@ toggle and no way to switch variants from inside a built app:
 | Web | `pnpm build` / `pnpm build:private` | `pnpm build:public` (`VITE_APP_MODE=public`) |
 | API | `PFL_MODE=private` (or unset) | `PFL_MODE=public` |
 | Content | Full app: tracker, notes, theories, discussions, collections, PELY, settings, `/login` | Read-only wiki only (15 routes): Home, Library, Wiki, Characters, Universes, Locations, Organizations, Timeline, Graph, Search |
-| API | All 99 routes | Only `GET` on public read-only endpoints; everything else `404` |
+| API | All 104 routes | Only `GET` on public read-only endpoints; everything else `404` |
 
 The private variant can be locked with a single-user password (scrypt
 hash in `PFL_PRIVATE_PASSWORD_HASH`; generate with
@@ -190,7 +190,7 @@ pnpm db:seed       # seed data from apps/api/src/db/seed-data.json
 ## Testing and build
 
 ```bash
-pnpm test           # all workspaces — 233 tests (API 148, web 85)
+pnpm test           # all workspaces — 290 tests (API 179, web 111)
 pnpm typecheck      # tsc --noEmit in all workspaces
 pnpm build          # all workspaces (api: tsc -> apps/api/dist,
                     #   web: vite -> apps/web/dist)
@@ -232,9 +232,19 @@ database — the DB only stores paths, not file contents. Full procedures
 (including restore into Docker named volumes):
 [docs/backup.md](docs/backup.md).
 
+## Import dari Arsip + auto-metadata
+
+Import karya dari JSON Arsip Buku Gua, atau isi metadata otomatis dari
+MyAnimeList (Jikan, gratis tanpa key) / TMDB (butuh `TMDB_API_KEY` di
+`.env`). Buka halaman **Import** di aplikasi (menu Sistem, privat
+saja), upload file JSON Arsip atau paste isinya, pratinjau dulu
+(duplikat terdeteksi), lalu import yang dipilih — cover ikut
+di-download ke storage lokal. Detail endpoint, format JSON, mapping
+status, dan allowlist host cover: [docs/IMPORT.md](docs/IMPORT.md).
+
 ## API
 
-99 routes in total (counted from `apps/api/src/routes/*.ts`). Full
+104 routes in total (counted from `apps/api/src/routes/*.ts`). Full
 reference: [docs/API.md](docs/API.md). Errors always use the envelope
 `{ error: { code, message } }` and never leak internal details.
 Pagination: `?page=&limit=` (default 20, max 100 — larger values are
