@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import {
   BookOpen,
   CheckCircle2,
@@ -82,13 +83,15 @@ export default function Dashboard() {
           />
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {data.recentlyAdded.map((item) => (
-              <Card key={item.id}>
-                <p className="font-medium">{item.title}</p>
-                <p className="mt-1 text-sm capitalize text-[rgb(var(--color-text-muted))]">
-                  {item.type.replaceAll("_", " ")}
-                </p>
-              </Card>
+            {data.recentlyAdded.slice(0, 5).map((item) => (
+              <Link key={item.id} to={`/library/${item.id}`}>
+                <Card className="h-full transition-shadow hover:shadow-md">
+                  <p className="font-medium">{item.title}</p>
+                  <p className="mt-1 text-sm capitalize text-[rgb(var(--color-text-muted))]">
+                    {item.type.replaceAll("_", " ")}
+                  </p>
+                </Card>
+              </Link>
             ))}
           </div>
         )}
