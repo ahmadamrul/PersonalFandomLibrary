@@ -18,11 +18,11 @@ Browser ──> apps/web (React SPA, Vite)
 
 ## Workspaces
 
-| Package | Purpose |
-|---|---|
+| Package       | Purpose                                                               |
+| ------------- | --------------------------------------------------------------------- |
 | `@pfl/shared` | Shared types + Zod schemas (single source of truth for API contracts) |
-| `@pfl/api` | Fastify server, Drizzle schema + migrations, routes, file storage |
-| `@pfl/web` | React SPA: router, TanStack Query data layer, Tailwind UI |
+| `@pfl/api`    | Fastify server, Drizzle schema + migrations, routes, file storage     |
+| `@pfl/web`    | React SPA: router, TanStack Query data layer, Tailwind UI             |
 
 ## Database
 
@@ -57,8 +57,9 @@ Browser ──> apps/web (React SPA, Vite)
 - Every route validates input with Zod (`packages/shared` schemas).
 - Errors use the envelope `{ error: { code, message } }`; internal
   details (stacks, SQL) are never exposed.
-- Pagination: `?page=&limit=` (default 20, max 100), response
-  `{ items, total, page, limit, totalPages }`.
+- Pagination: `?page=&limit=` (default 20, max 100 — larger values are
+  clamped to 100), response `{ items, total, page, limit, totalPages }`.
+  Exception: `GET /api/collections` returns a plain array.
 - Uploads: `@fastify/multipart`, size limit from `MAX_UPLOAD_BYTES`,
   stored under `STORAGE_ROOT` with safe random filenames; the database
   only stores the relative path. Path traversal is rejected.
@@ -79,11 +80,30 @@ Browser ──> apps/web (React SPA, Vite)
 - Files are referenced from the DB (`attachments.stored_path`), never
   embedded in it.
 
+## Configuration
+
+- All config lives in `apps/api/src/config.ts`, read from the process
+  environment with safe defaults (see `.env.example` for every variable).
+- A repo-root `.env` file is loaded automatically on API startup via
+  Node's built-in `process.loadEnvFile` (no dotenv dependency);
+  variables already set in the process environment win over `.env`.
+- Relative paths in config (`DATABASE_PATH`, `STORAGE_ROOT`) resolve
+  against the repo root (nearest ancestor containing
+  `pnpm-workspace.yaml`), so the API works whether it is started from
+  the repo root or from `apps/api`.
+- In Docker the container reads its environment from
+  `docker-compose.yml`, never from a repo-root `.env`.
+- `tsc` does not copy `seed-data.json` into `dist/`; the API Dockerfile
+  copies it next to the compiled seed script so
+  `node apps/api/dist/db/seed.js` works inside the container. Locally,
+  always seed via `pnpm db:seed` (tsx from source).
+
 ## Security
 
 - No secrets in the repo (`.env` is gitignored; `.env.example` has
   placeholders only).
 - Input validated with Zod; uploads validated (type + size); no
   arbitrary filesystem access; CORS restricted to `WEB_ORIGIN`.
-- No authentication in Phase 1 (single-user local app). If auth is
-  added later, it must use secure password hashing + sessions.
+- No authentication (single-user local app, by design). If auth is
+  added later, it must use secure password hashing + sessions. Do not
+  expose the app to the public internet.
