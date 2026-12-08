@@ -1,0 +1,122 @@
+import { useEffect, useState } from "react";
+import {
+  BookOpen,
+  GitBranch,
+  Globe,
+  LayoutDashboard,
+  Library,
+  Lightbulb,
+  MessagesSquare,
+  Moon,
+  NotebookPen,
+  Search,
+  Settings,
+  Sun,
+  Tags,
+  Target,
+  History,
+  Users,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { NavLink, Outlet } from "react-router-dom";
+import { cn } from "../lib/utils";
+
+interface NavItem {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  end?: boolean;
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
+  { to: "/library", label: "Library", icon: Library },
+  { to: "/characters", label: "Characters", icon: Users },
+  { to: "/universes", label: "Universes", icon: Globe },
+  { to: "/timeline", label: "Timeline", icon: History },
+  { to: "/tracker", label: "Tracker", icon: Target },
+  { to: "/notes", label: "Notes", icon: NotebookPen },
+  { to: "/theories", label: "Theories", icon: Lightbulb },
+  { to: "/discussions", label: "Discussions", icon: MessagesSquare },
+  { to: "/collections", label: "Collections", icon: Tags },
+  { to: "/search", label: "Search", icon: Search },
+  { to: "/graph", label: "Graph", icon: GitBranch },
+  { to: "/settings", label: "Settings", icon: Settings },
+];
+
+type Theme = "dark" | "light";
+
+function getInitialTheme(): Theme {
+  if (typeof window === "undefined") return "dark";
+  return window.localStorage.getItem("pfl-theme") === "light" ? "light" : "dark";
+}
+
+export default function Layout() {
+  const [theme, setTheme] = useState<Theme>(getInitialTheme);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    window.localStorage.setItem("pfl-theme", theme);
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
+
+  return (
+    <div className="flex min-h-screen flex-col bg-background md:flex-row">
+      {/* Sidebar / topbar */}
+      <aside className="w-full shrink-0 border-b border-[rgb(var(--color-border))] bg-surface md:w-64 md:border-b-0 md:border-r">
+        <div className="flex items-center gap-2 px-4 py-4">
+          <BookOpen className="h-6 w-6 text-accent" />
+          <span className="text-lg font-bold tracking-tight">
+            Personal Fandom Library
+          </span>
+        </div>
+        <nav className="flex flex-row flex-wrap gap-1 px-3 pb-3 md:flex-col md:pb-4">
+          {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end ?? false}
+              className={({ isActive }) =>
+                cn(
+                  "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                  isActive
+                    ? "bg-muted text-current"
+                    : "text-[rgb(var(--color-text-muted))] hover:bg-muted hover:text-current",
+                )
+              }
+            >
+              <Icon className="h-4 w-4 shrink-0" />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+      </aside>
+
+      {/* Main */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center justify-between border-b border-[rgb(var(--color-border))] bg-surface px-4 py-3 md:px-6">
+          <span className="text-sm font-medium text-[rgb(var(--color-text-muted))]">
+            Personal Fandom Library
+          </span>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Ganti ke tema terang" : "Ganti ke tema gelap"}
+            className="inline-flex items-center gap-2 rounded-md border border-[rgb(var(--color-border))] px-3 py-1.5 text-sm hover:bg-muted"
+          >
+            {theme === "dark" ? (
+              <Sun className="h-4 w-4" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+            {theme === "dark" ? "Light" : "Dark"}
+          </button>
+        </header>
+        <main className="flex-1 px-4 py-6 md:px-6">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
