@@ -1,0 +1,227 @@
+import type { MediaType, WorkStatus } from "@pfl/shared";
+
+/**
+ * Tipe lokal Phase 2 — sengaja TIDAK memakai `Work` dari `@pfl/shared`.
+ *
+ * Alasan: kontrak API Phase 2 (dan skema DB di apps/api/src/db/schema.ts)
+ * memakai field `mediaType`, `releaseYear`, `coverPath`, `artist`,
+ * `studio`, `publisher`, `originalTitle`, `altTitles`, `genres`, dan
+ * rating 0-100. `Work` di packages/shared memakai nama lain (`type`,
+ * `year`, `coverUrl`, rating 0-10) dan tidak punya field-field itu.
+ * packages/shared tidak diubah sesuai instruksi tugas.
+ */
+export interface Work {
+  id: string;
+  title: string;
+  originalTitle?: string | null;
+  altTitles?: string[] | null;
+  description: string;
+  mediaType: MediaType;
+  status: WorkStatus;
+  releaseYear?: number | null;
+  author: string;
+  artist: string;
+  studio: string;
+  publisher: string;
+  /** Rating skala 0-100 (kontrak Phase 2). */
+  rating?: number | null;
+  coverPath?: string | null;
+  genres?: string[];
+  tags?: string[];
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface WorkInput {
+  title: string;
+  originalTitle?: string;
+  altTitles?: string[];
+  description?: string;
+  mediaType: MediaType;
+  status: WorkStatus;
+  releaseYear?: number;
+  author?: string;
+  artist?: string;
+  studio?: string;
+  publisher?: string;
+  /** Rating skala 0-100 (kontrak Phase 2). */
+  rating?: number;
+  genres?: string[];
+  tags?: string[];
+}
+
+export interface WorksPage {
+  items: Work[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface TagCount {
+  name: string;
+  count: number;
+}
+
+export interface GenreCount {
+  name: string;
+  count: number;
+}
+
+export interface CollectionItem {
+  id: string;
+  title: string;
+  mediaType: MediaType;
+  status?: WorkStatus;
+  coverPath?: string | null;
+}
+
+/**
+ * Koleksi — bentuk lokal. `Collection` di @pfl/shared hanya punya
+ * `workIds` tanpa `itemCount`/`items`; kontrak Phase 2 mengembalikan
+ * `itemCount` di list dan `items` di detail.
+ */
+export interface Collection {
+  id: string;
+  name: string;
+  description?: string | null;
+  itemCount?: number;
+  workIds?: string[];
+  items?: CollectionItem[];
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ListWorksParams {
+  q?: string;
+  type?: string;
+  status?: string;
+  tag?: string;
+  genre?: string;
+  sort?: "newest" | "oldest" | "title" | "rating";
+  page?: number;
+  limit?: number;
+}
+
+const API_BASE = "/api";
+
+interface ApiErrorEnvelope {
+  error: {
+    code: string;
+    message: string;
+  };
+}
+
+function isErrorEnvelope(data: unknown): data is ApiErrorEnvelope {
+  return (
+    data !== null &&
+    typeof data === "object" &&
+    "error" in data &&
+    (data as ApiErrorEnvelope).error !== null &&
+    typeof (data as ApiErrorEnvelope).error === "object" &&
+    typeof (data as ApiErrorEnvelope).error.message === "string"
+  );
+}
+
+async function parseResponse<T>(res: Response): Promise<T> {
+  // 204 No Content (mis. DELETE sukses) tidak punya body JSON.
+  if (res.status === 204) {
+    return undefined as T;
+  }
+  const data: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = isErrorEnvelope(data)
+      ? data.error.message
+      : `Request failed with status ${res.status}`;
+    const error = new Error(message);
+    // Status ikut dibawa supaya halaman bisa membedakan 404 dari error lain.
+    (error as Error & { status?: number }).status = res.status;
+    throw error;
+  }
+  return data as T;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, init);
+  return parseResponse<T>(res);
+}
+
+export function listWorks(params: ListWorksParams = {}): Promise<WorksPage> {
+  const search = new URLSearchParams();
+  if (params.q) search.set("q", params.q);
+  if (params.type) search.set("type", params.type);
+  if (params.status) search.set("status", params.status);
+  if (params.tag) search.set("tag", params.tag);
+  if (params.genre) search.set("genre", params.genre);
+  if (params.sort) search.set("sort", params.sort);
+  if (params.page !== undefined) search.set("page", String(params.page));
+  if (params.limit !== undefined) search.set("limit", String(params.limit));
+  const query = search.toString();
+  return request<WorksPage>(`/works${query ? `?${query}` : ""}`);
+}
+
+export async function getWork(id: string): Promise<Work> {
+  try {
+    return await request<Work>(`/works/${encodeURIComponent(id)}`);
+  } catch (error) {
+    // Samakan pesan 404 supaya halaman detail bisa menampilkan EmptyState
+    // "Karya tidak ditemukan" apa pun pesan asli dari API.
+    if (
+      error instanceof Error &&
+      (error as Error & { status?: number }).status === 404
+    ) {
+      throw new Error("Karya tidak ditemukan");
+    }
+    throw error;
+  }
+}
+
+export function createWork(input: WorkInput): Promise<Work> {
+  return request<Work>("/works", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateWork(id: string, input: WorkInput): Promise<Work> {
+  return request<Work>(`/works/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteWork(id: string): Promise<void> {
+  await request<void>(`/works/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+export function uploadCover(
+  id: string,
+  file: File,
+): Promise<{ coverPath: string }> {
+  const form = new FormData();
+  form.append("cover", file);
+  return request<{ coverPath: string }>(
+    `/works/${encodeURIComponent(id)}/cover`,
+    { method: "POST", body: form },
+  );
+}
+
+export function listTags(): Promise<TagCount[]> {
+  return request<TagCount[]>("/tags");
+}
+
+export function listGenres(): Promise<GenreCount[]> {
+  return request<GenreCount[]>("/genres");
+}
+
+export function listCollections(): Promise<Collection[]> {
+  return request<Collection[]>("/collections");
+}
+
+export function getCollection(id: string): Promise<Collection> {
+  return request<Collection>(`/collections/${encodeURIComponent(id)}`);
+}
