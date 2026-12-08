@@ -56,11 +56,15 @@ export const THEORY_STATUSES = [
   "refuted",
 ] as const;
 
+/** Role of a character inside one work (character_appearances.role). */
+export const CHARACTER_ROLES = ["main", "supporting", "npc"] as const;
+
 export type MediaType = (typeof MEDIA_TYPES)[number];
 export type WorkStatus = (typeof WORK_STATUSES)[number];
 export type ProgressStatus = (typeof PROGRESS_STATUSES)[number];
 export type RelationshipType = (typeof RELATIONSHIP_TYPES)[number];
 export type TheoryStatus = (typeof THEORY_STATUSES)[number];
+export type CharacterRole = (typeof CHARACTER_ROLES)[number];
 
 /* ------------------------------------------------------------------ */
 /* Input schemas (zod)                                                 */
@@ -80,6 +84,7 @@ const workStatusSchema = z.enum(WORK_STATUSES);
 const progressStatusSchema = z.enum(PROGRESS_STATUSES);
 const relationshipTypeSchema = z.enum(RELATIONSHIP_TYPES);
 const theoryStatusSchema = z.enum(THEORY_STATUSES);
+export const characterRoleSchema = z.enum(CHARACTER_ROLES);
 
 export const WorkInput = z.object({
   title: z.string().min(1, "title is required").max(500),
@@ -310,6 +315,16 @@ export interface CharacterRelationship {
   toCharacterId: string;
   type: RelationshipType;
   description?: string;
+}
+
+/** One character's appearance in one work, with its role in that work. */
+export interface CharacterAppearance {
+  id: string;
+  characterId: string;
+  workId: string;
+  workTitle?: string;
+  role: CharacterRole;
+  firstAppearance?: string;
 }
 
 export interface DashboardStats {
