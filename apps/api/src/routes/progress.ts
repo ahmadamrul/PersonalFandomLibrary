@@ -1,11 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, avg, count, desc, eq, sum } from 'drizzle-orm';
+import { and, asc, avg, count, desc, eq, sql, sum } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { db } from '../db/index.js';
 import {
+  goals,
+  progressHistory,
   readingProgress,
   works,
+  type Goal,
+  type NewGoal,
+  type NewProgressHistory,
   type NewReadingProgress,
   type ReadingProgress,
 } from '../db/schema.js';
@@ -80,6 +85,57 @@ const progressInputSchema = z.object({
 const progressPatchSchema = progressInputSchema.omit({ workId: true }).partial();
 
 type ProgressInput = z.infer<typeof progressInputSchema>;
+
+// --- Goals ---------------------------------------------------------------
+
+const goalKindSchema = z.enum([
+  'chapters_per_week',
+  'episodes_per_week',
+  'works_per_month',
+  'custom',
+]);
+
+const goalInputSchema = z.object({
+  kind: goalKindSchema,
+  targetValue: z.number().int().positive(),
+  period: z.enum(['week', 'month']).optional(),
+  workId: z.string().nullable().optional(),
+});
+
+type GoalInput = z.infer<typeof goalInputSchema>;
+
+// --- Progress history ----------------------------------------------------
+// Append-only snapshot of a progress row after a change. Written on POST
+// (initial snapshot) and on PATCH when chapter/episode/volume/season/
+// status actually changes; a PATCH that changes nothing writes nothing.
+
+async function writeHistoryRow(
+  progress: ReadingProgress,
+  note: string | null = null,
+): Promise<void> {
+  const values: NewProgressHistory = {
+    id: randomUUID(),
+    progressId: progress.id,
+    chapter: progress.currentChapter ?? null,
+    episode: progress.currentEpisode ?? null,
+    volume: progress.currentVolume ?? null,
+    season: progress.currentSeason ?? null,
+    status: progress.status,
+    note,
+    createdAt: Date.now(),
+  };
+  await db.insert(progressHistory).values(values);
+}
+
+async function findGoal(id: string): Promise<Goal | undefined> {
+  const rows = await db
+    .select()
+    .from(goals)
+    .where(eq(goals.id, id))
+    .limit(1);
+  const row = rows[0];
+  return row === undefined ? undefined : row;
+}
 
 async function findProgress(id: string): Promise<ReadingProgress | undefined> {
   const rows = await db
@@ -217,6 +273,42 @@ export function progressRoutes(app: FastifyInstance): void {
     return row;
   });
 
+  // Global history (newest first) — used by the Tracker goals section to
+  // compute this week/month's chapters and episodes. Static segment, so
+  // it must be registered before /api/progress/:id.
+  app.get('/api/progress/history', async (request) => {
+    const query = request.query as {
+      progressId?: string;
+      since?: string;
+      until?: string;
+    };
+    const { page, limit } = parsePagination(request.query);
+    const conditions = [];
+    if (query.progressId !== undefined) {
+      conditions.push(eq(progressHistory.progressId, query.progressId));
+    }
+    const since = Number(query.since);
+    if (Number.isFinite(since) && since > 0) {
+      conditions.push(sql`${progressHistory.createdAt} >= ${Math.floor(since)}`);
+    }
+    const until = Number(query.until);
+    if (Number.isFinite(until) && until > 0) {
+      conditions.push(sql`${progressHistory.createdAt} <= ${Math.floor(until)}`);
+    }
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
+    const [totalRows, rows] = await Promise.all([
+      db.select({ value: count() }).from(progressHistory).where(where),
+      db
+        .select()
+        .from(progressHistory)
+        .where(where)
+        .orderBy(desc(progressHistory.createdAt))
+        .limit(limit)
+        .offset((page - 1) * limit),
+    ]);
+    return paginatedResponse(rows, totalRows[0]?.value ?? 0, page, limit);
+  });
+
   app.get('/api/progress/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
     const row = await findProgress(id);
@@ -225,6 +317,28 @@ export function progressRoutes(app: FastifyInstance): void {
       return;
     }
     return row;
+  });
+
+  app.get('/api/progress/:id/history', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const existing = await findProgress(id);
+    if (existing === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `reading progress ${id} not found`);
+      return;
+    }
+    const { page, limit } = parsePagination(request.query);
+    const where = eq(progressHistory.progressId, id);
+    const [totalRows, rows] = await Promise.all([
+      db.select({ value: count() }).from(progressHistory).where(where),
+      db
+        .select()
+        .from(progressHistory)
+        .where(where)
+        .orderBy(desc(progressHistory.createdAt))
+        .limit(limit)
+        .offset((page - 1) * limit),
+    ]);
+    return paginatedResponse(rows, totalRows[0]?.value ?? 0, page, limit);
   });
 
   app.post('/api/progress', async (request, reply) => {
@@ -283,6 +397,8 @@ export function progressRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'reading progress was not created');
       return;
     }
+    // Initial history snapshot so goals can measure from day one.
+    await writeHistoryRow(created);
     return reply.status(201).send(created);
   });
 
@@ -317,6 +433,18 @@ export function progressRoutes(app: FastifyInstance): void {
     if (data.completedAt !== undefined) patch.completedAt = data.completedAt;
     if (data.rating !== undefined) patch.rating = data.rating;
     if (data.notes !== undefined) patch.notes = data.notes;
+    // History only when a tracked position/status actually changes —
+    // rating/notes-only edits are not progress.
+    const positionChanged =
+      (data.status !== undefined && data.status !== existing.status) ||
+      (data.currentChapter !== undefined &&
+        data.currentChapter !== existing.currentChapter) ||
+      (data.currentEpisode !== undefined &&
+        data.currentEpisode !== existing.currentEpisode) ||
+      (data.currentVolume !== undefined &&
+        data.currentVolume !== existing.currentVolume) ||
+      (data.currentSeason !== undefined &&
+        data.currentSeason !== existing.currentSeason);
     await db
       .update(readingProgress)
       .set(patch)
@@ -325,6 +453,9 @@ export function progressRoutes(app: FastifyInstance): void {
     if (updated === undefined) {
       sendError(reply, 500, 'INTERNAL_ERROR', 'reading progress was not updated');
       return;
+    }
+    if (positionChanged) {
+      await writeHistoryRow(updated);
     }
     return updated;
   });
@@ -337,6 +468,65 @@ export function progressRoutes(app: FastifyInstance): void {
       return;
     }
     await db.delete(readingProgress).where(eq(readingProgress.id, id));
+    return reply.status(204).send();
+  });
+
+  // --- Goals (simple targets, no streaks / gamification) ----------------
+
+  app.get('/api/goals', async () => {
+    const rows = await db
+      .select()
+      .from(goals)
+      .orderBy(desc(goals.createdAt));
+    return rows;
+  });
+
+  app.post('/api/goals', async (request, reply) => {
+    const parsed = goalInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
+      return;
+    }
+    const data: GoalInput = parsed.data;
+    if (data.workId !== undefined && data.workId !== null) {
+      const workRows = await db
+        .select({ id: works.id })
+        .from(works)
+        .where(eq(works.id, data.workId))
+        .limit(1);
+      if (workRows.length === 0) {
+        sendError(reply, 404, 'NOT_FOUND', `work ${data.workId} not found`);
+        return;
+      }
+    }
+    const now = Date.now();
+    const id = randomUUID();
+    const values: NewGoal = {
+      id,
+      kind: data.kind,
+      targetValue: data.targetValue,
+      period: data.period ?? 'week',
+      workId: data.workId ?? null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await db.insert(goals).values(values);
+    const created = await findGoal(id);
+    if (created === undefined) {
+      sendError(reply, 500, 'INTERNAL_ERROR', 'goal was not created');
+      return;
+    }
+    return reply.status(201).send(created);
+  });
+
+  app.delete('/api/goals/:id', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const existing = await findGoal(id);
+    if (existing === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `goal ${id} not found`);
+      return;
+    }
+    await db.delete(goals).where(eq(goals.id, id));
     return reply.status(204).send();
   });
 }
