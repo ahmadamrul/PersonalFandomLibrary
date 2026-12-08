@@ -9,6 +9,7 @@ import {
 } from "../lib/knowledge";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
 import Pagination from "../components/Pagination";
+import { IS_PUBLIC_BUILD } from "../lib/appMode";
 
 const PAGE_LIMIT = 12;
 
@@ -57,11 +58,13 @@ export default function Characters() {
         title="Characters"
         description="Semua karakter dari judul yang kamu ikuti."
         actions={
-          <Link to="/characters/new">
-            <Button>
-              <Plus className="h-4 w-4" /> Tambah Karakter
-            </Button>
-          </Link>
+          IS_PUBLIC_BUILD ? undefined : (
+            <Link to="/characters/new">
+              <Button>
+                <Plus className="h-4 w-4" /> Tambah Karakter
+              </Button>
+            </Link>
+          )
         }
       />
 
@@ -110,12 +113,16 @@ export default function Characters() {
           description={
             debouncedSearch || workId
               ? "Tidak ada karakter yang cocok dengan filter ini."
-              : "Tambahkan karakter pertama kamu dari tombol Tambah Karakter."
+              : IS_PUBLIC_BUILD
+                ? "Belum ada karakter tercatat."
+                : "Tambahkan karakter pertama kamu dari tombol Tambah Karakter."
           }
           action={
-            <Link to="/characters/new">
-              <Button>Tambah Karakter</Button>
-            </Link>
+            IS_PUBLIC_BUILD ? undefined : (
+              <Link to="/characters/new">
+                <Button>Tambah Karakter</Button>
+              </Link>
+            )
           }
         />
       ) : (
