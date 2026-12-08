@@ -101,7 +101,12 @@ export default function Locations() {
               const workTitle = linkedWorkTitle(location, works);
               return (
                 <Card key={location.id} className="h-full">
-                  <p className="font-medium">{location.name}</p>
+                  <Link
+                    to={`/locations/${location.id}`}
+                    className="font-medium text-accent hover:underline"
+                  >
+                    {location.name}
+                  </Link>
                   {location.description ? (
                     <p className="mt-1 line-clamp-3 text-sm text-[rgb(var(--color-text-muted))]">
                       {location.description}
