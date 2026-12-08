@@ -12,6 +12,13 @@ services:
       DATABASE_PATH: /data/database/pfl.db
       STORAGE_ROOT: /data/storage
       WEB_ORIGIN: http://localhost:5173
+      # Round 3: PFL_MODE=public serves the read-only wiki API only;
+      # private (default) serves everything. With a password hash set,
+      # the private API requires a login (see docs/deployment.md).
+      PFL_MODE: ${PFL_MODE:-private}
+      PFL_PRIVATE_PASSWORD_HASH: ${PFL_PRIVATE_PASSWORD_HASH:-}
+      PFL_AUTH_SECRET: ${PFL_AUTH_SECRET:-}
+      PFL_COOKIE_SECURE: ${PFL_COOKIE_SECURE:-}
     volumes:
       - pfl-db:/data/database
       - pfl-storage:/data/storage
@@ -28,6 +35,11 @@ services:
     build:
       context: .
       dockerfile: docker/web.Dockerfile
+      # Round 3: VITE_APP_MODE=public builds the read-only wiki variant
+      # (dist/index.html is the public entry); private (default) builds
+      # the full app. Must match the API mode (PFL_MODE) above.
+      args:
+        VITE_APP_MODE: ${VITE_APP_MODE:-private}
     container_name: pfl-web
     restart: unless-stopped
     ports:
