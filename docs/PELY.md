@@ -215,10 +215,11 @@ Lihat [docs/DATABASE.md](DATABASE.md) untuk detail kolom; ringkasnya:
 | `pely_action_logs` | Audit trail + penyimpanan aksi pending: `action`, `summary`, `payload_json`, `status` (`pending` \| `executed` \| `cancelled`), `created_at`. FK ke percakapan, `ON DELETE CASCADE`. |
 | `application_settings` | Key/value generik; PELY memakai key `pely_provider`. |
 
-## Daftar intent (20)
+## Daftar intent (21)
 
 | Intent | Yang dilakukan | Contoh pertanyaan |
 | ------ | -------------- | ----------------- |
+| `GET_RELATIONSHIPS` | Pasangan romantis karakter dari `character_relationships` (tipe `partner`); "istri" vs "pacar" dibedakan dari deskripsi relasi di data ("bukan istri" = pacar, "Istri …; nikah ch. …" = istri) — tidak ditebak | "istri Grid ada berapa?", "pacar Leo siapa?", "pasangan Zheng Yu siapa?" |
 | `SEARCH_WORK` | Cari karya berdasarkan judul/kata kunci, atau kombinasi filter media type + genre + status + progress | "cari novel Overgeared", "manhwa harem ongoing yang belum gue baca", "drama romance yang belum gue tonton" |
 | `SEARCH_FALLBACK` | Tidak ada intent yang cocok, tapi pencarian umum (FTS5) menemukan sesuatu — tampilkan sebagai "yang aku temukan" | "Grid", "1312" |
 | `SEARCH_CHARACTER` | Cari karakter berdasarkan nama | "siapa Grid?", "cari karakter Luna" |
