@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import PelyChat from "../components/PelyChat";
 import PelyPanel from "../components/PelyPanel";
 import Pely from "../pages/Pely";
-import { getProvider, listConversations } from "../lib/pely";
+import { listConversations } from "../lib/pely";
 import type { PelyChatResponse, PelyMessage } from "../lib/pely";
 
 function jsonResponse(data: unknown, status = 200) {
@@ -294,22 +294,12 @@ describe("halaman Pely", () => {
 describe("lib/pely", () => {
   beforeEach(() => {
     fetchMock = vi.fn((url: string) => {
-      if (url === "/api/pely/provider") {
-        return Promise.resolve(jsonResponse({ provider: "local", available: true }));
-      }
       if (url === "/api/pely/conversations") {
         return Promise.resolve(jsonResponse({ items: [] }));
       }
       return Promise.resolve(jsonResponse({ error: { message: "not found" } }, 404));
     });
     vi.stubGlobal("fetch", fetchMock);
-  });
-
-  it("getProvider mengembalikan provider lokal", async () => {
-    await expect(getProvider()).resolves.toEqual({
-      provider: "local",
-      available: true,
-    });
   });
 
   it("listConversations mengembalikan items", async () => {
