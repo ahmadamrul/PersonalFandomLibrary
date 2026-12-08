@@ -340,6 +340,20 @@ export interface DashboardStats {
   recentlyAdded: Array<{ id: string; title: string; mediaType: MediaType }>;
 }
 
+/**
+ * Round 3 — dashboard shape served in public mode (PFL_MODE=public).
+ * Same counts the public wiki shows, minus every private field: no
+ * notes / discussions / theories counts and no reading-progress counts.
+ * The fields are omitted from the JSON entirely, not zeroed.
+ */
+export interface PublicDashboardStats {
+  works: number;
+  characters: number;
+  universes: number;
+  events: number;
+  recentlyAdded: Array<{ id: string; title: string; mediaType: MediaType }>;
+}
+
 /* ------------------------------------------------------------------ */
 /* Generic API shapes                                                  */
 /* ------------------------------------------------------------------ */
