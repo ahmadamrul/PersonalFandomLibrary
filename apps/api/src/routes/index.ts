@@ -1,6 +1,9 @@
 import type { FastifyInstance } from 'fastify';
+import { config } from '../config.js';
+import { registerApiGuards } from '../lib/mode-guard.js';
 import { activityRoutes } from './activity.js';
 import { attachmentsRoutes } from './attachments.js';
+import { authRoutes, authStatusRoutes } from './auth.js';
 import { backupRoutes } from './backup.js';
 import { charactersRoutes } from './characters.js';
 import { collectionsRoutes } from './collections.js';
@@ -18,6 +21,17 @@ import { wikiRoutes } from './wiki.js';
 import { worksRoutes } from './works.js';
 
 export function registerRoutes(app: FastifyInstance): void {
+  // Mode/password guard runs before routing (onRequest hook).
+  registerApiGuards(app);
+
+  // Auth: in public mode only /api/auth/status exists (always
+  // { passwordEnabled: false }); login/logout are private-only.
+  if (config.pflMode === 'public') {
+    authStatusRoutes(app);
+  } else {
+    authRoutes(app);
+  }
+
   healthRoutes(app);
   worksRoutes(app);
   collectionsRoutes(app);
