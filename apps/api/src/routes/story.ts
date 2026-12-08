@@ -154,6 +154,13 @@ const eventInputSchema = z.object({
   dateText: z.string().nullable().optional(),
   sortOrder: z.number().int().optional(),
   importance: z.number().int().min(0).max(3).optional(),
+  spoilerLevel: z.enum(['none', 'mild', 'major', 'full']).optional(),
+  sourceChapter: z.string().nullable().optional(),
+  sourceEpisode: z.string().nullable().optional(),
+  sourceUrl: z.string().nullable().optional(),
+  sourceVerification: z
+    .enum(['unverified', 'canon', 'official', 'community', 'personal', 'speculation'])
+    .optional(),
 });
 
 const eventPatchSchema = eventInputSchema.partial();
@@ -684,6 +691,11 @@ export function storyRoutes(app: FastifyInstance): void {
       dateText: data.dateText ?? null,
       sortOrder: data.sortOrder ?? 0,
       importance: data.importance ?? 0,
+      spoilerLevel: data.spoilerLevel ?? 'none',
+      sourceChapter: data.sourceChapter ?? null,
+      sourceEpisode: data.sourceEpisode ?? null,
+      sourceUrl: data.sourceUrl ?? null,
+      sourceVerification: data.sourceVerification ?? 'unverified',
       createdAt: now,
       updatedAt: now,
     };
@@ -717,6 +729,19 @@ export function storyRoutes(app: FastifyInstance): void {
     if (data.dateText !== undefined) patch.dateText = data.dateText;
     if (data.sortOrder !== undefined) patch.sortOrder = data.sortOrder;
     if (data.importance !== undefined) patch.importance = data.importance;
+    if (data.spoilerLevel !== undefined) {
+      patch.spoilerLevel = data.spoilerLevel;
+    }
+    if (data.sourceChapter !== undefined) {
+      patch.sourceChapter = data.sourceChapter;
+    }
+    if (data.sourceEpisode !== undefined) {
+      patch.sourceEpisode = data.sourceEpisode;
+    }
+    if (data.sourceUrl !== undefined) patch.sourceUrl = data.sourceUrl;
+    if (data.sourceVerification !== undefined) {
+      patch.sourceVerification = data.sourceVerification;
+    }
     await db.update(events).set(patch).where(eq(events.id, id));
     const updated = await findEvent(id);
     if (updated === undefined) {
