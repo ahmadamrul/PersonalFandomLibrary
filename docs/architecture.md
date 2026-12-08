@@ -35,8 +35,13 @@ Browser ──> apps/web (React SPA, Vite)
   `0003` organizations↔universe, `0004` FTS5 index, `0005` PELY tables
   (`pely_conversations`, `pely_messages`, `pely_action_logs`) +
   `application_settings`, `0006` `progress_history` + `goals` + spoiler/
-  source columns on `wiki_pages`, `theories`, `events`. 30 tables in
-  total — see [DATABASE.md](DATABASE.md).
+  source columns on `wiki_pages`, `theories`, `events`, `0007`
+  backfill `character_appearances.role` (main/supporting/npc) +
+  indeks `(work_id, role)`, `0008` FTS5 diperluas ke universes/
+  locations/organizations/discussions/events, `0009` kolom
+  `total_chapter`/`total_episode`/`total_volume`/`total_season` di
+  `works`, `0010` backfill deskripsi 3 karakter Damn Reincarnation.
+  30 tables in total — see [DATABASE.md](DATABASE.md).
 - IDs are UUID strings (TEXT), timestamps are epoch milliseconds (UTC).
 - JSON-valued columns are stored as TEXT containing JSON.
 - Full-text search uses SQLite **FTS5** (Phase 6).
@@ -116,12 +121,15 @@ POST /api/pely/chat
   constructs `LocalProvider` directly. A future provider (e.g. LYRA API
   or OpenAI-compatible) plugs into the same interface — it is not
   hardwired, and local stays the default/offline fallback.
-- **Intent engine:** 19 intents (`SEARCH_WORK`, `SEARCH_CHARACTER`,
+- **Intent engine:** 21 intents (`SEARCH_WORK`, `SEARCH_CHARACTER`,
   `SEARCH_UNIVERSE`, `SEARCH_EVENT`, `SEARCH_NOTE`, `SEARCH_DISCUSSION`,
-  `SEARCH_THEORY`, `GET_PROGRESS`, `GET_LIBRARY_STATS`,
-  `FIND_INCOMPLETE_DATA`, `FIND_DUPLICATES`, `CREATE_NOTE`,
-  `UPDATE_PROGRESS`, `UPDATE_WORK_STATUS`, `CREATE_THEORY`,
-  `CREATE_DISCUSSION`, `ADD_TO_COLLECTION`, `HELP`, `UNKNOWN`). Rules
+  `SEARCH_THEORY`, `SEARCH_FALLBACK`, `GET_PROGRESS`,
+  `GET_RELATIONSHIPS`, `GET_LIBRARY_STATS`, `FIND_INCOMPLETE_DATA`,
+  `FIND_DUPLICATES`, `CREATE_NOTE`, `UPDATE_PROGRESS`,
+  `UPDATE_WORK_STATUS`, `CREATE_THEORY`, `CREATE_DISCUSSION`,
+  `ADD_TO_COLLECTION`, `HELP`, `UNKNOWN`). `SEARCH_FALLBACK` bukan
+  case di `executeIntent` — ia ditangani lewat `fallbackSearch()`
+  (FTS5 + diskusi) saat tidak ada intent lain yang cocok. Rules
   are tried in order, specific before generic; entity matching is pure
   functions over rows the service loaded, so a match is always a real
   record. PELY never invents data.
@@ -192,6 +200,34 @@ POST /api/pely/chat
   placeholders only).
 - Input validated with Zod; uploads validated (type + size); no
   arbitrary filesystem access; CORS restricted to `WEB_ORIGIN`.
-- No authentication (single-user local app, by design). If auth is
-  added later, it must use secure password hashing + sessions. Do not
-  expose the app to the public internet.
+- **Authentication exists since round 3** (single-user password lock
+  for the private variant — see [PRIVATE_AUTH.md](PRIVATE_AUTH.md) for
+  the full contract). Passwords are stored only as scrypt hashes
+  (`PFL_PRIVATE_PASSWORD_HASH`, format `scrypt:<salt-hex>:<hash-hex>`,
+  N=16384, r=8, p=1, 64-byte key, 16-byte salt, constant-time verify);
+  plaintext passwords in env are not supported. Login
+  (`POST /api/auth/login`) sets a stateless HMAC-SHA256 session token
+  in an `HttpOnly`, `SameSite=Lax` cookie (`pfl_session`, 30 days;
+  `Secure` only when `PFL_COOKIE_SECURE=1`); logout
+  (`POST /api/auth/logout`) only clears the cookie. Rate limit: max 5
+  failed logins per IP per 60 seconds → 429. Env:
+  `PFL_PRIVATE_PASSWORD_HASH` / `PFL_AUTH_SECRET` (session-signing
+  secret; when unset it is derived from the password hash, so rotating
+  the password invalidates all sessions). Without a hash configured,
+  the private API stays open exactly as before (local dev is never
+  locked out).
+- **API modes** (`PFL_MODE`, enforced by the `onRequest` guard in
+  `lib/mode-guard.ts`): public mode serves only GET on the read-only
+  wiki endpoints (25 endpoints — see [API.md](API.md)) and answers 404
+  for everything else, so private endpoints do not even reveal that
+  they exist. In private mode with a password set, every `/api` route
+  except `/api/health` and `/api/auth/*` requires a valid session
+  cookie (401 without one).
+- Honest limitations: one shared password, one session identity — no
+  multi-user accounts, roles, or per-user audit trail; the brute-force
+  limiter is in-memory and per-process; logout does not revoke a
+  copied token (valid until expiry, max 30 days — rotate
+  `PFL_AUTH_SECRET` to invalidate all sessions); public mode is
+  read-only by routing, not by data separation. Do not expose the
+  private deployment to the public internet without a VPN / Tailscale
+  in front of it.
