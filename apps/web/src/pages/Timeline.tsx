@@ -2,13 +2,8 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { History } from "lucide-react";
-import {
-  importanceLabel,
-  listEvents,
-  listUniverses,
-  participantName,
-  useWorkOptions,
-} from "../lib/knowledge";
+import { importanceLabel, listEvents, listUniverses, participantName, useWorkOptions } from "../lib/knowledge";
+import { SpoilerBadge, SpoilerContent, VerificationBadge } from "../components/Spoiler";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
 import Pagination from "../components/Pagination";
 
@@ -143,15 +138,24 @@ export default function Timeline() {
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-medium leading-snug">{event.title}</p>
                       <Badge>{importanceLabel(event.importance)}</Badge>
+                      <SpoilerBadge level={event.spoilerLevel} />
+                      {event.sourceVerification &&
+                      event.sourceVerification !== "unverified" ? (
+                        <VerificationBadge verification={event.sourceVerification} />
+                      ) : null}
                     </div>
                     <p className="mt-1 text-xs text-[rgb(var(--color-text-muted))]">
                       {event.dateText ?? `Urutan #${event.sortOrder}`}
                       {event.universeName ? ` · ${event.universeName}` : ""}
                       {event.workTitle ? ` · ${event.workTitle}` : ""}
+                      {event.sourceChapter ? ` · ch. ${event.sourceChapter}` : ""}
+                      {event.sourceEpisode ? ` · ep. ${event.sourceEpisode}` : ""}
                     </p>
-                    <p className="mt-2 text-sm leading-relaxed text-[rgb(var(--color-text-muted))]">
-                      {event.description}
-                    </p>
+                    <SpoilerContent level={event.spoilerLevel}>
+                      <p className="mt-2 text-sm leading-relaxed text-[rgb(var(--color-text-muted))]">
+                        {event.description}
+                      </p>
+                    </SpoilerContent>
                     {participants.length > 0 ? (
                       <p className="mt-3 text-sm">
                         <span className="font-medium">Peserta: </span>
