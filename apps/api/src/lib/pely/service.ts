@@ -1107,6 +1107,12 @@ const FALLBACK_LINKS: Record<string, (id: string) => string> = {
   note: (id) => `/notes/${id}`,
   theory: (id) => `/theories/${id}`,
   discussion: (id) => `/discussions/${id}`,
+  universe: (id) => `/universes/${id}`,
+  location: (id) => `/locations/${id}`,
+  organization: (id) => `/organizations/${id}`,
+  // Event detail page exists (EventDetail.tsx); route /events/:id
+  // didaftarkan pagi hari bersama router — lihat AUDIT_REPORT.md.
+  event: (id) => `/events/${id}`,
 };
 
 const FALLBACK_LABELS: Record<string, string> = {
@@ -1116,6 +1122,10 @@ const FALLBACK_LABELS: Record<string, string> = {
   note: 'catatan',
   theory: 'teori',
   discussion: 'diskusi',
+  universe: 'universe',
+  location: 'lokasi',
+  organization: 'organisasi',
+  event: 'event',
 };
 
 const SUGGESTED_QUESTIONS = [
@@ -1170,20 +1180,9 @@ async function fallbackSearch(detected: DetectedIntent, raw: string): Promise<In
     });
   }
 
-  // Discussions are not in the FTS5 index — plain substring match.
-  const allDiscussions = await db.select().from(discussions);
-  for (const discussion of allDiscussions) {
-    const haystack = normalizeText(
-      `${discussion.title} ${discussion.topic} ${discussion.content}`,
-    );
-    if (keywords.some((word) => haystack.includes(word))) {
-      items.push({
-        label: `${discussion.title} (diskusi)`,
-        href: `/discussions/${discussion.id}`,
-      });
-    }
-  }
-
+  // Discussions are in the FTS5 index since migration 0008, so no
+  // separate substring pass: the old extra loop listed a discussion
+  // twice whenever it matched both FTS5 and the substring check.
   if (items.length === 0) return null;
   return listText(
     `Yang aku temukan untuk '${detected.query !== '' ? detected.query : raw}':`,
