@@ -15,7 +15,6 @@ import {
   Menu,
   MessagesSquare,
   Moon,
-  MoreHorizontal,
   NotebookPen,
   Search,
   Settings,
@@ -237,7 +236,7 @@ export default function Layout() {
             title="Sembunyikan sidebar"
             className="hidden rounded-md p-1.5 hover:bg-muted md:inline-flex"
           >
-            <MoreHorizontal className="h-5 w-5" />
+            <Menu className="h-5 w-5" />
           </button>
         </div>
         <nav className="flex flex-col gap-4 px-3 pb-3 md:pb-4">
@@ -274,8 +273,8 @@ export default function Layout() {
 
       {/* Main */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between gap-3 border-b border-[rgb(var(--color-border))] bg-surface px-4 py-3 md:px-6">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
+        <header className="flex items-center gap-3 border-b border-[rgb(var(--color-border))] bg-surface px-4 py-3 md:px-6">
+          <div className="flex shrink-0 items-center gap-2">
             {/* Buka drawer (mobile saja — sidebar auto-hide di layar kecil) */}
             <button
               type="button"
@@ -295,13 +294,15 @@ export default function Layout() {
                 title="Tampilkan sidebar"
                 className="hidden shrink-0 rounded-md p-1.5 hover:bg-muted md:inline-flex"
               >
-                <MoreHorizontal className="h-5 w-5" />
+                <Menu className="h-5 w-5" />
               </button>
             )}
           </div>
+          {/* Spacer: search pindah ke kanan, bukan di tengah */}
+          <div className="min-w-0 flex-1" aria-hidden="true" />
           <form
             role="search"
-            className="flex min-w-0 flex-1 items-center gap-2"
+            className="flex min-w-0 items-center gap-2"
             onSubmit={(event) => {
               event.preventDefault();
               const query = searchQuery.trim();
@@ -315,7 +316,7 @@ export default function Layout() {
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Cari di seluruh library…"
               aria-label="Cari di seluruh library"
-              className="w-full max-w-xs rounded-md border border-[rgb(var(--color-border))] bg-background px-3 py-1.5 text-sm outline-none placeholder:text-[rgb(var(--color-text-muted))] focus:ring-2 focus:ring-accent"
+              className="w-40 min-w-0 rounded-md border border-[rgb(var(--color-border))] bg-background px-3 py-1.5 text-sm outline-none placeholder:text-[rgb(var(--color-text-muted))] focus:ring-2 focus:ring-accent sm:w-56 lg:w-72"
             />
           </form>
           <div className="flex shrink-0 items-center gap-2">
