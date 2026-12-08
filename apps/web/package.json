@@ -27,7 +27,10 @@
   "private": true,
   "scripts": {
     "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "build:private": "tsc -p tsconfig.json --noEmit && VITE_APP_MODE=private vite build",
+    "build:public": "tsc -p tsconfig.json --noEmit && VITE_APP_MODE=public vite build && mv dist/index-public.html dist/index.html",
     "dev": "vite",
+    "dev:public": "VITE_APP_MODE=public vite",
     "lint": "echo ok",
     "preview": "vite preview",
     "test": "vitest run",
