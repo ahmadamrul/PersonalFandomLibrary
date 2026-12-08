@@ -317,3 +317,86 @@ describe('works', () => {
     expect(body.recentlyAdded.length).toBeGreaterThan(0);
   });
 });
+
+describe('works: filters and sort', () => {
+  it('GET /api/works?minRating= filters by rating, unrated excluded', async () => {
+    // Seed ratings (x10): Sunshine 80, First Frost 54, the rest null.
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/works?minRating=70&limit=100',
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      total: number;
+      items: { id: string; rating: number | null }[];
+    };
+    expect(body.total).toBe(1);
+    expect(body.items[0]?.id).toBe('sunshine-through-the-rain');
+    expect(body.items[0]?.rating).toBe(80);
+  });
+
+  it('GET /api/works?year= filters by release year', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/works?year=2026&limit=100',
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { total: number; items: { id: string }[] };
+    expect(body.total).toBe(3);
+    expect(
+      body.items.map((item) => item.id).sort(),
+    ).toEqual([
+      'love-for-you',
+      'never-ending-summer',
+      'sunshine-through-the-rain',
+    ]);
+  });
+
+  it('GET /api/works?sort=recent|updated|rating orders rows', async () => {
+    const byRating = await app.inject({
+      method: 'GET',
+      url: '/api/works?sort=rating&limit=100',
+    });
+    const ratingBody = byRating.json() as {
+      items: { id: string; rating: number | null }[];
+    };
+    expect(ratingBody.items[0]?.id).toBe('sunshine-through-the-rain');
+
+    const recent = await app.inject({
+      method: 'GET',
+      url: '/api/works?sort=recent&limit=100',
+    });
+    expect(recent.statusCode).toBe(200);
+
+    const updated = await app.inject({
+      method: 'GET',
+      url: '/api/works?sort=updated&limit=100',
+    });
+    expect(updated.statusCode).toBe(200);
+    expect((updated.json() as { total: number }).total).toBeGreaterThanOrEqual(11);
+  });
+
+  it('GET /api/works rejects an invalid sort value', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/works?sort=random',
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('PATCH /api/works/:id with coverPath null clears the cover', async () => {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/works',
+      payload: { title: 'Work Tes Cover', mediaType: 'novel', status: 'planned' },
+    });
+    const workId = (created.json() as { id: string }).id;
+    const patched = await app.inject({
+      method: 'PATCH',
+      url: `/api/works/${workId}`,
+      payload: { coverPath: null },
+    });
+    expect(patched.statusCode).toBe(200);
+    expect((patched.json() as { coverPath: string | null }).coverPath).toBeNull();
+  });
+});
