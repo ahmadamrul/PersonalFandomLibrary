@@ -154,7 +154,7 @@ export function graphNodePath(node: GraphNode): string | null {
 }
 
 /* ------------------------------------------------------------------ */
-/* Layout deterministik (cincin konsentris per tipe)                   */
+/* Layout force-directed deterministik                               */
 /* ------------------------------------------------------------------ */
 
 export interface GraphPosition {
@@ -184,79 +184,266 @@ const TYPE_RING_ORDER: GraphNodeType[] = [
   "discussion",
 ];
 
+/** Jarak minimum antar pusat node — diameter node + ruang label. */
+const MIN_NODE_DISTANCE = 100;
+
 /**
- * Hitung posisi node dalam viewBox 800x600.
+ * Hitung posisi node dalam viewBox (default 800x600).
  *
- * - Node fokus (ego-graph) di tengah.
- * - Sisanya dikelompokkan per tipe pada cincin konsentris; di dalam satu
- *   tipe, node diurutkan berdasarkan label lalu disebar merata pada sudut
- *   yang di-offset oleh hash id — deterministik, tanpa iterasi force
- *   sehingga posisi tidak pernah berubah/bergetar.
+ * Force-directed deterministik (Fruchterman-Reingold):
+ * - Posisi awal di lingkaran, urut per tipe lalu label, dengan jitter
+ *   dari hash id — stabil antar render dan antar sesi.
+ * - Gaya tolak antar node + gaya tarik sepanjang edge + gravitasi ringan
+ *   ke tengah, 400 iterasi dengan temperatur mendingin. Tidak ada
+ *   randomness: hasil sama untuk input yang sama.
+ * - Node fokus (ego-graph) dikunci di tengah dan tidak bergerak.
+ * - Posisi dijaga di dalam viewBox dengan margin, dan node tidak boleh
+ *   lebih dekat dari MIN_NODE_DISTANCE supaya label tidak bertumpuk.
  */
 export function layoutGraph(
   nodes: GraphNode[],
   focusId?: string | null,
   width = 800,
   height = 600,
+  edges: GraphEdge[] = [],
 ): Map<string, GraphPosition> {
   const positions = new Map<string, GraphPosition>();
   const cx = width / 2;
   const cy = height / 2;
-  const maxRadius = Math.min(width, height) / 2 - 50;
+  const margin = 48;
 
-  const remaining = nodes.filter((node) => node.id !== focusId);
+  if (nodes.length === 0) return positions;
   if (focusId) {
     positions.set(focusId, { x: cx, y: cy });
   }
 
-  // Kelompokkan per tipe, urut stabil (label lalu id).
-  const byType = new Map<GraphNodeType, GraphNode[]>();
-  for (const node of remaining) {
-    const group = byType.get(node.type) ?? [];
-    group.push(node);
-    byType.set(node.type, group);
-  }
-  for (const group of byType.values()) {
-    group.sort((a, b) =>
-      a.label.localeCompare(b.label) || a.id.localeCompare(b.id),
-    );
-  }
+  const moving = nodes.filter((node) => node.id !== focusId);
+  if (moving.length === 0) return positions;
 
-  const presentTypes = TYPE_RING_ORDER.filter((type) => byType.has(type));
-  // Tipe yang tidak ada di daftar urutan tetap ditampilkan di cincin luar.
-  for (const type of byType.keys()) {
-    if (!presentTypes.includes(type)) presentTypes.push(type);
-  }
+  // Urutan awal stabil: per tipe (sesuai TYPE_RING_ORDER), lalu label, lalu id.
+  const typeRank = (type: GraphNodeType): number => {
+    const index = TYPE_RING_ORDER.indexOf(type);
+    return index === -1 ? TYPE_RING_ORDER.length : index;
+  };
+  const ordered = [...moving].sort(
+    (a, b) =>
+      typeRank(a.type) - typeRank(b.type) ||
+      a.label.localeCompare(b.label) ||
+      a.id.localeCompare(b.id),
+  );
 
-  presentTypes.forEach((type, typeIndex) => {
-    const group = byType.get(type) ?? [];
-    if (group.length === 0) return;
-    const ringCount = Math.max(presentTypes.length, 1);
-    // Cincin tersebar merata antara 70px dan radius maksimum viewBox,
-    // supaya cincin luar tidak bertumpuk di tepi.
-    const radius =
-      ringCount === 1
-        ? Math.min(200, maxRadius)
-        : 70 +
-          (typeIndex / (ringCount - 1)) * (maxRadius - 70);
-    const effectiveRadius = radius;
-    const offset = (hashString(type) % 360) * (Math.PI / 180);
-    group.forEach((node, index) => {
-      const angle =
-        offset + (index / group.length) * Math.PI * 2;
-      positions.set(node.id, {
-        x: cx + effectiveRadius * Math.cos(angle),
-        y: cy + effectiveRadius * Math.sin(angle) * 0.85,
-      });
+  // Posisi awal: lingkaran dengan radius 40% sisi terpendek + jitter hash.
+  const startRadius = Math.min(width, height) * 0.38;
+  const pos = new Map<string, { x: number; y: number }>();
+  ordered.forEach((node, index) => {
+    const angle =
+      (index / ordered.length) * Math.PI * 2 +
+      ((hashString(node.id) % 60) / 60) * 0.6;
+    pos.set(node.id, {
+      x: cx + startRadius * Math.cos(angle),
+      y: cy + startRadius * Math.sin(angle) * (height / width),
     });
   });
 
+  const area = width * height;
+  const k = Math.sqrt(area / Math.max(nodes.length, 1)) * 0.75;
+  const adjacency = new Map<string, string[]>();
+  for (const edge of edges) {
+    if (!pos.has(edge.from) && edge.from !== focusId) continue;
+    if (!pos.has(edge.to) && edge.to !== focusId) continue;
+    const list = adjacency.get(edge.from) ?? [];
+    list.push(edge.to);
+    adjacency.set(edge.from, list);
+    const back = adjacency.get(edge.to) ?? [];
+    back.push(edge.from);
+    adjacency.set(edge.to, back);
+  }
+
+  const iterations = 500;
+  const repulsionCutoff = 2.5 * k;
+  for (let step = 0; step < iterations; step += 1) {
+    const temperature = 42 * (1 - step / iterations) + 0.5;
+    const disp = new Map<string, { x: number; y: number }>();
+    for (const node of ordered) disp.set(node.id, { x: 0, y: 0 });
+
+    // Tolak-menolak antar semua pasangan node (termasuk fokus sebagai jangkar).
+    // Hanya dalam radius cutoff, supaya node tidak terus-menerus terdorong
+    // ke dinding dan menumpuk di sudut.
+    const all = [...ordered];
+    if (focusId) {
+      const focusNode = nodes.find((node) => node.id === focusId);
+      if (focusNode) all.push(focusNode);
+    }
+    for (let i = 0; i < all.length; i += 1) {
+      for (let j = i + 1; j < all.length; j += 1) {
+        const a = all[i];
+        const b = all[j];
+        if (!a || !b) continue;
+        const pa = a.id === focusId ? { x: cx, y: cy } : pos.get(a.id);
+        const pb = b.id === focusId ? { x: cx, y: cy } : pos.get(b.id);
+        if (!pa || !pb) continue;
+        let dx = pa.x - pb.x;
+        let dy = pa.y - pb.y;
+        let dist = Math.sqrt(dx * dx + dy * dy) || 0.01;
+        if (dist > repulsionCutoff) continue;
+        // Jarak minimum: dorong lebih keras kalau terlalu dekat.
+        const minDist = MIN_NODE_DISTANCE;
+        const force =
+          dist < minDist
+            ? (k * k) / dist + (minDist - dist) * 2
+            : (k * k) / dist;
+        dx /= dist;
+        dy /= dist;
+        if (a.id !== focusId) {          const d = disp.get(a.id);
+          if (d) {
+            d.x += dx * force;
+            d.y += dy * force;
+          }
+        }
+        if (b.id !== focusId) {
+          const d = disp.get(b.id);
+          if (d) {
+            d.x -= dx * force;
+            d.y -= dy * force;
+          }
+        }
+      }
+    }
+
+    // Tarik-menarik sepanjang edge.
+    for (const [from, neighbors] of adjacency) {
+      for (const to of neighbors) {
+        const pa = from === focusId ? { x: cx, y: cy } : pos.get(from);
+        const pb = to === focusId ? { x: cx, y: cy } : pos.get(to);
+        if (!pa || !pb) continue;
+        let dx = pa.x - pb.x;
+        let dy = pa.y - pb.y;
+        const dist = Math.sqrt(dx * dx + dy * dy) || 0.01;
+        const force = Math.min((dist * dist) / k, 60);
+        dx /= dist;
+        dy /= dist;
+        if (from !== focusId) {
+          const d = disp.get(from);
+          if (d) {
+            d.x -= dx * force;
+            d.y -= dy * force;
+          }
+        }
+        if (to !== focusId) {
+          const d = disp.get(to);
+          if (d) {
+            d.x += dx * force;
+            d.y += dy * force;
+          }
+        }
+      }
+    }
+
+    // Gravitasi ke tengah + dorongan masuk dari dinding (supaya node
+    // tidak menumpuk di sudut), lalu terapkan perpindahan (dibatasi temperatur).
+    for (const node of ordered) {
+      const p = pos.get(node.id);
+      const d = disp.get(node.id);
+      if (!p || !d) continue;
+      d.x += (cx - p.x) * 0.05;
+      d.y += (cy - p.y) * 0.05;
+      const wall = 90;
+      if (p.x < wall) d.x += (wall - p.x) * 0.15;
+      if (p.x > width - wall) d.x -= (p.x - (width - wall)) * 0.15;
+      if (p.y < wall) d.y += (wall - p.y) * 0.15;
+      if (p.y > height - wall) d.y -= (p.y - (height - wall)) * 0.15;
+      const len = Math.sqrt(d.x * d.x + d.y * d.y) || 0.01;
+      const capped = Math.min(len, temperature);
+      p.x += (d.x / len) * capped;
+      p.y += (d.y / len) * capped;
+      p.x = Math.min(Math.max(p.x, margin), width - margin);
+      p.y = Math.min(Math.max(p.y, margin), height - margin);
+    }
+  }
+
+  for (const [id, p] of pos) positions.set(id, { x: p.x, y: p.y });
   return positions;
 }
 
 /** Label node dipotong supaya muat di bawah lingkaran SVG. */
-export function truncateLabel(label: string, maxLength = 16): string {
+export function truncateLabel(
+  label: string | null | undefined,
+  maxLength = 14,
+): string {
+  if (!label) return "";
   return label.length > maxLength
     ? `${label.slice(0, maxLength - 1)}…`
     : label;
+}
+
+/**
+ * Tentukan sisi label tiap node (atas/bawah) supaya label yang berdekatan
+ * tidak saling menimpa. Mulai dari hash id (selang-seling), lalu perbaiki
+ * pasangan yang masih bertabrakan dengan membalik sisi salah satunya —
+ * deterministik, urut berdasar id.
+ */
+export function computeLabelSides(
+  nodes: GraphNode[],
+  positions: Map<string, GraphPosition>,
+): Map<string, boolean> {
+  const above = new Map<string, boolean>();
+  for (const node of nodes) {
+    above.set(node.id, hashString(node.id) % 2 === 1);
+  }
+  const box = (node: GraphNode) => {
+    const p = positions.get(node.id);
+    const w = truncateLabel(node.label).length * 6.5;
+    if (!p) return { x1: 0, x2: 0, y1: 0, y2: 0 };
+    const isAbove = above.get(node.id) ?? false;
+    return {
+      x1: p.x - w / 2,
+      x2: p.x + w / 2,
+      y1: isAbove ? p.y - 30 : p.y + 16,
+      y2: isAbove ? p.y - 8 : p.y + 30,
+    };
+  };
+  const overlaps = (
+    a: ReturnType<typeof box>,
+    b: ReturnType<typeof box>,
+  ): boolean => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
+
+  // Ulangi beberapa pass: membalik satu pasangan bisa menciptakan tabrakan
+  // baru dengan pasangan yang sudah diproses — ulangi sampai stabil.
+  const sorted = [...nodes].sort((a, b) => a.id.localeCompare(b.id));
+  for (let pass = 0; pass < 4; pass += 1) {
+    let changed = false;
+    for (let i = 0; i < sorted.length; i += 1) {
+      for (let j = i + 1; j < sorted.length; j += 1) {
+        const a = sorted[i];
+        const b = sorted[j];
+        if (!a || !b || !overlaps(box(a), box(b))) continue;
+        const origA = above.get(a.id) ?? false;
+        const origB = above.get(b.id) ?? false;
+        // Coba balik sisi b.
+        above.set(b.id, !origB);
+        if (!overlaps(box(a), box(b))) {
+          changed = true;
+          continue;
+        }
+        // Coba balik sisi a saja.
+        above.set(b.id, origB);
+        above.set(a.id, !origA);
+        if (!overlaps(box(a), box(b))) {
+          changed = true;
+          continue;
+        }
+        // Coba balik keduanya.
+        above.set(b.id, !origB);
+        if (!overlaps(box(a), box(b))) {
+          changed = true;
+          continue;
+        }
+        // Tidak ada yang berhasil — kembalikan seperti semula.
+        above.set(a.id, origA);
+        above.set(b.id, origB);
+      }
+    }
+    if (!changed) break;
+  }
+  return above;
 }
