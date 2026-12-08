@@ -1,0 +1,524 @@
+import { useQuery } from "@tanstack/react-query";
+import type { TheoryStatus } from "@pfl/shared";
+import { listWorks, request, type Work } from "./works";
+
+/**
+ * Tipe + API client Fase 3 (Wiki/Characters) dan Fase 4
+ * (Universes/Timeline/Theories).
+ *
+ * Bentuk tipe mengikuti skema DB di apps/api/src/db/schema.ts dan kontrak
+ * endpoint Fase 3/4 (respons list { items, total, page, limit } seperti
+ * /api/works). Field `work`/`workTitle`/`universeName`/`characterName`
+ * bersifat opsional: API boleh meng-embed nama entitas terkait atau tidak —
+ * halaman mengambil nama dari field itu bila ada, dan dari list works bila
+ * tidak.
+ */
+
+export interface ListPage<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages?: number;
+}
+
+/** Normalisasi respons list: terima envelope { items, ... } atau array polos. */
+function normalizePage<T>(data: unknown): ListPage<T> {
+  if (Array.isArray(data)) {
+    return { items: data as T[], total: data.length, page: 1, limit: data.length };
+  }
+  const page = data as ListPage<T>;
+  return {
+    items: Array.isArray(page.items) ? page.items : [],
+    total: typeof page.total === "number" ? page.total : page.items?.length ?? 0,
+    page: typeof page.page === "number" ? page.page : 1,
+    limit: typeof page.limit === "number" ? page.limit : 20,
+    totalPages: page.totalPages,
+  };
+}
+
+async function list<T>(path: string): Promise<ListPage<T>> {
+  const data = await request<unknown>(path);
+  return normalizePage<T>(data);
+}
+
+function buildQuery(params: Record<string, string | number | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") {
+      search.set(key, String(value));
+    }
+  }
+  const query = search.toString();
+  return query ? `?${query}` : "";
+}
+
+export interface LinkedWork {
+  id: string;
+  title: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* Wiki                                                                */
+/* ------------------------------------------------------------------ */
+
+export interface WikiPage {
+  id: string;
+  workId?: string | null;
+  title: string;
+  contentMarkdown: string;
+  workTitle?: string | null;
+  work?: LinkedWork | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface WikiInput {
+  title: string;
+  contentMarkdown: string;
+  workId?: string;
+}
+
+export function listWikiPages(params: {
+  q?: string;
+  workId?: string;
+  sort?: "newest" | "oldest" | "title";
+  page?: number;
+  limit?: number;
+}): Promise<ListPage<WikiPage>> {
+  return list<WikiPage>(`/wiki${buildQuery(params)}`);
+}
+
+export function getWikiPage(id: string): Promise<WikiPage> {
+  return request<WikiPage>(`/wiki/${encodeURIComponent(id)}`);
+}
+
+export function createWikiPage(input: WikiInput): Promise<WikiPage> {
+  return request<WikiPage>("/wiki", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateWikiPage(id: string, input: WikiInput): Promise<WikiPage> {
+  return request<WikiPage>(`/wiki/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteWikiPage(id: string): Promise<void> {
+  await request<void>(`/wiki/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+/* ------------------------------------------------------------------ */
+/* Characters                                                          */
+/* ------------------------------------------------------------------ */
+
+export interface CharacterRelationship {
+  id: string;
+  type: string;
+  description?: string | null;
+  /**
+   * Bentuk nyata API (characters.ts findRelationships): kedua arah
+   * dikembalikan sekaligus, dengan `direction` relatif terhadap karakter
+   * yang sedang dibuka dan kedua ujungnya ter-embed.
+   */
+  direction?: "outgoing" | "incoming";
+  fromCharacter?: LinkedWork | null;
+  toCharacter?: LinkedWork | null;
+  /** Id karakter lawan relasi (bila API mengembalikannya datar). */
+  characterId?: string;
+  characterName?: string;
+  /** Bentuk embed alternatif: { to: { id, name } } atau { character: {...} }. */
+  to?: LinkedWork | null;
+  character?: LinkedWork | null;
+}
+
+export interface CharacterAppearance {
+  id: string;
+  workId: string;
+  workTitle?: string | null;
+  work?: LinkedWork | null;
+  role?: string | null;
+  firstAppearance?: string | null;
+}
+
+export interface Character {
+  id: string;
+  workId?: string | null;
+  name: string;
+  altNames?: string[] | null;
+  portraitPath?: string | null;
+  description: string;
+  personality?: string | null;
+  abilities?: string[] | null;
+  affiliations?: string[] | null;
+  firstAppearance?: string | null;
+  workTitle?: string | null;
+  work?: LinkedWork | null;
+  relationships?: CharacterRelationship[];
+  appearances?: CharacterAppearance[];
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CharacterInput {
+  name: string;
+  description?: string;
+  workId?: string;
+  personality?: string;
+  abilities?: string[];
+  affiliations?: string[];
+  firstAppearance?: string;
+  altNames?: string[];
+}
+
+export function listCharacters(params: {
+  q?: string;
+  workId?: string;
+  page?: number;
+  limit?: number;
+}): Promise<ListPage<Character>> {
+  return list<Character>(`/characters${buildQuery(params)}`);
+}
+
+export function getCharacter(id: string): Promise<Character> {
+  return request<Character>(`/characters/${encodeURIComponent(id)}`);
+}
+
+export function createCharacter(input: CharacterInput): Promise<Character> {
+  return request<Character>("/characters", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateCharacter(id: string, input: CharacterInput): Promise<Character> {
+  return request<Character>(`/characters/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteCharacter(id: string): Promise<void> {
+  await request<void>(`/characters/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+/**
+ * Karakter lawan dari sebuah relasi, dilihat dari karakter `selfId`.
+ * Bentuk nyata API: { fromCharacter, toCharacter, direction } — lawan
+ * adalah ujung yang id-nya bukan selfId. Bentuk datar/embed lain tetap
+ * didukung sebagai fallback.
+ */
+export function relationshipTarget(
+  rel: CharacterRelationship,
+  selfId?: string,
+): LinkedWork | null {
+  if (rel.fromCharacter && rel.toCharacter) {
+    if (selfId) {
+      if (rel.fromCharacter.id === selfId) return rel.toCharacter;
+      if (rel.toCharacter.id === selfId) return rel.fromCharacter;
+    }
+    return rel.toCharacter;
+  }
+  if (rel.character) return rel.character;
+  if (rel.to) return rel.to;
+  if (rel.characterId) {
+    return { id: rel.characterId, title: rel.characterName ?? rel.characterId };
+  }
+  return null;
+}
+
+/** Judul work dari sebuah appearance, apa pun bentuk embed API. */
+export function appearanceWorkTitle(appearance: CharacterAppearance): string {
+  return appearance.work?.title ?? appearance.workTitle ?? appearance.workId;
+}
+
+/* ------------------------------------------------------------------ */
+/* Universes, Locations, Organizations                                 */
+/* ------------------------------------------------------------------ */
+
+export interface Location {
+  id: string;
+  name: string;
+  description: string;
+  universeId?: string | null;
+  parentId?: string | null;
+  workId?: string | null;
+}
+
+export interface Organization {
+  id: string;
+  name: string;
+  description: string;
+  parentId?: string | null;
+  workId?: string | null;
+  /** Tidak ada di skema DB; didukung bila API memfilternya per universe. */
+  universeId?: string | null;
+}
+
+export interface Universe {
+  id: string;
+  name: string;
+  description: string;
+  workId?: string | null;
+  workTitle?: string | null;
+  work?: LinkedWork | null;
+  locations?: Location[];
+  organizations?: Organization[];
+  events?: StoryEvent[];
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface UniverseInput {
+  name: string;
+  description?: string;
+  workId?: string;
+}
+
+export function listUniverses(params: {
+  q?: string;
+  workId?: string;
+  page?: number;
+  limit?: number;
+}): Promise<ListPage<Universe>> {
+  return list<Universe>(`/universes${buildQuery(params)}`);
+}
+
+export function getUniverse(id: string): Promise<Universe> {
+  return request<Universe>(`/universes/${encodeURIComponent(id)}`);
+}
+
+export function createUniverse(input: UniverseInput): Promise<Universe> {
+  return request<Universe>("/universes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateUniverse(id: string, input: UniverseInput): Promise<Universe> {
+  return request<Universe>(`/universes/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteUniverse(id: string): Promise<void> {
+  await request<void>(`/universes/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function listLocations(params: {
+  universeId?: string;
+  workId?: string;
+  page?: number;
+  limit?: number;
+}): Promise<ListPage<Location>> {
+  return list<Location>(`/locations${buildQuery(params)}`);
+}
+
+export function listOrganizations(params: {
+  universeId?: string;
+  workId?: string;
+  page?: number;
+  limit?: number;
+}): Promise<ListPage<Organization>> {
+  return list<Organization>(`/organizations${buildQuery(params)}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Events / Timeline                                                   */
+/* ------------------------------------------------------------------ */
+
+export interface EventParticipant {
+  id: string;
+  characterId: string;
+  characterName?: string | null;
+  character?: LinkedWork | null;
+  role?: string | null;
+}
+
+export interface StoryEvent {
+  id: string;
+  universeId?: string | null;
+  workId?: string | null;
+  title: string;
+  description: string;
+  dateText?: string | null;
+  sortOrder: number;
+  /** Seed memakai string ('high'/'medium'/'low'); skema DB integer. */
+  importance?: string | number | null;
+  universeName?: string | null;
+  workTitle?: string | null;
+  work?: LinkedWork | null;
+  participants?: EventParticipant[];
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export function listEvents(params: {
+  universeId?: string;
+  workId?: string;
+  q?: string;
+  page?: number;
+  limit?: number;
+}): Promise<ListPage<StoryEvent>> {
+  return list<StoryEvent>(`/events${buildQuery(params)}`);
+}
+
+export function getEvent(id: string): Promise<StoryEvent> {
+  return request<StoryEvent>(`/events/${encodeURIComponent(id)}`);
+}
+
+/** Nama karakter peserta event, apa pun bentuk embed API. */
+export function participantName(participant: EventParticipant): string {
+  return (
+    participant.character?.title ??
+    participant.characterName ??
+    participant.characterId
+  );
+}
+
+/** Label importance yang aman untuk string maupun angka. */
+export function importanceLabel(importance: string | number | null | undefined): string {
+  if (importance === null || importance === undefined || importance === "") {
+    return "—";
+  }
+  if (typeof importance === "number") {
+    if (importance >= 3) return "Tinggi";
+    if (importance === 2) return "Sedang";
+    return "Rendah";
+  }
+  const normalized = importance.toLowerCase();
+  if (normalized === "high") return "Tinggi";
+  if (normalized === "medium") return "Sedang";
+  if (normalized === "low") return "Rendah";
+  return importance;
+}
+
+/* ------------------------------------------------------------------ */
+/* Theories                                                            */
+/* ------------------------------------------------------------------ */
+
+export interface Theory {
+  id: string;
+  workId?: string | null;
+  title: string;
+  body: string;
+  status: TheoryStatus;
+  evidence?: string | null;
+  counterarguments?: string | null;
+  workTitle?: string | null;
+  work?: LinkedWork | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface TheoryInput {
+  title: string;
+  body: string;
+  status: TheoryStatus;
+  workId?: string;
+  evidence?: string;
+  counterarguments?: string;
+}
+
+export function listTheories(params: {
+  q?: string;
+  workId?: string;
+  status?: string;
+  page?: number;
+  limit?: number;
+}): Promise<ListPage<Theory>> {
+  return list<Theory>(`/theories${buildQuery(params)}`);
+}
+
+export function getTheory(id: string): Promise<Theory> {
+  return request<Theory>(`/theories/${encodeURIComponent(id)}`);
+}
+
+export function createTheory(input: TheoryInput): Promise<Theory> {
+  return request<Theory>("/theories", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateTheory(id: string, input: TheoryInput): Promise<Theory> {
+  return request<Theory>(`/theories/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteTheory(id: string): Promise<void> {
+  await request<void>(`/theories/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+/* ------------------------------------------------------------------ */
+/* Helper bersama halaman                                              */
+/* ------------------------------------------------------------------ */
+
+/** Daftar works untuk dropdown filter/form (maks 100, di-cache 5 menit). */
+export function useWorkOptions() {
+  return useQuery({
+    queryKey: ["works", "options"],
+    queryFn: () => listWorks({ limit: 100 }),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+/** Judul work dari entitas yang membawa workId/workTitle/work embed. */
+export function linkedWorkTitle(
+  entity: { workId?: string | null; workTitle?: string | null; work?: LinkedWork | null },
+  works?: Work[],
+): string | null {
+  if (entity.work?.title) return entity.work.title;
+  if (entity.workTitle) return entity.workTitle;
+  if (entity.workId && works) {
+    return works.find((work) => work.id === entity.workId)?.title ?? null;
+  }
+  return null;
+}
+
+/** Label status teori + kelas badge-nya. Confirmed vs spekulasi dibedakan tegas. */
+export function theoryStatusMeta(status: TheoryStatus): {
+  label: string;
+  badgeClass: string;
+} {
+  switch (status) {
+    case "confirmed":
+      return {
+        label: "TERKONFIRMASI",
+        badgeClass:
+          "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300",
+      };
+    case "unconfirmed":
+      return {
+        label: "SPEKULASI",
+        badgeClass:
+          "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300",
+      };
+    case "refuted":
+      return {
+        label: "TERBANTAH",
+        badgeClass: "bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300",
+      };
+    case "open":
+    default:
+      return {
+        label: "TERBUKA",
+        badgeClass:
+          "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+      };
+  }
+}
