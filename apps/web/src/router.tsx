@@ -12,6 +12,7 @@ import DiscussionForm from "./pages/DiscussionForm";
 import Discussions from "./pages/Discussions";
 import Graph from "./pages/Graph";
 import Health from "./pages/Health";
+import Import from "./pages/Import";
 import Library from "./pages/Library";
 import LocationDetail from "./pages/LocationDetail";
 import Locations from "./pages/Locations";
@@ -101,6 +102,7 @@ export const privateRoutes: RouteObject[] = [
       { path: "search", element: <Search /> },
       { path: "graph", element: <Graph /> },
       { path: "health", element: <Health /> },
+      { path: "import", element: <Import /> },
       { path: "pely", element: <Pely /> },
       { path: "settings", element: <Settings /> },
       { path: "activity", element: <Activity /> },
