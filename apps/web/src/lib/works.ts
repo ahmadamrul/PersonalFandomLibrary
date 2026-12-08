@@ -25,6 +25,12 @@ export interface Work {
   publisher: string;
   /** Rating skala 0-100 (kontrak Phase 2). */
   rating?: number | null;
+  /** Total konten karya (kontrak API multi-tipe) — nullable bila belum
+   *  diketahui; dipakai menghitung % progress. */
+  totalChapter?: number | null;
+  totalEpisode?: number | null;
+  totalVolume?: number | null;
+  totalSeason?: number | null;
   coverPath?: string | null;
   genres?: string[];
   tags?: string[];
