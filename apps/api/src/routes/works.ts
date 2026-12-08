@@ -16,6 +16,8 @@ import { z } from 'zod';
 import { config } from '../config.js';
 import { db } from '../db/index.js';
 import {
+  characterAppearances,
+  characters,
   genres,
   tags,
   workGenres,
@@ -298,6 +300,46 @@ export function worksRoutes(app: FastifyInstance): void {
       tags: await findWorkTags(id),
       genres: await findWorkGenres(id),
     };
+  });
+
+  // Characters of one work, with their role in that work — the data
+  // behind the per-work wiki tab (grouped Main / Supporting / NPC).
+  // Ordered main first, then supporting, then npc, then by name. A NULL
+  // role (legacy row) is reported as 'supporting', the default.
+  app.get('/api/works/:id/characters', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const work = await findWork(id);
+    if (work === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `work ${id} not found`);
+      return;
+    }
+    const rows = await db
+      .select({
+        id: characterAppearances.id,
+        characterId: characterAppearances.characterId,
+        name: characters.name,
+        portraitPath: characters.portraitPath,
+        role: characterAppearances.role,
+        firstAppearance: characterAppearances.firstAppearance,
+      })
+      .from(characterAppearances)
+      .innerJoin(
+        characters,
+        eq(characterAppearances.characterId, characters.id),
+      )
+      .where(eq(characterAppearances.workId, id));
+    const roleOrder: Record<string, number> = {
+      main: 0,
+      supporting: 1,
+      npc: 2,
+    };
+    return rows
+      .map((row) => ({ ...row, role: row.role ?? 'supporting' }))
+      .sort(
+        (a, b) =>
+          (roleOrder[a.role] ?? 1) - (roleOrder[b.role] ?? 1) ||
+          a.name.localeCompare(b.name),
+      );
   });
 
   app.post('/api/works', async (request, reply) => {
