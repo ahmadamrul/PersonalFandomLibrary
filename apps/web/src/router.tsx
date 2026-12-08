@@ -10,10 +10,14 @@ import DiscussionDetail from "./pages/DiscussionDetail";
 import DiscussionForm from "./pages/DiscussionForm";
 import Discussions from "./pages/Discussions";
 import Graph from "./pages/Graph";
+import Health from "./pages/Health";
 import Library from "./pages/Library";
+import Locations from "./pages/Locations";
 import NoteDetail from "./pages/NoteDetail";
 import NoteForm from "./pages/NoteForm";
 import Notes from "./pages/Notes";
+import Organizations from "./pages/Organizations";
+import Pely from "./pages/Pely";
 import ProgressForm from "./pages/ProgressForm";
 import Search from "./pages/Search";
 import Settings from "./pages/Settings";
@@ -49,6 +53,8 @@ export const router = createBrowserRouter([
       { path: "characters/new", element: <CharacterForm /> },
       { path: "characters/:id", element: <CharacterDetail /> },
       { path: "characters/:id/edit", element: <CharacterForm /> },
+      { path: "locations", element: <Locations /> },
+      { path: "organizations", element: <Organizations /> },
       { path: "universes", element: <Universes /> },
       { path: "universes/new", element: <UniverseForm /> },
       { path: "universes/:id", element: <UniverseDetail /> },
@@ -73,6 +79,8 @@ export const router = createBrowserRouter([
       { path: "collections/:id", element: <Collections /> },
       { path: "search", element: <Search /> },
       { path: "graph", element: <Graph /> },
+      { path: "health", element: <Health /> },
+      { path: "pely", element: <Pely /> },
       { path: "settings", element: <Settings /> },
       { path: "activity", element: <Activity /> },
     ],
