@@ -136,7 +136,12 @@ export default function Timeline() {
                   />
                   <Card>
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-medium leading-snug">{event.title}</p>
+                      <Link
+                        to={`/events/${event.id}`}
+                        className="font-medium leading-snug text-accent underline underline-offset-2"
+                      >
+                        {event.title}
+                      </Link>
                       <Badge>{importanceLabel(event.importance)}</Badge>
                       <SpoilerBadge level={event.spoilerLevel} />
                       {event.sourceVerification &&
