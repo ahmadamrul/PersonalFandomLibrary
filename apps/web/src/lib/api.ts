@@ -28,6 +28,6 @@ export function getDashboard(): Promise<DashboardStats> {
   return apiGet<DashboardStats>("/dashboard");
 }
 
-export function getHealth(): Promise<{ status: string }> {
-  return apiGet<{ status: string }>("/health");
+export function getHealth(): Promise<{ status: string; version?: string }> {
+  return apiGet<{ status: string; version?: string }>("/health");
 }
