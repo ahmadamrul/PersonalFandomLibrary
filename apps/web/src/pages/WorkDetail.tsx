@@ -21,6 +21,7 @@ import {
 import AttachmentsSection from "../components/AttachmentsSection";
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
 import WorkWikiTab from "../components/WorkWikiTab";
+import { IS_PUBLIC_BUILD } from "../lib/appMode";
 
 function formatLabel(value: string): string {
   return value.replaceAll("_", " ");
@@ -51,17 +52,18 @@ export default function WorkDetail() {
   });
 
   // Progress + riwayat (404 = belum di-track, bukan error halaman).
+  // Mode publik: data personal — tidak diambil sama sekali.
   const progressQuery = useQuery({
     queryKey: ["progress", "work", id],
     queryFn: () => getProgressByWork(id ?? ""),
-    enabled: Boolean(id),
+    enabled: Boolean(id) && !IS_PUBLIC_BUILD,
     retry: false,
   });
   const progress = progressQuery.data;
   const historyQuery = useQuery({
     queryKey: ["progress-history", progress?.id],
     queryFn: () => getProgressHistory(progress?.id ?? "", { limit: 5 }),
-    enabled: Boolean(progress?.id),
+    enabled: Boolean(progress?.id) && !IS_PUBLIC_BUILD,
     retry: false,
   });
 
@@ -84,22 +86,24 @@ export default function WorkDetail() {
     enabled: Boolean(id),
     retry: false,
   });
+  // Mode publik: teori, note, dan diskusi adalah data personal —
+  // tidak diambil dan tidak ditampilkan sama sekali.
   const relatedTheoriesQuery = useQuery({
     queryKey: ["theories", "work", id],
     queryFn: () => listTheories({ workId: id, page: 1, limit: 5 }),
-    enabled: Boolean(id),
+    enabled: Boolean(id) && !IS_PUBLIC_BUILD,
     retry: false,
   });
   const relatedNotesQuery = useQuery({
     queryKey: ["notes", "work", id],
     queryFn: () => listNotes({ entityType: "work", entityId: id, page: 1, limit: 5 }),
-    enabled: Boolean(id),
+    enabled: Boolean(id) && !IS_PUBLIC_BUILD,
     retry: false,
   });
   const relatedDiscussionsQuery = useQuery({
     queryKey: ["discussions", "work", id],
     queryFn: () => listDiscussions({ workId: id, page: 1, limit: 5 }),
-    enabled: Boolean(id),
+    enabled: Boolean(id) && !IS_PUBLIC_BUILD,
     retry: false,
   });
   const relatedLocationsQuery = useQuery({
@@ -194,12 +198,91 @@ export default function WorkDetail() {
     ["Artist", work.artist || "—"],
     ["Studio", work.studio || "—"],
     ["Publisher", work.publisher || "—"],
-    [
-      "Rating",
-      work.rating !== undefined && work.rating !== null
-        ? `${work.rating}/100`
-        : "—",
-    ],
+    // Rating karya adalah penilaian pribadi — sembunyikan di mode publik.
+    ...(IS_PUBLIC_BUILD
+      ? []
+      : [
+          [
+            "Rating",
+            work.rating !== undefined && work.rating !== null
+              ? `${work.rating}/100`
+              : "—",
+          ] as [string, string],
+        ]),
+  ];
+
+  // Grup "Terkait" — mode publik hanya menampilkan entitas publik
+  // (karakter, wiki, event, lokasi, organisasi); teori, note, dan
+  // diskusi adalah data personal.
+  const relatedGroups = [
+    {
+      label: "Karakter",
+      items: (relatedCharactersQuery.data?.items ?? []).map((item) => ({
+        id: item.id,
+        label: item.name,
+        href: `/characters/${item.id}`,
+      })),
+    },
+    {
+      label: "Wiki",
+      items: (relatedWikiQuery.data?.items ?? []).map((item) => ({
+        id: item.id,
+        label: item.title,
+        href: `/wiki/${item.id}`,
+      })),
+    },
+    {
+      label: "Event",
+      items: (relatedEventsQuery.data?.items ?? []).map((item) => ({
+        id: item.id,
+        label: item.title,
+        href: "/timeline",
+      })),
+    },
+    ...(IS_PUBLIC_BUILD
+      ? []
+      : [
+          {
+            label: "Teori",
+            items: (relatedTheoriesQuery.data?.items ?? []).map((item) => ({
+              id: item.id,
+              label: item.title,
+              href: `/theories/${item.id}`,
+            })),
+          },
+          {
+            label: "Note",
+            items: (relatedNotesQuery.data?.items ?? []).map((item) => ({
+              id: item.id,
+              label: item.title,
+              href: `/notes/${item.id}`,
+            })),
+          },
+          {
+            label: "Diskusi",
+            items: (relatedDiscussionsQuery.data?.items ?? []).map((item) => ({
+              id: item.id,
+              label: item.title,
+              href: `/discussions/${item.id}`,
+            })),
+          },
+        ]),
+    {
+      label: "Lokasi",
+      items: (relatedLocationsQuery.data?.items ?? []).map((item) => ({
+        id: item.id,
+        label: item.name,
+        href: `/locations/${item.id}`,
+      })),
+    },
+    {
+      label: "Organisasi",
+      items: (relatedOrganizationsQuery.data?.items ?? []).map((item) => ({
+        id: item.id,
+        label: item.name,
+        href: `/organizations/${item.id}`,
+      })),
+    },
   ];
 
   return (
@@ -208,20 +291,22 @@ export default function WorkDetail() {
         title={work.title}
         description={work.originalTitle ? `Judul asli: ${work.originalTitle}` : undefined}
         actions={
-          <>
-            <Link to={`/library/${work.id}/edit`}>
-              <Button variant="ghost">
-                <Pencil className="h-4 w-4" /> Edit
+          IS_PUBLIC_BUILD ? undefined : (
+            <>
+              <Link to={`/library/${work.id}/edit`}>
+                <Button variant="ghost">
+                  <Pencil className="h-4 w-4" /> Edit
+                </Button>
+              </Link>
+              <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
+                <Trash2 className="h-4 w-4" /> Hapus
               </Button>
-            </Link>
-            <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
-              <Trash2 className="h-4 w-4" /> Hapus
-            </Button>
-          </>
+            </>
+          )
         }
       />
 
-      {confirmingDelete && (
+      {!IS_PUBLIC_BUILD && confirmingDelete && (
         <Card className="mb-6 border-red-600">
           <p className="font-medium">Hapus karya ini?</p>
           <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">
@@ -308,40 +393,45 @@ export default function WorkDetail() {
               event.target.value = "";
             }}
           />
-          <Button
-            variant="ghost"
-            className="mt-3 w-full"
-            disabled={coverMutation.isPending}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            {coverMutation.isPending ? "Mengunggah…" : "Ganti Cover"}
-          </Button>
-          {work.coverPath ? (
-            confirmingRemoveCover ? (
-              <div className="mt-2 flex gap-2">
-                <Button
-                  variant="danger"
-                  className="flex-1"
-                  disabled={removeCoverMutation.isPending}
-                  onClick={() => removeCoverMutation.mutate()}
-                >
-                  Ya, hapus cover
-                </Button>
-                <Button variant="ghost" onClick={() => setConfirmingRemoveCover(false)}>
-                  Batal
-                </Button>
-              </div>
-            ) : (
+          {/* Mode publik: cover tidak bisa diganti/dihapus. */}
+          {!IS_PUBLIC_BUILD && (
+            <>
               <Button
                 variant="ghost"
-                className="mt-2 w-full"
-                onClick={() => setConfirmingRemoveCover(true)}
+                className="mt-3 w-full"
+                disabled={coverMutation.isPending}
+                onClick={() => fileInputRef.current?.click()}
               >
-                Hapus Cover
+                {coverMutation.isPending ? "Mengunggah…" : "Ganti Cover"}
               </Button>
-            )
-          ) : null}
-          {coverError && <p className="mt-2 text-sm text-red-600">{coverError}</p>}
+              {work.coverPath ? (
+                confirmingRemoveCover ? (
+                  <div className="mt-2 flex gap-2">
+                    <Button
+                      variant="danger"
+                      className="flex-1"
+                      disabled={removeCoverMutation.isPending}
+                      onClick={() => removeCoverMutation.mutate()}
+                    >
+                      Ya, hapus cover
+                    </Button>
+                    <Button variant="ghost" onClick={() => setConfirmingRemoveCover(false)}>
+                      Batal
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    className="mt-2 w-full"
+                    onClick={() => setConfirmingRemoveCover(true)}
+                  >
+                    Hapus Cover
+                  </Button>
+                )
+              ) : null}
+              {coverError && <p className="mt-2 text-sm text-red-600">{coverError}</p>}
+            </>
+          )}
         </div>
 
         <div>
@@ -390,7 +480,9 @@ export default function WorkDetail() {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      {/* Mode publik: kartu Progress + Personal adalah data pribadi. */}
+      {!IS_PUBLIC_BUILD && (
+        <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card>
           <h2 className="mb-3 text-base font-semibold">Progress</h2>
           {progressQuery.isPending ? (
@@ -510,148 +602,20 @@ export default function WorkDetail() {
             penanda pribadi.
           </p>
         </Card>
-      </div>
+        </div>
+      )}
 
       <div className="mt-6">
         <h2 className="mb-3 text-lg font-semibold">Terkait</h2>
-        {[
-          {
-            label: "Karakter",
-            items: (relatedCharactersQuery.data?.items ?? []).map((item) => ({
-              id: item.id,
-              label: item.name,
-              href: `/characters/${item.id}`,
-            })),
-          },
-          {
-            label: "Wiki",
-            items: (relatedWikiQuery.data?.items ?? []).map((item) => ({
-              id: item.id,
-              label: item.title,
-              href: `/wiki/${item.id}`,
-            })),
-          },
-          {
-            label: "Event",
-            items: (relatedEventsQuery.data?.items ?? []).map((item) => ({
-              id: item.id,
-              label: item.title,
-              href: "/timeline",
-            })),
-          },
-          {
-            label: "Teori",
-            items: (relatedTheoriesQuery.data?.items ?? []).map((item) => ({
-              id: item.id,
-              label: item.title,
-              href: `/theories/${item.id}`,
-            })),
-          },
-          {
-            label: "Note",
-            items: (relatedNotesQuery.data?.items ?? []).map((item) => ({
-              id: item.id,
-              label: item.title,
-              href: `/notes/${item.id}`,
-            })),
-          },
-          {
-            label: "Diskusi",
-            items: (relatedDiscussionsQuery.data?.items ?? []).map((item) => ({
-              id: item.id,
-              label: item.title,
-              href: `/discussions/${item.id}`,
-            })),
-          },
-          {
-            label: "Lokasi",
-            items: (relatedLocationsQuery.data?.items ?? []).map((item) => ({
-              id: item.id,
-              label: item.name,
-              href: `/locations/${item.id}`,
-            })),
-          },
-          {
-            label: "Organisasi",
-            items: (relatedOrganizationsQuery.data?.items ?? []).map((item) => ({
-              id: item.id,
-              label: item.name,
-              href: `/organizations/${item.id}`,
-            })),
-          },
-        ].every((group) => group.items.length === 0) ? (
+        {relatedGroups.every((group) => group.items.length === 0) ? (
           <p className="text-sm text-[rgb(var(--color-text-muted))]">
-            Belum ada karakter, wiki, event, teori, note, diskusi, lokasi, atau
-            organisasi yang terkait dengan karya ini.
+            {IS_PUBLIC_BUILD
+              ? "Belum ada karakter, wiki, event, lokasi, atau organisasi yang terkait dengan karya ini."
+              : "Belum ada karakter, wiki, event, teori, note, diskusi, lokasi, atau organisasi yang terkait dengan karya ini."}
           </p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              {
-                label: "Karakter",
-                items: (relatedCharactersQuery.data?.items ?? []).map((item) => ({
-                  id: item.id,
-                  label: item.name,
-                  href: `/characters/${item.id}`,
-                })),
-              },
-              {
-                label: "Wiki",
-                items: (relatedWikiQuery.data?.items ?? []).map((item) => ({
-                  id: item.id,
-                  label: item.title,
-                  href: `/wiki/${item.id}`,
-                })),
-              },
-              {
-                label: "Event",
-                items: (relatedEventsQuery.data?.items ?? []).map((item) => ({
-                  id: item.id,
-                  label: item.title,
-                  href: "/timeline",
-                })),
-              },
-              {
-                label: "Teori",
-                items: (relatedTheoriesQuery.data?.items ?? []).map((item) => ({
-                  id: item.id,
-                  label: item.title,
-                  href: `/theories/${item.id}`,
-                })),
-              },
-              {
-                label: "Note",
-                items: (relatedNotesQuery.data?.items ?? []).map((item) => ({
-                  id: item.id,
-                  label: item.title,
-                  href: `/notes/${item.id}`,
-                })),
-              },
-              {
-                label: "Diskusi",
-                items: (relatedDiscussionsQuery.data?.items ?? []).map((item) => ({
-                  id: item.id,
-                  label: item.title,
-                  href: `/discussions/${item.id}`,
-                })),
-              },
-              {
-                label: "Lokasi",
-                items: (relatedLocationsQuery.data?.items ?? []).map((item) => ({
-                  id: item.id,
-                  label: item.name,
-                  href: `/locations/${item.id}`,
-                })),
-              },
-              {
-                label: "Organisasi",
-                items: (relatedOrganizationsQuery.data?.items ?? []).map((item) => ({
-                  id: item.id,
-                  label: item.name,
-                  href: `/organizations/${item.id}`,
-                })),
-              },
-            ]
+            {relatedGroups
               .filter((group) => group.items.length > 0)
               .map((group) => (
                 <Card key={group.label}>
@@ -673,9 +637,11 @@ export default function WorkDetail() {
         )}
       </div>
 
-      <div className="mt-6">
-        <AttachmentsSection entityType="work" entityId={work.id} />
-      </div>
+      {!IS_PUBLIC_BUILD && (
+        <div className="mt-6">
+          <AttachmentsSection entityType="work" entityId={work.id} />
+        </div>
+      )}
         </>
       ) : (
         <WorkWikiTab
