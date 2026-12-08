@@ -146,9 +146,7 @@ describe('progress: CRUD', () => {
       payload: { workId, status: 'planned' },
     });
     expect(duplicate.statusCode).toBe(409);
-    expect(
-      (duplicate.json() as { error: { code: string } }).error.code,
-    ).toBe('CONFLICT');
+    expect((duplicate.json() as { error: { code: string } }).error.code).toBe('CONFLICT');
 
     // PATCH then DELETE the row again.
     const patched = await app.inject({
@@ -293,10 +291,12 @@ describe('progress: history', () => {
       url: '/api/progress/work/overgeared',
     });
     const progressId = (row.json() as { id: string }).id;
-    const before = (await app.inject({
-      method: 'GET',
-      url: `/api/progress/${progressId}/history`,
-    })).json() as { total: number };
+    const before = (
+      await app.inject({
+        method: 'GET',
+        url: `/api/progress/${progressId}/history`,
+      })
+    ).json() as { total: number };
 
     const patched = await app.inject({
       method: 'PATCH',
@@ -305,10 +305,12 @@ describe('progress: history', () => {
     });
     expect(patched.statusCode).toBe(200);
 
-    const after = (await app.inject({
-      method: 'GET',
-      url: `/api/progress/${progressId}/history`,
-    })).json() as { total: number };
+    const after = (
+      await app.inject({
+        method: 'GET',
+        url: `/api/progress/${progressId}/history`,
+      })
+    ).json() as { total: number };
     expect(after.total).toBe(before.total);
   });
 
@@ -404,5 +406,67 @@ describe('goals', () => {
       url: '/api/goals/does-not-exist',
     });
     expect(res.statusCode).toBe(404);
+  });
+});
+
+describe('progress: progressPercent (migration 0009)', () => {
+  it('derives % from the work total, null when the total is unknown', async () => {
+    // Seeded works have no totals, so no % can be computed.
+    const seeded = await app.inject({
+      method: 'GET',
+      url: '/api/progress/work/overgeared',
+    });
+    expect(seeded.statusCode).toBe(200);
+    expect((seeded.json() as { progressPercent: number | null }).progressPercent).toBeNull();
+
+    // Chapter pair: 25 of 100 chapters = 25%.
+    const novel = await app.inject({
+      method: 'POST',
+      url: '/api/works',
+      payload: {
+        title: 'Work Persen Tes',
+        mediaType: 'novel',
+        status: 'reading',
+        totalChapter: 100,
+      },
+    });
+    expect(novel.statusCode).toBe(201);
+    const novelId = (novel.json() as { id: string }).id;
+    const novelProgress = await app.inject({
+      method: 'POST',
+      url: '/api/progress',
+      payload: { workId: novelId, status: 'reading', currentChapter: 25 },
+    });
+    expect(novelProgress.statusCode).toBe(201);
+    const novelFetched = await app.inject({
+      method: 'GET',
+      url: `/api/progress/work/${novelId}`,
+    });
+    expect((novelFetched.json() as { progressPercent: number | null }).progressPercent).toBe(25);
+
+    // Episode pair: 4 of 16 episodes = 25%.
+    const drama = await app.inject({
+      method: 'POST',
+      url: '/api/works',
+      payload: {
+        title: 'Drama Persen Tes',
+        mediaType: 'drama',
+        status: 'watching',
+        totalEpisode: 16,
+      },
+    });
+    expect(drama.statusCode).toBe(201);
+    const dramaId = (drama.json() as { id: string }).id;
+    const dramaProgress = await app.inject({
+      method: 'POST',
+      url: '/api/progress',
+      payload: { workId: dramaId, status: 'watching', currentEpisode: 4 },
+    });
+    expect(dramaProgress.statusCode).toBe(201);
+    const dramaFetched = await app.inject({
+      method: 'GET',
+      url: `/api/progress/work/${dramaId}`,
+    });
+    expect((dramaFetched.json() as { progressPercent: number | null }).progressPercent).toBe(25);
   });
 });
