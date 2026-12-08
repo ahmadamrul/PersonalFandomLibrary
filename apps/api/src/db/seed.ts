@@ -381,6 +381,14 @@ export function seed(): void {
         .run();
     }
 
+    // Each universe belongs to one work (universes.workSlug). Locations,
+    // organizations and events carry only workSlug in the JSON, so their
+    // universe is derived from the universe of the same work — no invented
+    // links: a row whose work has no universe keeps universeId null.
+    const universeIdByWorkSlug = new Map(
+      data.universes.map((universe) => [universe.workSlug, universe.slug]),
+    );
+
     if (data.locations.length > 0) {
       tx
         .insert(locations)
@@ -389,7 +397,8 @@ export function seed(): void {
             id: location.slug,
             name: location.name,
             description: location.description,
-            universeId: null,
+            universeId:
+              universeIdByWorkSlug.get(location.workSlug) ?? null,
             parentId: location.parentSlug,
             workId: location.workSlug,
             createdAt: now,
@@ -407,6 +416,7 @@ export function seed(): void {
             id: org.slug,
             name: org.name,
             description: org.description,
+            universeId: universeIdByWorkSlug.get(org.workSlug) ?? null,
             parentId: null,
             workId: org.workSlug,
             createdAt: now,
@@ -422,7 +432,7 @@ export function seed(): void {
         .values(
           data.events.map((event) => ({
             id: event.slug,
-            universeId: null,
+            universeId: universeIdByWorkSlug.get(event.workSlug) ?? null,
             workId: event.workSlug,
             title: event.title,
             description: event.description,
