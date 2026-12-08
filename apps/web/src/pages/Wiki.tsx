@@ -9,6 +9,7 @@ import {
 } from "../lib/knowledge";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
 import Pagination from "../components/Pagination";
+import { IS_PUBLIC_BUILD } from "../lib/appMode";
 
 const PAGE_LIMIT = 12;
 
@@ -56,11 +57,13 @@ export default function Wiki() {
         title="Wiki"
         description="Halaman ensiklopedia — lore, ringkasan, dan penjelasan per judul."
         actions={
-          <Link to="/wiki/new">
-            <Button>
-              <Plus className="h-4 w-4" /> Tambah Halaman
-            </Button>
-          </Link>
+          IS_PUBLIC_BUILD ? undefined : (
+            <Link to="/wiki/new">
+              <Button>
+                <Plus className="h-4 w-4" /> Tambah Halaman
+              </Button>
+            </Link>
+          )
         }
       />
 
@@ -122,12 +125,16 @@ export default function Wiki() {
           description={
             debouncedSearch || workId
               ? "Tidak ada halaman yang cocok dengan filter ini."
-              : "Tambahkan halaman wiki pertama kamu dari tombol Tambah Halaman."
+              : IS_PUBLIC_BUILD
+                ? "Belum ada halaman wiki."
+                : "Tambahkan halaman wiki pertama kamu dari tombol Tambah Halaman."
           }
           action={
-            <Link to="/wiki/new">
-              <Button>Tambah Halaman</Button>
-            </Link>
+            IS_PUBLIC_BUILD ? undefined : (
+              <Link to="/wiki/new">
+                <Button>Tambah Halaman</Button>
+              </Link>
+            )
           }
         />
       ) : (
