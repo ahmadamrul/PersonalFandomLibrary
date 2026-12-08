@@ -101,7 +101,12 @@ export default function Organizations() {
               const workTitle = linkedWorkTitle(organization, works);
               return (
                 <Card key={organization.id} className="h-full">
-                  <p className="font-medium">{organization.name}</p>
+                  <Link
+                    to={`/organizations/${organization.id}`}
+                    className="font-medium text-accent hover:underline"
+                  >
+                    {organization.name}
+                  </Link>
                   {organization.description ? (
                     <p className="mt-1 line-clamp-3 text-sm text-[rgb(var(--color-text-muted))]">
                       {organization.description}
