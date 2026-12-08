@@ -7,7 +7,9 @@ import { collectionsRoutes } from './collections.js';
 import { discussionsRoutes } from './discussions.js';
 import { graphRoutes } from './graph.js';
 import { healthRoutes } from './health.js';
+import { insightsRoutes } from './insights.js';
 import { notesRoutes } from './notes.js';
+import { pelyRoutes } from './pely.js';
 import { progressRoutes } from './progress.js';
 import { searchRoutes } from './search.js';
 import { storyRoutes } from './story.js';
@@ -31,4 +33,6 @@ export function registerRoutes(app: FastifyInstance): void {
   attachmentsRoutes(app);
   backupRoutes(app);
   activityRoutes(app);
+  insightsRoutes(app);
+  pelyRoutes(app);
 }
