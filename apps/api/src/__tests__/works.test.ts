@@ -143,6 +143,71 @@ describe('works', () => {
     expect(errBody.error.code).toBe('NOT_FOUND');
   });
 
+  it('GET /api/works/:id/characters groups the wiki cast by role', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/works/overgeared/characters',
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      characterId: string;
+      name: string;
+      role: string;
+    }[];
+    // 7 seeded Overgeared characters: Grid main, the six wives supporting.
+    expect(body.length).toBe(7);
+    expect(body[0]).toEqual(
+      expect.objectContaining({ characterId: 'grid', role: 'main' }),
+    );
+    expect(
+      body.filter((row) => row.role === 'main').map((row) => row.characterId),
+    ).toEqual(['grid']);
+    expect(
+      body
+        .filter((row) => row.role === 'supporting')
+        .map((row) => row.characterId)
+        .sort(),
+    ).toEqual([
+      'basara-ella-von-saharan',
+      'irene',
+      'jishuka',
+      'marie-rose',
+      'mercedes',
+      'yura',
+    ]);
+    // Main first, then supporting by name.
+    expect(body.map((row) => row.role)).toEqual([
+      'main',
+      'supporting',
+      'supporting',
+      'supporting',
+      'supporting',
+      'supporting',
+      'supporting',
+    ]);
+  });
+
+  it('GET /api/works/:id/characters lists both drama leads as main', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/works/the-first-frost/characters',
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { characterId: string; role: string }[];
+    expect(
+      body.map((row) => [row.characterId, row.role]).sort(),
+    ).toEqual([
+      ['sang-yan', 'main'],
+      ['wen-yifan', 'main'],
+    ]);
+
+    const missing = await app.inject({
+      method: 'GET',
+      url: '/api/works/does-not-exist/characters',
+    });
+    expect(missing.statusCode).toBe(404);
+  });
+
   it('PATCH /api/works/:id updates title and updated_at', async () => {
     const res = await app.inject({
       method: 'PATCH',
