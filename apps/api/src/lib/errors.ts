@@ -26,6 +26,29 @@ export function sendError(
   void reply.status(status).send({ error: { code, message } });
 }
 
+// True when a Drizzle/node:sqlite failure is a UNIQUE constraint
+// violation (e.g. a second wiki page for the same work, or a duplicate
+// event participant). Callers map it to 409 CONFLICT instead of 500.
+// Drizzle wraps the driver error in a DrizzleQueryError whose message is
+// the SQL text, so the check walks `cause` (recursively) to reach the
+// raw node:sqlite error ("UNIQUE constraint failed: ...").
+export function isUniqueConstraintError(err: unknown): boolean {
+  let current: unknown = err;
+  for (let depth = 0; depth < 5 && current !== null && current !== undefined; depth++) {
+    if (
+      typeof current === 'object' &&
+      'message' in current &&
+      typeof current.message === 'string' &&
+      current.message.includes('UNIQUE constraint failed')
+    ) {
+      return true;
+    }
+    if (typeof current !== 'object' || !('cause' in current)) return false;
+    current = current.cause;
+  }
+  return false;
+}
+
 // Flatten a Zod validation failure into one readable message:
 // "title: Required; rating: Number must be less than or equal to 100".
 export function formatZodError(error: z.ZodError): string {
