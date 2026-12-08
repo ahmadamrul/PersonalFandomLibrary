@@ -86,6 +86,40 @@ const progressPatchSchema = progressInputSchema.omit({ workId: true }).partial()
 
 type ProgressInput = z.infer<typeof progressInputSchema>;
 
+// Progress % for one progress row, derived from the work's known totals
+// (migration 0009). First available current/total pair wins, in
+// chapter → episode → volume → season order — a novel is measured in
+// chapters, a drama in episodes, and a row rarely has two counters at
+// once. Returns null when the work has no total for any counter the row
+// tracks, or when the total is 0 (division by zero). Rounded to 1
+// decimal so 33.333… does not leak raw floats. The UI computes the same
+// number from the work totals; this field just saves it the join.
+function progressPercent(
+  progress: ReadingProgress,
+  work:
+    | {
+        totalChapter: number | null;
+        totalEpisode: number | null;
+        totalVolume: number | null;
+        totalSeason: number | null;
+      }
+    | undefined,
+): number | null {
+  if (work === undefined) return null;
+  const pairs: [number | null, number | null][] = [
+    [progress.currentChapter, work.totalChapter],
+    [progress.currentEpisode, work.totalEpisode],
+    [progress.currentVolume, work.totalVolume],
+    [progress.currentSeason, work.totalSeason],
+  ];
+  for (const [current, total] of pairs) {
+    if (current !== null && total !== null && total > 0) {
+      return Math.round((current / total) * 1000) / 10;
+    }
+  }
+  return null;
+}
+
 // --- Goals ---------------------------------------------------------------
 
 const goalKindSchema = z.enum([
@@ -128,28 +162,18 @@ async function writeHistoryRow(
 }
 
 async function findGoal(id: string): Promise<Goal | undefined> {
-  const rows = await db
-    .select()
-    .from(goals)
-    .where(eq(goals.id, id))
-    .limit(1);
+  const rows = await db.select().from(goals).where(eq(goals.id, id)).limit(1);
   const row = rows[0];
   return row === undefined ? undefined : row;
 }
 
 async function findProgress(id: string): Promise<ReadingProgress | undefined> {
-  const rows = await db
-    .select()
-    .from(readingProgress)
-    .where(eq(readingProgress.id, id))
-    .limit(1);
+  const rows = await db.select().from(readingProgress).where(eq(readingProgress.id, id)).limit(1);
   const row = rows[0];
   return row === undefined ? undefined : row;
 }
 
-async function findProgressByWork(
-  workId: string,
-): Promise<ReadingProgress | undefined> {
+async function findProgressByWork(workId: string): Promise<ReadingProgress | undefined> {
   const rows = await db
     .select()
     .from(readingProgress)
@@ -179,9 +203,7 @@ export function progressRoutes(app: FastifyInstance): void {
 
     const where = conditions.length > 0 ? and(...conditions) : undefined;
     const orderBy =
-      sort === 'oldest'
-        ? asc(readingProgress.updatedAt)
-        : desc(readingProgress.updatedAt);
+      sort === 'oldest' ? asc(readingProgress.updatedAt) : desc(readingProgress.updatedAt);
 
     const [totalRows, rows] = await Promise.all([
       db.select({ value: count() }).from(readingProgress).where(where),
@@ -201,32 +223,27 @@ export function progressRoutes(app: FastifyInstance): void {
   // shadowed by the param route (Fastify prefers static segments anyway;
   // the order makes the intent explicit).
   app.get('/api/progress/stats', async () => {
-    const [totalRows, byStatusRows, chapterRows, episodeRows, ratingRows] =
-      await Promise.all([
-        db.select({ value: count() }).from(readingProgress),
-        db
-          .select({
-            status: readingProgress.status,
-            value: count(),
-          })
-          .from(readingProgress)
-          .groupBy(readingProgress.status),
-        db
-          .select({ value: sum(readingProgress.currentChapter) })
-          .from(readingProgress),
-        db
-          .select({ value: sum(readingProgress.currentEpisode) })
-          .from(readingProgress),
-        db
-          .select({
-            // count(column) counts non-NULL ratings only, and unlike a
-            // raw sql`count(...)` it comes back as a number, not a
-            // BigInt (which Fastify cannot JSON-serialize).
-            ratedCount: count(readingProgress.rating),
-            average: avg(readingProgress.rating),
-          })
-          .from(readingProgress),
-      ]);
+    const [totalRows, byStatusRows, chapterRows, episodeRows, ratingRows] = await Promise.all([
+      db.select({ value: count() }).from(readingProgress),
+      db
+        .select({
+          status: readingProgress.status,
+          value: count(),
+        })
+        .from(readingProgress)
+        .groupBy(readingProgress.status),
+      db.select({ value: sum(readingProgress.currentChapter) }).from(readingProgress),
+      db.select({ value: sum(readingProgress.currentEpisode) }).from(readingProgress),
+      db
+        .select({
+          // count(column) counts non-NULL ratings only, and unlike a
+          // raw sql`count(...)` it comes back as a number, not a
+          // BigInt (which Fastify cannot JSON-serialize).
+          ratedCount: count(readingProgress.rating),
+          average: avg(readingProgress.rating),
+        })
+        .from(readingProgress),
+    ]);
 
     // Every vocabulary status is present, even with 0 — the client can
     // render a full breakdown without guessing which keys exist.
@@ -253,8 +270,7 @@ export function progressRoutes(app: FastifyInstance): void {
       ratedCount,
       // null when nothing has been rated yet (the seed rates nothing);
       // otherwise rounded to 1 decimal so 85.55 does not leak raw floats.
-      averageRating:
-        rawAverage === null ? null : Math.round(rawAverage * 10) / 10,
+      averageRating: rawAverage === null ? null : Math.round(rawAverage * 10) / 10,
     };
   });
 
@@ -262,15 +278,20 @@ export function progressRoutes(app: FastifyInstance): void {
     const { workId } = request.params as { workId: string };
     const row = await findProgressByWork(workId);
     if (row === undefined) {
-      sendError(
-        reply,
-        404,
-        'NOT_FOUND',
-        `no reading progress for work ${workId}`,
-      );
+      sendError(reply, 404, 'NOT_FOUND', `no reading progress for work ${workId}`);
       return;
     }
-    return row;
+    const workRows = await db
+      .select({
+        totalChapter: works.totalChapter,
+        totalEpisode: works.totalEpisode,
+        totalVolume: works.totalVolume,
+        totalSeason: works.totalSeason,
+      })
+      .from(works)
+      .where(eq(works.id, workId))
+      .limit(1);
+    return { ...row, progressPercent: progressPercent(row, workRows[0]) };
   });
 
   // Global history (newest first) — used by the Tracker goals section to
@@ -437,18 +458,11 @@ export function progressRoutes(app: FastifyInstance): void {
     // rating/notes-only edits are not progress.
     const positionChanged =
       (data.status !== undefined && data.status !== existing.status) ||
-      (data.currentChapter !== undefined &&
-        data.currentChapter !== existing.currentChapter) ||
-      (data.currentEpisode !== undefined &&
-        data.currentEpisode !== existing.currentEpisode) ||
-      (data.currentVolume !== undefined &&
-        data.currentVolume !== existing.currentVolume) ||
-      (data.currentSeason !== undefined &&
-        data.currentSeason !== existing.currentSeason);
-    await db
-      .update(readingProgress)
-      .set(patch)
-      .where(eq(readingProgress.id, id));
+      (data.currentChapter !== undefined && data.currentChapter !== existing.currentChapter) ||
+      (data.currentEpisode !== undefined && data.currentEpisode !== existing.currentEpisode) ||
+      (data.currentVolume !== undefined && data.currentVolume !== existing.currentVolume) ||
+      (data.currentSeason !== undefined && data.currentSeason !== existing.currentSeason);
+    await db.update(readingProgress).set(patch).where(eq(readingProgress.id, id));
     const updated = await findProgress(id);
     if (updated === undefined) {
       sendError(reply, 500, 'INTERNAL_ERROR', 'reading progress was not updated');
@@ -474,10 +488,7 @@ export function progressRoutes(app: FastifyInstance): void {
   // --- Goals (simple targets, no streaks / gamification) ----------------
 
   app.get('/api/goals', async () => {
-    const rows = await db
-      .select()
-      .from(goals)
-      .orderBy(desc(goals.createdAt));
+    const rows = await db.select().from(goals).orderBy(desc(goals.createdAt));
     return rows;
   });
 
