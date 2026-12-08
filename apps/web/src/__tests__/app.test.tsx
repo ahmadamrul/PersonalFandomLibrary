@@ -41,6 +41,10 @@ describe("app", () => {
 
   it("renders the app title and Dashboard nav", async () => {
     renderApp();
+    // AuthGuard (build private) cek /api/auth/status dulu; mock fetch di
+    // sini menjawab tanpa passwordEnabled → guard menganggap terbuka.
+    // Tunggu guard selesai sebelum assert.
+    await screen.findByText("PFL");
     // Title appears twice: sidebar brand + header.
     expect(screen.getAllByText("PFL").length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: /Dashboard/ })).toBeInTheDocument();
