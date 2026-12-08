@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate, type RouteObject } from "react-router-do
 import Layout from "./components/Layout";
 import CharacterDetail from "./pages/CharacterDetail";
 import Characters from "./pages/Characters";
+import EventDetail from "./pages/EventDetail";
 import Graph from "./pages/Graph";
 import Library from "./pages/Library";
 import LocationDetail from "./pages/LocationDetail";
@@ -40,6 +41,7 @@ export const PUBLIC_ROUTE_PATHS = [
   "/universes",
   "/universes/:id",
   "/timeline",
+  "/events/:id",
   "/graph",
   "/search",
 ] as const;
@@ -63,6 +65,7 @@ export const publicRoutes: RouteObject[] = [
       { path: "universes", element: <Universes /> },
       { path: "universes/:id", element: <UniverseDetail /> },
       { path: "timeline", element: <Timeline /> },
+      { path: "events/:id", element: <EventDetail /> },
       { path: "graph", element: <Graph /> },
       { path: "search", element: <Search /> },
     ],
