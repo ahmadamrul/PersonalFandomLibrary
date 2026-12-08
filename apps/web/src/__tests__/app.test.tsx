@@ -42,7 +42,7 @@ describe("app", () => {
   it("renders the app title and Dashboard nav", async () => {
     renderApp();
     // Title appears twice: sidebar brand + header.
-    expect(screen.getAllByText("Personal Fandom Library").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("PFL").length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: /Dashboard/ })).toBeInTheDocument();
     // Dashboard loads real (mocked) stats: all zeros, no fabricated numbers.
     expect(await screen.findByText("Belum ada judul — tambahkan dari Library")).toBeInTheDocument();
