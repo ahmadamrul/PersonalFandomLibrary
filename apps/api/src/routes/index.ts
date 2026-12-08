@@ -1,7 +1,11 @@
 import type { FastifyInstance } from 'fastify';
+import { activityRoutes } from './activity.js';
+import { attachmentsRoutes } from './attachments.js';
+import { backupRoutes } from './backup.js';
 import { charactersRoutes } from './characters.js';
 import { collectionsRoutes } from './collections.js';
 import { discussionsRoutes } from './discussions.js';
+import { graphRoutes } from './graph.js';
 import { healthRoutes } from './health.js';
 import { notesRoutes } from './notes.js';
 import { progressRoutes } from './progress.js';
@@ -23,4 +27,8 @@ export function registerRoutes(app: FastifyInstance): void {
   notesRoutes(app);
   discussionsRoutes(app);
   searchRoutes(app);
+  graphRoutes(app);
+  attachmentsRoutes(app);
+  backupRoutes(app);
+  activityRoutes(app);
 }
