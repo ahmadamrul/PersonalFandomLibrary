@@ -37,6 +37,25 @@ curl http://localhost:3001/api/health
 
 ## Export / import (JSON)
 
-JSON export/import of library data is a Phase 6 feature
-(`POST /api/backup/export`, `POST /api/backup/import` with validation).
-Until then, the file-level backup above is the supported procedure.
+Implemented in Phase 8 (`apps/api/src/routes/backup.ts`):
+
+- `GET /api/export` — the whole library as one versioned JSON file
+  (`{ version: 1, exportedAt, data: { <table>: [...] } }`), served as
+  a download. Every content table is included; `activity_logs` is not
+  (append-only operational history, not library content).
+- `POST /api/import` — accepts exactly that format. Idempotent: rows
+  whose id already exists are skipped and counted
+  (`{ imported: {...}, skipped: {...} }`); nothing is deleted. The
+  whole import is one transaction — any invalid row aborts it with a
+  400. Attachment rows restore metadata only, not file bytes; restore
+  `data/storage` from a file backup for those.
+- `GET /api/activity` — read-only list of the activity log (newest
+  first, `?entityType=` / `?action=` filters). Writes come only from
+  the new attachment/import routes (see `apps/api/src/lib/activity.ts`).
+
+```bash
+curl -O -J http://localhost:3001/api/export
+curl -X POST http://localhost:3001/api/import \
+  -H 'Content-Type: application/json' --data-binary @pfl-export-*.json
+curl http://localhost:3001/api/backup -o pfl-backup-$(date +%F).db
+```
