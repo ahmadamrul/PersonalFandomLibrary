@@ -14,6 +14,8 @@ import type { PelyMessage, PelyPendingConfirmation } from "../lib/pely";
 export const SUGGESTED_PROMPTS = [
   "Cari Overgeared",
   "Apa yang lagi gue baca?",
+  "Manhwa harem ongoing yang belum gue baca",
+  "Rekomendasi drama romance yang belum gue tonton",
   "Periksa library gue",
   "Ada teori yang belum terjawab?",
 ];
