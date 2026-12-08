@@ -8,7 +8,13 @@ import { vi } from 'vitest';
 // point the database AND the upload storage at fresh temp dirs BEFORE
 // importing the server, then build + seed. Each test file runs in its own
 // vitest worker, so the dynamic import + resetModules keeps them isolated.
-export async function setupTestServer(prefix: string): Promise<FastifyInstance> {
+// Pass { seed: false } to build a FRESH EMPTY database (migrations still
+// run in buildServer) — used by the Phase 8 import roundtrip test, where
+// the target database must start empty.
+export async function setupTestServer(
+  prefix: string,
+  options: { seed?: boolean } = {},
+): Promise<FastifyInstance> {
   const dir = mkdtempSync(join(tmpdir(), `pfl-api-${prefix}-test-`));
   process.env.DATABASE_PATH = join(dir, 'test.db');
   process.env.STORAGE_ROOT = join(dir, 'storage');
@@ -17,7 +23,9 @@ export async function setupTestServer(prefix: string): Promise<FastifyInstance> 
   const { buildServer } = await import('../index.js');
   const app = await buildServer();
   await app.ready();
-  const { seed } = await import('../db/seed.js');
-  seed();
+  if (options.seed !== false) {
+    const { seed } = await import('../db/seed.js');
+    seed();
+  }
   return app;
 }
