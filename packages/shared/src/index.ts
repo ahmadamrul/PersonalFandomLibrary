@@ -109,31 +109,29 @@ export const CharacterInput = z.object({
   abilities: z.array(z.string().max(300)).max(50).optional(),
   affiliations: z.array(z.string().max(300)).max(50).optional(),
   firstAppearance: z.string().max(300).optional(),
-  tags: z.array(z.string().max(100)).max(50).optional(),
 });
 
 export const UniverseInput = z.object({
   name: z.string().min(1, "name is required").max(300),
   description: z.string().max(10000).optional(),
-  rules: z.string().max(10000).optional(),
+  workId: z.string().max(200).optional(),
 });
 
 export const EventInput = z.object({
   title: z.string().min(1, "title is required").max(500),
   workId: z.string().max(200).optional(),
   universeId: z.string().max(200).optional(),
-  date: z.string().max(100).optional(),
+  dateText: z.string().max(100).optional(),
   sortOrder: z.number().int().optional(),
+  importance: z.number().int().min(0).max(3).optional(),
   description: z.string().max(10000).optional(),
-  spoiler: z.boolean().default(false),
 });
 
 export const NoteInput = z.object({
   title: z.string().min(1, "title is required").max(500),
-  body: z.string().min(1, "body is required").max(50000),
-  workId: z.string().max(200).optional(),
-  characterId: z.string().max(200).optional(),
-  universeId: z.string().max(200).optional(),
+  bodyMarkdown: z.string().min(1, "bodyMarkdown is required").max(50000),
+  entityType: z.string().max(100),
+  entityId: z.string().max(200),
   tags: z.array(z.string().max(100)).max(50).optional(),
 });
 
@@ -142,18 +140,19 @@ export const TheoryInput = z.object({
   body: z.string().min(1, "body is required").max(50000),
   status: theoryStatusSchema.default("open"),
   workId: z.string().max(200).optional(),
-  characterId: z.string().max(200).optional(),
-  universeId: z.string().max(200).optional(),
   evidence: z.string().max(20000).optional(),
+  counterarguments: z.string().max(20000).optional(),
 });
 
 export const DiscussionInput = z.object({
   title: z.string().min(1, "title is required").max(500),
-  body: z.string().min(1, "body is required").max(50000),
+  dateText: z.string().max(100).optional(),
   workId: z.string().max(200).optional(),
+  topic: z.string().max(500).optional(),
+  content: z.string().min(1, "content is required").max(50000),
+  conclusions: z.string().max(20000).optional(),
+  unresolved: z.string().max(20000).optional(),
   source: z.string().max(300).optional(),
-  sourceUrl: z.string().url().optional(),
-  tags: z.array(z.string().max(100)).max(50).optional(),
 });
 
 export const CollectionInput = z.object({
@@ -176,6 +175,14 @@ export const ProgressInput = z.object({
 /* ------------------------------------------------------------------ */
 /* DTO types                                                           */
 /* ------------------------------------------------------------------ */
+/* NOTE (Phase 5/6 realignment): these DTOs mirror the DB schema in
+   apps/api/src/db/schema.ts and the API route contracts — NOT the
+   pre-Phase-2 draft shapes. Field names follow the DB columns
+   (bodyMarkdown, entityType/entityId, dateText, content/topic, notes).
+   createdAt/updatedAt stay ISO strings by file convention even though
+   the DB stores integer ms timestamps; startedAt/completedAt are
+   integer ms like the DB. `Collection.workIds` is the one deliberate
+   DTO exception: the DB links items via collection_items. */
 
 export interface Work {
   id: string;
@@ -209,7 +216,6 @@ export interface Character {
   abilities: string[];
   affiliations: string[];
   firstAppearance?: string;
-  tags: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -218,7 +224,7 @@ export interface Universe {
   id: string;
   name: string;
   description?: string;
-  rules?: string;
+  workId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -228,21 +234,20 @@ export interface TimelineEvent {
   title: string;
   workId?: string;
   universeId?: string;
-  date?: string;
+  dateText?: string;
   sortOrder?: number;
+  importance: number;
   description?: string;
-  spoiler: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface Note {
   id: string;
+  entityType: string;
+  entityId: string;
   title: string;
-  body: string;
-  workId?: string;
-  characterId?: string;
-  universeId?: string;
+  bodyMarkdown: string;
   tags: string[];
   createdAt: string;
   updatedAt: string;
@@ -254,9 +259,8 @@ export interface Theory {
   body: string;
   status: TheoryStatus;
   workId?: string;
-  characterId?: string;
-  universeId?: string;
   evidence?: string;
+  counterarguments?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -264,11 +268,13 @@ export interface Theory {
 export interface Discussion {
   id: string;
   title: string;
-  body: string;
+  dateText?: string;
   workId?: string;
+  topic: string;
+  content: string;
+  conclusions?: string;
+  unresolved?: string;
   source?: string;
-  sourceUrl?: string;
-  tags: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -289,8 +295,11 @@ export interface Progress {
   currentChapter?: number;
   currentEpisode?: number;
   currentVolume?: number;
+  currentSeason?: number;
+  startedAt?: number;
+  completedAt?: number;
   rating?: number;
-  note?: string;
+  notes?: string;
   createdAt: string;
   updatedAt: string;
 }
