@@ -24,6 +24,20 @@ export async function apiGet<T>(path: string): Promise<T> {
   return parseJson<T>(res);
 }
 
+export async function apiPost<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return parseJson<T>(res);
+}
+
+export async function apiDelete<T>(path: string): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, { method: "DELETE" });
+  return parseJson<T>(res);
+}
+
 export function getDashboard(): Promise<DashboardStats> {
   return apiGet<DashboardStats>("/dashboard");
 }
