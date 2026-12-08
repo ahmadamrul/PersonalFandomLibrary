@@ -51,7 +51,7 @@ export default function Dashboard() {
   });
 
   // Statistik tracking (Fase 5) — query terpisah supaya dashboard yang lama
-  // tetap jalan walau endpoint /api/progress/stats belum tersedia.
+  // tetap jalan walau statistik gagal dimuat (retry: false, fallback di bawah).
   const progressStatsQuery = useQuery({
     queryKey: ["progress-stats"],
     queryFn: getProgressStats,
@@ -114,7 +114,7 @@ export default function Dashboard() {
     .slice(0, 5);
 
   // PELY Insights: temuan kualitas data dari API (disembunyikan bila
-  // endpoint belum tersedia — mis. route belum di-wire).
+  // query gagal — retry: false, seksi tidak dirender saat error).
   const insightsQuery = useQuery({
     queryKey: ["insights"],
     queryFn: getInsights,
