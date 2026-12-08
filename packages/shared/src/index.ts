@@ -322,7 +322,7 @@ export interface DashboardStats {
   theories: number;
   inProgress: number;
   completed: number;
-  recentlyAdded: Array<{ id: string; title: string; type: MediaType }>;
+  recentlyAdded: Array<{ id: string; title: string; mediaType: MediaType }>;
 }
 
 /* ------------------------------------------------------------------ */
