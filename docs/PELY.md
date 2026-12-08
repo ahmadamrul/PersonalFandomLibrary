@@ -33,8 +33,10 @@ apps/api/src/routes/pely.ts
   ▼
 apps/api/src/lib/pely/service.ts  — handlePelyMessage()
   │  1. cek permintaan hapus → ditolak (lihat Keamanan)
-  │  2. detectIntent() → intent + query + quoted
-  │  3. executeIntent() → baca DB, susun jawaban (+ usulan aksi bila mutasi)
+  │  2. detectIntent() → intent + query + quoted + filters (kombinasi)
+  │  3. executeIntent() → baca DB, susun jawaban (+ usulan aksi bila mutasi);
+  │     bila intent UNKNOWN → fallbackSearch() dulu (FTS5 + diskusi),
+  │     UNKNOWN hanya bila pencarian itu juga kosong
   ▼
 apps/api/src/lib/pely/provider.ts — LocalProvider.generateResponse()
   │  provider lokal: meneruskan hasil service apa adanya,
@@ -75,20 +77,78 @@ interface AIProvider {
 ### Intent engine (`apps/api/src/lib/pely/intents.ts`)
 
 Deteksi intent berbasis **keyword + pola regex** atas pesan yang sudah
-dinormalisasi (huruf kecil, tanpa tanda baca). Urutan aturan penting:
+dinormalisasi (huruf kecil, tanpa tanda baca, slang Indonesia
+diperluas). Urutan aturan penting:
 intent yang spesifik (mutasi, pencarian teori/diskusi/catatan) dicek
 lebih dulu daripada `SEARCH_WORK` yang generik, supaya "cari teori
-tentang X" jatuh ke `SEARCH_THEORY`, bukan ke pencarian karya.
+tentang X" jatuh ke `SEARCH_THEORY`, bukan ke pencarian karya. Di antara
+aturan awal dan aturan akhir ada pemeriksaan **filter kombinasi** (lihat
+di bawah), supaya "manhwa fantasi ongoing yang belum selesai" jatuh ke
+pencarian karya berfilter, bukan ke `GET_PROGRESS`.
+
+#### Normalisasi + kamus slang
+
+`normalizeText(text)` melakukan, berurutan: lowercase, buang tanda baca,
+rapikan spasi berlebih, lalu ganti kata slang/typo per kata penuh
+(`SLANG_MAP`, 40+ entri) — mis. `mahwa` → `manhwa`, `blum`/`blm` →
+`belum`, `udh` → `sudah`, `gue`/`gua` → `aku`, `lg` → `lagi`, `yg` →
+`yang`, `ntn` → `nonton`, `bca` → `baca`, `eps` → `episode`, `ch` →
+`chapter`. Normalisasi diterapkan **sebelum** intent matching dan
+sebelum pencocokan entitas, jadi typo/slang tidak menggagalkan intent.
+Sengaja tidak ada entri yang berisiko menimpa judul (mis. `dr` tidak
+dipetakan, supaya "Dr. Stone" tetap utuh).
+
+#### Fuzzy matching
+
+`levenshtein(a, b)` + `fuzzyWordMatch(a, b)`: dua kata dianggap cocok
+bila sama, yang satu mengandung yang lain, atau jarak editnya ≤
+`max(1, floor(panjangTerpanjang / 4))` — jadi "Overgared" tetap
+menemukan Overgeared, tapi kata pendek tidak asal cocok. Dipakai saat
+ekstraksi entitas (`findMentioned`, `searchByName`); hasil yang cocok
+tetap baris database asli, bukan nama karangan.
+
+#### Filter kombinasi
+
+`parseWorkFilters(normalized)` membaca satu query sebagai kombinasi
+**media type + genre + status + progress**:
+
+| Sinyal | Contoh kata | Filter |
+| ------ | ----------- | ------ |
+| Media type | `manhwa`, `novel`, `drama`, `light novel` | `mediaTypes` |
+| Genre | `genre harem`, `fantasi`, `romance` | `genres` |
+| Status karya | `ongoing`, `masih jalan`, `belum tamat`, `sudah tamat`, `watchlist` | `workStatuses` (`reading`/`watching` untuk ongoing, `completed` untuk tamat, `planned` untuk watchlist) |
+| Progress | `lagi baca`, `lagi nonton`, `belum selesai`, `belum dibaca`, `sudah selesai dibaca` | `progressStatuses` / `notFinished` |
+| Rekomendasi | `rekomendasi …`, `minta saran` | `recommendation` (default: progress `planned`/`reading`/`watching`) |
+
+`detectIntent` memakai hasil parse ini bila pesannya membawa ≥ 2 sinyal
+independen, atau satu sinyal yang berdiri sendiri (genre, rekomendasi,
+"belum selesai", status karya) — dan bila pesannya tidak jelas-jelas
+soal teori/diskusi/catatan/karakter/universe/event. Hasilnya intent
+`SEARCH_WORK` dengan `filters` + `titleQuery` (sisa kata judul setelah
+kata filter dibuang). Service (`searchWorksFiltered` di `service.ts`)
+menerapkan filter itu ke `works` + `work_genres` + `reading_progress`;
+hasil kosong dilaporkan jujur dengan menyebut filter yang dipakai
+("Tidak ada karya manhwa bergenre Harem yang masih ongoing dan belum
+selesai di library."), bukan UNKNOWN. Kata filter yang sudah dikonsumsi
+tidak ikut dipakai sebagai kata judul.
+
+Contoh: `"mahwa harem ongoing yang blum gua baca"` → normalisasi →
+`"manhwa harem ongoing yang belum aku baca"` → filter manhwa + Harem +
+ongoing + belum selesai. Di seed data saat ini tidak ada karya
+bergenre Harem, jadi jawabannya jujur "tidak ada" — bukan UNKNOWN,
+bukan karangan.
 
 Fungsi-fungsi utama:
 
 | Fungsi | Tugas |
 | ------ | ----- |
-| `detectIntent(rawMessage)` | Kembalikan `{ intent, query, quoted }`; `query` = pesan setelah kata pengisi dibuang, `quoted` = frasa pertama dalam tanda kutip (subjek eksplisit pengguna). |
-| `normalizeText(text)` | Lowercase + buang tanda baca + rapikan spasi. |
+| `detectIntent(rawMessage)` | Kembalikan `{ intent, query, quoted, filters?, titleQuery? }`; `query` = pesan setelah kata pengisi dibuang, `quoted` = frasa pertama dalam tanda kutip (subjek eksplisit pengguna). |
+| `normalizeText(text)` | Lowercase + buang tanda baca + rapikan spasi + perluas slang (`SLANG_MAP`). |
 | `extractQuoted(text)` | Ambil frasa `"..."` pertama, bila ada. |
-| `findMentioned(rows, text)` | Cocokkan baris yang namanya disebut dalam teks bebas (nama penuh, run 2+ kata, atau kata khas ≥ 5 huruf); nama terpanjang didahulukan. |
-| `searchByName(rows, query)` | Cari baris yang namanya mengandung query (atau semua kata query ada di nama). |
+| `levenshtein(a, b)` / `fuzzyWordMatch(a, b)` | Jarak edit + kecocokan kata toleran typo (threshold proporsional panjang kata). |
+| `parseWorkFilters(normalized)` | Baca kombinasi media type + genre + status + progress dari satu pesan; kembalikan `{ filters, consumed, signals }`. |
+| `findMentioned(rows, text)` | Cocokkan baris yang namanya disebut dalam teks bebas (nama penuh, run 2+ kata, kata khas ≥ 5 huruf, atau fuzzy); nama terpanjang didahulukan. |
+| `searchByName(rows, query)` | Cari baris yang namanya mengandung query (atau semua kata query ada di nama, toleran typo). |
 | `searchByNameOrBody(rows, query)` | Sama, tapi nama **atau** isi (dipakai untuk catatan/teori/event). |
 
 Intent engine tidak menyentuh database: pencocokan entitas adalah fungsi
@@ -99,11 +159,25 @@ baris yang benar-benar ada.
 
 - `handlePelyMessage(conversationId, message)` — titik masuk: tolak
   permintaan hapus, deteksi intent, jalankan intent, render lewat
-  provider.
+  provider. Bila intent `UNKNOWN`, jalankan dulu `fallbackSearch`
+  (FTS5 + diskusi) sebelum menjawab tidak paham.
 - `executeIntent(...)` — switch atas 19 intent; tiap handler membaca
   tabel yang relevan (works, characters, universes, events, notes,
   theories, discussions, readingProgress, collections, …) dan mengembalikan
   `{ content, links?, pendingAction? }`.
+- `searchWorksFiltered(detected, all)` — pencarian karya berfilter
+  kombinasi (`WorkFilters` dari `parseWorkFilters`): media type,
+  genre (lewat `work_genres`), status karya, dan progress
+  (`reading_progress`). `recommendation` tanpa sinyal progress lain
+  memakai progress `planned`/`reading`/`watching`.
+- `fallbackSearch(detected, raw)` — pencarian umum saat tidak ada
+  intent yang cocok: query FTS5 yang sama seperti `/api/search`
+  (kata kunci dikutip, di-OR, diurutkan `bm25`) atas works, karakter,
+  wiki, catatan, dan teori, ditambah pencocokan teks atas diskusi
+  (tidak ada di indeks FTS5). Mengembalikan hasil sebagai "Yang aku
+  temukan"; `null` bila benar-benar tidak ada yang cocok.
+- `unknownReply()` — jawaban UNKNOWN: bilang belum paham + pencarian
+  juga kosong, sertakan 2–3 contoh pertanyaan yang bisa dicoba.
 - `proposeAction(...)` — untuk intent mutasi: tulis baris
   `pely_action_logs` berstatus `pending` (payload JSON), kembalikan
   `pendingAction { actionId, summary, danger: false }`. **Tidak ada
@@ -141,11 +215,12 @@ Lihat [docs/DATABASE.md](DATABASE.md) untuk detail kolom; ringkasnya:
 | `pely_action_logs` | Audit trail + penyimpanan aksi pending: `action`, `summary`, `payload_json`, `status` (`pending` \| `executed` \| `cancelled`), `created_at`. FK ke percakapan, `ON DELETE CASCADE`. |
 | `application_settings` | Key/value generik; PELY memakai key `pely_provider`. |
 
-## Daftar intent (19)
+## Daftar intent (20)
 
 | Intent | Yang dilakukan | Contoh pertanyaan |
 | ------ | -------------- | ----------------- |
-| `SEARCH_WORK` | Cari karya berdasarkan judul/kata kunci | "cari novel Overgeared", "ada komik tentang naga?" |
+| `SEARCH_WORK` | Cari karya berdasarkan judul/kata kunci, atau kombinasi filter media type + genre + status + progress | "cari novel Overgeared", "manhwa harem ongoing yang belum gue baca", "drama romance yang belum gue tonton" |
+| `SEARCH_FALLBACK` | Tidak ada intent yang cocok, tapi pencarian umum (FTS5) menemukan sesuatu — tampilkan sebagai "yang aku temukan" | "Grid", "1312" |
 | `SEARCH_CHARACTER` | Cari karakter berdasarkan nama | "siapa Grid?", "cari karakter Luna" |
 | `SEARCH_UNIVERSE` | Cari universe/semesta | "cari universe Astellia" |
 | `SEARCH_EVENT` | Cari event/timeline | "event apa aja di universe ini?", "kronologi perang besar" |
@@ -163,11 +238,14 @@ Lihat [docs/DATABASE.md](DATABASE.md) untuk detail kolom; ringkasnya:
 | `CREATE_DISCUSSION` | Usulkan diskusi baru (mutasi, dua langkah) | "mulai diskusi tentang endingnya" |
 | `ADD_TO_COLLECTION` | Usulkan tambah item ke koleksi (mutasi, dua langkah) | "masukin Grid ke koleksi favorit" |
 | `HELP` | Daftar kemampuan PELY | "bantu", "kamu bisa apa aja?" |
-| `UNKNOWN` | Tidak ada pola yang cocok; PELY bilang belum paham + beri contoh | (pesan apa pun di luar pola di atas) |
+| `UNKNOWN` | Tidak ada pola yang cocok **dan** pencarian umum (FTS5) juga kosong; PELY bilang belum paham + beri 2–3 contoh pertanyaan | (pesan apa pun di luar pola di atas dan di luar isi library) |
 
 Tips: sebut nama karya/karakter dengan jelas, atau pakai tanda kutip
 untuk subjeknya — mis. `cari teori tentang "Yura"` — supaya PELY
 memakai frasa itu sebagai subjek pencarian, bukan menebak-nebak.
+Filter kombinasi bisa ditulis santai, typo/slang tetap dibaca:
+`"mahwa harem ongoing yang blum gua baca"` dipahami sebagai manhwa +
+genre Harem + ongoing + belum selesai.
 
 ## Alur mutasi dua langkah
 
@@ -242,6 +320,17 @@ provider lewat `PUT /api/pely/provider` saat ini hanya menerima
   kata kunci Bahasa Indonesia kasual. Kalimat kompleks, pertanyaan
   multi-bagian ("bandingkan X dan Y, lalu…"), atau bahasa selain
   Indonesia kemungkinan besar jatuh ke `UNKNOWN` atau intent yang salah.
+  Normalisasi slang dan fuzzy matching membantu typo/singkatan umum,
+  tapi tidak memahami sinonim baru atau struktur kalimat yang belum
+  ada polanya.
+- **Filter kombinasi itu ketat, bukan tebak-tebakan.** Filter media
+  type/genre/status/progress harus cocok persis dengan nilai di
+  database (genre dicocokkan tanpa memperhatikan huruf besar/kecil).
+  Kalau tidak ada karya yang memenuhi semua filter, PELY bilang tidak
+  ada — ia tidak melonggarkan filter sendiri atau menebak karya
+  "yang mirip". Kata "novel" sebagai media type berarti
+  `media_type = 'novel'`; karya manhwa yang diadaptasi dari novel
+  tidak ikut terhitung.
 - **Tidak ada memori percakapan.** Setiap pesan diproses sendiri-sendiri;
   PELY tidak mengingat konteks dari pesan sebelumnya (mis. "terus yang
   kedua?" tidak merujuk ke jawaban sebelumnya). Riwayat percakapan hanya
@@ -249,10 +338,12 @@ provider lewat `PUT /api/pely/provider` saat ini hanya menerima
 - **Jawaban template, bukan narasi bebas.** PELY merangkai jawaban dari
   potongan tetap + data baris; ia tidak bisa menjelaskan, meringkas
   bebas, atau menjawab pertanyaan "kenapa/mengapa" di luar data yang ada.
-- **Pencarian PELY ≠ FTS5.** Pencarian chat memakai pencocokan nama/isi
-  sederhana (`searchByName`/`searchByNameOrBody`), bukan indeks FTS5
-  seperti `/api/search`. Ejaan yang meleset jauh atau sinonim tidak
-  akan cocok.
+- **Pencarian PELY ≠ FTS5, kecuali fallback.** Pencarian chat memakai
+  pencocokan nama/isi sederhana (`searchByName`/`searchByNameOrBody`,
+  kini toleran typo) dan filter kombinasi — bukan indeks FTS5 seperti
+  `/api/search`. FTS5 baru dipakai di fallback saat tidak ada intent
+  yang cocok, dan fallback itu hanya mencocokkan kata kunci (OR),
+  bukan memahami maksud pertanyaan.
 - **Mutasi terbatas.** Hanya 6 jenis aksi yang bisa diusulkan; tidak ada
   edit/hapus lewat chat, tidak ada pembuatan karya/karakter/universe
   lewat chat, dan tidak ada pengeditan goal lewat chat.
