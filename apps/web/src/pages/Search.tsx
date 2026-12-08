@@ -17,10 +17,19 @@ const selectClass =
 /**
  * Tipe hasil pencarian yang boleh tampil di mode publik. Notes, teori,
  * dan diskusi adalah data personal — tidak pernah ditampilkan di publik.
- * (API /api/search sendiri hanya mengindeks work/character/wiki/note/
- * theory; universe/event/lokasi/organisasi tidak masuk indeks FTS.)
+ * Universe, event, lokasi, dan organisasi adalah data wiki, jadi boleh
+ * tampil di publik (API /api/search mengindeks 10 tipe sejak migrasi
+ * 0008; mode publik di API menolak note/theory/discussion).
  */
-const PUBLIC_SEARCH_TYPE_VALUES = ["work", "character", "wiki"];
+const PUBLIC_SEARCH_TYPE_VALUES = [
+  "work",
+  "character",
+  "wiki",
+  "universe",
+  "location",
+  "organization",
+  "event",
+];
 
 export default function Search() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -88,8 +97,8 @@ export default function Search() {
         title="Search"
         description={
           IS_PUBLIC_BUILD
-            ? "Cari judul, karakter, dan halaman wiki sekaligus."
-            : "Cari judul, karakter, halaman wiki, catatan, teori, dan diskusi sekaligus."
+            ? "Cari judul, karakter, halaman wiki, universe, lokasi, organisasi, dan event sekaligus."
+            : "Cari judul, karakter, halaman wiki, catatan, teori, diskusi, universe, lokasi, organisasi, dan event sekaligus."
         }
       />
 
