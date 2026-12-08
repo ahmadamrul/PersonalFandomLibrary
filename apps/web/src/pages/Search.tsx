@@ -9,14 +9,30 @@ import {
   SEARCH_TYPES,
 } from "../lib/tracking";
 import { Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
+import { IS_PUBLIC_BUILD } from "../lib/appMode";
 
 const selectClass =
   "rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent";
+
+/**
+ * Tipe hasil pencarian yang boleh tampil di mode publik. Notes, teori,
+ * dan diskusi adalah data personal — tidak pernah ditampilkan di publik.
+ * (API /api/search sendiri hanya mengindeks work/character/wiki/note/
+ * theory; universe/event/lokasi/organisasi tidak masuk indeks FTS.)
+ */
+const PUBLIC_SEARCH_TYPE_VALUES = ["work", "character", "wiki"];
 
 export default function Search() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryParam = searchParams.get("q") ?? "";
   const typeParam = searchParams.get("type") ?? "";
+  // Mode publik: paksa tipe pencarian ke entitas publik saja — tipe
+  // personal di URL (mis. ?type=note) diabaikan.
+  const effectiveType =
+    IS_PUBLIC_BUILD && !PUBLIC_SEARCH_TYPE_VALUES.includes(typeParam) ? "" : typeParam;
+  const visibleSearchTypes = IS_PUBLIC_BUILD
+    ? SEARCH_TYPES.filter((type) => PUBLIC_SEARCH_TYPE_VALUES.includes(type.value))
+    : SEARCH_TYPES;
 
   const [input, setInput] = useState(queryParam);
   const [debouncedQuery, setDebouncedQuery] = useState(queryParam.trim());
@@ -44,23 +60,37 @@ export default function Search() {
   }, [input, setSearchParams]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: ["search", debouncedQuery, typeParam],
+    queryKey: ["search", debouncedQuery, effectiveType],
     queryFn: () =>
       searchAll({
         q: debouncedQuery,
-        type: typeParam || undefined,
+        type: effectiveType || undefined,
         limit: 50,
       }),
     enabled: debouncedQuery.length > 0,
   });
 
-  const groups = data ? groupSearchResults(data.results) : [];
+  // Sabuk pengaman: hasil bertipe personal tidak pernah dirender di publik,
+  // apa pun yang dikembalikan API.
+  const groups = data
+    ? groupSearchResults(
+        IS_PUBLIC_BUILD
+          ? data.results.filter((result) =>
+              PUBLIC_SEARCH_TYPE_VALUES.includes(result.entityType),
+            )
+          : data.results,
+      )
+    : [];
 
   return (
     <div>
       <PageHeader
         title="Search"
-        description="Cari judul, karakter, halaman wiki, catatan, teori, dan diskusi sekaligus."
+        description={
+          IS_PUBLIC_BUILD
+            ? "Cari judul, karakter, dan halaman wiki sekaligus."
+            : "Cari judul, karakter, halaman wiki, catatan, teori, dan diskusi sekaligus."
+        }
       />
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
@@ -77,7 +107,7 @@ export default function Search() {
         <select
           aria-label="Filter tipe"
           className={selectClass}
-          value={typeParam}
+          value={effectiveType}
           onChange={(event) => {
             const next = new URLSearchParams(searchParams);
             if (event.target.value) next.set("type", event.target.value);
@@ -86,7 +116,7 @@ export default function Search() {
           }}
         >
           <option value="">Semua tipe</option>
-          {SEARCH_TYPES.map((type) => (
+          {visibleSearchTypes.map((type) => (
             <option key={type.value} value={type.value}>
               {type.label}
             </option>
@@ -98,7 +128,11 @@ export default function Search() {
         <EmptyState
           icon={<SearchIcon className="h-8 w-8" />}
           title="Ketik kata kunci untuk mencari"
-          description="Hasilnya dikelompokkan per tipe: karya, karakter, wiki, notes, teori, diskusi, dan universe."
+          description={
+            IS_PUBLIC_BUILD
+              ? "Hasilnya dikelompokkan per tipe: karya, karakter, dan wiki."
+              : "Hasilnya dikelompokkan per tipe: karya, karakter, wiki, notes, teori, diskusi, dan universe."
+          }
         />
       ) : isPending ? (
         <div className="flex items-center justify-center py-16">
