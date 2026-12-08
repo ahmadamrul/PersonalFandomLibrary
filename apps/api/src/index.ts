@@ -19,7 +19,9 @@ function isMainModule(): boolean {
 // tables before the first request or test.
 export async function buildServer(): Promise<FastifyInstance> {
   const app = Fastify({ logger: process.env.NODE_ENV !== 'test' });
-  await app.register(cors, { origin: config.webOrigin });
+  // credentials: true so the HttpOnly session cookie (round 3 private
+  // auth) works when the web origin differs from the API origin.
+  await app.register(cors, { origin: config.webOrigin, credentials: true });
   await app.register(multipart, {
     limits: { fileSize: config.maxUploadBytes },
   });
