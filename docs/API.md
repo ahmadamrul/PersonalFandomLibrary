@@ -1,0 +1,293 @@
+# API Reference
+
+REST API Personal Fandom Library. Base URL: sama-origin `/api` (dev: Vite
+proxy ke `http://127.0.0.1:3001`; Docker: nginx proxy). Semua route
+didefinisikan di `apps/api/src/routes/` dan didaftarkan oleh
+`apps/api/src/routes/index.ts`.
+
+- **95 route** total (dihitung dari registrasi di `routes/*.ts`, 8 Des 2026).
+- **Envelope error:** semua error memakai
+  `{ error: { code, message } }` dan tidak pernah membocorkan detail
+  internal (stack/SQL). Kode umum: `VALIDATION_ERROR` (400),
+  `NOT_FOUND` (404), `CONFLICT` (409), `INTERNAL_ERROR` (500).
+- **Paginasi:** `?page=&limit=` (default 20, maks 100 — nilai lebih besar
+  di-clamp ke 100). Respons list:
+  `{ items, total, page, limit, totalPages }`.
+  Pengecualian: `GET /api/collections` mengembalikan array polos, dan
+  `GET /api/goals` juga mengembalikan array polos (lihat di bawah).
+- **ID:** string UUID. **Timestamp:** epoch milidetik (UTC).
+- **Validasi:** semua input divalidasi Zod (skema di `packages/shared`).
+
+Contoh respons di bawah ini disingkat; field lengkap mengikuti
+`apps/api/src/db/schema.ts` dan `packages/shared/src/index.ts`.
+
+## Health & dashboard
+
+| Endpoint | Deskripsi |
+| -------- | --------- |
+| `GET /api/health` | Liveness probe: `{ status: "ok", version, time }`. |
+| `GET /api/dashboard` | Hitungan per modul + `recentlyAdded` (karya terbaru; field-nya `mediaType`, bukan `type`). |
+
+## Works (library)
+
+| Endpoint | Deskripsi |
+| -------- | --------- |
+| `GET /api/works` | List karya, paginasi + filter (di bawah). |
+| `GET /api/works/:id` | Detail satu karya. |
+| `POST /api/works` | Buat karya (201). |
+| `PATCH /api/works/:id` | Ubah karya. |
+| `DELETE /api/works/:id` | Hapus karya (204). |
+| `POST /api/works/:id/cover` | Upload cover (multipart, ≤ 10 MB). |
+| `GET /api/genres` | Kosakata genre. |
+| `GET /api/tags` | Kosakata tag. |
+
+Filter `GET /api/works`: `q` (teks), `type` (media type), `status`,
+`tag`, `genre`, `minRating` (0–100), `year` (release year),
+`sort` (`newest` | `oldest` | `title` | `rating` | `recent` | `updated`).
+
+## Characters
+
+| Endpoint | Deskripsi |
+| -------- | --------- |
+| `GET /api/characters` | List karakter (paginasi, filter `q`, `workId`). |
+| `GET /api/characters/:id` | Detail karakter. |
+| `POST /api/characters` | Buat karakter (201). |
+| `PATCH /api/characters/:id` | Ubah karakter. |
+| `DELETE /api/characters/:id` | Hapus karakter (204). |
+| `GET /api/characters/:id/relationships` | Relasi karakter (dua arah). |
+| `POST /api/characters/:id/appearances` | Tautkan karakter ke karya. |
+| `DELETE /api/characters/:id/appearances/:appearanceId` | Lepas tautan penampilan (204). |
+
+## Story world: universes, locations, organizations, events
+
+Masing-masing modul punya CRUD lengkap (`GET` list + detail, `POST`,
+`PATCH`, `DELETE`):
+
+| Modul | List | Detail |
+| ----- | ---- | ------ |
+| Universes | `GET /api/universes` | `GET /api/universes/:id` |
+| Locations | `GET /api/locations` | `GET /api/locations/:id` |
+| Organizations | `GET /api/organizations` | `GET /api/organizations/:id` |
+| Events | `GET /api/events` | `GET /api/events/:id` |
+
+Tambahan event:
+
+| Endpoint | Deskripsi |
+| -------- | --------- |
+| `POST /api/events/:id/participants` | Tambah partisipan (karakter) ke event. |
+| `DELETE /api/events/:id/participants/:participantId` | Hapus partisipan (204). |
+
+## Wiki, notes, theories, discussions
+
+CRUD lengkap per modul (`GET` list + detail, `POST`, `PATCH`,
+`DELETE`):
+
+| Modul | List | Detail |
+| ----- | ---- | ------ |
+| Wiki | `GET /api/wiki` | `GET /api/wiki/:id` |
+| Notes | `GET /api/notes` | `GET /api/notes/:id` |
+| Theories | `GET /api/theories` | `GET /api/theories/:id` |
+| Discussions | `GET /api/discussions` | `GET /api/discussions/:id` |
+
+Wiki, teori, dan event mendukung metadata spoiler/sumber (lihat
+[DATABASE.md](DATABASE.md)): `spoilerLevel` (`none` | `mild` | `major` |
+`full`), `sourceChapter`, `sourceEpisode`, `sourceUrl`,
+`sourceVerification` (`unverified` | `canon` | `official` |
+`community` | `personal` | `speculation`).
+
+## Tracker: progress, history, goals
+
+### Progress
+
+| Endpoint | Deskripsi |
+| -------- | --------- |
+| `GET /api/progress` | List progress. Filter `workId`, `status`, `sort` (`newest` \| `oldest`). |
+| `GET /api/progress/stats` | Statistik: `totalTracked`, `byStatus` (semua 7 status, termasuk 0), `totalChaptersRead`, `totalEpisodesWatched`, `ratedCount`, `averageRating` (null bila belum ada rating; dibulatkan 1 desimal). |
+| `GET /api/progress/work/:workId` | Progress satu karya. 404 bila karya belum punya baris progress. |
+| `GET /api/progress/:id` | Detail satu baris progress. |
+| `POST /api/progress` | Buat progress (201). Satu karya hanya boleh punya **satu** baris progress (`work_id` UNIQUE) — POST kedua untuk karya yang sama dijawab 409 `CONFLICT`. `workId` yang tidak dikenal dijawab 404. Menulis snapshot awal ke `progress_history`. |
+| `PATCH /api/progress/:id` | Ubah progress. `workId` tidak bisa diubah (diabaikan bila dikirim). Bila chapter/episode/volume/season/status berubah, snapshot baru ditulis ke `progress_history`; edit rating/catatan saja tidak menulis history. |
+| `DELETE /api/progress/:id` | Hapus progress (204). History ikut terhapus (FK cascade). |
+
+Status progress: `planned` | `reading` | `watching` | `completed` |
+`paused` | `dropped` | `on_hold`. Rating memakai skala integer
+0–100, sama seperti `works.rating`.
+
+### Progress history (baru)
+
+`progress_history` adalah log append-only: satu snapshot setiap kali
+posisi/status progress berubah (chapter/episode/volume/season/status).
+Ditulis otomatis oleh `POST` (snapshot awal) dan `PATCH` (bila posisi
+berubah); tidak ada endpoint tulis manual.
+
+| Endpoint | Deskripsi |
+| -------- | --------- |
+| `GET /api/progress/history` | Semua snapshot, terbaru dulu. Filter `progressId`, `since`, `until` (epoch ms). Dipakai Tracker untuk menghitung capaian goal minggu/bulan ini. |
+| `GET /api/progress/:id/history` | Snapshot satu baris progress, terbaru dulu. 404 bila progress tidak ada. |
+
+Contoh respons (paginasi standar):
+
+```json
+{
+  "items": [
+    {
+      "id": "…",
+      "progressId": "…",
+      "chapter": 120,
+      "episode": null,
+      "volume": null,
+      "season": null,
+      "status": "reading",
+      "note": null,
+      "createdAt": 1765110000000
+    }
+  ],
+  "total": 1, "page": 1, "limit": 20, "totalPages": 1
+}
+```
+
+### Goals (baru)
+
+Target sederhana, tanpa streak/gamifikasi. `kind`:
+`chapters_per_week` | `episodes_per_week` | `works_per_month` |
+`custom`; `period`: `week` | `month` (default `week`); `workId`
+opsional (null = goal global — form di Tracker saat ini hanya membuat
+goal global, tapi API sudah mendukung `workId`).
+
+| Endpoint | Deskripsi |
+| -------- | --------- |
+| `GET /api/goals` | Daftar semua goal, terbaru dulu. **Mengembalikan array polos** (bukan envelope paginasi). |
+| `POST /api/goals` | Buat goal (201). Body `{ kind, targetValue, period?, workId? }`; `targetValue` integer positif. `workId` yang tidak dikenal dijawab 404. |
+| `DELETE /api/goals/:id` | Hapus goal (204). Tidak ada PATCH — ubah goal berarti hapus lalu buat baru. |
+
+Contoh respons `POST /api/goals`:
+
+```json
+{
+  "id": "…",
+  "kind": "chapters_per_week",
+  "targetValue": 10,
+  "period": "week",
+  "workId": null,
+  "createdAt": 1765110000000,
+  "updatedAt": 1765110000000
+}
+```
+
+Capaian goal dihitung di sisi web (Tracker) dari
+`GET /api/progress/history` — membandingkan posisi terbaru dengan posisi
+di awal periode — bukan di API.
+
+## Collections
+
+| Endpoint | Deskripsi |
+| -------- | --------- |
+| `GET /api/collections` | Daftar koleksi. **Mengembalikan array polos** (bukan envelope paginasi). |
+| `GET /api/collections/:id` | Detail koleksi + item-itemnya. |
+| `POST /api/collections` | Buat koleksi (201). |
+
+Belum ada PATCH/DELETE untuk koleksi.
+
+## Search & graph
+
+| Endpoint | Deskripsi |
+| -------- | --------- |
+| `GET /api/search?q=…` | Pencarian global FTS5 atas works, characters, wiki, notes, theories. Tanpa `q` dijawab 400. Filter `type` opsional. |
+| `GET /api/graph` | Seluruh graph: semua karakter + relasi. |
+| `GET /api/graph/character/:id` | Subgraph satu karakter. |
+
+## Insights (baru)
+
+### `GET /api/insights`
+
+Temuan kualitas data yang dihitung dari database asli — dipakai seksi
+"PELY Insights" di Dashboard dan halaman Health (Data Quality).
+Tidak ada aksi perbaikan otomatis di balik temuan ini: sengaja tidak ada
+endpoint merge/delete.
+
+Respons: `{ counts, items }` — `counts` berisi jumlah per kategori,
+`items` berisi sampai 5 contoh item per kategori, masing-masing
+`{ id, label, href }` (tautan ke halaman record terkait; kategori
+duplikat memakai `duplicateOf: { id, label }` untuk karya pasangannya).
+
+| Kategori | Arti |
+| -------- | ---- |
+| `worksWithoutCover` | Karya tanpa `cover_path`. (Pada seed: semua 11 karya.) |
+| `worksMissingDescription` | Karya dengan deskripsi kosong. |
+| `worksMissingMetadata` | Karya tanpa author **dan** tanpa release year. |
+| `charactersWithoutRelationships` | Karakter tanpa baris di `character_relationships` di kedua arah. |
+| `unresolvedTheories` | Teori berstatus `open` atau `unconfirmed`. |
+| `worksWithoutProgress` | Karya tanpa baris `reading_progress`. |
+| `potentialDuplicates` | Karya yang judulnya sama setelah dinormalisasi (huruf kecil + buang semua karakter non-alfanumerik). Jumlah dihitung dari grup duplikat, bukan dari item. |
+
+Contoh respons (disingkat):
+
+```json
+{
+  "counts": {
+    "worksWithoutCover": 11,
+    "worksMissingDescription": 0,
+    "worksMissingMetadata": 2,
+    "charactersWithoutRelationships": 5,
+    "unresolvedTheories": 3,
+    "worksWithoutProgress": 0,
+    "potentialDuplicates": 0
+  },
+  "items": {
+    "worksWithoutCover": [
+      { "id": "…", "label": "Overgeared", "href": "/library/…" }
+    ],
+    "potentialDuplicates": []
+  }
+}
+```
+
+## PELY (baru)
+
+Asisten lokal. Dokumentasi lengkap: [docs/PELY.md](PELY.md).
+
+| Endpoint | Deskripsi |
+| -------- | --------- |
+| `POST /api/pely/chat` | Kirim pesan. Body `{ conversationId?, message }` (message 1–4000 karakter). Tanpa `conversationId`, percakapan baru dibuat (judul dari 40 karakter pertama pesan). Respons `{ conversationId, message, intent, pendingConfirmation? }`; `pendingConfirmation` berisi `{ actionId, summary, danger }` bila PELY mengusulkan mutasi. |
+| `POST /api/pely/chat/confirm` | Konfirmasi/batalkan usulan aksi. Body `{ conversationId, actionId, confirmed }`. `true` → aksi dijalankan (`status: "executed"`); `false` → dibatalkan (`status: "cancelled"`, tidak ada perubahan). Aksi yang sudah resolved dijawab 404. |
+| `GET /api/pely/conversations` | Daftar percakapan, terbaru dulu: `{ conversations: [...] }`. |
+| `GET /api/pely/conversations/:id` | Satu percakapan + pesannya: `{ conversation, messages }`. |
+| `DELETE /api/pely/conversations/:id` | Hapus percakapan + pesan (204). |
+| `GET /api/pely/provider` | Provider aktif: `{ provider: "local", available: true }`. |
+| `PUT /api/pely/provider` | Ganti provider. Hanya `"local"` yang diterima; nilai lain → 400. |
+
+Contoh respons `POST /api/pely/chat` (dengan usulan mutasi):
+
+```json
+{
+  "conversationId": "…",
+  "message": {
+    "id": "…",
+    "role": "pely",
+    "content": "Oke, aku siapin update-nya: Overgeared ke chapter 120. Konfirmasi dulu ya?",
+    "links": [{ "label": "Overgeared", "href": "/library/…" }],
+    "intent": "UPDATE_PROGRESS",
+    "createdAt": 1765110000000
+  },
+  "intent": "UPDATE_PROGRESS",
+  "pendingConfirmation": {
+    "actionId": "…",
+    "summary": "Update progress Overgeared ke chapter 120",
+    "danger": false
+  }
+}
+```
+
+## Attachments, export / import / backup, activity
+
+| Endpoint | Deskripsi |
+| -------- | --------- |
+| `GET /api/attachments` | List lampiran (filter `entityType`, `entityId`). |
+| `GET /api/attachments/:id` | Metadata satu lampiran. |
+| `GET /api/attachments/:id/download` | Unduh file lampiran. |
+| `POST /api/attachments` | Upload lampiran (multipart, ≤ 10 MB). |
+| `DELETE /api/attachments/:id` | Hapus lampiran (204). |
+| `GET /api/export` | Export seluruh library sebagai JSON (unduhan). |
+| `POST /api/import` | Import JSON export (idempotent: baris yang sudah ada dilewati, bukan diduplikasi). Hanya metadata lampiran yang dipulihkan, bukan byte file-nya. |
+| `GET /api/backup` | Snapshot SQLite konsisten (`VACUUM INTO`, aman terhadap WAL). |
+| `GET /api/activity` | Log aktivitas (read-only, terbaru dulu). |
