@@ -1,4 +1,4 @@
-import type { MediaType, WorkStatus } from "@pfl/shared";
+import type { CharacterRole, MediaType, WorkStatus } from "@pfl/shared";
 
 /**
  * Tipe lokal Phase 2 — sengaja TIDAK memakai `Work` dari `@pfl/shared`.
@@ -221,6 +221,26 @@ export function removeCover(id: string): Promise<Work> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ coverPath: null }),
   });
+}
+
+export interface WorkCharacter {
+  id: string;
+  characterId: string;
+  name: string;
+  portraitPath?: string | null;
+  role: CharacterRole;
+  firstAppearance?: string | null;
+}
+
+/**
+ * Karakter satu karya beserta role-nya di karya itu
+ * (GET /api/works/:id/characters) — data tab Wiki di WorkDetail.
+ * Urutan dari API: main, supporting, npc, lalu nama.
+ */
+export function listWorkCharacters(workId: string): Promise<WorkCharacter[]> {
+  return request<WorkCharacter[]>(
+    `/works/${encodeURIComponent(workId)}/characters`,
+  );
 }
 
 export function listTags(): Promise<TagCount[]> {
