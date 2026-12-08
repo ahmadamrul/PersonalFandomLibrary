@@ -10,6 +10,7 @@ import { collectionsRoutes } from './collections.js';
 import { discussionsRoutes } from './discussions.js';
 import { graphRoutes } from './graph.js';
 import { healthRoutes } from './health.js';
+import { importsRoutes } from './imports.js';
 import { insightsRoutes } from './insights.js';
 import { notesRoutes } from './notes.js';
 import { pelyRoutes } from './pely.js';
@@ -46,6 +47,7 @@ export function registerRoutes(app: FastifyInstance): void {
   graphRoutes(app);
   attachmentsRoutes(app);
   backupRoutes(app);
+  importsRoutes(app);
   activityRoutes(app);
   insightsRoutes(app);
   pelyRoutes(app);
