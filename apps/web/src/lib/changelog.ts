@@ -15,6 +15,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.6.4',
+    date: '2026-12-10',
+    changes: [
+      'Cover dari penyimpanan Arsip: refresh kini menemukan cover yang tautannya kosong di katalog — file cover di bucket "covers" (jalur <id-user>/<id-komik>/<nama-file>) dicari lewat daftar isi bucket, dan tautan cover berupa path relatif dibangun jadi URL publik. Ringkasan refresh menampilkan statistik cover: berapa dari tautan, berapa dari path, berapa dari daftar bucket, berapa yang masih tanpa cover. Karya yang sudah masuk library tapi cover-nya kosong kini muncul sebagai proposal Update cover-only begitu cover-nya ketemu — terapkan seperti biasa, tidak ada backfill khusus.',
+      'Grid Library seragam: judul kartu grid di-clamp 2 baris dengan area judul tinggi tetap, jadi semua kartu dalam satu baris tingginya sama walau judulnya panjang; judul lengkap tampil di tooltip. Teks judul tidak diubah (data Arsip verbatim).',
+      'Cover rusak tidak lagi menampilkan ikon gambar rusak: semua gambar cover (Library grid + list, halaman karya, tab Wiki, beranda publik, thumbnail proposal) kini jatuh ke placeholder inisial kalau file-nya gagal load — sama seperti saat cover memang kosong.',
+      'Batasan: listing bucket asli + tampilan grid belum dicek visual di browser; refresh live setelah deploy masih diperlukan supaya proposal cover-only terbentuk.',
+    ],
+  },
+  {
     version: '1.6.3',
     date: '2026-12-10',
     changes: [
