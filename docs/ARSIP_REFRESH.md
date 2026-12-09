@@ -113,9 +113,11 @@ null — penting untuk proposal cover-only yang `newChapter` dan
 
 1. Tekan **Refresh dari Arsip** (halaman Sync Arsip, privat saja).
 2. API baca katalog Supabase → bangun proposal → jawab
-   `{ checked, added, updated, conflicts, failures[] }`.
+   `{ checked, added, updated, conflicts, coverStats, failures[] }`.
    `checked` menghitung semua baris katalog yang diperiksa (termasuk
-   baris yang di-skip, yang dilaporkan di `failures`).
+   baris yang di-skip, yang dilaporkan di `failures`). `coverStats`
+   (v1.6.4) melaporkan asal cover tiap judul yang dicek:
+   `{ fromCoverUrl, fromRelativePath, fromStorageListing, missing }`.
 3. Proposal tampil per judul dengan badge Baru/Update/Konflik +
    diff lama-vs-baru (chapter, cover thumbnail lama vs baru, status,
    deskripsi, genre, link baca baru).
@@ -165,6 +167,58 @@ null — penting untuk proposal cover-only yang `newChapter` dan
   Don't Die!, Teacher's Efforts). Validasi MIME + batas 10 MB +
   timeout tidak berubah.
 
+### Resolusi cover dari Storage (v1.6.4)
+
+`comics.cover_url` sering KOSONG padahal file cover-nya ada di
+bucket Storage Arsip **"covers"** (PUBLIC) dengan jalur
+`<id-user>/<id-komik>/<slug>-cover-<timestamp>.webp` — diverifikasi
+10 Des 2026 dari screenshot dashboard Supabase user (contoh:
+`reincarnation-of-the-strongest-sword-god-cover-1786....webp`,
+108.8 KB, image/webp). Web Arsip yang mengunggah ke sana; repo
+Flutter Arsip hanya menyimpan cover di storage lokal perangkat,
+jadi tidak ada `local_cover_path` yang bisa dibaca. Resolusi per
+komik, berurutan:
+
+1. `cover_url` URL http(s) penuh → dipakai apa adanya.
+2. `cover_url` path relatif storage (mis. diawali `covers/` atau
+   bentuk `<uuid>/<uuid>/<file>`) → dibangun jadi URL publik
+   `{SUPABASE_URL}/storage/v1/object/public/covers/<path>`.
+   Path traversal (`..`, backslash, kosong) ditolak.
+3. `cover_url` null/kosong → bucket di-LIST
+   (`POST /storage/v1/object/list/covers`, kunci service_role,
+   hanya baca seperti PostgREST): satu list root menemukan
+   folder id-user, lalu tiap komik tanpa cover di-list folder
+   `<id-user>/<id-komik>/` (5 komik sekaligus) dan file gambar
+   pertama menang — diutamakan nama mengandung "cover", lalu
+   ekstensi gambar (.webp/.jpg/.jpeg/.png/.gif/.avif) dan MIME
+   image/*. Listing best-effort penuh: list yang gagal (per komik
+   maupun root) tidak pernah menggagalkan refresh; komik itu
+   tetap tanpa cover.
+
+Refresh mengembalikan `coverStats` (`{ fromCoverUrl,
+fromRelativePath, fromStorageListing, missing }`) yang tampil di
+ringkasan refresh di halaman. Backfill otomatis lewat mekanisme
+proposal yang sudah ada: setelah deploy, Refresh lagi → karya
+yang sudah match tapi cover-nya kini bisa di-resolve muncul
+sebagai proposal Update cover-only → Terapkan → cover keisi.
+Tidak ada migrasi data/backfill khusus; tidak ada karya yang
+diubah di luar alur proposal.
+
+### Grid Library seragam + fallback cover rusak (v1.6.4)
+
+- Judul kartu grid di-clamp 2 baris (`line-clamp-2`) dengan area
+  judul tinggi tetap (`min-h-[2.75rem]`), jadi semua kartu dalam
+  satu baris tingginya sama walau judul Arsip-nya panjang dan
+  huruf kecil; judul lengkap tampil di tooltip. Teks judul tidak
+  diubah. Perbaikan yang sama diterapkan di kartu grid beranda
+  publik; tampilan list sudah `truncate` sejak dulu.
+- Komponen `CoverImage` dipakai di semua tempat cover dirender
+  (Library grid + list, WorkDetail, WorkWikiTab, PublicHome,
+  thumbnail proposal SyncArsip/Updates): gambar yang gagal load
+  (file hilang/rusak, host mati) jatuh ke placeholder inisial
+  seperti saat cover memang kosong — bukan ikon gambar rusak +
+  alt text.
+
 ## Error apply persisten (v1.6.3)
 
 - Kolom `last_error` (TEXT NULL, migrasi `0015`) di
@@ -199,7 +253,11 @@ total }`. Konflik dilewati (`skipped`); gagal cover tetap pending
 - Verifikasi live dengan service_role key asli **belum dilakukan** —
   langkah homelab: user menaruh key di `.env` server, restart API,
   buka halaman Sync Arsip, tekan Refresh, cek proposal muncul.
-- Halaman Sync Arsip belum dicek visual di browser.
+  Listing bucket Storage asli juga belum terverifikasi live
+  (hanya mock di test + smoke test) — setelah deploy, cek
+  `coverStats` di ringkasan refresh: `fromStorageListing` harus
+  > 0 kalau memang banyak cover yang tadinya kosong.
+- Halaman Sync Arsip dan grid Library belum dicek visual di browser.
 - Katalog dibatasi 1000 baris per query PostgREST (cukup untuk 132
   komik Arsip saat ini); judul duplikat di katalog dilaporkan di
   `failures`, bukan digabung.
