@@ -27,7 +27,7 @@ import { downloadCoverToStorage } from '../lib/storage.js';
 // Private-only in every mode: /api/updates is not in
 // PUBLIC_GET_PREFIXES (lib/mode-guard.ts), so public mode 404s it.
 
-const SOURCE_VALUES = ['mangadex', 'jikan', 'anilist'] as const;
+const SOURCE_VALUES = ['mangadex', 'jikan', 'anilist', 'shinigami'] as const;
 const FIELD_VALUES = [
   'latest_chapter',
   'latest_episode',
