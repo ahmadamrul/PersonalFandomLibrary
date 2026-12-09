@@ -463,6 +463,32 @@ describe('source snapshot mapping (direct lib tests, injected fetch)', () => {
     });
   }
 
+  // Komiku title-page fixture, mimicking the structure observed live
+  // 9 Dec 2026 (fairy-tail): info table with a Status row, a
+  // "Daftar Chapter" table newest first, chapter links
+  // /<slug>-chapter-<n>/, and the same bulk date 25/08/2020 on every
+  // row (dates are untrustworthy and are never parsed).
+  function komikuHtml(args: {
+    slug: string;
+    statusRow: string;
+    chapters: number[];
+  }): string {
+    const rows = args.chapters
+      .map(
+        (n) =>
+          `<tr><td><a href="https://komiku.org/${args.slug}-chapter-${n}/">Chapter ${n}</a></td><td>25/08/2020</td></tr>`,
+      )
+      .join('\n');
+    return [
+      '<html><head><title>Komiku</title></head><body>',
+      `<table class="inftable">${args.statusRow}</table>`,
+      '<h2>Daftar Chapter</h2>',
+      '<table><tr><th>Chapter</th><th>Tanggal Rilis</th></tr>',
+      rows,
+      '</table></body></html>',
+    ].join('\n');
+  }
+
   it('MangaDex: numeric lastChapter kept, "Oneshot" skipped, hiatus maps to reading', async () => {
     const fetchImpl = (async () =>
       jsonResponse({
@@ -654,6 +680,123 @@ describe('source snapshot mapping (direct lib tests, injected fetch)', () => {
     const snapshot = await fetchSourceSnapshot('shinigami', 'some-uuid', 'manhwa', fetchImpl);
     expect(snapshot).toEqual({ status: 'reading', totalChapter: 113 });
     expect(snapshot.latestChapter).toBeUndefined();
+  });
+
+  it('Komiku: Fairy Tail fixture (live structure, 9 Dec 2026) — max chapter 545, End -> completed, no cover', async () => {
+    // Fixture mimicking the observed title page: info table with
+    // Status, "Daftar Chapter" table newest first, chapter links
+    // like /fairy-tail-chapter-545/, a decimal chapter (489.5), and
+    // the untrustworthy bulk date 25/08/2020 on every row.
+    const html = komikuHtml({
+      slug: 'fairy-tail',
+      statusRow: '<tr><td>Status:</td><td>End</td></tr>',
+      chapters: [545, 544, 489.5, 489, 1],
+    });
+    const calls: { url: string; init: unknown }[] = [];
+    const fetchImpl = (async (input: unknown, init?: unknown) => {
+      calls.push({ url: String(input), init });
+      return new Response(html, {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      });
+    }) as typeof fetch;
+    const snapshot = await fetchSourceSnapshot('komiku', 'fairy-tail', 'manga', fetchImpl);
+    expect(snapshot).toEqual({ latestChapter: 545, totalChapter: 545, status: 'completed' });
+    expect(snapshot.coverUrl).toBeUndefined();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe('https://komiku.org/manga/fairy-tail/');
+    const headers = (calls[0]?.init as { headers?: Record<string, string> } | undefined)
+      ?.headers;
+    expect(headers?.Accept).toBe('text/html');
+    expect(headers?.['User-Agent']).toContain('Mozilla');
+  });
+
+  it('Komiku: Ongoing status via the fallback "Status:" text pattern, and unknown status stays absent', async () => {
+    // Fallback markup: no <td>Status:</td><td>…</td> cell layout.
+    const ongoingHtml = komikuHtml({
+      slug: 'fake-ongoing',
+      statusRow: '<div class="info"><span>Status:</span> <b>Ongoing</b></div>',
+      chapters: [12, 11],
+    });
+    const ongoingFetch = (async () =>
+      new Response(ongoingHtml, {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      })) as typeof fetch;
+    expect(
+      await fetchSourceSnapshot('komiku', 'fake-ongoing', 'manga', ongoingFetch),
+    ).toEqual({ latestChapter: 12, totalChapter: 12, status: 'reading' });
+
+    // A status value Komiku reports that PFL does not map is left
+    // out of the snapshot, never guessed.
+    const unknownHtml = komikuHtml({
+      slug: 'fake-unknown',
+      statusRow: '<tr><td>Status:</td><td>Hiatus</td></tr>',
+      chapters: [10, 9],
+    });
+    const unknownFetch = (async () =>
+      new Response(unknownHtml, {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      })) as typeof fetch;
+    const unknown = await fetchSourceSnapshot('komiku', 'fake-unknown', 'manga', unknownFetch);
+    expect(unknown).toEqual({ latestChapter: 10, totalChapter: 10 });
+    expect(unknown.status).toBeUndefined();
+  });
+
+  it('Komiku: a decimal chapter can be the max (12.5 > 12)', async () => {
+    const html = komikuHtml({
+      slug: 'fake-decimal',
+      statusRow: '<tr><td>Status:</td><td>End</td></tr>',
+      chapters: [12, 12.5],
+    });
+    const fetchImpl = (async () =>
+      new Response(html, {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      })) as typeof fetch;
+    expect(await fetchSourceSnapshot('komiku', 'fake-decimal', 'manga', fetchImpl)).toEqual({
+      latestChapter: 12.5,
+      totalChapter: 12.5,
+      status: 'completed',
+    });
+  });
+
+  it('Komiku: HTTP 403 and a Cloudflare challenge body both throw SourceError', async () => {
+    const blockedFetch = (async () =>
+      new Response('Attention Required!', { status: 403 })) as typeof fetch;
+    await expect(
+      fetchSourceSnapshot('komiku', 'fairy-tail', 'manga', blockedFetch),
+    ).rejects.toThrow(SourceError);
+    await expect(
+      fetchSourceSnapshot('komiku', 'fairy-tail', 'manga', blockedFetch),
+    ).rejects.toThrow(/komiku/);
+
+    const challengeFetch = (async () =>
+      new Response(
+        '<html><head><title>Just a moment...</title></head><body>cf-challenge</body></html>',
+        { status: 200, headers: { 'content-type': 'text/html' } },
+      )) as typeof fetch;
+    await expect(
+      fetchSourceSnapshot('komiku', 'fairy-tail', 'manga', challengeFetch),
+    ).rejects.toThrow(SourceError);
+    await expect(
+      fetchSourceSnapshot('komiku', 'fairy-tail', 'manga', challengeFetch),
+    ).rejects.toThrow(/komiku/);
+  });
+
+  it('Komiku: a page with no chapter links throws SourceError', async () => {
+    const noChapterFetch = (async () =>
+      new Response(
+        '<html><body><table><tr><td>Status:</td><td>End</td></tr></table></body></html>',
+        { status: 200, headers: { 'content-type': 'text/html' } },
+      )) as typeof fetch;
+    await expect(
+      fetchSourceSnapshot('komiku', 'fairy-tail', 'manga', noChapterFetch),
+    ).rejects.toThrow(SourceError);
+    await expect(
+      fetchSourceSnapshot('komiku', 'fairy-tail', 'manga', noChapterFetch),
+    ).rejects.toThrow(/komiku/);
   });
 
   it('an HTTP error throws SourceError naming the source', async () => {
