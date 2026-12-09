@@ -18,15 +18,18 @@ berpindah varian dari dalam aplikasi yang sudah di-build.
 | Entry | `apps/web/index.html` → `src/main.tsx` | `apps/web/index-public.html` → `src/main-public.tsx` |
 | Router | `src/router.tsx` | `src/router-public.tsx` |
 | Beranda | Dashboard | `PublicHome` (wiki Fandom) |
-| Rute | Semua (di bawah) | Hanya 17 rute wiki read-only — keadaan yang dituju (di bawah; 16 sudah terdaftar, `/events/:id` menyusul edit router) |
+| Rute | Semua (di bawah) | Hanya 18 rute wiki read-only — keadaan yang dituju (di bawah) |
 | Login | Ya (`/login` + `AuthGuard`) | Tidak ada rute/wiring login sama sekali |
 
-### Rute publik (17 — keadaan yang dituju)
+### Rute publik (18 — keadaan yang dituju)
 
 `/`, `/library`, `/library/:id`, `/wiki`, `/wiki/:id`, `/characters`,
 `/characters/:id`, `/locations`, `/locations/:id`, `/organizations`,
 `/organizations/:id`, `/universes`, `/universes/:id`, `/timeline`,
-`/events/:id`, `/graph`, `/search`.
+`/events/:id`, `/graph`, `/search`, `/changelog`.
+
+> 9 Des 2026 (v1.0.0): tambah `/changelog` (halaman meta aplikasi, aman
+> untuk publik) → 18 rute.
 
 > Catatan hitung (8 Des 2026): dokumen lama menyebut "15 rute", tapi
 > daftar yang dienumerasi — dan `PUBLIC_ROUTE_PATHS` di
