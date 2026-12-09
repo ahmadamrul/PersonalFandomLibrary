@@ -47,6 +47,9 @@ export const COVER_DOWNLOAD_ALLOWED_HOSTS: readonly string[] = [
   // cover CDN. Additive only; the allowlist logic is unchanged.
   'uploads.mangadex.org',
   's4.anilist.co',
+  // Shinigami cover CDN (api.shinigami.io/v1/manga/detail returns
+  // cover_image_url on cdn.shinigami.gg).
+  'cdn.shinigami.gg',
 ] as const;
 
 export const COVER_DOWNLOAD_TIMEOUT_MS = 15_000;
