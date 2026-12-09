@@ -51,6 +51,111 @@ yang dicentang. Proposal yang tidak kamu setujui bisa **ditolak**.
 Badge angka di menu sidebar "Pembaruan" menunjukkan jumlah proposal
 pending saat ini dan ikut ter-refresh setelah cek / terapkan / tolak.
 
+## Flow link — tambah karya dari link sumber saja
+
+Sejak v1.3.0, halaman Pembaruan menerima **link judul sumber saja** —
+tanpa karya yang sudah ada di library dan tanpa mengisi External ID
+manual. Sumber yang dikenali sama dengan watchlist biasa: MangaDex,
+Jikan, AniList, Shinigami, Komiku (semuanya sudah ada di
+`parseSourceUrl`).
+
+### Cara pakai
+
+1. **Tempel link judul sumber** di kolom link. Link dikenali dari
+   polanya — sumber + External ID terisi dari link, lalu halaman
+   memanggil `POST /api/updates/resolve` (lihat di bawah).
+2. **Metadata terdeteksi**: judul, status, chapter/episode terbaru,
+   total chapter/episode, dan cover (kalau sumber melaporkannya).
+3. **Karya dicocokkan otomatis** (lihat "Pencocokan judul" di bawah).
+   Kalau cocok, karya itu terpilih otomatis dan bisa langsung
+   ditambah ke watchlist seperti cara biasa (langkah 1 di "Cara
+   pakai" di atas).
+4. **Kalau tidak cocok**, muncul tombol **"Buat karya baru dari link
+   ini"**. Satu klik → karya dibuat dari metadata yang terdeteksi
+   **dan** watchlist ditambah, dalam satu langkah.
+
+### Pencocokan judul
+
+Judul dari sumber dinormalisasi dulu sebelum dibandingkan dengan
+judul karya di library: diubah ke lowercase, tanda baca dibuang,
+spasi berlebih dirapikan.
+
+| Kondisi | Skor |
+| --- | --- |
+| Judul sama persis setelah normalisasi | 100 |
+| Salah satu judul mengandung judul lainnya | 85 |
+| Selain itu | Persentase token-overlap |
+
+Skor di bawah **60 dianggap tidak cocok** — tidak ada karya yang
+terpilih otomatis. `match` di respons resolve berisi karya dengan
+skor tertinggi, atau `null` kalau tidak ada yang mencapai threshold.
+
+### Buat karya baru dari link
+
+`POST /api/updates/create-from-link` (lihat di bawah) membuat karya
+dari metadata hasil resolve dan langsung menambah watchlist untuk
+karya itu. Yang perlu diketahui:
+
+- Cover gagal di-download **tidak menggagalkan** pembuatan karya —
+  karya tetap dibuat (tanpa cover), watchlist tetap ditambah.
+- Judul yang sudah ada di library → **409** (duplikat); karya tidak
+  dibuat dua kali. Kalau judulmu sudah ada tapi tidak terdeteksi
+  sebagai cocok (skor < 60), pilih karyanya manual lewat form
+  watchlist biasa.
+- Karya baru dibuat dengan `mediaType` dari body request (atau dari
+  metadata sumber bila tidak diisi); status dan chapter awal mengikuti
+  yang dilaporkan sumber.
+
+### Endpoint flow link (privat saja)
+
+| Method | Path | Keterangan |
+| --- | --- | --- |
+| POST | `/api/updates/resolve` | Resolve link → metadata + match, **tanpa tulis DB** |
+| POST | `/api/updates/create-from-link` | Buat karya + watchlist dari link (201; 409 bila duplikat judul) |
+
+`POST /api/updates/resolve` — body `{ sourceUrl }`, respons:
+
+```json
+{
+  "source": "mangadex",
+  "externalId": "f9c33607-…",
+  "title": "Judul Karya",
+  "status": "reading",
+  "latestChapter": 42,
+  "latestEpisode": null,
+  "totalChapter": 42,
+  "totalEpisode": null,
+  "coverUrl": "https://…",
+  "mediaType": "manga",
+  "match": { "workId": "<id>", "title": "Judul Karya", "score": 100 }
+}
+```
+
+Field `status`, `latestChapter`, `latestEpisode`, `totalChapter`,
+`totalEpisode`, dan `coverUrl` hanya ada kalau sumber
+melaporkannya. `match` berisi karya dengan skor tertinggi, atau
+`null` kalau tidak ada yang mencapai threshold 60. Error: **400**
+link tidak dikenali (pola URL tidak cocok dengan sumber mana pun),
+**502** sumber gagal dihubungi / gagal dibaca.
+
+`POST /api/updates/create-from-link` — body `{ sourceUrl,
+mediaType? }`, respons 201 `{ work, watchlist }`. Error: **400**
+link tidak dikenali, **409** judul sudah ada di library, **502**
+sumber gagal.
+
+### Batasan flow link
+
+- **Tidak ada auto-apply proposal.** Flow link hanya membuat karya +
+  watchlist; perubahan data karya tetap lewat proposal diff + centang
+  seperti biasa (lihat "Aturan mutlak" di atas).
+- **Komiku**: resolve dari VM/server non-Indonesia ditolak Cloudflare
+  403 — resolve gagal graceful (502 untuk link itu), resolve link
+  sumber lain tetap jalan. **Verifikasi live dari PC/homelab user
+  masih tertunda.**
+- **Kolom External ID tetap ada** sebagai fallback manual kalau link
+  tidak ke-detect (mis. pola URL sumber berubah) — tambah watchlist
+  lewat cara biasa.
+
 ## Yang dicek — dan yang tidak
 
 Yang dideteksi v1 (per karya, sesuai yang dilaporkan sumber):
@@ -240,6 +345,8 @@ mesin pengembangan (VM) ini.
 | GET | `/api/updates/pending-count` | `{ count }` untuk badge sidebar |
 | POST | `/api/updates/apply` | Terapkan `{ proposalIds }` → `{ results: [{ id, applied, error? }] }` |
 | POST | `/api/updates/reject` | Tolak `{ proposalIds }` → `{ results: [{ id, rejected, error? }] }` |
+| POST | `/api/updates/resolve` | Resolve link sumber → metadata + match, tanpa tulis DB (400 link tidak dikenali, 502 sumber gagal) |
+| POST | `/api/updates/create-from-link` | Buat karya + watchlist dari link (201; 409 bila duplikat judul) |
 
 Semua waktu (`createdAt`, `detectedAt`) berupa epoch-milis (number).
 Field proposal: `id`, `workId`, `workTitle`, `field`, `oldValue`
