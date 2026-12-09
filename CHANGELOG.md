@@ -4,6 +4,13 @@ Riwayat perubahan aplikasi. Data yang sama juga tampil di halaman
 **Log Update** (`/changelog`) di aplikasi — kedua sumber ini harus
 dijaga sinkron.
 
+## v1.5.0 — 9 Des 2026
+
+- Sinkronisasi chapter dengan Arsip Buku Gua: endpoint dorong chapter dari Arsip (upsert progres baca + tulis riwayat kalau chapter berubah + simpan link komik Arsip ke karya) dan endpoint tarik semua chapter dari PFL.
+- Cocok karya via ID/slug, lalu link komik Arsip yang sudah tersimpan, lalu judul ternormalisasi; judul tak dikenal tidak membuat karya baru; push basi ditolak (last-write-wins pakai waktu kiriman); link yang bentrok ditolak.
+- PFL tetap tanpa Supabase: tidak ada kode, env, atau SDK Supabase — sync diinisiasi dari sisi Arsip saat HP di Tailscale; di luar itu Arsip tetap jalan lokal + Supabase seperti biasa.
+- Batasan: sisi Flutter Arsip belum dibangun; kolom progres Arsip belum dikonfirmasi — kontrak endpoint sengaja generik supaya sisi Arsip tinggal memetakan kolomnya sendiri; verifikasi live dari PC/homelab belum dilakukan.
+
 ## v1.4.0 — 9 Des 2026
 
 - Tema tersimpan di server: ganti tema sekali, berlaku sama di semua device dan browser (tidak lagi hanya localStorage per alamat).
