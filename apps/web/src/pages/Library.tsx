@@ -1,10 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
-import { LayoutGrid, Library as LibraryIcon, List, Plus } from "lucide-react";
+import { LayoutGrid, Library as LibraryIcon, List, Minus, Plus } from "lucide-react";
 import { MEDIA_TYPES, WORK_STATUSES, type MediaType } from "@pfl/shared";
 import { listGenres, listTags, listWorks, type ListWorksParams } from "../lib/works";
 import { resolveCoverSrc } from "../lib/covers";
+import {
+  clampDensityStep,
+  DENSITY_STEPS,
+  gridMaxWidthPx,
+  gridTemplateColumns,
+  listRowMetrics,
+  loadDensityStep,
+  saveDensityStep,
+} from "../lib/libraryDensity";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
 import { IS_PUBLIC_BUILD } from "../lib/appMode";
 
@@ -97,6 +106,40 @@ export default function Library() {
   const [sort, setSort] = useState<ListWorksParams["sort"]>("newest");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [page, setPage] = useState(1);
+  // Kepadatan tampilan (v1.6.1) — satu slider untuk grid + list, tersimpan
+  // di localStorage; default 0 = tampilan sekarang. Kontrolnya hanya
+  // di-render di build privat (!IS_PUBLIC_BUILD): halaman Library juga
+  // dipakai build publik (router-public), jadi di build publik density
+  // selalu 0 dan tidak ada string fitur ini yang ikut ter-bundle.
+  const [density, setDensity] = useState<number>(() =>
+    IS_PUBLIC_BUILD ? 0 : loadDensityStep(),
+  );
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!IS_PUBLIC_BUILD) saveDensityStep(density);
+  }, [density]);
+
+  // Ctrl + scroll mouse = gede-kecilin kepadatan (ala Windows Explorer).
+  // Listener native + passive:false supaya preventDefault (mencegah zoom
+  // browser) jalan; setDensity fungsional jadi tidak ada stale closure.
+  // Build publik: tidak dipasang (density selalu 0).
+  useEffect(() => {
+    if (IS_PUBLIC_BUILD) return;
+    const el = contentRef.current;
+    if (!el) return;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      setDensity((current) =>
+        clampDensityStep(current + (event.deltaY > 0 ? 1 : -1)),
+      );
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
+  const listMetrics = listRowMetrics(density);
 
   // Debounce input pencarian ~300ms.
   useEffect(() => {
@@ -243,7 +286,7 @@ export default function Library() {
     "rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent";
 
   return (
-    <div>
+    <div ref={contentRef}>
       <PageHeader
         title="Library"
         description="Semua judul yang kamu koleksi — novel, manga, anime, dan lainnya."
@@ -438,6 +481,54 @@ export default function Library() {
             <List className="h-4 w-4" />
           </button>
         </div>
+        {/* Kepadatan tampilan (v1.6.1, privat saja — lihat catatan di
+            state density di atas) — slider + tombol, berlaku di grid dan
+            list; geser ke kanan = makin padat (kartu/baris makin kecil).
+            Ctrl + scroll mouse di area library juga mengubahnya. */}
+        {!IS_PUBLIC_BUILD && (
+          <div
+            className="flex items-center gap-1 rounded-md border border-[rgb(var(--color-border))] p-0.5"
+            role="group"
+            aria-label="Kepadatan tampilan"
+            title="Kepadatan tampilan — geser ke kanan untuk memperkecil, atau Ctrl + scroll mouse"
+          >
+            <button
+              type="button"
+              aria-label="Perkecil tampilan"
+              disabled={density >= DENSITY_STEPS - 1}
+              onClick={() =>
+                setDensity((current) => clampDensityStep(current + 1))
+              }
+              className="rounded px-1.5 py-1.5 disabled:opacity-40"
+            >
+              <Minus className="h-4 w-4" />
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={DENSITY_STEPS - 1}
+              step={1}
+              value={density}
+              onChange={(event) =>
+                setDensity(clampDensityStep(Number(event.target.value)))
+              }
+              aria-label="Kepadatan tampilan"
+              title={`Kepadatan ${density + 1} dari ${DENSITY_STEPS} (1 = paling besar)`}
+              className="w-24 cursor-pointer accent-[rgb(var(--color-accent))]"
+            />
+            <button
+              type="button"
+              aria-label="Perbesar tampilan"
+              disabled={density <= 0}
+              onClick={() =>
+                setDensity((current) => clampDensityStep(current - 1))
+              }
+              className="rounded px-1.5 py-1.5 disabled:opacity-40"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
+        )}
       </div>
 
       {isPending ? (
@@ -482,26 +573,50 @@ export default function Library() {
             <div className="space-y-3">
               {displayItems.map((work) => (
                 <Link key={work.id} to={`/library/${work.id}`}>
-                  <Card className="flex gap-4 p-3 transition-shadow hover:shadow-md">
+                  <Card
+                    className="flex transition-shadow hover:shadow-md"
+                    style={{
+                      gap: listMetrics.gapPx,
+                      padding: listMetrics.paddingPx,
+                    }}
+                  >
                     {work.coverPath ? (
                       <img
                         src={resolveCoverSrc(work.coverPath) ?? ""}
                         alt={`Cover ${work.title}`}
-                        className="h-20 w-14 shrink-0 rounded object-cover"
+                        style={{
+                          height: listMetrics.thumbHeightPx,
+                          width: listMetrics.thumbWidthPx,
+                        }}
+                        className="shrink-0 rounded object-cover"
                       />
                     ) : (
-                      <div className="flex h-20 w-14 shrink-0 items-center justify-center rounded bg-muted text-xl font-bold text-[rgb(var(--color-text-muted))]">
+                      <div
+                        style={{
+                          height: listMetrics.thumbHeightPx,
+                          width: listMetrics.thumbWidthPx,
+                          fontSize: listMetrics.initialsFontSizePx,
+                        }}
+                        className="flex shrink-0 items-center justify-center rounded bg-muted font-bold text-[rgb(var(--color-text-muted))]"
+                      >
                         {initials(work.title)}
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium leading-snug">{work.title}</p>
+                      <p
+                        className="truncate font-medium leading-snug"
+                        style={{ fontSize: listMetrics.titleFontSizePx }}
+                      >
+                        {work.title}
+                      </p>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         <Badge className="capitalize">{formatLabel(work.mediaType)}</Badge>
                         <Badge className="capitalize">{formatLabel(work.status)}</Badge>
                       </div>
-                      <p className="mt-1.5 text-sm text-[rgb(var(--color-text-muted))]">
-                        {work.releaseYear ?? "—"}
+                      <p
+                        className="mt-1.5 text-[rgb(var(--color-text-muted))]"
+                        style={{ fontSize: listMetrics.metaFontSizePx }}
+                      >                        {work.releaseYear ?? "—"}
                         {!IS_PUBLIC_BUILD && work.rating !== undefined && work.rating !== null
                           ? ` · ★ ${work.rating}/100`
                           : ""}
@@ -512,7 +627,13 @@ export default function Library() {
               ))}
             </div>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div
+              className="grid gap-4"
+              style={{
+                gridTemplateColumns: gridTemplateColumns(density),
+                maxWidth: `${gridMaxWidthPx(density)}px`,
+              }}
+            >
               {displayItems.map((work) => (
                 <Link key={work.id} to={`/library/${work.id}`}>
                   <Card className="h-full overflow-hidden p-0 transition-shadow hover:shadow-md">

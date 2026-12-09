@@ -38,11 +38,15 @@ export function Button({ variant = "primary", className, ...props }: ButtonProps
 interface CardProps {
   className?: string;
   children: ReactNode;
+  /** Gaya inline opsional — dipakai Library mode list (v1.6.1) untuk
+   *  padding + gap yang ikut langkah kepadatan. */
+  style?: React.CSSProperties;
 }
 
-export function Card({ className, children }: CardProps) {
+export function Card({ className, children, style }: CardProps) {
   return (
     <div
+      style={style}
       className={cn(
         "rounded-lg border border-[rgb(var(--color-border))] bg-surface p-4 shadow-sm",
         className,

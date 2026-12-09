@@ -15,6 +15,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.6.1",
+    date: "2026-12-09",
+    changes: [
+      "Slider kepadatan di toolbar Library (privat saja): satu kontrol untuk mode grid dan list, tersimpan di localStorage, default = tampilan sekarang.",
+      "Mode grid: kolom tetap diganti auto-fill minmax — dikecilin, kolom nambah 4 → 5 → 6 → 7 → 8 → 9 (mentok 9); jendela disempitin, kolom ngurang sendiri.",
+      "Mode list: slider mengatur skala baris 100% → 25% — thumbnail dari ukuran sekarang turun proporsional sampai seperempat, padding dan gap ikut mengecil; teks menyusut lebih pelan supaya tetap terbaca.",
+      "Menahan Ctrl sambil menggulir mouse di area Library juga mengubah kepadatan (ala zoom Windows Explorer).",
+      "Batasan: kontrol hanya di build privat — halaman Library juga dipakai build publik, jadi di build publik density selalu 0; belum dicek visual di browser.",
+    ],
+  },
+  {
     version: "1.6.0",
     date: "2026-12-09",
     changes: [

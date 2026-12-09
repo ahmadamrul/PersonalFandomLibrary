@@ -440,3 +440,91 @@ describe("WorkForm", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("Library — kepadatan tampilan (v1.6.1)", () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+    window.localStorage.removeItem("pfl-library-density");
+  });
+
+  it("slider kepadatan tampil dengan default 0 dan grid memakai minmax 320px", async () => {
+    vi.stubGlobal("fetch", mockFetchForWorks(samplePage));
+    renderWithProviders(
+      <Routes>
+        <Route path="/library" element={<Library />} />
+      </Routes>,
+      ["/library"],
+    );
+
+    await screen.findByText("Overgeared");
+    const slider = screen.getByRole("slider", { name: "Kepadatan tampilan" });
+    expect(slider).toHaveValue("0");
+    expect(
+      document.querySelector("div[style*='minmax(320px']"),
+    ).not.toBeNull();
+  });
+
+  it("geser slider ke 5: tersimpan di localStorage dan grid mengecil ke 155px", async () => {
+    vi.stubGlobal("fetch", mockFetchForWorks(samplePage));
+    renderWithProviders(
+      <Routes>
+        <Route path="/library" element={<Library />} />
+      </Routes>,
+      ["/library"],
+    );
+
+    await screen.findByText("Overgeared");
+    const slider = screen.getByRole("slider", { name: "Kepadatan tampilan" });
+    fireEvent.change(slider, { target: { value: "5" } });
+
+    expect(slider).toHaveValue("5");
+    expect(window.localStorage.getItem("pfl-library-density")).toBe("5");
+    await waitFor(() => {
+      expect(
+        document.querySelector("div[style*='minmax(155px']"),
+      ).not.toBeNull();
+    });
+  });
+
+  it("mode list: thumbnail mengecil dari 80px ke 20px di langkah 5", async () => {
+    vi.stubGlobal("fetch", mockFetchForWorks(samplePage));
+    renderWithProviders(
+      <Routes>
+        <Route path="/library" element={<Library />} />
+      </Routes>,
+      ["/library"],
+    );
+
+    await screen.findByText("Overgeared");
+    fireEvent.click(screen.getByRole("button", { name: "Tampilan list" }));
+    // Placeholder cover Overgeared = inisial "O" di dalam div thumbnail.
+    const thumb = screen.getByText("O");
+    expect(thumb).toHaveStyle({ height: "80px", width: "56px" });
+
+    fireEvent.change(screen.getByRole("slider", { name: "Kepadatan tampilan" }), {
+      target: { value: "5" },
+    });
+    await waitFor(() => {
+      expect(thumb).toHaveStyle({ height: "20px", width: "14px" });
+    });
+  });
+
+  it("nilai tersimpan di localStorage dipakai saat load", async () => {
+    window.localStorage.setItem("pfl-library-density", "3");
+    vi.stubGlobal("fetch", mockFetchForWorks(samplePage));
+    renderWithProviders(
+      <Routes>
+        <Route path="/library" element={<Library />} />
+      </Routes>,
+      ["/library"],
+    );
+
+    await screen.findByText("Overgeared");
+    expect(
+      screen.getByRole("slider", { name: "Kepadatan tampilan" }),
+    ).toHaveValue("3");
+    expect(
+      document.querySelector("div[style*='minmax(205px']"),
+    ).not.toBeNull();
+  });
+});

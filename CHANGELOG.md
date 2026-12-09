@@ -4,6 +4,14 @@ Riwayat perubahan aplikasi. Data yang sama juga tampil di halaman
 **Log Update** (`/changelog`) di aplikasi — kedua sumber ini harus
 dijaga sinkron.
 
+## v1.6.1 — 9 Des 2026
+
+- Slider kepadatan di toolbar Library (privat saja): satu kontrol untuk mode grid dan list, tersimpan di localStorage (`pfl-library-density`), default = tampilan sekarang.
+- Mode grid: kolom tetap diganti `repeat(auto-fill, minmax(<min>px, 1fr))` — dikecilin, kolom nambah 4 → 5 → 6 → 7 → 8 → 9 (mentok 9, dibatasi max-width wadah); jendela disempitin, kolom ngurang sendiri (responsif otomatis).
+- Mode list: slider mengatur skala baris 100% → 25% — thumbnail dari h-20 w-14 turun proporsional sampai seperempat (20×14px), padding dan gap ikut mengecil; teks menyusut lebih pelan (judul 16→12px) supaya tetap terbaca.
+- Menahan Ctrl sambil menggulir mouse di area Library juga mengubah kepadatan (ala zoom Windows Explorer).
+- Batasan: kontrol hanya di build privat — halaman Library juga dipakai build publik, jadi di build publik density selalu 0 dan tidak ada string fitur ini yang ikut ter-bundle; belum dicek visual di browser.
+
 ## v1.6.0 — 9 Des 2026
 
 - Refresh katalog Arsip dari Supabase (read-only, service_role key dari env server): tombol refresh membangun satu proposal per judul — Baru (belum ada di PFL), Update, atau Konflik — dengan beda lama-vs-baru (chapter, cover, status); tidak ada data yang berubah sebelum Apply eksplisit.
