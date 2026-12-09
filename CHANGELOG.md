@@ -4,6 +4,14 @@ Riwayat perubahan aplikasi. Data yang sama juga tampil di halaman
 **Log Update** (`/changelog`) di aplikasi — kedua sumber ini harus
 dijaga sinkron.
 
+## v1.6.3 — 10 Des 2026
+
+- Jendela konfirmasi untuk terapkan sekaligus di halaman sinkronisasi Arsip: bukan lagi dialog JavaScript bawaan browser — kartu di tengah dengan ikon, judul, dan tombol Batal/Terapkan; tidak ada proposal yang diterapkan sebelum Terapkan ditekan di jendela itu. Terapkan per baris tetap langsung tanpa jendela.
+- Progress saat terapkan sekaligus berjalan: jendela berubah ke status berjalan — spinner + teks "Menerapkan X dari N proposal…" + bilah progress + judul yang sedang diproses; tombol ditutup selama berjalan; selesai → ringkasan (diterapkan X, gagal Y + judul gagal + alasan singkat). Tombol Terapkan di baris juga menampilkan loading saat prosesnya berjalan.
+- Tiga host cover ditambahkan ke allowlist: thumbnail.komiku.org (CDN thumbnail Komiku), komikindo.ch, dan cdn.toonverse.net (CDN ToonVerse). Ketiganya terbukti di refresh live 10 Des 2026: cover God of Martial Arts, Komik Please Don't Die!, dan Teacher's Efforts ditolak HANYA karena host-nya belum ada di daftar. Validasi MIME + batas 10 MB + timeout tidak berubah; tidak ada host lain yang ditambahkan.
+- Error apply kini persisten: migrasi baru menambah kolom last_error di tabel proposal; saat apply gagal (per baris maupun terapkan sekaligus), pesan error disimpan dan tampil di kartu proposal sampai diterapkan/ditolak/dibangun ulang oleh refresh. Sebelumnya error hanya ada di banner hasil yang hilang saat reload.
+- Batasan: verifikasi live dengan kunci service_role asli + halaman sinkronisasi Arsip belum dicek visual di browser.
+
 ## v1.6.2 — 10 Des 2026
 
 - Terapkan sekaligus di halaman sinkronisasi Arsip: satu tombol menerapkan semua proposal pending sekaligus (loop di server, bukan satu request per proposal), dengan konfirmasi yang menyebut jumlah proposal dulu; ringkasan hasil menampilkan berapa yang diterapkan, berapa konflik yang dilewati, dan mana yang gagal (gagal tetap pending, bisa dicoba lagi).
