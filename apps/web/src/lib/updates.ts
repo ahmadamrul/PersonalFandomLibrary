@@ -19,17 +19,18 @@ import { request } from "./works";
  *
  * CATATAN KONTRAK (terverifikasi 9 Des 2026, agen verifikasi):
  * nilai literal `source` API dan UI SAMA — huruf kecil
- * ("mangadex" | "jikan" | "anilist"); `createdAt`/`detectedAt`
+ * ("mangadex" | "jikan" | "anilist" | "shinigami"); `createdAt`/`detectedAt`
  * API berupa epoch-ms (number), bukan string ISO.
  */
 
 /** Sumber eksternal yang bisa dipantau. */
-export type UpdateSource = "mangadex" | "jikan" | "anilist";
+export type UpdateSource = "mangadex" | "jikan" | "anilist" | "shinigami";
 
 export const UPDATE_SOURCES: { value: UpdateSource; label: string }[] = [
   { value: "mangadex", label: "MangaDex" },
   { value: "jikan", label: "Jikan" },
   { value: "anilist", label: "AniList" },
+  { value: "shinigami", label: "Shinigami" },
 ];
 
 export interface ParsedSourceUrl {
@@ -44,7 +45,7 @@ const MANGADEX_UUID_RE =
  * Ambil sumber + External ID dari link judul yang ditempel user.
  * Hanya ID-nya yang dipakai buat pengecekan — domain boleh ganti,
  * ID tetap sama selama judulnya sama. Kembalikan null kalau link
- * tidak dikenali (bukan URL judul MangaDex/MAL/AniList).
+ * tidak dikenali (bukan URL judul MangaDex/MAL/AniList/Shinigami).
  */
 export function parseSourceUrl(raw: string): ParsedSourceUrl | null {
   let url: URL;
@@ -79,6 +80,12 @@ export function parseSourceUrl(raw: string): ParsedSourceUrl | null {
       /^\d+$/.test(parts[1])
     ) {
       return { source: "anilist", externalId: parts[1] };
+    }
+    return null;
+  }
+  if (host === "s1.shinigami.mx" || host === "shinigami.mx") {
+    if (parts[0] === "series" && parts[1] && MANGADEX_UUID_RE.test(parts[1])) {
+      return { source: "shinigami", externalId: parts[1] };
     }
     return null;
   }
