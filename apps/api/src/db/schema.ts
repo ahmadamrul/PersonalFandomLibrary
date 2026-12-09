@@ -677,6 +677,16 @@ export const arsipSyncProposals = sqliteTable(
     newCoverUrl: text('new_cover_url'),
     oldStatus: text('old_status'),
     newStatus: text('new_status'),
+    // v1.6.2: full-data fields. Description is plain text; genres and
+    // links are JSON strings (genres: string[], links:
+    // { label, url }[]). NULL means "not carried by this proposal".
+    // old_* is the PFL side (update/conflict diff), new_* is Arsip.
+    newDescription: text('new_description'),
+    oldDescription: text('old_description'),
+    newGenres: text('new_genres'),
+    oldGenres: text('old_genres'),
+    newLinks: text('new_links'),
+    oldLinks: text('old_links'),
     arsipUpdatedAt: integer('arsip_updated_at'),
     pflUpdatedAt: integer('pfl_updated_at'),
     status: text('status').notNull().default('pending'),
