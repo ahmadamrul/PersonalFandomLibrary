@@ -4,6 +4,14 @@ Riwayat perubahan aplikasi. Data yang sama juga tampil di halaman
 **Log Update** (`/changelog`) di aplikasi — kedua sumber ini harus
 dijaga sinkron.
 
+## v1.6.2 — 10 Des 2026
+
+- Terapkan sekaligus di halaman sinkronisasi Arsip: satu tombol menerapkan semua proposal pending sekaligus (loop di server, bukan satu request per proposal), dengan konfirmasi yang menyebut jumlah proposal dulu; ringkasan hasil menampilkan berapa yang diterapkan, berapa konflik yang dilewati, dan mana yang gagal (gagal tetap pending, bisa dicoba lagi).
+- Proposal cover-only: komik Arsip yang chapter dan waktunya tidak memicu update tapi cover-nya belum ada di PFL kini tetap diusulkan sebagai Update yang hanya mengubah cover; aturan AND untuk chapter tidak berubah, dan cover yang gagal di-download membuat proposal tetap pending (bisa retry).
+- Proposal kini membawa data lengkap: deskripsi (catatan Arsip), genre (label kind genre), dan link baca (sumber komik) — Baru menyimpannya saat diterapkan; Update mengganti deskripsi/genre dan menambah link yang belum ada. Link buatan user tidak pernah dihapus, dan genre Arsip yang kosong tidak menghapus genre PFL.
+- Migrasi baru menambah kolom deskripsi/genre/link di tabel proposal; proposal pending lama (v1.6.0) tidak punya field baru — tekan Refresh lagi setelah update supaya proposal dibangun ulang dengan data lengkap.
+- Batasan: verifikasi live dengan kunci service_role asli + halaman sinkronisasi Arsip belum dicek visual di browser.
+
 ## v1.6.1 — 9 Des 2026
 
 - Slider kepadatan di toolbar Library (privat saja): satu kontrol untuk mode grid dan list, tersimpan di localStorage (`pfl-library-density`), default = tampilan sekarang.
