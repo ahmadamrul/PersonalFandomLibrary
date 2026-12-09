@@ -13,7 +13,7 @@ theories, a discussion archive, global search, and a knowledge graph.
 > with the legacy static-site data; the web app covers every module,
 > including the local assistant PELY, data-quality insights, reading
 > goals, spoiler/source metadata, and the Pembaruan update-review
-> feature (watchlist + proposals from MangaDex/Jikan/AniList, never
+> feature (watchlist + proposals from MangaDex/Jikan/AniList/Shinigami, never
 > auto-applied — see [docs/UPDATES.md](docs/UPDATES.md)). Round 3 split the app into two
 > build-time variants — **private** (full app, optional single-user
 > password lock) and **public** (read-only wiki) — with no runtime
