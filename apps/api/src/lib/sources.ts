@@ -59,12 +59,20 @@ export const UPDATE_SOURCES = ['mangadex', 'jikan', 'anilist', 'shinigami', 'kom
 export type UpdateSource = (typeof UPDATE_SOURCES)[number];
 
 export interface SourceSnapshot {
+  // The title as the source reports it — never guessed. Resolve
+  // (routes/updates.ts) requires it: a snapshot without a title is a
+  // resolve error, not an empty title.
+  title?: string;
   latestChapter?: number;
   latestEpisode?: number;
   status?: string;
   totalChapter?: number;
   totalEpisode?: number;
   coverUrl?: string;
+  // Komiku-only: the "Tipe:" value from the info table, mapped to a
+  // PFL media type (manga | manhwa | manhua). Other sources leave it
+  // unset; resolve decides the default media type per source.
+  mediaTypeHint?: string;
 }
 
 export class SourceError extends Error {
@@ -199,6 +207,22 @@ function fetchMangadexSnapshot(
     const attrs = manga === null ? null : asRecord(manga.attributes);
     const snapshot: SourceSnapshot = {};
     if (attrs !== null) {
+      // Title: attributes.title is a { lang: title } map — prefer
+      // "en", otherwise take the first non-empty value. Never guessed.
+      const titleRecord = asRecord(attrs.title);
+      if (titleRecord !== null) {
+        const enTitle = strField(titleRecord, 'en');
+        if (enTitle !== undefined) {
+          snapshot.title = enTitle;
+        } else {
+          for (const value of Object.values(titleRecord)) {
+            if (typeof value === 'string' && value !== '') {
+              snapshot.title = value;
+              break;
+            }
+          }
+        }
+      }
       const status = strField(attrs, 'status');
       if (status === 'ongoing') snapshot.status = 'reading';
       else if (status === 'completed') snapshot.status = 'completed';
@@ -261,6 +285,8 @@ async function fetchJikanSnapshot(
   const item = record === null ? null : asRecord(record.data);
   const snapshot: SourceSnapshot = {};
   if (item === null) return snapshot;
+  const title = strField(item, 'title');
+  if (title !== undefined) snapshot.title = title;
   const status = strField(item, 'status');
   if (status !== undefined) snapshot.status = mapJikanStatus(status, isAnime);
   const totalChapter = intField(item, 'chapters');
@@ -284,6 +310,7 @@ async function fetchJikanSnapshot(
 const ANILIST_QUERY = `
   query ($id: Int, $type: MediaType) {
     Media(id: $id, type: $type) {
+      title { romaji english native }
       status
       chapters
       episodes
@@ -332,6 +359,15 @@ async function fetchAnilistSnapshot(
   const item = asRecord(media as unknown);
   const snapshot: SourceSnapshot = {};
   if (item === null) return snapshot;
+  // Title: romaji first, then english, then native — never guessed.
+  const titleRecord = asRecord(item.title);
+  if (titleRecord !== null) {
+    const title =
+      strField(titleRecord, 'romaji') ??
+      strField(titleRecord, 'english') ??
+      strField(titleRecord, 'native');
+    if (title !== undefined) snapshot.title = title;
+  }
   const status = mapAnilistStatus(strField(item, 'status'));
   if (status !== undefined) snapshot.status = status;
   const totalChapter = intField(item, 'chapters');
@@ -443,6 +479,8 @@ async function fetchShinigamiSnapshot(
   const { data } = await fetchJsonOrThrow('shinigami', url, fetchImpl);
   const detail = shinigamiDataOrThrow(data, url);
   const snapshot: SourceSnapshot = {};
+  const title = strField(detail, 'title');
+  if (title !== undefined) snapshot.title = title;
   const status = mapShinigamiStatus(intField(detail, 'status'));
   if (status !== undefined) snapshot.status = status;
   const latestChapter = parseCount(detail.latest_chapter_number);
@@ -489,6 +527,10 @@ async function fetchShinigamiSnapshot(
 //
 // Status: "End" -> completed, "Ongoing" -> reading. Any other value
 // (or no status at all) leaves status absent — never guessed.
+// Title: a "Komik <Judul>" heading, or the <title> tag
+// "Komik <Judul> - Komiku". "Tipe:" from the info table gives a
+// mediaTypeHint (Manga | Manhwa | Manhua); anything else leaves the
+// hint absent and the caller falls back to "manga".
 // Latest chapter = the maximum numeric chapter number found in any
 // chapter href (decimals allowed, so 489.5 > 489). totalChapter is
 // that same maximum — NOT the row count, because the row count can
@@ -546,6 +588,51 @@ function parseKomikuLatestChapter(html: string): number | undefined {
   return max;
 }
 
+// Title from the title page, in priority order:
+// 1. a heading "Komik <Judul>" (e.g. <h1>Komik Fairy Tail</h1>),
+// 2. the <title> tag "Komik <Judul> - Komiku".
+// The "Komik " prefix and " - Komiku" suffix are stripped; anything
+// else is left untouched. Returns undefined when neither pattern is
+// present — the title is never guessed.
+function decodeHtmlEntities(value: string): string {
+  return value
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'");
+}
+
+function parseKomikuTitle(html: string): string | undefined {
+  const heading = /<h1[^>]*>\s*Komik\s+([^<]+?)\s*<\/h1>/i.exec(html);
+  if (heading?.[1] !== undefined) {
+    const title = decodeHtmlEntities(heading[1]).trim();
+    if (title !== '') return title;
+  }
+  const titleTag = /<title[^>]*>\s*Komik\s+(.+?)\s*-\s*Komiku\s*<\/title>/i.exec(html);
+  if (titleTag?.[1] !== undefined) {
+    const title = decodeHtmlEntities(titleTag[1]).trim();
+    if (title !== '') return title;
+  }
+  return undefined;
+}
+
+// Media-type hint from the info table's "Tipe:" row ("Manga" |
+// "Manhwa" | "Manhua"). Same cell layout as parseKomikuStatus, with
+// the same "Tipe:" text fallback. Any other value (or no row) leaves
+// the hint absent — the caller falls back to "manga", never a guess.
+function parseKomikuMediaTypeHint(html: string): string | undefined {
+  const cellMatch = /<td[^>]*>\s*Tipe:\s*<\/td>\s*<td[^>]*>\s*([^<]+?)\s*<\/td>/i.exec(html);
+  const raw =
+    cellMatch?.[1] ?? /Tipe:\s*(?:<[^>]+>\s*)*([^<]+)/i.exec(html)?.[1];
+  if (raw === undefined) return undefined;
+  const value = raw.trim().toLowerCase();
+  if (value === 'manga') return 'manga';
+  if (value === 'manhwa') return 'manhwa';
+  if (value === 'manhua') return 'manhua';
+  return undefined;
+}
+
 async function fetchKomikuSnapshot(
   externalId: string,
   fetchImpl: FetchImpl,
@@ -575,6 +662,10 @@ async function fetchKomikuSnapshot(
   };
   const status = parseKomikuStatus(html);
   if (status !== undefined) snapshot.status = status;
+  const title = parseKomikuTitle(html);
+  if (title !== undefined) snapshot.title = title;
+  const mediaTypeHint = parseKomikuMediaTypeHint(html);
+  if (mediaTypeHint !== undefined) snapshot.mediaTypeHint = mediaTypeHint;
   // No coverUrl: no og:image evidence — never assumed (see header).
   return snapshot;
 }
