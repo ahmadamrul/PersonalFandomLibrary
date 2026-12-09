@@ -28,8 +28,9 @@ import {
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { cn } from "../lib/utils";
+import { APP_VERSION } from "../lib/version";
 import { IS_PUBLIC_BUILD } from "../lib/appMode";
 import { getPendingCount, UPDATES_CHANGED_EVENT } from "../lib/updates";
 import { THEME_CHANGE_EVENT } from "../lib/settings";
@@ -319,6 +320,18 @@ export default function Layout() {
             </div>
           ))}
         </nav>
+        {/* Footer sidebar: versi aplikasi, klik -> log update.
+            Versi info publik, tampil di build privat DAN publik. */}
+        <div className="mt-auto border-t border-[rgb(var(--color-border))] px-4 py-3">
+          <Link
+            to="/changelog"
+            onClick={() => setDrawerOpen(false)}
+            title="Lihat log update"
+            className="text-xs text-[rgb(var(--color-text-muted))] hover:text-current"
+          >
+            PFL v{APP_VERSION}
+          </Link>
+        </div>
       </aside>
 
       {/* Main */}
