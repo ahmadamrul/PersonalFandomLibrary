@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Check, RefreshCw, X } from 'lucide-react';
+import { AlertTriangle, Check, HelpCircle, RefreshCw, X } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 import { resolveCoverSrc } from '../lib/covers';
 import {
-  applyAllArsipProposals,
   applyArsipProposal,
   listArsipProposals,
   refreshArsip,
   rejectArsipProposal,
+  type ArsipApplyAllFailure,
   type ArsipApplyAllResult,
   type ArsipProposalKind,
   type ArsipRefreshResult,
@@ -53,6 +53,8 @@ function ProposalCard({
   checked,
   onToggle,
   busy,
+  applying,
+  applyingSide,
   onApply,
   onReject,
 }: {
@@ -60,6 +62,10 @@ function ProposalCard({
   checked: boolean;
   onToggle: (id: string) => void;
   busy: boolean;
+  /** True hanya saat apply sedang berjalan di kartu ini (bukan reject). */
+  applying: boolean;
+  /** Sisi yang sedang diterapkan di kartu ini (null = tidak ada). */
+  applyingSide: 'arsip' | 'pfl' | null;
   onApply: (proposal: ArsipSyncProposal, side?: 'arsip' | 'pfl') => void;
   onReject: (proposal: ArsipSyncProposal) => void;
 }) {
@@ -114,6 +120,16 @@ function ProposalCard({
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           Chapter dan waktu berlawanan arah — tidak ada sisi yang otomatis menang. Pilih sendiri
           sisi mana yang dipakai.
+        </p>
+      ) : null}
+
+      {/* v1.6.3: error apply terakhir tersimpan di proposal (last_error)
+          dan tampil di kartu sampai diterapkan/ditolak/dibangun ulang —
+          tidak hilang saat reload seperti banner hasil dulu. */}
+      {proposal.lastError ? (
+        <p className="flex items-start gap-2 rounded bg-red-100 px-3 py-2 text-sm text-red-800 dark:bg-red-900/50 dark:text-red-300">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          Gagal diterapkan: {proposal.lastError}
         </p>
       ) : null}
 
@@ -217,15 +233,37 @@ function ProposalCard({
         {proposal.kind === 'conflict' ? (
           <>
             <Button disabled={busy} onClick={() => onApply(proposal, 'arsip')}>
-              <Check className="h-4 w-4" /> Pakai Arsip
+              {applying && applyingSide === 'arsip' ? (
+                <>
+                  <Spinner className="h-4 w-4" /> Menerapkan…
+                </>
+              ) : (
+                <>
+                  <Check className="h-4 w-4" /> Pakai Arsip
+                </>
+              )}
             </Button>
             <Button variant="ghost" disabled={busy} onClick={() => onApply(proposal, 'pfl')}>
-              Pakai PFL
+              {applying && applyingSide === 'pfl' ? (
+                <>
+                  <Spinner className="h-4 w-4" /> Menerapkan…
+                </>
+              ) : (
+                'Pakai PFL'
+              )}
             </Button>
           </>
         ) : (
           <Button disabled={busy} onClick={() => onApply(proposal)}>
-            <Check className="h-4 w-4" /> Terapkan
+            {applying ? (
+              <>
+                <Spinner className="h-4 w-4" /> Menerapkan…
+              </>
+            ) : (
+              <>
+                <Check className="h-4 w-4" /> Terapkan
+              </>
+            )}
           </Button>
         )}
         <Button variant="ghost" disabled={busy} onClick={() => onReject(proposal)}>
@@ -233,6 +271,151 @@ function ProposalCard({
         </Button>
       </div>
     </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Jendela konfirmasi + progress Terapkan Semua (v1.6.3)               */
+/* ------------------------------------------------------------------ */
+
+type ApplyAllPhase = 'idle' | 'confirm' | 'running' | 'done';
+
+interface ApplyAllProgress {
+  /** Proposal yang sudah selesai diproses (diterapkan + gagal). */
+  done: number;
+  /** Proposal yang sedang diproses (bukan konflik). */
+  total: number;
+  currentTitle: string | null;
+}
+
+function ApplyAllDialog({
+  phase,
+  pendingCount,
+  conflictCount,
+  progress,
+  result,
+  coverErrors,
+  onConfirm,
+  onClose,
+}: {
+  phase: ApplyAllPhase;
+  pendingCount: number;
+  conflictCount: number;
+  progress: ApplyAllProgress;
+  result: ArsipApplyAllResult | null;
+  coverErrors: { title: string; error: string }[];
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  // Escape menutup jendela saat konfirmasi/selesai — tidak saat sedang
+  // berjalan (tidak bisa dibatalkan di tengah jalan).
+  useEffect(() => {
+    if (phase === 'idle' || phase === 'running') return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [phase, onClose]);
+
+  if (phase === 'idle') return null;
+
+  const percent = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Terapkan semua proposal"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && phase !== 'running') onClose();
+      }}
+    >
+      <Card className="w-full max-w-md">
+        {phase === 'confirm' ? (
+          <div className="flex flex-col items-center gap-3 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-100 dark:bg-indigo-900/50">
+              <HelpCircle className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
+            </span>
+            <h2 className="text-lg font-semibold">Terapkan semua proposal?</h2>
+            <p className="text-sm text-[rgb(var(--color-text-muted))]">
+              Terapkan {pendingCount} proposal yang menunggu sekaligus?
+              {conflictCount > 0
+                ? ` ${conflictCount} konflik dilewati — harus dipilih manual.`
+                : ''}{' '}
+              Proposal yang gagal (mis. cover gagal di-download) tetap menunggu dan bisa dicoba
+              lagi.
+            </p>
+            <div className="mt-1 flex gap-2">
+              <Button variant="ghost" onClick={onClose}>
+                Batal
+              </Button>
+              <Button onClick={onConfirm}>Terapkan</Button>
+            </div>
+          </div>
+        ) : phase === 'running' ? (
+          <div className="flex flex-col items-center gap-3 text-center">
+            <Spinner className="h-8 w-8" />
+            <h2 className="text-lg font-semibold">Sync berjalan…</h2>
+            <p className="text-sm text-[rgb(var(--color-text-muted))]">
+              Menerapkan {Math.min(progress.done + 1, progress.total)} dari {progress.total}{' '}
+              proposal…
+              {progress.currentTitle ? (
+                <>
+                  <br />
+                  Saat ini: {progress.currentTitle}
+                </>
+              ) : null}
+            </p>
+            <div
+              className="h-2 w-full overflow-hidden rounded-full bg-muted"
+              role="progressbar"
+              aria-valuenow={progress.done}
+              aria-valuemin={0}
+              aria-valuemax={progress.total}
+              aria-label="Progress menerapkan proposal"
+            >
+              <div className="h-full bg-accent transition-all" style={{ width: `${percent}%` }} />
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-3 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/50">
+              <Check className="h-6 w-6 text-green-600 dark:text-green-400" />
+            </span>
+            <h2 className="text-lg font-semibold">Selesai</h2>
+            {result !== null ? (
+              <p className="text-sm text-[rgb(var(--color-text-muted))]">
+                Diterapkan {result.applied} dari {result.total} proposal.
+                {result.skipped > 0 ? ` ${result.skipped} konflik dilewati (pilih manual).` : ''}
+                {result.failed.length > 0
+                  ? ` ${result.failed.length} gagal dan tetap menunggu.`
+                  : ''}
+              </p>
+            ) : null}
+            {result !== null && result.failed.length > 0 ? (
+              <ul className="w-full list-disc pl-5 text-left text-sm text-[rgb(var(--color-text-muted))]">
+                {result.failed.map((failure) => (
+                  <li key={failure.id}>
+                    {failure.title}: {failure.error}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {coverErrors.length > 0 ? (
+              <p className="text-sm text-[rgb(var(--color-text-muted))]">
+                {coverErrors.length} cover gagal di-download (karya tetap dibuat):{' '}
+                {coverErrors.map((item) => item.title).join(', ')}.
+              </p>
+            ) : null}
+            <div className="mt-1 flex gap-2">
+              <Button onClick={onClose}>Tutup</Button>
+            </div>
+          </div>
+        )}
+      </Card>
+    </div>
   );
 }
 
@@ -246,11 +429,23 @@ export default function SyncArsip() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [actionId, setActionId] = useState<string | null>(null);
+  const [actionSide, setActionSide] = useState<'arsip' | 'pfl' | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [result, setResult] = useState<ArsipRefreshResult | null>(null);
   const [applyAllResult, setApplyAllResult] = useState<ArsipApplyAllResult | null>(null);
+  // v1.6.3: jendela Terapkan Semua — konfirmasi, lalu progress berjalan,
+  // lalu ringkasan. 'idle' = jendela tertutup.
+  const [applyAllPhase, setApplyAllPhase] = useState<ApplyAllPhase>('idle');
+  const [applyAllProgress, setApplyAllProgress] = useState<ApplyAllProgress>({
+    done: 0,
+    total: 0,
+    currentTitle: null,
+  });
+  const [applyAllCoverErrors, setApplyAllCoverErrors] = useState<
+    { title: string; error: string }[]
+  >([]);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -297,6 +492,7 @@ export default function SyncArsip() {
 
   const handleApply = async (proposal: ArsipSyncProposal, side?: 'arsip' | 'pfl') => {
     setActionId(proposal.id);
+    setActionSide(side ?? 'arsip');
     setError(null);
     setNotice(null);
     try {
@@ -308,12 +504,16 @@ export default function SyncArsip() {
         );
         await reload();
       } else {
+        // v1.6.3: reload juga saat gagal — server menyimpan error ke
+        // last_error proposal, dan kartu menampilkannya langsung.
         setError(res.error ?? 'Proposal tidak bisa diterapkan');
+        await reload();
       }
     } catch (err) {
       setError(errorMessage(err, 'Gagal menerapkan proposal'));
     } finally {
       setActionId(null);
+      setActionSide(null);
     }
   };
 
@@ -336,29 +536,84 @@ export default function SyncArsip() {
     }
   };
 
-  const handleApplyAll = async () => {
-    const pendingCount = proposals.length;
-    if (pendingCount === 0) return;
-    const conflictCount = proposals.filter((p) => p.kind === 'conflict').length;
-    const confirmed = window.confirm(
-      `Terapkan ${pendingCount} proposal yang menunggu?` +
-        (conflictCount > 0 ? ` ${conflictCount} konflik dilewati — harus dipilih manual.` : '') +
-        ' Proposal yang gagal (mis. cover gagal di-download) tetap menunggu dan bisa dicoba lagi.',
-    );
-    if (!confirmed) return;
+  // v1.6.3: Terapkan Semua TIDAK jalan sebelum user menekan Terapkan
+  // di jendela konfirmasi (bukan window.confirm lagi). Setelah
+  // dikonfirmasi, loop jalan per proposal dari client — bukan satu
+  // request apply-all ke server — supaya jendela bisa menunjukkan
+  // progress live ("Menerapkan X dari N…"). Semantiknya sama dengan
+  // endpoint apply-all: konflik dilewati, yang gagal tetap pending,
+  // tidak ada rollback. Endpoint server tetap ada untuk pemakaian API.
+  const openApplyAllConfirm = () => {
+    if (proposals.length === 0) return;
+    setApplyAllPhase('confirm');
+  };
+
+  const runApplyAll = async () => {
+    const targets = proposals.filter((p) => p.kind !== 'conflict');
+    const skipped = proposals.length - targets.length;
+    if (targets.length === 0) {
+      // Semua proposal adalah konflik — tidak ada yang bisa diterapkan
+      // sekaligus; tampilkan ringkasan langsung tanpa fase berjalan.
+      setApplyAllResult({ applied: 0, failed: [], skipped, total: proposals.length });
+      setApplyAllCoverErrors([]);
+      setApplyAllPhase('done');
+      return;
+    }
+    setApplyAllPhase('running');
     setBulkBusy(true);
     setError(null);
     setNotice(null);
     setApplyAllResult(null);
+    setApplyAllCoverErrors([]);
+    setApplyAllProgress({
+      done: 0,
+      total: targets.length,
+      currentTitle: targets[0]?.title ?? null,
+    });
+    let applied = 0;
+    const failed: ArsipApplyAllFailure[] = [];
+    const coverErrors: { title: string; error: string }[] = [];
     try {
-      const res = await applyAllArsipProposals();
-      setApplyAllResult(res);
-      await reload();
-    } catch (err) {
-      setError(errorMessage(err, 'Gagal menerapkan semua proposal'));
+      for (const proposal of targets) {
+        setApplyAllProgress({
+          done: applied + failed.length,
+          total: targets.length,
+          currentTitle: proposal.title,
+        });
+        try {
+          const res = await applyArsipProposal(proposal.id, 'arsip');
+          if (res.applied) {
+            applied += 1;
+            if (res.coverError) {
+              coverErrors.push({ title: proposal.title, error: res.coverError });
+            }
+          } else {
+            failed.push({
+              id: proposal.id,
+              title: proposal.title,
+              error: res.error ?? 'tidak bisa diterapkan',
+            });
+          }
+        } catch (err) {
+          failed.push({
+            id: proposal.id,
+            title: proposal.title,
+            error: errorMessage(err, 'Gagal menerapkan proposal'),
+          });
+        }
+        setApplyAllProgress({
+          done: applied + failed.length,
+          total: targets.length,
+          currentTitle: proposal.title,
+        });
+      }
     } finally {
+      setApplyAllResult({ applied, failed, skipped, total: proposals.length });
+      setApplyAllCoverErrors(coverErrors);
       setBulkBusy(false);
+      setApplyAllPhase('done');
     }
+    await reload();
   };
 
   const handleBulkApply = async () => {
@@ -370,6 +625,9 @@ export default function SyncArsip() {
     let applied = 0;
     let lastError: string | null = null;
     for (const id of ids) {
+      // Kartu yang sedang diproses menampilkan loading (v1.6.3).
+      setActionId(id);
+      setActionSide('arsip');
       try {
         const res = await applyArsipProposal(id, 'arsip');
         if (res.applied) applied += 1;
@@ -378,6 +636,8 @@ export default function SyncArsip() {
         lastError = errorMessage(err, 'Gagal menerapkan proposal');
       }
     }
+    setActionId(null);
+    setActionSide(null);
     setBulkBusy(false);
     if (applied > 0) setNotice(`${applied} proposal diterapkan.`);
     if (lastError !== null) setError(lastError);
@@ -417,7 +677,7 @@ export default function SyncArsip() {
           {refreshing ? 'Merefresh…' : 'Refresh dari Arsip'}
         </Button>
         {proposals.length > 0 ? (
-          <Button variant="ghost" disabled={bulkBusy} onClick={handleApplyAll}>
+          <Button variant="ghost" disabled={bulkBusy} onClick={openApplyAllConfirm}>
             Terapkan Semua ({proposals.length})
           </Button>
         ) : null}
@@ -471,6 +731,12 @@ export default function SyncArsip() {
               ))}
             </ul>
           ) : null}
+          {applyAllCoverErrors.length > 0 ? (
+            <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">
+              {applyAllCoverErrors.length} cover gagal di-download (karya tetap dibuat):{' '}
+              {applyAllCoverErrors.map((item) => item.title).join(', ')}.
+            </p>
+          ) : null}
         </Card>
       ) : null}
 
@@ -509,12 +775,25 @@ export default function SyncArsip() {
               checked={selected.has(proposal.id)}
               onToggle={toggle}
               busy={actionId === proposal.id || bulkBusy}
+              applying={actionId === proposal.id && actionSide !== null}
+              applyingSide={actionId === proposal.id ? actionSide : null}
               onApply={handleApply}
               onReject={handleReject}
             />
           ))}
         </div>
       )}
+
+      <ApplyAllDialog
+        phase={applyAllPhase}
+        pendingCount={proposals.length}
+        conflictCount={proposals.filter((p) => p.kind === 'conflict').length}
+        progress={applyAllProgress}
+        result={applyAllResult}
+        coverErrors={applyAllCoverErrors}
+        onConfirm={() => void runApplyAll()}
+        onClose={() => setApplyAllPhase('idle')}
+      />
     </div>
   );
 }
