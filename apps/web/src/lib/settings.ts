@@ -1,5 +1,6 @@
 import type { DashboardStats } from "@pfl/shared";
 import { getDashboard } from "./api";
+import { IS_PUBLIC_BUILD } from "./appMode";
 import { request } from "./works";
 
 /**
@@ -10,6 +11,12 @@ import { request } from "./works";
  * Kunci "pfl-theme" dipakai bersama Layout (toggle tema di header);
  * perubahan tema dari Settings disiarkan lewat event "pfl-theme-change"
  * supaya state Layout ikut sinkron.
+ *
+ * Pengecualian: TEMA juga disinkronkan ke server di build privat
+ * (GET/PUT endpoint settings, lihat fetchServerTheme/saveServerTheme di
+ * bawah) supaya tema mengikuti user di semua perangkat. localStorage
+ * tetap jadi fallback bila server tidak bisa dijangkau, dan build
+ * publik tidak pernah memanggil endpoint itu (guard IS_PUBLIC_BUILD).
  *
  * Data & Backup memakai endpoint API: GET /api/export (unduh JSON),
  * POST /api/import (JSON), GET /api/backup (unduh file .db),
@@ -76,6 +83,57 @@ export function applyTheme(theme: "dark" | "light"): void {
   document.documentElement.classList.toggle("dark", theme === "dark");
   window.localStorage.setItem(THEME_STORAGE_KEY, theme);
   window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT, { detail: theme }));
+}
+
+/* ------------------------------------------------------------------ */
+/* Tema server (sinkronisasi tema via server, build privat saja)       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Ambil tema dari server (GET endpoint settings). Dipakai Layout sekali
+ * saat mount; tema server menang atas localStorage.
+ *
+ * Tidak pernah throw: 404 (public mode) / 401 (tanpa sesi) / gagal
+ * jaringan / respons tanpa tema valid semuanya menghasilkan null,
+ * supaya pemanggil diam-diam memakai localStorage sebagai fallback.
+ *
+ * Path ditulis "/settings" (bukan path API lengkap): prefix "/api"
+ * ditambahkan helper `request`, jadi string endpoint lengkap tidak
+ * ada di source ini. Guard IS_PUBLIC_BUILD di dalam fungsi (dan di
+ * pemanggil) memastikan build publik tidak pernah memanggil server —
+ * Vite meng-inline flag itu sebagai literal, jadi cabang fetch bisa
+ * dihapus dari bundle publik saat build.
+ */
+export async function fetchServerTheme(): Promise<"dark" | "light" | null> {
+  if (IS_PUBLIC_BUILD) return null;
+  try {
+    const data = await request<{ theme?: unknown }>("/settings");
+    const theme = data === null || typeof data !== "object" ? undefined : data.theme;
+    return theme === "dark" || theme === "light" ? theme : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Simpan tema ke server (PUT endpoint settings, body { theme }).
+ * Fire-and-forget dari pemanggil: false kalau gagal (404/401/jaringan)
+ * — toggle tema tetap jalan, localStorage tetap jadi sumber lokal.
+ */
+export async function saveServerTheme(
+  theme: "dark" | "light",
+): Promise<boolean> {
+  if (IS_PUBLIC_BUILD) return false;
+  try {
+    await request("/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ theme }),
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /* ------------------------------------------------------------------ */
