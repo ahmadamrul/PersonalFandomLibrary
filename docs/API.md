@@ -5,11 +5,11 @@ proxy ke `http://127.0.0.1:3001`; Docker: nginx proxy). Semua route
 didefinisikan di `apps/api/src/routes/` dan didaftarkan oleh
 `apps/api/src/routes/index.ts`.
 
-- **104 route di mode privat, 25 route dilayani di mode publik**
+- **112 route di mode privat, 25 route dilayani di mode publik**
   (dihitung dari registrasi `app.get/post/put/patch/delete` di
-  `routes/*.ts`, 8 Des 2026 — termasuk 2 registrasi multi-baris dan 5
-  route import baru di `imports.ts`/`backup.ts`). Mode publik
-  mendaftarkan 102 route (tanpa `POST /api/auth/login` dan `POST
+  `routes/*.ts`, 9 Des 2026 — termasuk 2 registrasi multi-baris dan 8
+  route Pembaruan baru di `updates.ts`). Mode publik
+  mendaftarkan 110 route (tanpa `POST /api/auth/login` dan `POST
   /api/auth/logout`), tapi mode-guard (`lib/mode-guard.ts`) hanya
   melayani GET pada prefix publik (`works`, `tags`, `genres`,
   `characters`, `universes`, `locations`, `organizations`, `events`,
