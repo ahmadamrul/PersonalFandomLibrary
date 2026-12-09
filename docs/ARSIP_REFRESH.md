@@ -1,4 +1,8 @@
-# Refresh Arsip dari Supabase — Kontrak (v1.6.0, 9 Des 2026)
+# Refresh Arsip dari Supabase — Kontrak (v1.6.2, 10 Des 2026)
+
+> v1.6.2 menambah proposal cover-only, Terapkan Semua, dan data
+> lengkap (deskripsi/genre/link) di atas kontrak v1.6.0 — aturan merge
+> AND dan sifat read-only tidak berubah.
 
 Tombol **Refresh dari Arsip** di halaman Sync Arsip (privat saja)
 menarik katalog Arsip Buku Gua dari Supabase dan membangun **satu
@@ -10,10 +14,10 @@ soal Supabase), `apps/api/src/routes/arsip-sync.ts`,
 
 ## Env yang dibutuhkan (server saja)
 
-| Variabel | Isi |
-|---|---|
-| `SUPABASE_URL` | URL project Supabase Arsip, mis. `https://<ref>.supabase.co` |
-| `SUPABASE_SERVICE_ROLE_KEY` | service_role key project yang sama |
+| Variabel                    | Isi                                                          |
+| --------------------------- | ------------------------------------------------------------ |
+| `SUPABASE_URL`              | URL project Supabase Arsip, mis. `https://<ref>.supabase.co` |
+| `SUPABASE_SERVICE_ROLE_KEY` | service_role key project yang sama                           |
 
 - **Wajib service_role, bukan anon/publishable key.** Query PostgREST
   anon ke tabel `comics` terbukti balik `[]` kosong karena RLS — anon
@@ -30,8 +34,9 @@ soal Supabase), `apps/api/src/routes/arsip-sync.ts`,
 
 ## Yang dibaca dari Supabase
 
-- `comics` — `id, title, cover_url, reading_status, updated_at`
-  (baris `deleted_at` tidak null dilewati).
+- `comics` — `id, title, cover_url, reading_status, updated_at,
+note, source_url, source_name` (baris `deleted_at` tidak null
+  dilewati, server-side dan client-side).
 - `reading_progresses` — `comic_id, chapter_label, client_updated_at`
   (baris `deleted_at` tidak null dilewati; progres terbaru per komik
   menang menurut `client_updated_at`).
@@ -41,6 +46,19 @@ soal Supabase), `apps/api/src/routes/arsip-sync.ts`,
 - `reading_status` Arsip → PFL: `wantToRead` → planned, `reading` →
   reading, `completed` → completed, `dropped` → dropped (label
   Indonesia defensif; nilai tak dikenal → null).
+- **Data lengkap (v1.6.2)** — tiga query enrichment best-effort
+  (gagal satu query tidak menggagalkan refresh, datanya kosong saja):
+  - `comic_sources` (`comic_id, name, url`) → link baca; link utama
+    dari `comics.source_url`/`source_name` dulu, lalu sumber komik;
+    dedupe per URL; nama kosong → hostname URL.
+  - `library_labels` + `comic_labels` → **genre = label dengan
+    `kind = 'genre'`** (terverifikasi di repo Arsip:
+    `drift_comic_repository.dart` — kind hanya `genre` dan
+    `collection`). Label `collection` TIDAK dipetakan ke PFL.
+    Arsip tidak punya tags — PFL tags tetap kosong pada import Arsip.
+  - `comics.note` → deskripsi karya PFL.
+  - Pemetaan: deskripsi ← `note`, genre ← label `genre`,
+    link ← `source_url` + `comic_sources`.
 
 ## Aturan merge AND (disetujui user, 9 Des 2026)
 
@@ -48,13 +66,18 @@ Lebih ketat dari last-write-wins v1.5.0. Untuk tiap komik Arsip yang
 sudah ter-link ke PFL (via `arsip_sync_links` atau match judul
 ternormalisasi seperti `normalizeImportTitle`):
 
-| Kondisi | Hasil |
-|---|---|
-| chapter Arsip **lebih tinggi DAN** waktu Arsip **lebih baru** | proposal `update` |
-| chapter Arsip lebih tinggi tapi waktu lebih lama, **atau** sebaliknya (satu sisi chapter lebih tinggi, sisi lain waktu lebih baru) | proposal `conflict` — tidak auto-apply, user pilih sisi manual |
-| PFL lebih tinggi **dan** lebih baru | **tidak ada proposal** (PFL sudah menang) |
-| Komik Arsip tidak ada di PFL | proposal `add` |
-| PFL belum menyimpan chapter sama sekali | cek waktu dilewati (tidak ada yang dilindungi) |
+| Kondisi                                                                                                                            | Hasil                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| chapter Arsip **lebih tinggi DAN** waktu Arsip **lebih baru**                                                                      | proposal `update`                                                                                         |
+| chapter Arsip lebih tinggi tapi waktu lebih lama, **atau** sebaliknya (satu sisi chapter lebih tinggi, sisi lain waktu lebih baru) | proposal `conflict` — tidak auto-apply, user pilih sisi manual                                            |
+| PFL lebih tinggi **dan** lebih baru                                                                                                | **tidak ada proposal** (PFL sudah menang)                                                                 |
+| Komik Arsip tidak ada di PFL                                                                                                       | proposal `add`                                                                                            |
+| PFL belum menyimpan chapter sama sekali                                                                                            | cek waktu dilewati (tidak ada yang dilindungi)                                                            |
+| **Cover-only (v1.6.2)** — chapter/waktu tidak memicu update, tapi `cover_url` Arsip ada dan `cover_path` PFL masih null/berbeda    | proposal `update` yang **hanya membawa cover** (chapter/status/deskripsi/genre/link null = tidak berubah) |
+
+Cover-only adalah jalur terpisah, **bukan pelonggaran aturan
+chapter**: aturan AND di atas tetap berlaku apa adanya; cover tidak
+pernah membuat chapter yang kalah jadi menang.
 
 Aturan yang sama dipakai endpoint dorong chapter v1.5.0 (`POST
 /api/sync/arsip/chapter`): apply hanya jika chapter kiriman lebih
@@ -66,13 +89,25 @@ rendah dengan waktu lebih baru tidak lagi bisa menurunkan chapter PFL.
 
 - **`add`** — komik Arsip belum ada di PFL. Apply: buat karya baru
   (mediaType `manga`) + link Arsip + progres + cover (best-effort;
-  gagal download cover tidak menggagalkan, dilaporkan `coverError`).
-- **`update`** — Arsip menang menurut aturan AND. Apply: update
-  progres/cover/status sesuai proposal + tulis `progress_history`
-  kalau chapter berubah + activity log.
+  gagal download cover tidak menggagalkan, dilaporkan `coverError`)
+  **+ deskripsi + genre + link baca** dari proposal (v1.6.2).
+- **`update`** — Arsip menang menurut aturan AND, atau cover-only
+  (v1.6.2). Apply: update progres/cover/status sesuai proposal +
+  tulis `progress_history` kalau chapter berubah + activity log.
+  Kalau proposal membawa deskripsi/genre/link yang berbeda:
+  deskripsi diganti, genre di-replace (hanya kalau daftar genre
+  Arsip tidak kosong — genre kosong **tidak pernah** menghapus genre
+  PFL), link ditambah yang belum ada saja (link buatan user **tidak
+  pernah** dihapus).
 - **`conflict`** — chapter dan waktu berlawanan arah. Apply memakai
   sisi yang dipilih user (`{ side: "arsip" | "pfl" }`); sisi `pfl`
-  menandai proposal applied **tanpa mengubah data**.
+  menandai proposal applied **tanpa mengubah data**. Konflik
+  **tidak pernah** ikut Terapkan Semua (dilewati, masuk `skipped`).
+
+Konvensi field proposal: `new_* = null` berarti "tidak berubah"
+(bukan "kosongkan"). Baris diff di UI sembunyi kalau nilai baru
+null — penting untuk proposal cover-only yang `newChapter` dan
+`newStatus`-nya null.
 
 ## Alur tombol refresh
 
@@ -82,15 +117,27 @@ rendah dengan waktu lebih baru tidak lagi bisa menurunkan chapter PFL.
    `checked` menghitung semua baris katalog yang diperiksa (termasuk
    baris yang di-skip, yang dilaporkan di `failures`).
 3. Proposal tampil per judul dengan badge Baru/Update/Konflik +
-   diff lama-vs-baru (chapter, cover thumbnail lama vs baru, status).
+   diff lama-vs-baru (chapter, cover thumbnail lama vs baru, status,
+   deskripsi, genre, link baca baru).
 4. Centang → **Terapkan yang dicentang** (sisi Arsip) / **Tolak yang
    dicentang**, atau per baris Terapkan/Tolak; konflik punya tombol
-   **Pakai Arsip** / **Pakai PFL**.
+   **Pakai Arsip** / **Pakai PFL**. **Terapkan Semua** (v1.6.2)
+   menerapkan semua proposal pending sekaligus — tombol minta
+   konfirmasi dulu (dialog menyebut jumlah proposal pending; konflik
+   dilewati), loop jalan di server, dan halaman menampilkan ringkasan
+   `{ applied, failed: [{ id, title, error }], skipped, total }`:
+   yang gagal (mis. cover gagal di-download) tetap pending dan bisa
+   dicoba lagi; yang sudah diterapkan sebelum gagal **tetap**
+   diterapkan (tidak ada rollback).
 5. Satu proposal pending per `arsip_comic_id`: refresh ulang menimpa
    proposal pending lama untuk komik yang sama — tidak dobel.
    Proposal yang sudah applied/rejected tetap tersimpan sebagai
    riwayat. Apply ulang = no-op (`{ applied: false, error:
-   "not pending" }`).
+"not pending" }`).
+6. **Setelah update ke v1.6.2, tekan Refresh lagi.** Proposal
+   pending yang dibuat v1.6.0 tidak punya kolom deskripsi/genre/link
+   (migrasi `0014` menambah kolomnya, tapi baris lama tetap null) —
+   refresh ulang membangun ulang semuanya dengan data lengkap.
 
 ## Cover
 
@@ -110,9 +157,13 @@ rendah dengan waktu lebih baru tidak lagi bisa menurunkan chapter PFL.
 - `GET /api/sync/arsip/proposals` — pending saja, urut judul.
 - `POST /api/sync/arsip/proposals/:id/apply` — body
   `{ side?: "arsip" | "pfl" }` (hanya berarti untuk `conflict`).
+- `POST /api/sync/arsip/proposals/apply-all` (v1.6.2) — tanpa body;
+  jawaban `{ applied, failed: [{ id, title, error }], skipped,
+total }`. Konflik dilewati (`skipped`); gagal cover tetap pending
+  dan tercatat di `failed`.
 - `POST /api/sync/arsip/proposals/:id/reject`.
 
-## Batasan (9 Des 2026)
+## Batasan (10 Des 2026)
 
 - Verifikasi live dengan service_role key asli **belum dilakukan** —
   langkah homelab: user menaruh key di `.env` server, restart API,
@@ -121,3 +172,8 @@ rendah dengan waktu lebih baru tidak lagi bisa menurunkan chapter PFL.
 - Katalog dibatasi 1000 baris per query PostgREST (cukup untuk 132
   komik Arsip saat ini); judul duplikat di katalog dilaporkan di
   `failures`, bukan digabung.
+- Proposal `update`/`conflict` hanya membawa perubahan
+  deskripsi/genre/link kalau berbeda dari data PFL saat refresh;
+  kalau data PFL berubah setelah refresh (mis. user edit manual),
+  apply tetap memakai nilai proposal — refresh ulang dulu kalau
+  ragu.
