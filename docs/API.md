@@ -5,10 +5,11 @@ proxy ke `http://127.0.0.1:3001`; Docker: nginx proxy). Semua route
 didefinisikan di `apps/api/src/routes/` dan didaftarkan oleh
 `apps/api/src/routes/index.ts`.
 
-- **112 route di mode privat, 25 route dilayani di mode publik**
+- **116 route di mode privat, 25 route dilayani di mode publik**
   (dihitung dari registrasi `app.get/post/put/patch/delete` di
-  `routes/*.ts`, 9 Des 2026 — termasuk 2 registrasi multi-baris dan 8
-  route Pembaruan baru di `updates.ts`). Mode publik
+  `routes/*.ts`, 9 Des 2026 — termasuk 2 registrasi multi-baris, 8
+  route Pembaruan baru di `updates.ts`, 2 route resolve/buat-dari-link
+  di `updates.ts`, dan 2 route settings baru di `settings.ts`). Mode publik
   mendaftarkan 110 route (tanpa `POST /api/auth/login` dan `POST
   /api/auth/logout`), tapi mode-guard (`lib/mode-guard.ts`) hanya
   melayani GET pada prefix publik (`works`, `tags`, `genres`,
@@ -314,3 +315,19 @@ Contoh respons `POST /api/pely/chat` (dengan usulan mutasi):
 | `GET /api/covers/:file` | Sajikan cover lokal dari `STORAGE_ROOT/covers/` (publik, traversal ditolak). |
 | `GET /api/backup` | Snapshot SQLite konsisten (`VACUUM INTO`, aman terhadap WAL). |
 | `GET /api/activity` | Log aktivitas (read-only, terbaru dulu). |
+
+## Settings (baru)
+
+Tema aplikasi tersimpan di server (bukan hanya localStorage) supaya sama
+di semua device/browser. Disimpan sebagai key `theme` di
+`application_settings` (dipakai bersama key `pely_provider`).
+
+| Endpoint | Deskripsi |
+| -------- | --------- |
+| `GET /api/settings` | Tema tersimpan: `{ theme: "dark" \| "light" }` (default `"dark"` kalau belum pernah diset). Privat: mode public 404, tanpa sesi 401. |
+| `PUT /api/settings` | Simpan tema: body `{ theme: "dark" \| "light" }` saja (field lain atau nilai lain → 400 `VALIDATION_ERROR`). Privat: mode public 404, tanpa sesi 401. |
+
+Web memakai endpoint ini saat load (tema server menang atas localStorage)
+dan saat toggle tema (fire-and-forget); localStorage tetap jadi fallback
+kalau server tidak terjangkau atau belum login, dan halaman login tetap
+pakai tema lokal.
