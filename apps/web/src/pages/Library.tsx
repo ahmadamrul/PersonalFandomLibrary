@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
-import { LayoutGrid, Library as LibraryIcon, List, Minus, Plus } from "lucide-react";
-import { MEDIA_TYPES, WORK_STATUSES, type MediaType } from "@pfl/shared";
-import { listGenres, listTags, listWorks, type ListWorksParams } from "../lib/works";
-import { resolveCoverSrc } from "../lib/covers";
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useSearchParams } from 'react-router-dom';
+import { LayoutGrid, Library as LibraryIcon, List, Minus, Plus } from 'lucide-react';
+import { MEDIA_TYPES, WORK_STATUSES, type MediaType } from '@pfl/shared';
+import { listGenres, listTags, listWorks, type ListWorksParams } from '../lib/works';
+import { resolveCoverSrc } from '../lib/covers';
+import { CoverImage } from '../components/CoverImage';
 import {
   clampDensityStep,
   DENSITY_STEPS,
@@ -13,9 +14,9 @@ import {
   listRowMetrics,
   loadDensityStep,
   saveDensityStep,
-} from "../lib/libraryDensity";
-import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
-import { IS_PUBLIC_BUILD } from "../lib/appMode";
+} from '../lib/libraryDensity';
+import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
+import { IS_PUBLIC_BUILD } from '../lib/appMode';
 
 const PAGE_LIMIT = 12;
 
@@ -28,20 +29,13 @@ const PAGE_LIMIT = 12;
 // server-side seperti tab tunggal — tidak ada lagi fetch 100 + filter
 // client. Hitungan tab memakai `total` dari response limit=1 per tab.
 
-export type MediaTabId =
-  | "all"
-  | "novel"
-  | "manga"
-  | "anime"
-  | "drama"
-  | "game"
-  | "other";
+export type MediaTabId = 'all' | 'novel' | 'manga' | 'anime' | 'drama' | 'game' | 'other';
 
 const ALL_TAB: {
   id: MediaTabId;
   label: string;
   types: MediaType[];
-} = { id: "all", label: "Semua", types: [] };
+} = { id: 'all', label: 'Semua', types: [] };
 
 export const MEDIA_TABS: ReadonlyArray<{
   id: MediaTabId;
@@ -49,71 +43,55 @@ export const MEDIA_TABS: ReadonlyArray<{
   types: MediaType[];
 }> = [
   ALL_TAB,
-  { id: "novel", label: "Novel", types: ["novel", "light_novel"] },
-  { id: "manga", label: "Manga", types: ["manga", "manhwa", "manhua"] },
-  { id: "anime", label: "Anime", types: ["anime"] },
-  { id: "drama", label: "Drama & Film", types: ["drama", "movie", "series"] },
-  { id: "game", label: "Game", types: ["game"] },
-  { id: "other", label: "Lainnya", types: ["other"] },
+  { id: 'novel', label: 'Novel', types: ['novel', 'light_novel'] },
+  { id: 'manga', label: 'Manga', types: ['manga', 'manhwa', 'manhua'] },
+  { id: 'anime', label: 'Anime', types: ['anime'] },
+  { id: 'drama', label: 'Drama & Film', types: ['drama', 'movie', 'series'] },
+  { id: 'game', label: 'Game', types: ['game'] },
+  { id: 'other', label: 'Lainnya', types: ['other'] },
 ];
 
 export function tabForMediaType(mediaType: string): MediaTabId {
   const tab = MEDIA_TABS.find(
-    (candidate) =>
-      candidate.id !== "all" &&
-      (candidate.types as string[]).includes(mediaType),
+    (candidate) => candidate.id !== 'all' && (candidate.types as string[]).includes(mediaType),
   );
-  return tab?.id ?? "all";
+  return tab?.id ?? 'all';
 }
 
 function parseMediaTab(value: string | null): MediaTabId {
-  return MEDIA_TABS.some((candidate) => candidate.id === value)
-    ? (value as MediaTabId)
-    : "all";
+  return MEDIA_TABS.some((candidate) => candidate.id === value) ? (value as MediaTabId) : 'all';
 }
 
 // Tipe tunggal sebuah tab (Anime/Game) — "" untuk tab Semua / multi-tipe.
 function singleTypeOf(tabDef: { types: MediaType[] }): string {
-  return tabDef.types.length === 1 ? (tabDef.types[0] ?? "") : "";
+  return tabDef.types.length === 1 ? (tabDef.types[0] ?? '') : '';
 }
 
 function formatLabel(value: string): string {
-  return value.replaceAll("_", " ");
-}
-
-function initials(title: string): string {
-  const words = title.trim().split(/\s+/).filter(Boolean);
-  return words
-    .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase() ?? "")
-    .join("");
+  return value.replaceAll('_', ' ');
 }
 
 export default function Library() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [type, setType] = useState("");
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [type, setType] = useState('');
   // Tab aktif — diinisialisasi dari ?tab= supaya bisa di-link / di-refresh.
-  const [tab, setTab] = useState<MediaTabId>(() =>
-    parseMediaTab(searchParams.get("tab")),
-  );
-  const [status, setStatus] = useState("");
-  const [tag, setTag] = useState("");
-  const [genre, setGenre] = useState("");
-  const [minRating, setMinRating] = useState("");
-  const [year, setYear] = useState("");
-  const [sort, setSort] = useState<ListWorksParams["sort"]>("newest");
-  const [view, setView] = useState<"grid" | "list">("grid");
+  const [tab, setTab] = useState<MediaTabId>(() => parseMediaTab(searchParams.get('tab')));
+  const [status, setStatus] = useState('');
+  const [tag, setTag] = useState('');
+  const [genre, setGenre] = useState('');
+  const [minRating, setMinRating] = useState('');
+  const [year, setYear] = useState('');
+  const [sort, setSort] = useState<ListWorksParams['sort']>('newest');
+  const [view, setView] = useState<'grid' | 'list'>('grid');
   const [page, setPage] = useState(1);
   // Kepadatan tampilan (v1.6.1) — satu slider untuk grid + list, tersimpan
   // di localStorage; default 0 = tampilan sekarang. Kontrolnya hanya
   // di-render di build privat (!IS_PUBLIC_BUILD): halaman Library juga
   // dipakai build publik (router-public), jadi di build publik density
   // selalu 0 dan tidak ada string fitur ini yang ikut ter-bundle.
-  const [density, setDensity] = useState<number>(() =>
-    IS_PUBLIC_BUILD ? 0 : loadDensityStep(),
-  );
+  const [density, setDensity] = useState<number>(() => (IS_PUBLIC_BUILD ? 0 : loadDensityStep()));
   const contentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -131,12 +109,10 @@ export default function Library() {
     const onWheel = (event: WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
-      setDensity((current) =>
-        clampDensityStep(current + (event.deltaY > 0 ? 1 : -1)),
-      );
+      setDensity((current) => clampDensityStep(current + (event.deltaY > 0 ? 1 : -1)));
     };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
   const listMetrics = listRowMetrics(density);
@@ -150,15 +126,14 @@ export default function Library() {
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  const activeTab =
-    MEDIA_TABS.find((candidate) => candidate.id === tab) ?? ALL_TAB;
+  const activeTab = MEDIA_TABS.find((candidate) => candidate.id === tab) ?? ALL_TAB;
 
   function syncTabParam(nextTab: MediaTabId) {
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        if (nextTab === "all") next.delete("tab");
-        else next.set("tab", nextTab);
+        if (nextTab === 'all') next.delete('tab');
+        else next.set('tab', nextTab);
         return next;
       },
       { replace: true },
@@ -168,8 +143,7 @@ export default function Library() {
   // Klik tab = set filter tipe server-side: tab satu tipe meneruskan
   // tipenya, grup multi-tipe mengirim `type` koma ke API.
   function applyTab(nextTab: MediaTabId) {
-    const tabDef =
-      MEDIA_TABS.find((candidate) => candidate.id === nextTab) ?? ALL_TAB;
+    const tabDef = MEDIA_TABS.find((candidate) => candidate.id === nextTab) ?? ALL_TAB;
     setType(singleTypeOf(tabDef));
     setTab(nextTab);
     setPage(1);
@@ -179,7 +153,7 @@ export default function Library() {
   // Ubah filter tipe manual = tab ikut berubah bila cocok dengan satu grup,
   // atau kembali ke Semua bila tipe dikosongkan.
   function handleTypeChange(nextType: string) {
-    const nextTab = nextType ? tabForMediaType(nextType) : "all";
+    const nextTab = nextType ? tabForMediaType(nextType) : 'all';
     setType(nextType);
     setTab(nextTab);
     setPage(1);
@@ -188,11 +162,9 @@ export default function Library() {
 
   // Ikut ?tab= bila URL berubah dari luar (mis. link dari Dashboard).
   useEffect(() => {
-    const fromUrl = parseMediaTab(searchParams.get("tab"));
+    const fromUrl = parseMediaTab(searchParams.get('tab'));
     if (fromUrl !== tab) {
-      const tabDef =
-        MEDIA_TABS.find((candidate) => candidate.id === fromUrl) ??
-        ALL_TAB;
+      const tabDef = MEDIA_TABS.find((candidate) => candidate.id === fromUrl) ?? ALL_TAB;
       setTab(fromUrl);
       setType(singleTypeOf(tabDef));
       setPage(1);
@@ -202,11 +174,10 @@ export default function Library() {
 
   // Tipe yang dikirim ke server: tipe manual bila dipilih, kalau tidak
   // tipe(-tipe) tab aktif — grup multi-tipe sebagai string koma.
-  const serverType =
-    type || (activeTab.types.length > 0 ? activeTab.types.join(",") : "");
+  const serverType = type || (activeTab.types.length > 0 ? activeTab.types.join(',') : '');
 
   const queryKey = [
-    "works",
+    'works',
     debouncedSearch,
     serverType,
     status,
@@ -238,15 +209,12 @@ export default function Library() {
   // Hitungan per tab — total global (tanpa filter lain), satu fetch
   // limit=1 per tab; `total` dari response yang dipakai, bukan item.
   const tabCountsQuery = useQuery({
-    queryKey: ["works", "tab-counts"],
+    queryKey: ['works', 'tab-counts'],
     queryFn: async () => {
       const entries = await Promise.all(
         MEDIA_TABS.map(async (candidate) => {
           const page = await listWorks({
-            type:
-              candidate.types.length > 0
-                ? candidate.types.join(",")
-                : undefined,
+            type: candidate.types.length > 0 ? candidate.types.join(',') : undefined,
             limit: 1,
           });
           return [candidate.id, page.total] as const;
@@ -257,9 +225,7 @@ export default function Library() {
     staleTime: 60_000,
   });
   const tabCounts = useMemo(() => {
-    const counts = new Map<MediaTabId, number>(
-      MEDIA_TABS.map((candidate) => [candidate.id, 0]),
-    );
+    const counts = new Map<MediaTabId, number>(MEDIA_TABS.map((candidate) => [candidate.id, 0]));
     for (const [tabId, total] of tabCountsQuery.data ?? []) {
       counts.set(tabId, total);
     }
@@ -273,17 +239,17 @@ export default function Library() {
   const displayPage = data?.page ?? page;
 
   const tagsQuery = useQuery({
-    queryKey: ["tags"],
+    queryKey: ['tags'],
     queryFn: listTags,
   });
 
   const genresQuery = useQuery({
-    queryKey: ["genres"],
+    queryKey: ['genres'],
     queryFn: listGenres,
   });
 
   const selectClass =
-    "rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent";
+    'rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent';
 
   return (
     <div ref={contentRef}>
@@ -302,16 +268,10 @@ export default function Library() {
       />
 
       {/* Tab kategori media — sinkron dua arah dengan filter tipe di bawah. */}
-      <div
-        className="mb-4 flex flex-wrap gap-2"
-        role="tablist"
-        aria-label="Kategori media"
-      >
+      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Kategori media">
         {MEDIA_TABS.map((tabDef) => {
           const active = tabDef.id === tab;
-          const count = tabCountsQuery.data
-            ? tabCounts.get(tabDef.id)
-            : undefined;
+          const count = tabCountsQuery.data ? tabCounts.get(tabDef.id) : undefined;
           return (
             <button
               key={tabDef.id}
@@ -321,20 +281,14 @@ export default function Library() {
               onClick={() => applyTab(tabDef.id)}
               className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
                 active
-                  ? "border-accent bg-accent text-white"
-                  : "border-[rgb(var(--color-border))] bg-surface hover:bg-muted"
+                  ? 'border-accent bg-accent text-white'
+                  : 'border-[rgb(var(--color-border))] bg-surface hover:bg-muted'
               }`}
             >
               {tabDef.label}
               {count !== undefined ? (
-                <span
-                  className={
-                    active
-                      ? "text-white/80"
-                      : "text-[rgb(var(--color-text-muted))]"
-                  }
-                >
-                  {" "}
+                <span className={active ? 'text-white/80' : 'text-[rgb(var(--color-text-muted))]'}>
+                  {' '}
                   ({count})
                 </span>
               ) : null}
@@ -449,7 +403,7 @@ export default function Library() {
           className={selectClass}
           value={sort}
           onChange={(event) => {
-            setSort(event.target.value as ListWorksParams["sort"]);
+            setSort(event.target.value as ListWorksParams['sort']);
             setPage(1);
           }}
         >
@@ -461,22 +415,26 @@ export default function Library() {
           {/* Mode publik: urutan rating adalah data pribadi. */}
           {!IS_PUBLIC_BUILD && <option value="rating">Rating tertinggi</option>}
         </select>
-        <div className="flex rounded-md border border-[rgb(var(--color-border))] p-0.5" role="group" aria-label="Tampilan">
+        <div
+          className="flex rounded-md border border-[rgb(var(--color-border))] p-0.5"
+          role="group"
+          aria-label="Tampilan"
+        >
           <button
             type="button"
             aria-label="Tampilan grid"
-            aria-pressed={view === "grid"}
-            onClick={() => setView("grid")}
-            className={`rounded px-2 py-1.5 ${view === "grid" ? "bg-muted" : ""}`}
+            aria-pressed={view === 'grid'}
+            onClick={() => setView('grid')}
+            className={`rounded px-2 py-1.5 ${view === 'grid' ? 'bg-muted' : ''}`}
           >
             <LayoutGrid className="h-4 w-4" />
           </button>
           <button
             type="button"
             aria-label="Tampilan list"
-            aria-pressed={view === "list"}
-            onClick={() => setView("list")}
-            className={`rounded px-2 py-1.5 ${view === "list" ? "bg-muted" : ""}`}
+            aria-pressed={view === 'list'}
+            onClick={() => setView('list')}
+            className={`rounded px-2 py-1.5 ${view === 'list' ? 'bg-muted' : ''}`}
           >
             <List className="h-4 w-4" />
           </button>
@@ -496,9 +454,7 @@ export default function Library() {
               type="button"
               aria-label="Perkecil tampilan"
               disabled={density >= DENSITY_STEPS - 1}
-              onClick={() =>
-                setDensity((current) => clampDensityStep(current + 1))
-              }
+              onClick={() => setDensity((current) => clampDensityStep(current + 1))}
               className="rounded px-1.5 py-1.5 disabled:opacity-40"
             >
               <Minus className="h-4 w-4" />
@@ -509,9 +465,7 @@ export default function Library() {
               max={DENSITY_STEPS - 1}
               step={1}
               value={density}
-              onChange={(event) =>
-                setDensity(clampDensityStep(Number(event.target.value)))
-              }
+              onChange={(event) => setDensity(clampDensityStep(Number(event.target.value)))}
               aria-label="Kepadatan tampilan"
               title={`Kepadatan ${density + 1} dari ${DENSITY_STEPS} (1 = paling besar)`}
               className="w-24 cursor-pointer accent-[rgb(var(--color-accent))]"
@@ -520,9 +474,7 @@ export default function Library() {
               type="button"
               aria-label="Perbesar tampilan"
               disabled={density <= 0}
-              onClick={() =>
-                setDensity((current) => clampDensityStep(current - 1))
-              }
+              onClick={() => setDensity((current) => clampDensityStep(current - 1))}
               className="rounded px-1.5 py-1.5 disabled:opacity-40"
             >
               <Plus className="h-4 w-4" />
@@ -538,7 +490,7 @@ export default function Library() {
       ) : isError ? (
         <EmptyState
           title="Gagal memuat library"
-          description={error instanceof Error ? error.message : "Terjadi kesalahan."}
+          description={error instanceof Error ? error.message : 'Terjadi kesalahan.'}
           action={<Button onClick={() => void refetch()}>Coba lagi</Button>}
         />
       ) : displayItems.length === 0 ? (
@@ -546,18 +498,11 @@ export default function Library() {
           icon={<LibraryIcon className="h-8 w-8" />}
           title="Belum ada judul di library"
           description={
-            debouncedSearch ||
-            type ||
-            tab !== "all" ||
-            status ||
-            tag ||
-            genre ||
-            minRating ||
-            year
-              ? "Tidak ada karya yang cocok dengan filter ini."
+            debouncedSearch || type || tab !== 'all' || status || tag || genre || minRating || year
+              ? 'Tidak ada karya yang cocok dengan filter ini.'
               : IS_PUBLIC_BUILD
-                ? "Belum ada judul di library."
-                : "Tambahkan judul pertama kamu dari tombol Tambah Karya."
+                ? 'Belum ada judul di library.'
+                : 'Tambahkan judul pertama kamu dari tombol Tambah Karya.'
           }
           action={
             IS_PUBLIC_BUILD ? undefined : (
@@ -569,7 +514,7 @@ export default function Library() {
         />
       ) : (
         <>
-          {view === "list" ? (
+          {view === 'list' ? (
             <div className="space-y-3">
               {displayItems.map((work) => (
                 <Link key={work.id} to={`/library/${work.id}`}>
@@ -580,28 +525,22 @@ export default function Library() {
                       padding: listMetrics.paddingPx,
                     }}
                   >
-                    {work.coverPath ? (
-                      <img
-                        src={resolveCoverSrc(work.coverPath) ?? ""}
-                        alt={`Cover ${work.title}`}
-                        style={{
-                          height: listMetrics.thumbHeightPx,
-                          width: listMetrics.thumbWidthPx,
-                        }}
-                        className="shrink-0 rounded object-cover"
-                      />
-                    ) : (
-                      <div
-                        style={{
-                          height: listMetrics.thumbHeightPx,
-                          width: listMetrics.thumbWidthPx,
-                          fontSize: listMetrics.initialsFontSizePx,
-                        }}
-                        className="flex shrink-0 items-center justify-center rounded bg-muted font-bold text-[rgb(var(--color-text-muted))]"
-                      >
-                        {initials(work.title)}
-                      </div>
-                    )}
+                    <CoverImage
+                      src={resolveCoverSrc(work.coverPath)}
+                      alt={`Cover ${work.title}`}
+                      title={work.title}
+                      className="shrink-0 rounded object-cover"
+                      style={{
+                        height: listMetrics.thumbHeightPx,
+                        width: listMetrics.thumbWidthPx,
+                      }}
+                      placeholderClassName="flex shrink-0 items-center justify-center rounded bg-muted font-bold text-[rgb(var(--color-text-muted))]"
+                      placeholderStyle={{
+                        height: listMetrics.thumbHeightPx,
+                        width: listMetrics.thumbWidthPx,
+                        fontSize: listMetrics.initialsFontSizePx,
+                      }}
+                    />
                     <div className="min-w-0 flex-1">
                       <p
                         className="truncate font-medium leading-snug"
@@ -616,10 +555,12 @@ export default function Library() {
                       <p
                         className="mt-1.5 text-[rgb(var(--color-text-muted))]"
                         style={{ fontSize: listMetrics.metaFontSizePx }}
-                      >                        {work.releaseYear ?? "—"}
+                      >
+                        {' '}
+                        {work.releaseYear ?? '—'}
                         {!IS_PUBLIC_BUILD && work.rating !== undefined && work.rating !== null
                           ? ` · ★ ${work.rating}/100`
-                          : ""}
+                          : ''}
                       </p>
                     </div>
                   </Card>
@@ -637,28 +578,35 @@ export default function Library() {
               {displayItems.map((work) => (
                 <Link key={work.id} to={`/library/${work.id}`}>
                   <Card className="h-full overflow-hidden p-0 transition-shadow hover:shadow-md">
-                    {work.coverPath ? (
-                      <img
-                        src={resolveCoverSrc(work.coverPath) ?? ""}
-                        alt={`Cover ${work.title}`}
-                        className="aspect-[3/4] w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex aspect-[3/4] w-full items-center justify-center bg-muted text-4xl font-bold text-[rgb(var(--color-text-muted))]">
-                        {initials(work.title)}
-                      </div>
-                    )}
+                    <CoverImage
+                      src={resolveCoverSrc(work.coverPath)}
+                      alt={`Cover ${work.title}`}
+                      title={work.title}
+                      className="aspect-[3/4] w-full object-cover"
+                      placeholderClassName="flex aspect-[3/4] w-full items-center justify-center bg-muted text-4xl font-bold text-[rgb(var(--color-text-muted))]"
+                    />
                     <div className="p-4">
-                      <p className="font-medium leading-snug">{work.title}</p>
+                      {/* Judul di-clamp 2 baris + area judul tinggi tetap
+                          (v1.6.4): judul panjang dari Arsip tidak lagi
+                          membuat tinggi kartu beda-beda dalam satu baris.
+                          Teks judulnya sendiri tidak diubah (data Arsip
+                          verbatim) — yang dirapikan hanya tampilannya;
+                          judul lengkap tampil di tooltip. */}
+                      <p
+                        className="line-clamp-2 min-h-[2.75rem] font-medium leading-snug"
+                        title={work.title}
+                      >
+                        {work.title}
+                      </p>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         <Badge className="capitalize">{formatLabel(work.mediaType)}</Badge>
                         <Badge className="capitalize">{formatLabel(work.status)}</Badge>
                       </div>
                       <p className="mt-2 text-sm text-[rgb(var(--color-text-muted))]">
-                        {work.releaseYear ?? "—"}
+                        {work.releaseYear ?? '—'}
                         {!IS_PUBLIC_BUILD && work.rating !== undefined && work.rating !== null
                           ? ` · ★ ${work.rating}/100`
-                          : ""}
+                          : ''}
                       </p>
                     </div>
                   </Card>
@@ -669,8 +617,7 @@ export default function Library() {
 
           <div className="mt-6 flex items-center justify-between gap-4">
             <p className="text-sm text-[rgb(var(--color-text-muted))]">
-              Halaman {displayPage} dari {displayTotalPages} · {displayTotal}{" "}
-              karya
+              Halaman {displayPage} dari {displayTotalPages} · {displayTotal} karya
             </p>
             <div className="flex gap-2">
               <Button
@@ -683,9 +630,7 @@ export default function Library() {
               <Button
                 variant="ghost"
                 disabled={displayPage >= displayTotalPages}
-                onClick={() =>
-                  setPage((current) => Math.min(displayTotalPages, current + 1))
-                }
+                onClick={() => setPage((current) => Math.min(displayTotalPages, current + 1))}
               >
                 Berikutnya
               </Button>
