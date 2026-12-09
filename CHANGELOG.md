@@ -4,6 +4,12 @@ Riwayat perubahan aplikasi. Data yang sama juga tampil di halaman
 **Log Update** (`/changelog`) di aplikasi — kedua sumber ini harus
 dijaga sinkron.
 
+## v1.1.0 — 9 Des 2026
+
+- Sumber Shinigami di fitur pengecekan update karya: cek update chapter/status/cover dari api.shinigami.io (gratis, tanpa key); tempel link series langsung terdeteksi.
+- Tombol Pantau di halaman karya: langsung ke halaman pengecekan update dengan karya sudah terpilih.
+- Tempel link judul di form pantauan → sumber dan External ID terisi otomatis (MangaDex, Jikan, AniList, Shinigami).
+
 ## v1.0.0 — 9 Des 2026
 
 - Rilis berversi pertama — sebelumnya aplikasi tidak berversi.
