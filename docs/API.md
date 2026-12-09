@@ -5,11 +5,12 @@ proxy ke `http://127.0.0.1:3001`; Docker: nginx proxy). Semua route
 didefinisikan di `apps/api/src/routes/` dan didaftarkan oleh
 `apps/api/src/routes/index.ts`.
 
-- **116 route di mode privat, 25 route dilayani di mode publik**
+- **118 route di mode privat, 25 route dilayani di mode publik**
   (dihitung dari registrasi `app.get/post/put/patch/delete` di
   `routes/*.ts`, 9 Des 2026 — termasuk 2 registrasi multi-baris, 8
   route Pembaruan baru di `updates.ts`, 2 route resolve/buat-dari-link
-  di `updates.ts`, dan 2 route settings baru di `settings.ts`). Mode publik
+  di `updates.ts`, 2 route settings baru di `settings.ts`, dan 2 route
+  sync chapter Arsip baru di `arsip-sync.ts`). Mode publik
   mendaftarkan 110 route (tanpa `POST /api/auth/login` dan `POST
   /api/auth/logout`), tapi mode-guard (`lib/mode-guard.ts`) hanya
   melayani GET pada prefix publik (`works`, `tags`, `genres`,
@@ -331,3 +332,14 @@ Web memakai endpoint ini saat load (tema server menang atas localStorage)
 dan saat toggle tema (fire-and-forget); localStorage tetap jadi fallback
 kalau server tidak terjangkau atau belum login, dan halaman login tetap
 pakai tema lokal.
+
+## Sync chapter Arsip (baru)
+
+Sinkronisasi chapter saja dengan Arsip Buku Gua (Flutter), diinisiasi
+dari sisi Arsip saat HP di Tailscale. PFL tidak bicara ke Supabase.
+Detail kontrak: [docs/ARSIP_SYNC.md](ARSIP_SYNC.md).
+
+| Endpoint | Deskripsi |
+| -------- | --------- |
+| `POST /api/sync/arsip/chapter` | Dorong chapter dari Arsip: upsert `reading_progress` (status baru `reading`, kecuali karya `completed` → `completed`; status lama dipertahankan) + tulis `progress_history` kalau chapter berubah + simpan link Arsip↔karya. Cocok karya via `workId`/`slug`, lalu link `arsipComicId`, lalu judul ternormalisasi. Judul tak dikenal → 404 `NO_MATCH` (karya tidak pernah dibuat); push basi → `{ applied: false, reason: "stale" }`; link bentrok → 409. `works.latestChapter` tidak disentuh. Privat: mode public 404, tanpa sesi 401. |
+| `GET /api/sync/arsip/chapters` | Tarik semua karya yang punya `reading_progress`, urut judul, beserta `arsipComicId` yang ter-link (atau `null`). Privat: mode public 404, tanpa sesi 401. |
