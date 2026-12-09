@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { BellRing, Check, RefreshCw, Trash2, X } from "lucide-react";
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
@@ -7,14 +7,17 @@ import {
   addWatchlist,
   applyProposals,
   checkUpdates,
+  createFromLink,
   deleteWatchlist,
   listProposals,
   listWatchlist,
   notifyUpdatesChanged,
   parseSourceUrl,
   rejectProposals,
+  resolveLink,
   UPDATE_SOURCES,
   type CheckResult,
+  type ResolveResult,
   type UpdateProposal,
   type UpdateProposalField,
   type UpdateSource,
@@ -39,6 +42,7 @@ const SOURCE_LABELS: Record<string, string> = {
   mangadex: "MangaDex",
   jikan: "Jikan",
   anilist: "AniList",
+  shinigami: "Shinigami",
   komiku: "Komiku",
 };
 
@@ -211,6 +215,100 @@ export default function Updates() {
   const [formDone, setFormDone] = useState<string | null>(null);
   const [deleteBusyId, setDeleteBusyId] = useState<string | null>(null);
 
+  /* --- Kenali link (flow link-saja) --- */
+  const [resolveResult, setResolveResult] = useState<ResolveResult | null>(
+    null,
+  );
+  const [resolveBusy, setResolveBusy] = useState(false);
+  const [createBusy, setCreateBusy] = useState(false);
+  // URL terakhir yang sudah di-resolve — auto-resolve hanya jalan kalau
+  // URL berubah dari ini (atau lewat tombol "Kenali link").
+  const lastResolvedUrlRef = useRef<string | null>(null);
+  // Nilai URL terkini (untuk mengabaikan hasil resolve yang basi).
+  const sourceUrlRef = useRef("");
+
+  const handleResolve = useCallback(async (rawUrl: string, force = false) => {
+    const trimmed = rawUrl.trim();
+    if (!trimmed) {
+      setFormError("Tempel link judul dulu.");
+      return;
+    }
+    if (!force && trimmed === lastResolvedUrlRef.current) return;
+    setResolveBusy(true);
+    setFormError(null);
+    setFormDone(null);
+    try {
+      const result = await resolveLink(trimmed);
+      // Abaikan hasil basi kalau user sudah ganti link selagi resolve jalan.
+      if (sourceUrlRef.current.trim() !== trimmed) return;
+      lastResolvedUrlRef.current = trimmed;
+      setResolveResult(result);
+      setFormSource(result.source);
+      setFormExternalId(result.externalId);
+      // Karya yang cocok langsung terpilih; user tetap bisa ganti manual.
+      if (result.match) setFormWorkId(result.match.workId);
+    } catch (err) {
+      if (sourceUrlRef.current.trim() !== trimmed) return;
+      lastResolvedUrlRef.current = null;
+      setResolveResult(null);
+      // Pesan error API apa adanya; form kembali ke mode manual.
+      setFormError(errorMessage(err, "Link tidak bisa dikenali."));
+    } finally {
+      setResolveBusy(false);
+    }
+  }, []);
+
+  const handleSourceUrlChange = (value: string) => {
+    setFormSourceUrl(value);
+    sourceUrlRef.current = value;
+    const parsed = parseSourceUrl(value);
+    if (parsed) {
+      setFormSource(parsed.source);
+      setFormExternalId(parsed.externalId);
+    }
+    // Link berubah dari yang sudah di-resolve → hasil lama tidak berlaku.
+    if (value.trim() !== lastResolvedUrlRef.current) {
+      setResolveResult(null);
+    }
+    // Auto-resolve saat link yang ditempel dikenali (sekali per URL).
+    if (parsed) {
+      void handleResolve(value);
+    }
+  };
+
+  // Buat karya baru dari link — hanya lewat tombol, tidak pernah otomatis.
+  const handleCreateFromLink = async () => {
+    if (!resolveResult) return;
+    setCreateBusy(true);
+    setFormError(null);
+    setFormDone(null);
+    try {
+      const { work } = await createFromLink(
+        formSourceUrl.trim(),
+        resolveResult.mediaType,
+      );
+      setWorks((prev) =>
+        prev.some((item) => item.id === work.id)
+          ? prev
+          : [...prev, work],
+      );
+      setFormWorkId(work.id);
+      setFormDone(
+        `Karya baru "${work.title}" dibuat dan ditambahkan ke pantauan.`,
+      );
+      setResolveResult(null);
+      lastResolvedUrlRef.current = null;
+      setFormSourceUrl("");
+      sourceUrlRef.current = "";
+      setFormExternalId("");
+      await refreshWatchlist();
+    } catch (err) {
+      setFormError(errorMessage(err, "Gagal membuat karya dari link."));
+    } finally {
+      setCreateBusy(false);
+    }
+  };
+
   // Link yang ditempel di kolom URL sumber langsung dikenali — sumber
   // dan External ID terisi otomatis (lihat onChange di bawah).
   const detectedSource = parseSourceUrl(formSourceUrl);
@@ -368,6 +466,9 @@ export default function Updates() {
       setFormDone("Karya ditambahkan ke pantauan.");
       setFormExternalId("");
       setFormSourceUrl("");
+      sourceUrlRef.current = "";
+      setResolveResult(null);
+      lastResolvedUrlRef.current = null;
       await refreshWatchlist();
     } catch (err) {
       setFormError(errorMessage(err, "Gagal menambahkan pantauan."));
@@ -392,6 +493,29 @@ export default function Updates() {
   const rejectedHistory = history.filter(
     (item) => item.status === "rejected",
   );
+
+  // Ringkasan snapshot hasil resolve (status / chapter terbaru kalau ada).
+  const resolveSummary = resolveResult
+    ? [
+        resolveResult.status
+          ? `Status: ${formatValue(resolveResult.status)}`
+          : null,
+        resolveResult.latestChapter != null
+          ? `Chapter terbaru: ${resolveResult.latestChapter}`
+          : null,
+        resolveResult.latestEpisode != null
+          ? `Episode terbaru: ${resolveResult.latestEpisode}`
+          : null,
+        resolveResult.totalChapter != null
+          ? `Total chapter: ${resolveResult.totalChapter}`
+          : null,
+        resolveResult.totalEpisode != null
+          ? `Total episode: ${resolveResult.totalEpisode}`
+          : null,
+      ]
+        .filter((part): part is string => Boolean(part))
+        .join(" · ")
+    : "";
 
   return (
     <div>
@@ -514,12 +638,14 @@ export default function Updates() {
               Daftar pantauan (watchlist)
             </h2>
             <p className="mb-4 text-sm text-[rgb(var(--color-text-muted))]">
-              Tempel link judulnya di kolom URL sumber — sumber dan
-              External ID terisi otomatis (Komiku: boleh tempel link
-              judul ATAU link chapter). Atau isi manual: MangaDex —
+              Tempel link judul lalu klik “Kenali link” — kalau cocok
+              dengan karya yang sudah ada, karya langsung terpilih; kalau
+              belum ada, kamu bisa buat karya baru dari link itu. Link
+              yang tidak dikenali tetap bisa ditambahkan manual: MangaDex —
               UUID di URL manga; Jikan — angka ID MAL di URL; AniList —
               angka ID di URL; Shinigami — UUID di URL series; Komiku —
-              slug di URL manga.
+              slug di URL manga (boleh tempel link judul ATAU link
+              chapter).
             </p>
 
             <div className="flex flex-wrap items-end gap-2">
@@ -539,69 +665,109 @@ export default function Updates() {
                   ))}
                 </select>
               </label>
-              <label className="flex flex-col gap-1 text-sm">
-                <span className="font-medium">Sumber</span>
-                <select
-                  aria-label="Sumber pantauan"
-                  value={formSource}
-                  onChange={(event) =>
-                    setFormSource(event.target.value as UpdateSource)
-                  }
-                  className="rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent"
-                >
-                  {UPDATE_SOURCES.map((source) => (
-                    <option key={source.value} value={source.value}>
-                      {source.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm">
-                <span className="font-medium">External ID</span>
-                <input
-                  type="text"
-                  value={formExternalId}
-                  onChange={(event) => setFormExternalId(event.target.value)}
-                  placeholder={
-                    formSource === "mangadex"
-                      ? "Contoh: f9c33607-…"
-                      : formSource === "komiku"
-                        ? "Contoh: fairy-tail"
-                        : "Contoh: 123"
-                  }
-                  aria-label="External ID"
-                  className="rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent"
-                />
-              </label>
+              {resolveResult === null && (
+                <>
+                  <label className="flex flex-col gap-1 text-sm">
+                    <span className="font-medium">Sumber</span>
+                    <select
+                      aria-label="Sumber pantauan"
+                      value={formSource}
+                      onChange={(event) =>
+                        setFormSource(event.target.value as UpdateSource)
+                      }
+                      className="rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent"
+                    >
+                      {UPDATE_SOURCES.map((source) => (
+                        <option key={source.value} value={source.value}>
+                          {source.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm">
+                    <span className="font-medium">External ID</span>
+                    <input
+                      type="text"
+                      value={formExternalId}
+                      onChange={(event) =>
+                        setFormExternalId(event.target.value)
+                      }
+                      placeholder={
+                        formSource === "mangadex"
+                          ? "Contoh: f9c33607-…"
+                          : formSource === "komiku"
+                            ? "Contoh: fairy-tail"
+                            : "Contoh: 123"
+                      }
+                      aria-label="External ID"
+                      className="rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent"
+                    />
+                  </label>
+                </>
+              )}
               <label className="flex min-w-48 flex-1 flex-col gap-1 text-sm">
-                <span className="font-medium">URL sumber (opsional)</span>
+                <span className="font-medium">Tempel link judul</span>
                 <input
                   type="url"
                   value={formSourceUrl}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setFormSourceUrl(value);
-                    const parsed = parseSourceUrl(value);
-                    if (parsed) {
-                      setFormSource(parsed.source);
-                      setFormExternalId(parsed.externalId);
-                    }
-                  }}
+                  onChange={(event) =>
+                    handleSourceUrlChange(event.target.value)
+                  }
                   placeholder="https://…"
-                  aria-label="URL sumber (opsional)"
+                  aria-label="Tempel link judul"
                   className="rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent"
                 />
-                {detectedSource && (
+                {resolveResult === null && detectedSource && (
                   <span className="text-xs text-emerald-700 dark:text-emerald-300">
                     Terdeteksi: {SOURCE_LABELS[detectedSource.source]} — ID{" "}
                     {detectedSource.externalId}
                   </span>
                 )}
               </label>
+              <Button
+                onClick={() => void handleResolve(formSourceUrl, true)}
+                disabled={resolveBusy || !formSourceUrl.trim()}
+              >
+                {resolveBusy ? "Mengenali…" : "Kenali link"}
+              </Button>
               <Button onClick={handleAddWatchlist} disabled={formBusy}>
                 {formBusy ? "Menambahkan…" : "Tambah pantauan"}
               </Button>
             </div>
+            {resolveResult && (
+              <div
+                className="mt-3 rounded-md bg-emerald-100 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300"
+                role="status"
+              >
+                <p>
+                  Terdeteksi:{" "}
+                  {SOURCE_LABELS[resolveResult.source] ?? resolveResult.source}{" "}
+                  — {resolveResult.title}
+                </p>
+                {resolveSummary && (
+                  <p className="mt-0.5">{resolveSummary}</p>
+                )}
+                {resolveResult.match ? (
+                  <p className="mt-0.5">
+                    Karya cocok: {resolveResult.match.title} — sudah
+                    terpilih di atas, klik “Tambah pantauan”.
+                  </p>
+                ) : (
+                  <div className="mt-2">
+                    <p>Belum ada karya yang cocok di library.</p>
+                    <Button
+                      onClick={() => void handleCreateFromLink()}
+                      disabled={createBusy}
+                      className="mt-2"
+                    >
+                      {createBusy
+                        ? "Membuat…"
+                        : "Buat karya baru dari link ini"}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
             {formError && (
               <p className="mt-3 text-sm text-red-600" role="alert">
                 {formError}
