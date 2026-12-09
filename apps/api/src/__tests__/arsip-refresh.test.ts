@@ -24,7 +24,12 @@ const OLD = 1700000000000;
 const T1 = 1800000001000;
 const T2 = 1800000002000;
 
-const SUPABASE_BASE = 'https://supabase.test';
+const SUPABASE_BASE = 'https://somjcdkiycgcoyuizwzb.supabase.co';
+// SUPABASE_BASE is deliberately the REAL Arsip project host, not a
+// fake one: cover URLs resolved from the Storage listing are built
+// from SUPABASE_URL, and the cover-download allowlist only permits
+// *.supabase.co (same as production) — a fake host would make every
+// Storage-resolved cover fail its apply download in these tests.
 const SUPABASE_COVER_HOST = 'https://somjcdkiycgcoyuizwzb.supabase.co';
 
 const FAKE_JPEG = Buffer.from('fake-jpeg-bytes-for-test');
@@ -188,7 +193,39 @@ const progressFixture: Record<string, unknown>[] = [
   progressRow({ comicId: 'arsip-aneh', chapterLabel: 'Special', clientUpdatedAt: T1 }),
 ];
 
-function mockFetch(input: unknown): Promise<Response> {
+// Storage listing fixture (v1.6.4): the bucket root holds one user
+// folder; only Eat Run Love has a cover file in its folder — the
+// other cover-less comics (Legendary Hero, The First Frost, the
+// duplicate Solo row) list empty and stay cover-less.
+function storageListResponse(prefix: string): Record<string, unknown>[] {
+  if (prefix === '') {
+    return [
+      {
+        name: 'user-1',
+        id: null,
+        updated_at: null,
+        created_at: null,
+        last_accessed_at: null,
+        metadata: null,
+      },
+    ];
+  }
+  if (prefix === 'user-1/arsip-eat/') {
+    return [
+      {
+        name: 'eat-run-love-cover-123.webp',
+        id: 'file-eat-1',
+        updated_at: iso(T1),
+        created_at: iso(T1),
+        last_accessed_at: null,
+        metadata: { size: 1234, mimetype: 'image/webp' },
+      },
+    ];
+  }
+  return [];
+}
+
+function mockFetch(input: unknown, init?: RequestInit): Promise<Response> {
   const url = String(input);
   if (url.startsWith(`${SUPABASE_BASE}/rest/v1/comics`)) {
     return Promise.resolve(
@@ -225,6 +262,15 @@ function mockFetch(input: unknown): Promise<Response> {
   if (url.startsWith(`${SUPABASE_BASE}/rest/v1/comic_labels`)) {
     return Promise.resolve(
       new Response(JSON.stringify(comicLabelsFixture), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+  }
+  if (url.startsWith(`${SUPABASE_BASE}/storage/v1/object/list/covers`)) {
+    const body = JSON.parse(String(init?.body ?? '{}')) as { prefix?: string };
+    return Promise.resolve(
+      new Response(JSON.stringify(storageListResponse(body.prefix ?? '')), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       }),
@@ -339,6 +385,10 @@ describe('POST /api/sync/arsip/refresh', () => {
       added: 2,
       updated: 4,
       conflicts: 2,
+      // Cover stats (v1.6.4): 6 full URLs, 0 relative paths, Eat Run
+      // Love resolved from the Storage listing, 3 still cover-less
+      // (Legendary Hero, duplicate Solo row, The First Frost).
+      coverStats: { fromCoverUrl: 6, fromRelativePath: 0, fromStorageListing: 1, missing: 3 },
     });
     expect(body.failures).toEqual([
       { title: '', error: 'missing id or title' },
@@ -389,6 +439,9 @@ describe('POST /api/sync/arsip/refresh', () => {
       newChapter: 5,
       oldStatus: 'planned',
       newStatus: 'reading',
+      // Cover resolved from the Storage listing (v1.6.4) — its
+      // cover_url was null in the catalog.
+      newCoverUrl: `${SUPABASE_BASE}/storage/v1/object/public/covers/user-1/arsip-eat/eat-run-love-cover-123.webp`,
     });
     expect(items.find((item) => item.title === 'Solo Leveling')).toMatchObject({
       kind: 'add',
@@ -791,7 +844,7 @@ describe('Arsip Supabase lib (direct unit tests, injected fetch)', () => {
   });
 
   it('fetchArsipCatalog parses comics + newest progress per comic', async () => {
-    const fetchImpl = (async (input: unknown) => {
+    const fetchImpl = (async (input: unknown, init?: RequestInit) => {
       const url = String(input);
       if (url.includes('/rest/v1/comics')) {
         return new Response(JSON.stringify(comicsFixture), {
@@ -823,15 +876,34 @@ describe('Arsip Supabase lib (direct unit tests, injected fetch)', () => {
           headers: { 'content-type': 'application/json' },
         });
       }
+      if (url.includes('/storage/v1/object/list/covers')) {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { prefix?: string };
+        return new Response(JSON.stringify(storageListResponse(body.prefix ?? '')), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
       return new Response('not found', { status: 404 });
     }) as typeof fetch;
 
     const freshFetch = await freshFetchArsipCatalog();
-    const { comics, skipped } = await freshFetch(fetchImpl);
+    const { comics, skipped, coverStats } = await freshFetch(fetchImpl);
     // 11 rows minus the empty-title row = 10 comics; the duplicate
     // title stays in the catalog (dedupe happens at refresh time).
     expect(comics.length).toBe(10);
     expect(skipped).toEqual([{ title: '', reason: 'missing id or title' }]);
+    // Cover stats (v1.6.4): 6 full URLs, 0 relative paths, Eat Run
+    // Love from the Storage listing, 3 still cover-less.
+    expect(coverStats).toEqual({
+      fromCoverUrl: 6,
+      fromRelativePath: 0,
+      fromStorageListing: 1,
+      missing: 3,
+    });
+    const eat = comics.find((comic) => comic.arsipComicId === 'arsip-eat');
+    expect(eat?.coverUrl).toBe(
+      `${SUPABASE_BASE}/storage/v1/object/public/covers/user-1/arsip-eat/eat-run-love-cover-123.webp`,
+    );
 
     const damn = comics.find((comic) => comic.arsipComicId === 'arsip-damn');
     expect(damn).toMatchObject({
@@ -873,6 +945,181 @@ describe('Arsip Supabase lib (direct unit tests, injected fetch)', () => {
     const freshFetch = await freshFetchArsipCatalog();
     await expect(freshFetch(fetchImpl)).rejects.toMatchObject({
       code: 'UPSTREAM_ERROR',
+    });
+  });
+
+  describe('cover resolution (v1.6.4)', () => {
+    // Minimal catalog: one comic row, empty progress + enrichment.
+    // The stub answers PostgREST with empty lists and the Storage
+    // list from a per-test map: a `null` entry means the list fails
+    // (500), a missing prefix means an empty folder.
+    function makeFetchImpl(options: {
+      coverUrl?: string | null;
+      storageByPrefix?: Record<string, unknown[] | null>;
+    }): typeof fetch {
+      const comics = [
+        {
+          id: 'arsip-cover-test',
+          title: 'Cover Test',
+          cover_url: options.coverUrl ?? null,
+          reading_status: 'reading',
+          updated_at: iso(T1),
+          note: null,
+        },
+      ];
+      return (async (input: unknown, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes('/rest/v1/comics')) {
+          return new Response(JSON.stringify(comics), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (url.includes('/rest/v1/')) {
+          return new Response('[]', {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (url.includes('/storage/v1/object/list/covers')) {
+          const body = JSON.parse(String(init?.body ?? '{}')) as { prefix?: string };
+          const data = options.storageByPrefix?.[body.prefix ?? ''];
+          if (data === null) {
+            return new Response('boom', { status: 500 });
+          }
+          return new Response(JSON.stringify(data ?? []), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response('not found', { status: 404 });
+      }) as typeof fetch;
+    }
+
+    const storageFile = (name: string, mimetype = 'image/webp') => ({
+      name,
+      id: 'file-1',
+      updated_at: iso(T1),
+      created_at: iso(T1),
+      last_accessed_at: null,
+      metadata: { size: 100, mimetype },
+    });
+    const storageFolder = (name: string) => ({
+      name,
+      id: null,
+      updated_at: null,
+      created_at: null,
+      last_accessed_at: null,
+      metadata: null,
+    });
+
+    it('keeps a full cover_url as-is', async () => {
+      const freshFetch = await freshFetchArsipCatalog();
+      const { comics, coverStats } = await freshFetch(
+        makeFetchImpl({ coverUrl: 'https://example.com/cover.jpg' }),
+      );
+      expect(comics[0]?.coverUrl).toBe('https://example.com/cover.jpg');
+      expect(coverStats).toEqual({
+        fromCoverUrl: 1,
+        fromRelativePath: 0,
+        fromStorageListing: 0,
+        missing: 0,
+      });
+    });
+
+    it('rebuilds a storage-relative path into a public URL', async () => {
+      const freshFetch = await freshFetchArsipCatalog();
+      const { comics, coverStats } = await freshFetch(
+        makeFetchImpl({ coverUrl: 'covers/user-1/arsip-cover-test/my-cover-1.webp' }),
+      );
+      expect(comics[0]?.coverUrl).toBe(
+        `${SUPABASE_BASE}/storage/v1/object/public/covers/user-1/arsip-cover-test/my-cover-1.webp`,
+      );
+      expect(coverStats).toEqual({
+        fromCoverUrl: 0,
+        fromRelativePath: 1,
+        fromStorageListing: 0,
+        missing: 0,
+      });
+    });
+
+    it('rebuilds a bare <user>/<comic>/file path too', async () => {
+      const freshFetch = await freshFetchArsipCatalog();
+      const { comics, coverStats } = await freshFetch(
+        makeFetchImpl({ coverUrl: 'user-1/arsip-cover-test/my-cover-1.webp' }),
+      );
+      expect(comics[0]?.coverUrl).toBe(
+        `${SUPABASE_BASE}/storage/v1/object/public/covers/user-1/arsip-cover-test/my-cover-1.webp`,
+      );
+      expect(coverStats).toEqual({
+        fromCoverUrl: 0,
+        fromRelativePath: 1,
+        fromStorageListing: 0,
+        missing: 0,
+      });
+    });
+
+    it('resolves an empty cover_url from the Storage listing', async () => {
+      const freshFetch = await freshFetchArsipCatalog();
+      const { comics, coverStats } = await freshFetch(
+        makeFetchImpl({
+          storageByPrefix: {
+            '': [storageFolder('user-1')],
+            'user-1/arsip-cover-test/': [storageFile('my-cover-1.webp')],
+          },
+        }),
+      );
+      expect(comics[0]?.coverUrl).toBe(
+        `${SUPABASE_BASE}/storage/v1/object/public/covers/user-1/arsip-cover-test/my-cover-1.webp`,
+      );
+      expect(coverStats).toEqual({
+        fromCoverUrl: 0,
+        fromRelativePath: 0,
+        fromStorageListing: 1,
+        missing: 0,
+      });
+    });
+
+    it('prefers a "cover" file over other images in the folder', async () => {
+      const freshFetch = await freshFetchArsipCatalog();
+      const { comics } = await freshFetch(
+        makeFetchImpl({
+          storageByPrefix: {
+            '': [storageFolder('user-1')],
+            'user-1/arsip-cover-test/': [
+              storageFile('avatar.png', 'image/png'),
+              storageFile('my-cover-2.webp'),
+            ],
+          },
+        }),
+      );
+      expect(comics[0]?.coverUrl).toBe(
+        `${SUPABASE_BASE}/storage/v1/object/public/covers/user-1/arsip-cover-test/my-cover-2.webp`,
+      );
+    });
+
+    it('a failed Storage list leaves the cover null and never fails the refresh', async () => {
+      const freshFetch = await freshFetchArsipCatalog();
+      const { comics, coverStats } = await freshFetch(
+        makeFetchImpl({ storageByPrefix: { '': null } }),
+      );
+      expect(comics[0]?.coverUrl).toBeNull();
+      expect(coverStats).toEqual({
+        fromCoverUrl: 0,
+        fromRelativePath: 0,
+        fromStorageListing: 0,
+        missing: 1,
+      });
+    });
+
+    it('rejects traversal paths and a bare "covers/" value', async () => {
+      const freshFetch = await freshFetchArsipCatalog();
+      const traversal = await freshFetch(makeFetchImpl({ coverUrl: 'covers/../../etc/passwd' }));
+      expect(traversal.comics[0]?.coverUrl).toBeNull();
+      expect(traversal.coverStats.missing).toBe(1);
+      const bare = await freshFetch(makeFetchImpl({ coverUrl: 'covers/' }));
+      expect(bare.comics[0]?.coverUrl).toBeNull();
+      expect(bare.coverStats.missing).toBe(1);
     });
   });
 });
