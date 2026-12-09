@@ -1,0 +1,193 @@
+import { request } from "./works";
+
+/**
+ * Client Pembaruan / auto-update dengan diff-review (v1, UI saja).
+ *
+ * Mengikuti kontrak API yang dibangun agen API secara paralel:
+ * - GET    /api/updates/watchlist
+ * - POST   /api/updates/watchlist            (201; 409 duplikat)
+ * - DELETE /api/updates/watchlist/:id        (204)
+ * - POST   /api/updates/check
+ * - GET    /api/updates/proposals?status=pending|applied|rejected|all
+ * - POST   /api/updates/apply
+ * - POST   /api/updates/reject
+ * - GET    /api/updates/pending-count
+ *
+ * Semua request lewat helper `request` dari lib/works — error API
+ * (envelope {error:{message}}) dilempar sebagai Error dengan pesan
+ * asli API, supaya halaman bisa menampilkannya apa adanya.
+ *
+ * CATATAN KONTRAK (terverifikasi 9 Des 2026, agen verifikasi):
+ * nilai literal `source` API dan UI SAMA — huruf kecil
+ * ("mangadex" | "jikan" | "anilist"); `createdAt`/`detectedAt`
+ * API berupa epoch-ms (number), bukan string ISO.
+ */
+
+/** Sumber eksternal yang bisa dipantau. */
+export type UpdateSource = "mangadex" | "jikan" | "anilist";
+
+export const UPDATE_SOURCES: { value: UpdateSource; label: string }[] = [
+  { value: "mangadex", label: "MangaDex" },
+  { value: "jikan", label: "Jikan" },
+  { value: "anilist", label: "AniList" },
+];
+
+export type UpdateProposalField =
+  | "latest_chapter"
+  | "latest_episode"
+  | "status"
+  | "total_chapter"
+  | "total_episode"
+  | "cover";
+
+export type UpdateProposalStatus = "pending" | "applied" | "rejected";
+
+/** Satu karya yang dipantau update-nya. */
+export interface WatchlistItem {
+  id: string;
+  workId: string;
+  workTitle: string;
+  source: UpdateSource;
+  externalId: string;
+  sourceUrl?: string | null;
+  /** Epoch-ms (number), sama seperti yang dikembalikan API. */
+  createdAt: number;
+}
+
+export interface WatchlistInput {
+  workId: string;
+  source: UpdateSource;
+  externalId: string;
+  sourceUrl?: string;
+}
+
+/** Satu usulan perubahan dari sumber — belum diterapkan apa pun. */
+export interface UpdateProposal {
+  id: string;
+  workId: string;
+  workTitle: string;
+  field: UpdateProposalField;
+  /** String (angka dalam bentuk string); cover: coverPath lokal atau null. */
+  oldValue: string | null;
+  /** String; cover: URL cover sumber. */
+  newValue: string;
+  source: UpdateSource;
+  sourceUrl?: string | null;
+  status: UpdateProposalStatus;
+  /** True bila proposal ini menandai karya tamat (status baru 'completed'). */
+  isEnding: boolean;
+  /** Epoch-ms (number), sama seperti yang dikembalikan API. */
+  detectedAt: number;
+}
+
+export interface CheckFailure {
+  workId: string;
+  workTitle: string;
+  source: UpdateSource;
+  error: string;
+}
+
+export interface CheckResult {
+  checked: number;
+  proposalsCreated: number;
+  failures: CheckFailure[];
+}
+
+export interface ApplyResultItem {
+  id: string;
+  applied: boolean;
+  error?: string;
+}
+
+export interface ApplyResult {
+  results: ApplyResultItem[];
+}
+
+export interface RejectResultItem {
+  id: string;
+  rejected: boolean;
+  error?: string;
+}
+
+export interface RejectResult {
+  results: RejectResultItem[];
+}
+
+export function listWatchlist(): Promise<{ items: WatchlistItem[] }> {
+  return request<{ items: WatchlistItem[] }>("/updates/watchlist");
+}
+
+export function addWatchlist(
+  input: WatchlistInput,
+): Promise<WatchlistItem> {
+  return request<WatchlistItem>("/updates/watchlist", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      workId: input.workId,
+      source: input.source,
+      externalId: input.externalId,
+      ...(input.sourceUrl ? { sourceUrl: input.sourceUrl } : {}),
+    }),
+  });
+}
+
+export async function deleteWatchlist(id: string): Promise<void> {
+  await request<void>(`/updates/watchlist/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+/**
+ * Cek update ke sumber. Tanpa workId = cek semua karya di watchlist.
+ */
+export function checkUpdates(workId?: string): Promise<CheckResult> {
+  return request<CheckResult>("/updates/check", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(workId ? { workId } : {}),
+  });
+}
+
+export function listProposals(
+  status: UpdateProposalStatus | "all" = "pending",
+): Promise<{ items: UpdateProposal[] }> {
+  return request<{ items: UpdateProposal[] }>(
+    `/updates/proposals?status=${status}`,
+  );
+}
+
+export function applyProposals(proposalIds: string[]): Promise<ApplyResult> {
+  return request<ApplyResult>("/updates/apply", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ proposalIds }),
+  });
+}
+
+export function rejectProposals(
+  proposalIds: string[],
+): Promise<RejectResult> {
+  return request<RejectResult>("/updates/reject", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ proposalIds }),
+  });
+}
+
+export function getPendingCount(): Promise<{ count: number }> {
+  return request<{ count: number }>("/updates/pending-count");
+}
+
+/**
+ * Event yang disiarkan halaman Pembaruan setiap kali jumlah proposal
+ * pending berubah (cek / terapkan / tolak), supaya badge di sidebar
+ * (Layout) bisa refresh tanpa reload halaman.
+ */
+export const UPDATES_CHANGED_EVENT = "pfl:updates-changed";
+
+export function notifyUpdatesChanged(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(UPDATES_CHANGED_EVENT));
+  }
+}
