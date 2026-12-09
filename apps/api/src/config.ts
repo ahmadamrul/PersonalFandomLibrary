@@ -59,6 +59,17 @@ export const config = {
   // TMDB provider is disabled and answers 503; Jikan needs no key.
   // Never commit a real key — put it in .env only.
   tmdbApiKey: process.env.TMDB_API_KEY?.trim() || '',
+  // Arsip Supabase (read-only refresh, v1.6.0 — see docs/ARSIP_REFRESH.md).
+  // SUPABASE_URL is the Arsip Supabase project URL.
+  // SUPABASE_SERVICE_ROLE_KEY is the project's service_role key: it
+  // bypasses Row Level Security, so it is the most sensitive key in
+  // this setup. PFL only ever READS the comics / reading_progresses
+  // tables with it (never writes to Supabase), and only the refresh
+  // endpoint uses it. Keep both in .env only (chmod 600), never in
+  // the repo, never in a log. Empty/unset = the refresh endpoint
+  // answers 503; everything else keeps working exactly as before.
+  supabaseUrl: process.env.SUPABASE_URL?.trim() || '',
+  supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '',
   // Round 3 — API mode + private password auth (see docs/PRIVATE_AUTH.md).
   // PFL_MODE: 'private' (default, full app) or 'public' (read-only wiki).
   // Any value other than 'public' is treated as 'private'.
