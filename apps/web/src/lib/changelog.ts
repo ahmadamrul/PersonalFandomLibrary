@@ -15,6 +15,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.2.0",
+    date: "2026-12-09",
+    changes: [
+      "Sumber Komiku di fitur cek update karya: cek chapter/status dari komiku.org (fetch HTML, gratis, tanpa key); tempel link judul atau chapter langsung terdeteksi.",
+      "Chapter desimal ikut dihitung (mis. 489.5); chapter terbaru = nilai maksimum dan total chapter = chapter terbaru.",
+      "Status “End” → tamat, “Ongoing” → sedang dibaca; nilai status lain tidak ditebak.",
+      "Tidak ada proposal cover dari Komiku (og:image tidak terbukti).",
+      "Batasan: Cloudflare menolak fetch dari VM (HTTP 403) — cek gagal graceful per karya; tanggal di tabel chapter Komiku tidak bisa dipercaya; cek live dari PC/homelab belum terverifikasi.",
+    ],
+  },
+  {
     version: "1.1.0",
     date: "2026-12-09",
     changes: [
