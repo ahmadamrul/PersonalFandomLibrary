@@ -76,6 +76,13 @@ export const works = sqliteTable(
     totalEpisode: integer('total_episode'),
     totalVolume: integer('total_volume'),
     totalSeason: integer('total_season'),
+    // Added in migration 0011 ("Pembaruan" v1): the newest chapter /
+    // episode a watched source reports. NULL means "not known yet" —
+    // never a guessed number. Proposals (update_proposals) carry a
+    // new value here; the works row only changes when the user applies
+    // one (POST /api/updates/apply).
+    latestChapter: integer('latest_chapter'),
+    latestEpisode: integer('latest_episode'),
     ...timestamps(),
   },
   (t) => [index('works_media_type_idx').on(t.mediaType), index('works_status_idx').on(t.status)],
@@ -565,6 +572,65 @@ export const applicationSettings = sqliteTable('application_settings', {
 });
 
 // ---------------------------------------------------------------------------
+// "Pembaruan" v1 — update watchlist + proposals (migration 0011).
+// A watchlist row says "check this work on this source"; an
+// update_proposals row is one detected difference (field old -> new)
+// waiting for the user to apply or reject it. Nothing is applied
+// automatically. source is 'mangadex' | 'jikan' | 'anilist'; field is
+// 'latest_chapter' | 'latest_episode' | 'status' | 'total_chapter' |
+// 'total_episode' | 'cover'; proposal status is
+// 'pending' | 'applied' | 'rejected'. is_ending marks a status
+// proposal whose new value is 'completed'. Vocabularies are enforced
+// in the app layer (Zod), like ratings — see routes/updates.ts.
+// ---------------------------------------------------------------------------
+
+export const watchlist = sqliteTable(
+  'watchlist',
+  {
+    id: text('id').primaryKey(),
+    workId: text('work_id')
+      .notNull()
+      .references(() => works.id, { onDelete: 'cascade' }),
+    source: text('source').notNull(),
+    externalId: text('external_id').notNull(),
+    sourceUrl: text('source_url'),
+    ...timestamps(),
+  },
+  (t) => [
+    unique('watchlist_work_source_unique').on(t.workId, t.source),
+    index('watchlist_work_id_idx').on(t.workId),
+  ],
+);
+
+export const updateProposals = sqliteTable(
+  'update_proposals',
+  {
+    id: text('id').primaryKey(),
+    workId: text('work_id')
+      .notNull()
+      .references(() => works.id, { onDelete: 'cascade' }),
+    watchlistId: text('watchlist_id').references(() => watchlist.id, {
+      onDelete: 'set null',
+    }),
+    field: text('field').notNull(),
+    oldValue: text('old_value'),
+    newValue: text('new_value').notNull(),
+    source: text('source').notNull(),
+    sourceUrl: text('source_url'),
+    status: text('status').notNull().default('pending'),
+    isEnding: integer('is_ending').notNull().default(0),
+    detectedAt: integer('detected_at').notNull(),
+    decidedAt: integer('decided_at'),
+    ...timestamps(),
+  },
+  (t) => [
+    index('update_proposals_work_id_idx').on(t.workId),
+    index('update_proposals_status_idx').on(t.status),
+    index('update_proposals_detected_at_idx').on(t.detectedAt),
+  ],
+);
+
+// ---------------------------------------------------------------------------
 // Inferred row types (select / insert)
 // ---------------------------------------------------------------------------
 
@@ -628,3 +694,7 @@ export type PelyActionLog = typeof pelyActionLogs.$inferSelect;
 export type NewPelyActionLog = typeof pelyActionLogs.$inferInsert;
 export type ApplicationSetting = typeof applicationSettings.$inferSelect;
 export type NewApplicationSetting = typeof applicationSettings.$inferInsert;
+export type WatchlistEntry = typeof watchlist.$inferSelect;
+export type NewWatchlistEntry = typeof watchlist.$inferInsert;
+export type UpdateProposal = typeof updateProposals.$inferSelect;
+export type NewUpdateProposal = typeof updateProposals.$inferInsert;
