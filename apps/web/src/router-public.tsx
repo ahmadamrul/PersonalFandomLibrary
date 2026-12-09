@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate, type RouteObject } from "react-router-do
 import Layout from "./components/Layout";
 import CharacterDetail from "./pages/CharacterDetail";
 import Characters from "./pages/Characters";
+import Changelog from "./pages/Changelog";
 import EventDetail from "./pages/EventDetail";
 import Graph from "./pages/Graph";
 import Library from "./pages/Library";
@@ -44,6 +45,7 @@ export const PUBLIC_ROUTE_PATHS = [
   "/events/:id",
   "/graph",
   "/search",
+  "/changelog",
 ] as const;
 
 export const publicRoutes: RouteObject[] = [
@@ -68,6 +70,7 @@ export const publicRoutes: RouteObject[] = [
       { path: "events/:id", element: <EventDetail /> },
       { path: "graph", element: <Graph /> },
       { path: "search", element: <Search /> },
+      { path: "changelog", element: <Changelog /> },
     ],
   },
   // Path apa pun di luar daftar publik (termasuk rute privat lama)
