@@ -18,6 +18,7 @@ import { progressRoutes } from './progress.js';
 import { searchRoutes } from './search.js';
 import { storyRoutes } from './story.js';
 import { theoriesRoutes } from './theories.js';
+import { updatesRoutes } from './updates.js';
 import { wikiRoutes } from './wiki.js';
 import { worksRoutes } from './works.js';
 
@@ -48,6 +49,7 @@ export function registerRoutes(app: FastifyInstance): void {
   attachmentsRoutes(app);
   backupRoutes(app);
   importsRoutes(app);
+  updatesRoutes(app);
   activityRoutes(app);
   insightsRoutes(app);
   pelyRoutes(app);
