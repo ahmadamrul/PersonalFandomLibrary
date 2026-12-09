@@ -4,6 +4,15 @@ Riwayat perubahan aplikasi. Data yang sama juga tampil di halaman
 **Log Update** (`/changelog`) di aplikasi — kedua sumber ini harus
 dijaga sinkron.
 
+## v1.6.0 — 9 Des 2026
+
+- Refresh katalog Arsip dari Supabase (read-only, service_role key dari env server): tombol refresh membangun satu proposal per judul — Baru (belum ada di PFL), Update, atau Konflik — dengan beda lama-vs-baru (chapter, cover, status); tidak ada data yang berubah sebelum Apply eksplisit.
+- Aturan merge AND (lebih ketat dari last-write-wins v1.5.0): update hanya diusulkan kalau chapter Arsip LEBIH TINGGI DAN waktu Arsip LEBIH BARU; kalau satu sisi chapter lebih tinggi tapi sisi lain waktu lebih baru → Konflik, user pilih sisi manual. Aturan yang sama dipakai endpoint dorong chapter v1.5.0 (push basi kini ditolak sebagai stale).
+- Apply proposal: Baru membuat karya + link Arsip + progres + cover (best-effort); Update mengubah chapter/cover/status + riwayat progres kalau chapter berubah; Konflik sisi PFL menandai applied tanpa mengubah data; apply ulang = no-op; tolak = rejected. Satu proposal pending per komik Arsip (refresh ulang menimpa yang pending, bukan dobel).
+- Cover Arsip hanya di-download saat Apply, via helper yang sudah ada (allowlist sudah termasuk `*.supabase.co`); cover lokal yang sudah ada tidak pernah diusulkan diganti. Halaman baru Sync Arsip (privat saja) dengan checkbox + apply/reject massal dan per baris.
+- PFL tetap jalan penuh tanpa Supabase: refresh adalah satu-satunya fitur yang bergantung ke Supabase — tanpa SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY di .env server, refresh menjawab 503 dan semua fitur lain tidak terpengaruh; PFL tidak pernah menulis ke Supabase dan tidak pernah menyimpan/log key.
+- Batasan: verifikasi live dengan service_role key asli belum dilakukan (langkah homelab: user menaruh key di .env server, restart API, cek halaman Sync Arsip); halaman Sync Arsip belum dicek visual di browser.
+
 ## v1.5.0 — 9 Des 2026
 
 - Sinkronisasi chapter dengan Arsip Buku Gua: endpoint dorong chapter dari Arsip (upsert progres baca + tulis riwayat kalau chapter berubah + simpan link komik Arsip ke karya) dan endpoint tarik semua chapter dari PFL.
