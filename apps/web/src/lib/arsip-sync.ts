@@ -60,11 +60,21 @@ export interface ArsipRefreshFailure {
   error: string;
 }
 
+/** Dari mana cover tiap judul yang dicek berasal (v1.6.4). */
+export interface ArsipCoverStats {
+  fromCoverUrl: number;
+  fromRelativePath: number;
+  fromStorageListing: number;
+  missing: number;
+}
+
 export interface ArsipRefreshResult {
   checked: number;
   added: number;
   updated: number;
   conflicts: number;
+  /** Statistik cover (v1.6.4) — opsional supaya respons lama tetap bisa dibaca. */
+  coverStats?: ArsipCoverStats;
   failures: ArsipRefreshFailure[];
 }
 
