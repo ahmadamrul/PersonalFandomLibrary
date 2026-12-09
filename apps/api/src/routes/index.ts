@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { config } from '../config.js';
 import { registerApiGuards } from '../lib/mode-guard.js';
 import { activityRoutes } from './activity.js';
+import { arsipSyncRoutes } from './arsip-sync.js';
 import { attachmentsRoutes } from './attachments.js';
 import { authRoutes, authStatusRoutes } from './auth.js';
 import { backupRoutes } from './backup.js';
@@ -52,6 +53,7 @@ export function registerRoutes(app: FastifyInstance): void {
   backupRoutes(app);
   importsRoutes(app);
   updatesRoutes(app);
+  arsipSyncRoutes(app);
   activityRoutes(app);
   insightsRoutes(app);
   pelyRoutes(app);
