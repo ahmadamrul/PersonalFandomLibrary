@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { BookOpen, Pencil, Trash2 } from "lucide-react";
+import { BellRing, BookOpen, Pencil, Trash2 } from "lucide-react";
 import { deleteWork, getWork, removeCover, uploadCover } from "../lib/works";
 import {
   listCharacters,
@@ -295,6 +295,11 @@ export default function WorkDetail() {
         actions={
           IS_PUBLIC_BUILD ? undefined : (
             <>
+              <Link to={`/updates?work=${work.id}`}>
+                <Button variant="ghost">
+                  <BellRing className="h-4 w-4" /> Pantau
+                </Button>
+              </Link>
               <Link to={`/library/${work.id}/edit`}>
                 <Button variant="ghost">
                   <Pencil className="h-4 w-4" /> Edit
