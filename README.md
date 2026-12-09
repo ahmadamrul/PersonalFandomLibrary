@@ -7,6 +7,7 @@ character database, lore and timelines, a reading/watching tracker, notes,
 theories, a discussion archive, global search, and a knowledge graph.
 
 > **Status: Phase 9 + PELY + round 3 (8 Des 2026) + Import (9 Des 2026) + Pembaruan (9 Des 2026).**
+> Versi aplikasi saat ini **v1.0.0** — riwayat perubahan: [CHANGELOG.md](CHANGELOG.md) (juga tampil di aplikasi, footer sidebar → Log Update).
 > The monorepo builds, typechecks, and passes 316 tests (API 197, web
 > 119); the API serves all 112 routes from a real SQLite database seeded
 > with the legacy static-site data; the web app covers every module,
@@ -109,7 +110,7 @@ toggle and no way to switch variants from inside a built app:
 | --- | --- | --- |
 | Web | `pnpm build` / `pnpm build:private` | `pnpm build:public` (`VITE_APP_MODE=public`) |
 | API | `PFL_MODE=private` (or unset) | `PFL_MODE=public` |
-| Content | Full app: tracker, notes, theories, discussions, collections, PELY, settings, `/login` | Read-only wiki only (17 routes): Home, Library, Wiki, Characters, Universes, Locations, Organizations, Timeline, Events, Graph, Search |
+| Content | Full app: tracker, notes, theories, discussions, collections, PELY, settings, `/login` | Read-only wiki only (18 routes): Home, Library, Wiki, Characters, Universes, Locations, Organizations, Timeline, Events, Graph, Search, Changelog |
 | API | All 112 routes | Only `GET` on public read-only endpoints; everything else `404` |
 
 The private variant can be locked with a single-user password (scrypt
