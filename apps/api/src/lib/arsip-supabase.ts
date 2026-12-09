@@ -6,7 +6,13 @@ import { config } from '../config.js';
 // about Supabase, and it only ever READS: two core PostgREST GETs
 // (comics, then reading_progresses) plus three best-effort enrichment
 // GETs (comic_sources, library_labels, comic_labels) with the
-// service_role key from the server env.
+// service_role key from the server env — and, since v1.6.4, a
+// best-effort Storage list (POST /storage/v1/object/list/covers)
+// that finds cover files for comics whose cover_url is empty (the
+// web Arsip uploads covers to the PUBLIC "covers" bucket at
+// <user-id>/<comic-id>/<slug>-cover-<ts>.webp, while cover_url is
+// often left null — verified 10 Dec 2026). A failed list never
+// fails the refresh; the comic just stays cover-less.
 // PFL never writes to Supabase, never calls Supabase Auth, and never
 // uses the anon/publishable key — an anonymous PostgREST query returns
 // [] because Row Level Security blocks it (verified 9 Dec 2026), so
@@ -79,10 +85,23 @@ export interface ArsipCatalogComic {
   links: ArsipCatalogLink[];
 }
 
+export interface ArsipCoverStats {
+  /** cover_url was a full http(s) URL, used as-is. */
+  fromCoverUrl: number;
+  /** cover_url was a storage-relative path, rebuilt into a public URL. */
+  fromRelativePath: number;
+  /** cover_url was empty; the file was found by listing the bucket. */
+  fromStorageListing: number;
+  /** Still no cover after all three steps. */
+  missing: number;
+}
+
 export interface ArsipCatalogResult {
   comics: ArsipCatalogComic[];
   /** Rows skipped while parsing (e.g. empty id/title), reported back as refresh failures. */
   skipped: { title: string; reason: string }[];
+  /** Where each comic's cover came from (v1.6.4). */
+  coverStats: ArsipCoverStats;
 }
 
 type FetchImpl = typeof globalThis.fetch;
@@ -155,6 +174,194 @@ function parseMsEpoch(value: unknown): number | null {
 
 // Hostname of a URL for a link label fallback ("Link Baca" when the
 // URL cannot be parsed at all). Never throws.
+// ---------------------------------------------------------------------------
+// Cover resolution (v1.6.4) — comics.cover_url is often EMPTY even though
+// the cover file exists in Arsip's Supabase Storage bucket "covers"
+// (PUBLIC) at <user-id>/<comic-id>/<slug>-cover-<ts>.webp (verified
+// 10 Dec 2026 from the user's Supabase dashboard screenshot). The web
+// Arsip uploads covers there; the Flutter repo only stores covers
+// locally on the device, so there is no local_cover_path to read.
+// Resolution order per comic:
+//   1. cover_url is a full http(s) URL -> used as-is.
+//   2. cover_url is a storage-relative path (e.g. "covers/<uuid>/..."
+//      or "<uuid>/<uuid>/file.webp") -> the public Storage URL is
+//      built from it.
+//   3. cover_url is null/empty -> the Storage bucket is LISTED
+//      (POST /storage/v1/object/list/covers, service_role key, same
+//      read-only posture as the PostgREST reads) for
+//      <user-id>/<comic-id>/ and the first image file wins.
+// Listing is best-effort per comic and never fails the refresh: a
+// failed list just leaves that comic cover-less. The public URL is
+// only BUILT here, never fetched — the actual download still happens
+// only at Apply time (downloadCoverToStorage, allowlist-checked).
+// ---------------------------------------------------------------------------
+
+const ARSIP_COVERS_BUCKET = 'covers';
+const STORAGE_LIST_LIMIT = 100;
+const STORAGE_COVER_CONCURRENCY = 5;
+
+const IMAGE_EXTENSIONS = new Set(['webp', 'jpg', 'jpeg', 'png', 'gif', 'avif']);
+
+// Resolve one comic's cover_url into a usable URL (or null) and say
+// where it came from. A relative path is rebuilt into the public
+// Storage URL of this project; anything that is not a plain path
+// (empty, ".." segments, backslashes) is rejected so the built URL
+// can never escape the public covers bucket.
+function resolveCoverUrl(
+  raw: string | null,
+  baseUrl: string,
+): { url: string | null; source: 'url' | 'path' | null } {
+  if (raw === null) return { url: null, source: null };
+  if (/^https?:\/\//i.test(raw)) return { url: raw, source: 'url' };
+  const cleaned = raw.replace(/^\/+/, '').replace(/^(covers\/)+/, '');
+  if (cleaned === '') return { url: null, source: null };
+  const segments = cleaned.split('/');
+  if (segments.some((segment) => segment === '' || segment === '..' || segment.includes('\\'))) {
+    return { url: null, source: null };
+  }
+  const encoded = segments.map((segment) => encodeURIComponent(segment)).join('/');
+  return { url: `${baseUrl}/storage/v1/object/public/covers/${encoded}`, source: 'path' };
+}
+
+interface StorageListEntry {
+  name: string;
+  /** null for folders (official docs: only files have id/metadata). */
+  id: string | null;
+  metadata: { mimetype?: string } | null;
+}
+
+// List one prefix of the covers bucket (POST /storage/v1/object/list
+// — request body {prefix, limit, offset, sortBy}, headers apikey +
+// Authorization Bearer service_role key, same pattern as the
+// PostgREST reads). Best-effort by design: ANY failure (network,
+// non-OK, non-array, non-JSON) returns null instead of throwing,
+// so a Storage hiccup degrades to "no cover found", never to a
+// failed refresh. The key never appears in an error or a log.
+async function listStorageObjects(
+  baseUrl: string,
+  key: string,
+  fetchImpl: FetchImpl,
+  prefix: string,
+): Promise<StorageListEntry[] | null> {
+  let res: Response;
+  try {
+    res = await fetchImpl(`${baseUrl}/storage/v1/object/list/${ARSIP_COVERS_BUCKET}`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(ARSIP_SUPABASE_TIMEOUT_MS),
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+      },
+      body: JSON.stringify({
+        prefix,
+        limit: STORAGE_LIST_LIMIT,
+        offset: 0,
+        sortBy: { column: 'name', order: 'asc' },
+      }),
+    });
+  } catch {
+    return null;
+  }
+  if (!res.ok) return null;
+  try {
+    const data: unknown = await res.json();
+    if (!Array.isArray(data)) return null;
+    const entries: StorageListEntry[] = [];
+    for (const item of data) {
+      const row = asRecord(item);
+      if (row === null) continue;
+      const name = strField(row, 'name');
+      if (name === null) continue;
+      const metadata = asRecord(row.metadata);
+      entries.push({
+        name,
+        id: typeof row.id === 'string' ? row.id : null,
+        metadata:
+          metadata === null
+            ? null
+            : {
+                mimetype: typeof metadata.mimetype === 'string' ? metadata.mimetype : undefined,
+              },
+      });
+    }
+    return entries;
+  } catch {
+    return null;
+  }
+}
+
+// Pick the cover file from a comic folder listing: prefer a name
+// containing "cover", then a real image extension, then an image
+// MIME type. A folder with no files (or only non-images) yields
+// null — the comic simply stays cover-less.
+function pickStorageCoverFile(entries: StorageListEntry[]): string | null {
+  const files = entries.filter((entry) => entry.id !== null);
+  if (files.length === 0) return null;
+  const scored = files.map((entry) => {
+    const lower = entry.name.toLowerCase();
+    const ext = lower.split('.').pop() ?? '';
+    let score = 0;
+    if (!lower.includes('cover')) score += 2;
+    if (!IMAGE_EXTENSIONS.has(ext)) score += 2;
+    if (entry.metadata?.mimetype !== undefined && !entry.metadata.mimetype.startsWith('image/')) {
+      score += 4;
+    }
+    return { name: entry.name, score };
+  });
+  scored.sort((a, b) => a.score - b.score || a.name.localeCompare(b.name));
+  return scored[0]?.name ?? null;
+}
+
+// Resolve covers for the comics whose cover_url was empty, by
+// listing the Storage bucket. One root list finds the user folders
+// (cached for the whole refresh run); then each comic's folder
+// <user-id>/<comic-id>/ is listed, 5 comics at a time. A comic with
+// no folder, no file, or a failed list simply stays cover-less —
+// the failure is per comic, never per refresh.
+async function resolveCoversFromStorage(
+  baseUrl: string,
+  key: string,
+  fetchImpl: FetchImpl,
+  comicIds: string[],
+): Promise<Map<string, string>> {
+  const resolved = new Map<string, string>();
+  if (comicIds.length === 0) return resolved;
+  const root = await listStorageObjects(baseUrl, key, fetchImpl, '');
+  if (root === null) return resolved;
+  // Folders have id === null. A stray file at the root is not a user
+  // folder and is ignored.
+  const userFolders = root.filter((entry) => entry.id === null).map((entry) => entry.name);
+  if (userFolders.length === 0) return resolved;
+
+  let next = 0;
+  async function worker(): Promise<void> {
+    for (;;) {
+      const index = next;
+      next += 1;
+      if (index >= comicIds.length) return;
+      const comicId = comicIds[index] as string;
+      for (const folder of userFolders) {
+        const entries = await listStorageObjects(baseUrl, key, fetchImpl, `${folder}/${comicId}/`);
+        if (entries === null) continue;
+        const file = pickStorageCoverFile(entries);
+        if (file === null) continue;
+        const path = [folder, comicId, file]
+          .map((segment) => encodeURIComponent(segment))
+          .join('/');
+        resolved.set(comicId, `${baseUrl}/storage/v1/object/public/covers/${path}`);
+        break;
+      }
+    }
+  }
+  const workers = Array.from({ length: Math.min(STORAGE_COVER_CONCURRENCY, comicIds.length) }, () =>
+    worker(),
+  );
+  await Promise.all(workers);
+  return resolved;
+}
+
 function urlHostname(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, '');
@@ -287,6 +494,14 @@ export async function fetchArsipCatalog(
 
   const comics: ArsipCatalogComic[] = [];
   const skipped: { title: string; reason: string }[] = [];
+  // Cover stats (v1.6.4): counted while resolving each comic's
+  // cover_url below; the Storage-listing step fills the rest in.
+  const coverStats: ArsipCoverStats = {
+    fromCoverUrl: 0,
+    fromRelativePath: 0,
+    fromStorageListing: 0,
+    missing: 0,
+  };
   for (const item of comicsData) {
     const row = asRecord(item);
     if (row === null) {
@@ -314,10 +529,17 @@ export async function fetchArsipCatalog(
         : [{ label: strField(row, 'source_name') ?? urlHostname(primaryLink), url: primaryLink }]),
       ...(enrichment.linksByComic.get(arsipComicId) ?? []),
     ]);
+    // Cover resolution, steps 1–2 (v1.6.4): a full URL is used
+    // as-is; a storage-relative path is rebuilt into the public
+    // Storage URL. Empty cover_url falls through to the listing
+    // step below.
+    const cover = resolveCoverUrl(strField(row, 'cover_url'), baseUrl);
+    if (cover.source === 'url') coverStats.fromCoverUrl += 1;
+    else if (cover.source === 'path') coverStats.fromRelativePath += 1;
     comics.push({
       arsipComicId,
       title,
-      coverUrl: strField(row, 'cover_url'),
+      coverUrl: cover.url,
       status: mapArsipSupabaseStatus(row.reading_status),
       chapter: progress?.chapter ?? null,
       // The chapter-change time when there is progress; otherwise the
@@ -328,7 +550,26 @@ export async function fetchArsipCatalog(
       links,
     });
   }
-  return { comics, skipped };
+
+  // Cover resolution, step 3 (v1.6.4): comics still without a cover
+  // get one from the Storage bucket listing. Best-effort — a comic
+  // with no file simply stays cover-less (counted in missing).
+  const withoutCover = comics.filter((comic) => comic.coverUrl === null);
+  const fromStorage = await resolveCoversFromStorage(
+    baseUrl,
+    key,
+    fetchImpl,
+    withoutCover.map((comic) => comic.arsipComicId),
+  );
+  for (const comic of withoutCover) {
+    const url = fromStorage.get(comic.arsipComicId);
+    if (url !== undefined) {
+      comic.coverUrl = url;
+      coverStats.fromStorageListing += 1;
+    }
+  }
+  coverStats.missing = comics.filter((comic) => comic.coverUrl === null).length;
+  return { comics, skipped, coverStats };
 }
 
 interface ArsipEnrichment {
