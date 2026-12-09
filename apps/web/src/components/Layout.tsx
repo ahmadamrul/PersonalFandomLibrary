@@ -137,6 +137,7 @@ function navSections(pendingUpdates?: number | null): NavSection[] {
           icon: RefreshCw,
           badge: pendingUpdates,
         },
+        { to: "/sync-arsip", label: "Sync Arsip", icon: RefreshCw },
         { to: "/search", label: "Search", icon: Search },
         { to: "/settings", label: "Settings", icon: Settings },
       ],
