@@ -849,6 +849,10 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
       added: drafts.filter((draft) => draft.kind === 'add').length,
       updated: drafts.filter((draft) => draft.kind === 'update').length,
       conflicts: drafts.filter((draft) => draft.kind === 'conflict').length,
+      // Cover stats (v1.6.4): where each checked comic's cover came
+      // from — full URL, storage-relative path, Storage listing, or
+      // still missing. Shown in the refresh summary on the page.
+      coverStats: catalog.coverStats,
       failures,
     };
   });
