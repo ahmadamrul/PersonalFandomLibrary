@@ -4,6 +4,14 @@ Riwayat perubahan aplikasi. Data yang sama juga tampil di halaman
 **Log Update** (`/changelog`) di aplikasi — kedua sumber ini harus
 dijaga sinkron.
 
+## v1.2.0 — 9 Des 2026
+
+- Sumber Komiku di fitur cek update karya: cek chapter/status dari komiku.org (fetch HTML, gratis, tanpa key); tempel link judul atau chapter langsung terdeteksi.
+- Chapter desimal ikut dihitung (mis. 489.5); chapter terbaru = nilai maksimum dan total chapter = chapter terbaru.
+- Status “End” → tamat, “Ongoing” → sedang dibaca; nilai status lain tidak ditebak.
+- Tidak ada proposal cover dari Komiku (og:image tidak terbukti).
+- Batasan: Cloudflare menolak fetch dari VM (HTTP 403) — cek gagal graceful per karya; tanggal di tabel chapter Komiku tidak bisa dipercaya; cek live dari PC/homelab belum terverifikasi.
+
 ## v1.1.0 — 9 Des 2026
 
 - Sumber Shinigami di fitur pengecekan update karya: cek update chapter/status/cover dari api.shinigami.io (gratis, tanpa key); tempel link series langsung terdeteksi.
