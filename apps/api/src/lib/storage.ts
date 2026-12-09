@@ -13,11 +13,7 @@ import { config } from '../config.js';
 // serves them through GET /api/covers/:file (routes/imports.ts), which
 // only ever reads inside that directory.
 
-export const ALLOWED_COVER_MIME_TYPES = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-]);
+export const ALLOWED_COVER_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 export const COVER_EXTENSION_BY_MIME: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -35,9 +31,9 @@ export const COVER_CONTENT_TYPE_BY_EXTENSION: Record<string, string> = {
 // Hosts a remote cover may be downloaded from (downloadCoverToStorage).
 // Arsip covers are generally hosted on Supabase; Jikan covers live on
 // cdn.myanimelist.net and TMDB posters on image.tmdb.org. Anything else
-// is refused — notably komiku / kurostream / readku, which are reading
-// sites, not direct cover hosts. A wildcard entry is written "*.domain"
-// and matches the bare domain too.
+// is refused — notably the reading sites themselves (komiku.org /
+// kurostream / readku), which are not direct cover hosts. A wildcard
+// entry is written "*.domain" and matches the bare domain too.
 export const COVER_DOWNLOAD_ALLOWED_HOSTS: readonly string[] = [
   'cdn.myanimelist.net',
   'image.tmdb.org',
@@ -50,6 +46,19 @@ export const COVER_DOWNLOAD_ALLOWED_HOSTS: readonly string[] = [
   // Shinigami cover CDN (api.shinigami.io/v1/manga/detail returns
   // cover_image_url on cdn.shinigami.gg).
   'cdn.shinigami.gg',
+  // v1.6.3: three more cover hosts, added because the live refresh on
+  // 10 Des 2026 proved three covers were refused ONLY for a missing
+  // host — the comics themselves are already in the library. Nothing
+  // else is added; MIME + 10 MB + timeout validation is unchanged.
+  // thumbnail.komiku.org — thumbnail CDN of Komiku (Komiku is
+  // already a PFL update source; the reading site komiku.org itself
+  // stays refused).
+  'thumbnail.komiku.org',
+  // komikindo.ch — cover host of Komikindo reading links.
+  'komikindo.ch',
+  // cdn.toonverse.net — cover CDN of ToonVerse, an Arsip metadata
+  // source (same role as Shinigami here).
+  'cdn.toonverse.net',
 ] as const;
 
 export const COVER_DOWNLOAD_TIMEOUT_MS = 15_000;
@@ -73,10 +82,7 @@ export class CoverError extends Error {
 // Strip any directory/path tricks and unsafe characters from an uploaded
 // file name. Only [a-z0-9._-] survives; the extension is forced from the
 // validated MIME type, never from the client-supplied name.
-export function sanitizeCoverFilename(
-  original: string,
-  mimeType: string,
-): string {
+export function sanitizeCoverFilename(original: string, mimeType: string): string {
   const ext = COVER_EXTENSION_BY_MIME[mimeType] ?? 'bin';
   const base = original.split(/[\\/]/).pop() ?? '';
   const stem = base.replace(/\.[^.]*$/, '');
@@ -101,11 +107,7 @@ export function resolveInsideRoot(root: string, ...segments: string[]): string {
 // Validate + persist a cover image buffer under STORAGE_ROOT/covers/.
 // Returns the DB-relative path "covers/<file>". Throws CoverError on a
 // bad MIME type or an over-limit buffer.
-export function saveCoverBuffer(
-  buffer: Buffer,
-  mimeType: string,
-  originalName?: string,
-): string {
+export function saveCoverBuffer(buffer: Buffer, mimeType: string, originalName?: string): string {
   if (!ALLOWED_COVER_MIME_TYPES.has(mimeType)) {
     throw new CoverError(
       400,
@@ -191,10 +193,7 @@ export async function downloadCoverToStorage(
       });
     } catch (err) {
       const timedOut =
-        typeof err === 'object' &&
-        err !== null &&
-        'name' in err &&
-        err.name === 'TimeoutError';
+        typeof err === 'object' && err !== null && 'name' in err && err.name === 'TimeoutError';
       return {
         error: timedOut
           ? `cover download timed out after ${COVER_DOWNLOAD_TIMEOUT_MS / 1000}s: ${current}`
@@ -222,10 +221,7 @@ export async function downloadCoverToStorage(
       return { error: `cover download failed with status ${res.status}: ${current}` };
     }
 
-    const contentType = (res.headers.get('content-type') ?? '')
-      .split(';')[0]
-      ?.trim()
-      .toLowerCase();
+    const contentType = (res.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase();
     if (
       contentType === undefined ||
       contentType === '' ||
@@ -233,8 +229,7 @@ export async function downloadCoverToStorage(
       !ALLOWED_COVER_MIME_TYPES.has(contentType)
     ) {
       return {
-        error:
-          `cover is not a supported image (content-type: ${contentType === '' || contentType === undefined ? 'unknown' : contentType})`,
+        error: `cover is not a supported image (content-type: ${contentType === '' || contentType === undefined ? 'unknown' : contentType})`,
       };
     }
 
@@ -279,11 +274,7 @@ export async function downloadCoverToStorage(
 
     const originalName = parsed.pathname.split('/').pop() ?? 'cover';
     try {
-      const coverPath = saveCoverBuffer(
-        Buffer.concat(chunks, total),
-        contentType,
-        originalName,
-      );
+      const coverPath = saveCoverBuffer(Buffer.concat(chunks, total), contentType, originalName);
       return { coverPath };
     } catch (err) {
       if (err instanceof CoverError) return { error: err.message };
