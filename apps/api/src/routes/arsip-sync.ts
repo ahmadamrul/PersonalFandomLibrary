@@ -6,12 +6,16 @@ import { db } from '../db/index.js';
 import {
   arsipSyncLinks,
   arsipSyncProposals,
+  externalReferences,
+  genres,
   progressHistory,
   readingProgress,
+  workGenres,
   works,
   type ArsipSyncProposal,
   type NewArsipSyncLink,
   type NewArsipSyncProposal,
+  type NewExternalReference,
   type NewProgressHistory,
   type NewReadingProgress,
   type NewWork,
@@ -22,11 +26,12 @@ import {
   fetchArsipCatalog,
   ArsipSupabaseError,
   type ArsipCatalogComic,
+  type ArsipCatalogLink,
 } from '../lib/arsip-supabase.js';
 import { formatZodError, isUniqueConstraintError, sendError } from '../lib/errors.js';
 import { downloadCoverToStorage } from '../lib/storage.js';
 import { normalizeImportTitle } from './imports.js';
-import { slugifyName } from './works.js';
+import { replaceWorkGenres, slugifyName } from './works.js';
 
 // ---------------------------------------------------------------------------
 // Arsip sync — POST /api/sync/arsip/chapter,
@@ -157,6 +162,9 @@ interface PflState {
   coverPath: string | null;
   progressChapter: number | null;
   progressUpdatedAt: number | null;
+  description: string;
+  genres: string[];
+  links: ArsipCatalogLink[];
 }
 
 type ProposalKind = 'add' | 'update' | 'conflict';
@@ -171,29 +179,108 @@ interface ProposalDraft {
   newStatus: string | null;
   arsipUpdatedAt: number | null;
   pflUpdatedAt: number | null;
+  // v1.6.2 full data: description/genres/links. old_* is the PFL
+  // side, new_* is the Arsip side; null means "this proposal does
+  // not carry a change for that field".
+  oldDescription: string | null;
+  newDescription: string | null;
+  oldGenres: string[] | null;
+  newGenres: string[] | null;
+  oldLinks: ArsipCatalogLink[] | null;
+  newLinks: ArsipCatalogLink[] | null;
+}
+
+// JSON helpers for the genres/links proposal columns (stored as
+// TEXT). A malformed stored value degrades to null/empty instead of
+// crashing the list endpoint.
+function parseJsonStringList(value: string | null): string[] | null {
+  if (value === null) return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return null;
+    return parsed.filter((item): item is string => typeof item === 'string');
+  } catch {
+    return null;
+  }
+}
+
+function parseJsonLinks(value: string | null): ArsipCatalogLink[] | null {
+  if (value === null) return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return null;
+    const links: ArsipCatalogLink[] = [];
+    for (const item of parsed) {
+      if (
+        typeof item === 'object' &&
+        item !== null &&
+        typeof (item as { label?: unknown }).label === 'string' &&
+        typeof (item as { url?: unknown }).url === 'string'
+      ) {
+        links.push({
+          label: (item as { label: string }).label,
+          url: (item as { url: string }).url,
+        });
+      }
+    }
+    return links;
+  } catch {
+    return null;
+  }
+}
+
+function sameStringList(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  const sortedA = [...a].sort();
+  const sortedB = [...b].sort();
+  return sortedA.every((value, index) => value === sortedB[index]);
+}
+
+function sameLinkList(a: ArsipCatalogLink[], b: ArsipCatalogLink[]): boolean {
+  if (a.length !== b.length) return false;
+  const urlsA = [...a.map((link) => link.url)].sort();
+  const urlsB = [...b.map((link) => link.url)].sort();
+  return urlsA.every((url, index) => url === urlsB[index]);
+}
+
+// Links from Arsip that PFL does not have yet (compared by URL).
+function missingLinks(
+  arsipLinks: ArsipCatalogLink[],
+  pflLinks: ArsipCatalogLink[],
+): ArsipCatalogLink[] {
+  const have = new Set(pflLinks.map((link) => link.url));
+  return arsipLinks.filter((link) => !have.has(link.url));
 }
 
 // The AND merge rule, applied to one Arsip comic against its PFL
 // work (null = the comic is not in PFL yet):
-// - No PFL work -> 'add' (title + chapter + cover + status, as-is).
+// - No PFL work -> 'add' (title + chapter + cover + status +
+//   description + genres + links, as-is).
 // - Chapter higher AND time newer -> 'update' (both conditions must
 //   hold; a stored chapter of null means "no chapter yet", so the
 //   time check is skipped — there is nothing to protect).
-// - PFL chapter higher AND PFL time newer -> null (PFL already wins,
-//   nothing to propose).
+// - PFL chapter higher AND PFL time newer -> null (PFL already wins
+//   on the chapter), EXCEPT a missing cover: see cover-only below.
 // - Any other chapter disagreement (one side higher, the other newer
 //   — or the time cannot be proven newer) -> 'conflict' (the user
 //   picks a side at apply time; nothing auto-applies).
-// - No chapter disagreement: a cover the PFL lacks, or a status that
-//   differs, is an 'update' — unless the Arsip time is older than the
-//   PFL time (stale info), in which case there is no proposal.
+// - No chapter disagreement: a status/description/genres/links
+//   difference is an 'update' — but only when the Arsip side is not
+//   older than what PFL already has (stale info proposes nothing).
+// - Cover-only (v1.6.2): a cover the PFL lacks is an 'update' on its
+//   own, EVEN when the chapter/time do not trigger an update —
+//   including when PFL wins on chapter+time. A missing cover has
+//   nothing to protect (there is no local cover to overwrite), so
+//   recency does not gate it. The proposal carries ONLY the cover
+//   (newChapter/newStatus/newDescription/newGenres/newLinks are all
+//   null), so applying it cannot move chapter, status, or anything
+//   else — the apply path only touches the cover.
 // A cover is only ever "new" when PFL stores no cover at all: an
 // existing local cover is never proposed for replacement, because a
 // local path cannot be compared with a remote URL.
-function decideArsipProposal(
-  arsip: ArsipCatalogComic,
-  pfl: PflState | null,
-): ProposalDraft | null {
+// Convention: a null new_* means "this proposal does not change that
+// field" (the UI hides that diff row); the apply path skips nulls.
+function decideArsipProposal(arsip: ArsipCatalogComic, pfl: PflState | null): ProposalDraft | null {
   if (pfl === null) {
     return {
       kind: 'add',
@@ -205,13 +292,29 @@ function decideArsipProposal(
       newStatus: arsip.status,
       arsipUpdatedAt: arsip.updatedAt,
       pflUpdatedAt: null,
+      oldDescription: null,
+      newDescription:
+        arsip.description !== null && arsip.description.trim() !== '' ? arsip.description : null,
+      oldGenres: null,
+      newGenres: arsip.genres.length > 0 ? arsip.genres : null,
+      oldLinks: null,
+      newLinks: arsip.links.length > 0 ? arsip.links : null,
     };
   }
 
   const coverNew = arsip.coverUrl !== null && (pfl.coverPath === null || pfl.coverPath === '');
   const statusNew = arsip.status !== null && arsip.status !== pfl.status;
-  const draft: ProposalDraft = {
-    kind: 'update',
+  const descriptionNew =
+    arsip.description !== null && arsip.description !== pfl.description ? arsip.description : null;
+  const genresNew =
+    arsip.genres.length > 0 && !sameStringList(arsip.genres, pfl.genres) ? arsip.genres : null;
+  const linksNew = missingLinks(arsip.links, pfl.links);
+  const linksNewOrNull = linksNew.length > 0 ? linksNew : null;
+
+  // Full draft: every Arsip value that differs from PFL (chapter,
+  // cover, status, description, genres, links).
+  const fullDraft = (kind: ProposalKind): ProposalDraft => ({
+    kind,
     oldChapter: pfl.progressChapter,
     newChapter: arsip.chapter,
     oldCoverPath: pfl.coverPath,
@@ -220,15 +323,37 @@ function decideArsipProposal(
     newStatus: statusNew ? arsip.status : null,
     arsipUpdatedAt: arsip.updatedAt,
     pflUpdatedAt: pfl.progressUpdatedAt,
-  };
+    oldDescription: descriptionNew !== null ? pfl.description : null,
+    newDescription: descriptionNew,
+    oldGenres: genresNew !== null ? pfl.genres : null,
+    newGenres: genresNew,
+    oldLinks: linksNewOrNull !== null ? pfl.links : null,
+    newLinks: linksNewOrNull,
+  });
+
+  // Cover-only draft: just the cover, nothing else moves.
+  const coverOnlyDraft = (): ProposalDraft => ({
+    kind: 'update',
+    oldChapter: pfl.progressChapter,
+    newChapter: null,
+    oldCoverPath: pfl.coverPath,
+    newCoverUrl: arsip.coverUrl,
+    oldStatus: pfl.status,
+    newStatus: null,
+    arsipUpdatedAt: arsip.updatedAt,
+    pflUpdatedAt: pfl.progressUpdatedAt,
+    oldDescription: null,
+    newDescription: null,
+    oldGenres: null,
+    newGenres: null,
+    oldLinks: null,
+    newLinks: null,
+  });
 
   const chapterWins =
-    arsip.chapter !== null &&
-    (pfl.progressChapter === null || arsip.chapter > pfl.progressChapter);
+    arsip.chapter !== null && (pfl.progressChapter === null || arsip.chapter > pfl.progressChapter);
   const chapterLoses =
-    pfl.progressChapter !== null &&
-    arsip.chapter !== null &&
-    arsip.chapter < pfl.progressChapter;
+    pfl.progressChapter !== null && arsip.chapter !== null && arsip.chapter < pfl.progressChapter;
   // No stored chapter -> the time check is skipped (see above).
   const timeWins =
     pfl.progressChapter === null ||
@@ -241,20 +366,45 @@ function decideArsipProposal(
     arsip.updatedAt < pfl.progressUpdatedAt;
 
   if (chapterWins && timeWins) {
-    draft.kind = 'update';
-    return draft;
+    return fullDraft('update');
   }
   if (chapterLoses && timeLoses) {
+    // PFL wins on the chapter — but a missing cover can still be
+    // filled (cover-only). Nothing else from the older Arsip side
+    // is proposed.
+    if (coverNew) return coverOnlyDraft();
     return null;
   }
   if (chapterWins || chapterLoses) {
-    draft.kind = 'conflict';
+    return fullDraft('conflict');
+  }
+  // No chapter disagreement.
+  if (coverNew) {
+    const draft = coverOnlyDraft();
+    if (!timeLoses) {
+      // The Arsip side is not older: other fresh fields ride along.
+      if (statusNew) draft.newStatus = arsip.status;
+      if (descriptionNew !== null) {
+        draft.oldDescription = pfl.description;
+        draft.newDescription = descriptionNew;
+      }
+      if (genresNew !== null) {
+        draft.oldGenres = pfl.genres;
+        draft.newGenres = genresNew;
+      }
+      if (linksNewOrNull !== null) {
+        draft.oldLinks = pfl.links;
+        draft.newLinks = linksNewOrNull;
+      }
+    }
     return draft;
   }
-  // No chapter disagreement: cover/status only, and only when the
-  // Arsip side is not older than what PFL already has.
-  if ((coverNew || statusNew) && !timeLoses) {
-    draft.kind = 'update';
+  if (
+    !timeLoses &&
+    (statusNew || descriptionNew !== null || genresNew !== null || linksNewOrNull !== null)
+  ) {
+    const draft = fullDraft('update');
+    draft.newChapter = null;
     return draft;
   }
   return null;
@@ -299,6 +449,12 @@ function toProposalItem(row: ArsipSyncProposal): Record<string, unknown> {
     newCoverUrl: row.newCoverUrl,
     oldStatus: row.oldStatus,
     newStatus: row.newStatus,
+    oldDescription: row.oldDescription,
+    newDescription: row.newDescription,
+    oldGenres: parseJsonStringList(row.oldGenres),
+    newGenres: parseJsonStringList(row.newGenres),
+    oldLinks: parseJsonLinks(row.oldLinks),
+    newLinks: parseJsonLinks(row.newLinks),
     arsipUpdatedAt: row.arsipUpdatedAt,
     pflUpdatedAt: row.pflUpdatedAt,
     status: row.status,
@@ -414,8 +570,7 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
     // check is skipped (any incoming chapter is new information).
     if (existing !== undefined) {
       const storedChapter = existing.currentChapter;
-      const chapterWins =
-        storedChapter === null || data.currentChapter > storedChapter;
+      const chapterWins = storedChapter === null || data.currentChapter > storedChapter;
       const timeWins =
         storedChapter === null || (data.updatedAt ?? Date.now()) > existing.updatedAt;
       if (!chapterWins || !timeWins) {
@@ -562,20 +717,41 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
       error: row.reason,
     }));
 
-    // PFL side, loaded once: works (with cover + status), progress
-    // rows, and stored links. Resolution per comic: stored link
-    // first (authoritative), then normalized title.
+    // PFL side, loaded once: works (with cover + status +
+    // description), progress rows, stored links, and the genres +
+    // external links each work already has (for the old side of the
+    // description/genres/links diff). Resolution per comic: stored
+    // link first (authoritative), then normalized title.
     const allWorks = await db.select().from(works);
     const allProgress = await db.select().from(readingProgress);
     const allLinks = await db.select().from(arsipSyncLinks);
-    const progressByWork = new Map(
-      allProgress.map((row) => [row.workId, row] as const),
-    );
+    const progressByWork = new Map(allProgress.map((row) => [row.workId, row] as const));
     const workByLink = new Map(allLinks.map((row) => [row.arsipComicId, row.workId] as const));
     const workByTitle = new Map<string, (typeof allWorks)[number]>();
     for (const row of allWorks) {
       const key = normalizeImportTitle(row.title);
       if (key !== '' && !workByTitle.has(key)) workByTitle.set(key, row);
+    }
+    // One join for every work's genres (no per-work query).
+    const genresByWork = new Map<string, string[]>();
+    const genreRows = await db
+      .select({ workId: workGenres.workId, name: genres.name })
+      .from(workGenres)
+      .innerJoin(genres, eq(workGenres.genreId, genres.id));
+    for (const row of genreRows) {
+      const list = genresByWork.get(row.workId) ?? [];
+      if (!list.includes(row.name)) list.push(row.name);
+      genresByWork.set(row.workId, list);
+    }
+    const refsByWork = new Map<string, ArsipCatalogLink[]>();
+    const allRefs = await db
+      .select()
+      .from(externalReferences)
+      .where(eq(externalReferences.entityType, 'works'));
+    for (const ref of allRefs) {
+      const list = refsByWork.get(ref.entityId) ?? [];
+      list.push({ label: ref.label, url: ref.url });
+      refsByWork.set(ref.entityId, list);
     }
 
     const seenTitles = new Set<string>();
@@ -614,6 +790,9 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
               coverPath: workRow.coverPath,
               progressChapter: progressByWork.get(workRow.id)?.currentChapter ?? null,
               progressUpdatedAt: progressByWork.get(workRow.id)?.updatedAt ?? null,
+              description: workRow.description,
+              genres: genresByWork.get(workRow.id) ?? [],
+              links: refsByWork.get(workRow.id) ?? [],
             };
       const draft = decideArsipProposal(comic, pfl);
       if (draft === null) continue;
@@ -629,6 +808,12 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
         newCoverUrl: draft.newCoverUrl,
         oldStatus: draft.oldStatus,
         newStatus: draft.newStatus,
+        oldDescription: draft.oldDescription,
+        newDescription: draft.newDescription,
+        oldGenres: draft.oldGenres === null ? null : JSON.stringify(draft.oldGenres),
+        newGenres: draft.newGenres === null ? null : JSON.stringify(draft.newGenres),
+        oldLinks: draft.oldLinks === null ? null : JSON.stringify(draft.oldLinks),
+        newLinks: draft.newLinks === null ? null : JSON.stringify(draft.newLinks),
         arsipUpdatedAt: draft.arsipUpdatedAt,
         pflUpdatedAt: draft.pflUpdatedAt,
         status: 'pending',
@@ -644,8 +829,7 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
     const seenComicIds = [...new Set(catalog.comics.map((comic) => comic.arsipComicId))];
     db.transaction((tx) => {
       if (seenComicIds.length > 0) {
-        tx
-          .delete(arsipSyncProposals)
+        tx.delete(arsipSyncProposals)
           .where(
             and(
               inArray(arsipSyncProposals.arsipComicId, seenComicIds),
@@ -678,39 +862,28 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
     return { items: rows.map((row) => toProposalItem(row)) };
   });
 
-  // Apply one proposal. Idempotent: applying an already-decided
-  // proposal is a no-op ({ applied: false, error: 'not pending' }),
-  // never a second write. 'add' creates the work + link (+ progress
-  // when there is a chapter or a reading status); 'update' applies
-  // the Arsip values; 'conflict' applies the side the user picks
-  // (default 'arsip'; 'pfl' marks it applied without changing data).
-  // Cover downloads happen only here, never at refresh time — and a
-  // failed cover download on an 'update'/'conflict' leaves the
-  // proposal pending so the user can retry (same convention as
-  // routes/updates.ts); on an 'add' the work is still created and
-  // the failure is reported as coverError instead.
-  app.post('/api/sync/arsip/proposals/:id/apply', async (request, reply) => {
-    const parsed = applyBodySchema.safeParse(request.body ?? {});
-    if (!parsed.success) {
-      sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
-      return;
-    }
-    const side = parsed.data.side ?? 'arsip';
-    const proposalId = (request.params as { id: string }).id;
-    const rows = await db
-      .select()
-      .from(arsipSyncProposals)
-      .where(eq(arsipSyncProposals.id, proposalId))
-      .limit(1);
-    const proposal = rows[0];
-    if (proposal === undefined) {
-      sendError(reply, 404, 'NOT_FOUND', 'proposal not found');
-      return;
-    }
-    if (proposal.status !== 'pending') {
-      return { applied: false, error: 'not pending' };
-    }
+  // Shared apply logic for one proposal (single apply + apply-all).
+  // The caller guarantees the proposal exists and is still pending.
+  // Returns the same shape the single-apply endpoint returns.
+  // 'add' creates the work + link (+ progress, genres, external
+  // references); 'update' applies the Arsip values; 'conflict' applies
+  // the side the caller picks ('pfl' marks it applied without changing
+  // data). A failed cover download on 'update'/'conflict' returns
+  // applied:false and changes nothing (retryable); on 'add' the work is
+  // still created and the failure is reported as coverError.
+  interface ApplyProposalResult {
+    applied: boolean;
+    proposalId?: string;
+    workId?: string | null;
+    kind?: ProposalKind;
+    error?: string;
+    coverError?: string;
+  }
 
+  async function applyProposalRow(
+    proposal: ArsipSyncProposal,
+    side: 'arsip' | 'pfl',
+  ): Promise<ApplyProposalResult> {
     const now = Date.now();
 
     // 'conflict' with the PFL side chosen: nothing changes, the
@@ -730,7 +903,7 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
         applied: true,
         proposalId: proposal.id,
         workId: proposal.workId,
-        kind: proposal.kind,
+        kind: proposal.kind as ProposalKind,
       };
     }
 
@@ -775,12 +948,17 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
         progressStatus === 'watching' ||
         progressStatus === 'completed';
       const progressId = randomUUID();
+      // Full data (v1.6.2): the proposal carries the Arsip note as
+      // description, the Arsip genre labels, and the reading links —
+      // same shape the Arsip import stores (external_references).
+      const newGenres = parseJsonStringList(proposal.newGenres);
+      const newLinks = parseJsonLinks(proposal.newLinks);
       const workValues: NewWork = {
         id: workId,
         title: proposal.title,
         originalTitle: null,
         altTitles: null,
-        description: '',
+        description: proposal.newDescription ?? '',
         mediaType: 'manga',
         status: workStatus,
         releaseYear: null,
@@ -795,9 +973,26 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
       };
       db.transaction((tx) => {
         tx.insert(works).values(workValues).run();
+        if (newGenres !== null && newGenres.length > 0) {
+          replaceWorkGenres(tx, workId, newGenres, now);
+        }
+        if (newLinks !== null) {
+          for (const ref of newLinks) {
+            tx.insert(externalReferences)
+              .values({
+                id: randomUUID(),
+                entityType: 'works',
+                entityId: workId,
+                label: ref.label,
+                url: ref.url,
+                createdAt: now,
+                updatedAt: now,
+              })
+              .run();
+          }
+        }
         if (needsProgress) {
-          tx
-            .insert(readingProgress)
+          tx.insert(readingProgress)
             .values({
               id: progressId,
               workId,
@@ -820,8 +1015,7 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
             })
             .run();
         }
-        tx
-          .insert(arsipSyncLinks)
+        tx.insert(arsipSyncLinks)
           .values({
             id: randomUUID(),
             arsipComicId: proposal.arsipComicId,
@@ -830,8 +1024,7 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
             updatedAt: now,
           })
           .run();
-        tx
-          .update(arsipSyncProposals)
+        tx.update(arsipSyncProposals)
           .set({ status: 'applied', workId, decidedAt: now, updatedAt: now })
           .where(eq(arsipSyncProposals.id, proposal.id))
           .run();
@@ -882,12 +1075,12 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
     // (retryable) and changes nothing — same convention as the
     // update proposals in routes/updates.ts.
     let newCoverPath: string | null = null;
+    const workRow = await db
+      .select({ coverPath: works.coverPath, description: works.description })
+      .from(works)
+      .where(eq(works.id, work.id))
+      .limit(1);
     if (proposal.newCoverUrl !== null) {
-      const workRow = await db
-        .select({ coverPath: works.coverPath })
-        .from(works)
-        .where(eq(works.id, work.id))
-        .limit(1);
       if (workRow[0]?.coverPath === null || workRow[0]?.coverPath === undefined) {
         const downloaded = await downloadCoverToStorage(proposal.newCoverUrl);
         if (!('coverPath' in downloaded)) {
@@ -901,6 +1094,12 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
     if (newCoverPath !== null) workPatch.coverPath = newCoverPath;
     if (proposal.newStatus !== null && proposal.newStatus !== work.status) {
       workPatch.status = proposal.newStatus;
+    }
+    if (
+      proposal.newDescription !== null &&
+      proposal.newDescription !== (workRow[0]?.description ?? '')
+    ) {
+      workPatch.description = proposal.newDescription;
     }
     await db.update(works).set(workPatch).where(eq(works.id, work.id));
 
@@ -952,6 +1151,40 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
         .where(eq(readingProgress.id, existing.id));
     }
 
+    // Full data (v1.6.2): genres replace only when the proposal
+    // carries a non-empty list that differs from the stored old side
+    // (an empty Arsip genre list never wipes PFL genres); links are
+    // add-missing-only — user-made links are never deleted.
+    const updGenres = parseJsonStringList(proposal.newGenres);
+    const oldGenres = parseJsonStringList(proposal.oldGenres) ?? [];
+    if (updGenres !== null && updGenres.length > 0 && !sameStringList(updGenres, oldGenres)) {
+      db.transaction((tx) => {
+        replaceWorkGenres(tx, work.id, updGenres, now);
+      });
+    }
+    const updLinks = parseJsonLinks(proposal.newLinks);
+    const oldLinks = parseJsonLinks(proposal.oldLinks) ?? [];
+    if (updLinks !== null) {
+      const toAdd = missingLinks(updLinks, oldLinks);
+      if (toAdd.length > 0) {
+        db.transaction((tx) => {
+          for (const ref of toAdd) {
+            tx.insert(externalReferences)
+              .values({
+                id: randomUUID(),
+                entityType: 'works',
+                entityId: work.id,
+                label: ref.label,
+                url: ref.url,
+                createdAt: now,
+                updatedAt: now,
+              })
+              .run();
+          }
+        });
+      }
+    }
+
     const updatedProgress = await findProgressByWork(work.id);
     if (chapterChanged && updatedProgress !== undefined) {
       await writeHistoryRow(updatedProgress);
@@ -975,8 +1208,85 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
       applied: true,
       proposalId: proposal.id,
       workId: work.id,
-      kind: proposal.kind,
+      kind: proposal.kind as ProposalKind,
     };
+  }
+
+  app.post('/api/sync/arsip/proposals/:id/apply', async (request, reply) => {
+    const parsed = applyBodySchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
+      return;
+    }
+    const side = parsed.data.side ?? 'arsip';
+    const proposalId = (request.params as { id: string }).id;
+    const rows = await db
+      .select()
+      .from(arsipSyncProposals)
+      .where(eq(arsipSyncProposals.id, proposalId))
+      .limit(1);
+    const proposal = rows[0];
+    if (proposal === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', 'proposal not found');
+      return;
+    }
+    if (proposal.status !== 'pending') {
+      return { applied: false, error: 'not pending' };
+    }
+    return applyProposalRow(proposal, side);
+  });
+
+  // Apply ALL pending proposals (v1.6.2) — one server-side loop, not
+  // one request per proposal from the client. 'conflict' proposals
+  // are SKIPPED (they need an explicit side choice — never
+  // auto-resolved); a failed cover download on an 'update' leaves
+  // that proposal pending and records it in `failed`, and the loop
+  // continues with the next one. Nothing is rolled back: proposals
+  // applied before a failure stay applied, and the summary says so.
+  app.post('/api/sync/arsip/proposals/apply-all', async () => {
+    const pending = await db
+      .select()
+      .from(arsipSyncProposals)
+      .where(eq(arsipSyncProposals.status, 'pending'))
+      .orderBy(asc(arsipSyncProposals.title));
+    let applied = 0;
+    let skipped = 0;
+    const failed: { id: string; title: string; error: string }[] = [];
+    for (const row of pending) {
+      if (row.kind === 'conflict') {
+        skipped += 1;
+        continue;
+      }
+      const fresh = await db
+        .select()
+        .from(arsipSyncProposals)
+        .where(eq(arsipSyncProposals.id, row.id))
+        .limit(1);
+      const proposal = fresh[0];
+      if (proposal === undefined || proposal.status !== 'pending') {
+        skipped += 1;
+        continue;
+      }
+      try {
+        const result = await applyProposalRow(proposal, 'arsip');
+        if (result.applied) {
+          applied += 1;
+        } else {
+          failed.push({
+            id: proposal.id,
+            title: proposal.title,
+            error: result.error ?? 'tidak bisa diterapkan',
+          });
+        }
+      } catch (err) {
+        failed.push({
+          id: proposal.id,
+          title: proposal.title,
+          error: err instanceof Error ? err.message : 'unknown error',
+        });
+      }
+    }
+    return { applied, failed, skipped, total: pending.length };
   });
 
   app.post('/api/sync/arsip/proposals/:id/reject', async (request, reply) => {
