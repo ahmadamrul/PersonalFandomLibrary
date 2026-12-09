@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import SyncArsip from '../pages/SyncArsip';
@@ -33,6 +33,7 @@ const pendingProposals = [
     arsipUpdatedAt: 1800000001000,
     pflUpdatedAt: 1797000000000,
     status: 'pending',
+    lastError: null,
     createdAt: 1800000002000,
   },
   {
@@ -56,6 +57,7 @@ const pendingProposals = [
     arsipUpdatedAt: 1800000001000,
     pflUpdatedAt: null,
     status: 'pending',
+    lastError: null,
     createdAt: 1800000002000,
   },
   {
@@ -79,6 +81,7 @@ const pendingProposals = [
     arsipUpdatedAt: 1800000001000,
     pflUpdatedAt: 1797000000000,
     status: 'pending',
+    lastError: null,
     createdAt: 1800000002000,
   },
   {
@@ -104,6 +107,9 @@ const pendingProposals = [
     arsipUpdatedAt: 1700000000000,
     pflUpdatedAt: 1797000000000,
     status: 'pending',
+    // v1.6.3: pernah gagal apply (cover host tidak diizinkan) — kartu
+    // harus menampilkan alasannya.
+    lastError: 'cover host not allowed: example.com',
     createdAt: 1800000002000,
   },
 ];
@@ -305,47 +311,118 @@ describe('Halaman Sync Arsip — proposal pending', () => {
     );
   });
 
-  it('Terapkan Semua: konfirmasi menyebut jumlah, lalu memanggil apply-all + menampilkan ringkasan', async () => {
-    const fetchMock = mockFetch();
-    vi.stubGlobal('fetch', fetchMock);
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('proposal yang pernah gagal apply menampilkan alasannya di kartu (v1.6.3)', async () => {
+    vi.stubGlobal('fetch', mockFetch());
     renderSyncArsip();
 
-    await screen.findByText('Damn Reincarnation');
-    fireEvent.click(screen.getByRole('button', { name: 'Terapkan Semua (4)' }));
-
-    expect(confirmSpy).toHaveBeenCalledTimes(1);
-    expect(String(confirmSpy.mock.calls[0]?.[0] ?? '')).toContain('4 proposal');
-    await waitFor(() => {
-      expect(
-        fetchMock.mock.calls.some(
-          ([url, init]) =>
-            typeof url === 'string' &&
-            url.includes('/api/sync/arsip/proposals/apply-all') &&
-            (init as RequestInit | undefined)?.method === 'POST',
-        ),
-      ).toBe(true);
-    });
-    expect(await screen.findByText(/Diterapkan 2 dari 4 proposal/)).toBeInTheDocument();
-    expect(screen.getByText(/1 konflik dilewati/)).toBeInTheDocument();
-    expect(screen.getByText(/1 gagal dan tetap menunggu/)).toBeInTheDocument();
-    expect(screen.getByText(/Komik Aneh: cover download gagal/)).toBeInTheDocument();
-    confirmSpy.mockRestore();
+    await screen.findByText('Sunshine Through the Rain');
+    expect(
+      screen.getByText(/Gagal diterapkan: cover host not allowed: example\.com/),
+    ).toBeInTheDocument();
   });
 
-  it('Terapkan Semua: kalau konfirmasi dibatalkan, apply-all tidak dipanggil', async () => {
+  it('tombol Terapkan di baris menampilkan loading saat apply berjalan (v1.6.3)', async () => {
+    const base = mockFetch();
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (typeof url === 'string' && url.includes('/api/sync/arsip/proposals/prop-update/apply')) {
+        // Apply pertama tidak pernah selesai — loading harus terlihat.
+        return new Promise(() => {});
+      }
+      return base(url, init);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderSyncArsip();
+
+    await screen.findByText('Damn Reincarnation');
+    // Dua tombol "Terapkan": Damn (update) + Sunshine (cover-only).
+    // Urutan fixture: Damn dulu.
+    const buttons = screen.getAllByRole('button', { name: 'Terapkan' });
+    fireEvent.click(buttons[0]!);
+    expect(await screen.findByText('Menerapkan…')).toBeInTheDocument();
+    expect(buttons[0]).toBeDisabled();
+  });
+
+  it('Terapkan Semua: jendela konfirmasi menyebut jumlah, Terapkan menerapkan satu per satu + menampilkan ringkasan', async () => {
     const fetchMock = mockFetch();
     vi.stubGlobal('fetch', fetchMock);
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
     renderSyncArsip();
 
     await screen.findByText('Damn Reincarnation');
     fireEvent.click(screen.getByRole('button', { name: 'Terapkan Semua (4)' }));
 
-    expect(confirmSpy).toHaveBeenCalledTimes(1);
+    // Jendela konfirmasi muncul (bukan window.confirm) dan menyebut jumlah.
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Terapkan semua proposal?')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/Terapkan 4 proposal yang menunggu sekaligus/),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText(/1 konflik dilewati/)).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Terapkan' }));
+
+    // Tiga apply per proposal (konflik dilewati), tanpa memanggil
+    // endpoint apply-all — progress jalan dari client.
+    await waitFor(() => {
+      const applyCalls = fetchMock.mock.calls.filter(
+        ([url, init]) =>
+          typeof url === 'string' &&
+          url.includes('/api/sync/arsip/proposals/') &&
+          url.includes('/apply') &&
+          !url.includes('apply-all') &&
+          (init as RequestInit | undefined)?.method === 'POST',
+      );
+      expect(applyCalls).toHaveLength(3);
+    });
     expect(
       fetchMock.mock.calls.some(([url]) => typeof url === 'string' && url.includes('/apply-all')),
     ).toBe(false);
-    confirmSpy.mockRestore();
+    // Ringkasan di jendela selesai + kartu hasil di bawah (keduanya
+    // menampilkan ringkasan yang sama): 3 diterapkan dari 4, 1 konflik
+    // dilewati, 0 gagal.
+    expect(await screen.findByText('Selesai')).toBeInTheDocument();
+    expect(screen.getAllByText(/Diterapkan 3 dari 4 proposal/)).toHaveLength(2);
+    expect(screen.getAllByText(/1 konflik dilewati/)).toHaveLength(2);
+  });
+
+  it('Terapkan Semua: kalau Batal ditekan di jendela, tidak ada apply yang jalan', async () => {
+    const fetchMock = mockFetch();
+    vi.stubGlobal('fetch', fetchMock);
+    renderSyncArsip();
+
+    await screen.findByText('Damn Reincarnation');
+    fireEvent.click(screen.getByRole('button', { name: 'Terapkan Semua (4)' }));
+
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Batal' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(
+      fetchMock.mock.calls.some(([url]) => typeof url === 'string' && url.includes('/apply')),
+    ).toBe(false);
+  });
+
+  it('Terapkan Semua: saat berjalan menampilkan progress "Menerapkan X dari N"', async () => {
+    const base = mockFetch();
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (typeof url === 'string' && url.includes('/api/sync/arsip/proposals/prop-update/apply')) {
+        // Apply pertama tidak pernah selesai — jendela tetap di fase berjalan.
+        return new Promise(() => {});
+      }
+      return base(url, init);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderSyncArsip();
+
+    await screen.findByText('Damn Reincarnation');
+    fireEvent.click(screen.getByRole('button', { name: 'Terapkan Semua (4)' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Terapkan' }));
+
+    expect(await within(dialog).findByText('Sync berjalan…')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Menerapkan 1 dari 3 proposal/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Saat ini: Damn Reincarnation/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
   });
 });
