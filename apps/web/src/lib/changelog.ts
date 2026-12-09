@@ -15,6 +15,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.1.0",
+    date: "2026-12-09",
+    changes: [
+      "Sumber Shinigami di fitur pengecekan update karya: cek update chapter/status/cover dari api.shinigami.io (gratis, tanpa key); tempel link series langsung terdeteksi.",
+      "Tombol Pantau di halaman karya: langsung ke halaman pengecekan update dengan karya sudah terpilih.",
+      "Tempel link judul di form pantauan → sumber dan External ID terisi otomatis (MangaDex, Jikan, AniList, Shinigami).",
+    ],
+  },
+  {
     version: "1.0.0",
     date: "2026-12-09",
     changes: [
