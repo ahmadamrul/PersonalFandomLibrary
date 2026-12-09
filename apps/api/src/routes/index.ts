@@ -16,6 +16,7 @@ import { notesRoutes } from './notes.js';
 import { pelyRoutes } from './pely.js';
 import { progressRoutes } from './progress.js';
 import { searchRoutes } from './search.js';
+import { settingsRoutes } from './settings.js';
 import { storyRoutes } from './story.js';
 import { theoriesRoutes } from './theories.js';
 import { updatesRoutes } from './updates.js';
@@ -45,6 +46,7 @@ export function registerRoutes(app: FastifyInstance): void {
   notesRoutes(app);
   discussionsRoutes(app);
   searchRoutes(app);
+  settingsRoutes(app);
   graphRoutes(app);
   attachmentsRoutes(app);
   backupRoutes(app);
