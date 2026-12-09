@@ -42,6 +42,11 @@ export const COVER_DOWNLOAD_ALLOWED_HOSTS: readonly string[] = [
   'cdn.myanimelist.net',
   'image.tmdb.org',
   '*.supabase.co',
+  // "Pembaruan" v1 (migration 0011): source covers fetched when the
+  // user applies a cover proposal — MangaDex cover CDN and AniList
+  // cover CDN. Additive only; the allowlist logic is unchanged.
+  'uploads.mangadex.org',
+  's4.anilist.co',
 ] as const;
 
 export const COVER_DOWNLOAD_TIMEOUT_MS = 15_000;
