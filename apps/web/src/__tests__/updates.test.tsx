@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Updates from "../pages/Updates";
 import Layout from "../components/Layout";
+import { parseSourceUrl } from "../lib/updates";
 
 function renderUpdates() {
   return render(
@@ -370,5 +371,57 @@ describe("Sidebar — badge pending-count Pembaruan", () => {
     expect(
       screen.getByRole("link", { name: /Pembaruan/ }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("parseSourceUrl — tempel link, ID terisi otomatis", () => {
+  it("MangaDex: UUID dari URL title (dengan slug + query)", () => {
+    expect(
+      parseSourceUrl(
+        "https://mangadex.org/title/f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d/overgeared?tab=chapters",
+      ),
+    ).toEqual({
+      source: "mangadex",
+      externalId: "f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d",
+    });
+  });
+
+  it("MangaDex: www + domain .com juga dikenali", () => {
+    expect(
+      parseSourceUrl(
+        "https://www.mangadex.com/title/f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d",
+      ),
+    ).toEqual({
+      source: "mangadex",
+      externalId: "f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d",
+    });
+  });
+
+  it("Jikan: angka ID dari URL manga dan anime MAL", () => {
+    expect(
+      parseSourceUrl("https://myanimelist.net/manga/12345/Overgeared"),
+    ).toEqual({ source: "jikan", externalId: "12345" });
+    expect(
+      parseSourceUrl("https://myanimelist.net/anime/52991/Sousou_no_Frieren"),
+    ).toEqual({ source: "jikan", externalId: "52991" });
+  });
+
+  it("AniList: angka ID dari URL manga dan anime", () => {
+    expect(
+      parseSourceUrl("https://anilist.co/manga/12345/Overgeared/"),
+    ).toEqual({ source: "anilist", externalId: "12345" });
+    expect(parseSourceUrl("https://anilist.co/anime/52991/")).toEqual({
+      source: "anilist",
+      externalId: "52991",
+    });
+  });
+
+  it("Link tidak dikenali → null (bukan URL judul)", () => {
+    expect(parseSourceUrl("https://mangadex.org/")).toBeNull();
+    expect(parseSourceUrl("https://mangadex.org/title/bukan-uuid")).toBeNull();
+    expect(parseSourceUrl("https://myanimelist.net/manga/abc/")).toBeNull();
+    expect(parseSourceUrl("https://example.com/title/123")).toBeNull();
+    expect(parseSourceUrl("bukan link")).toBeNull();
+    expect(parseSourceUrl("")).toBeNull();
   });
 });
