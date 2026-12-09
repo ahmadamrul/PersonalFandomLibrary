@@ -1,0 +1,22 @@
+# Changelog — Personal Fandom Library
+
+Riwayat perubahan aplikasi. Data yang sama juga tampil di halaman
+**Log Update** (`/changelog`) di aplikasi — kedua sumber ini harus
+dijaga sinkron.
+
+## v1.0.0 — 9 Des 2026
+
+- Rilis berversi pertama — sebelumnya aplikasi tidak berversi.
+- Fitur pengecekan update karya v1: pantau karya dari MangaDex, Jikan, dan AniList; tiap perubahan jadi proposal diff (kiri data lama, kanan data baru); apply hanya yang dicentang, tidak ada auto-apply.
+- Import Arsip Buku + auto-metadata dari Jikan/TMDB, cover di-download ke storage lokal.
+- Favicon PFL baru: kotak indigo bertuliskan PFL putih + garis emas.
+- Search header rata kiri, tepat setelah tombol menu.
+- Versi aplikasi tampil di footer sidebar + halaman Log Update ini.
+
+## v0.9.0 — 8 Des 2026
+
+- Rebuild full-stack: React + TypeScript + Vite + Tailwind, Fastify + SQLite + Drizzle (30 tabel), seed 11 karya / 30 karakter.
+- PELY: asisten lokal 21 intent (termasuk tanya istri/pacar dari data relasi), halaman /pely + panel floating.
+- Build public dan private terpisah: publik hanya wiki read-only, privat aplikasi lengkap + kunci password.
+- Audit: CI yang sempat merah jadi hijau; search jadi 10 tipe FTS5; progress % per karya; halaman detail event; deskripsi Sienna, Anise, dan Kristina terisi.
+- Sidebar bisa di-hide di desktop + jadi drawer di mobile; ikon hamburger; branding “PFL”.
