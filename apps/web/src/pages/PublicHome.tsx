@@ -1,12 +1,13 @@
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import { BookOpen, Globe, Library as LibraryIcon, Users } from "lucide-react";
-import { getDashboard } from "../lib/api";
-import { listCharacters } from "../lib/knowledge";
-import { listWorks } from "../lib/works";
-import { Badge, Button, Card, Spinner } from "../components/ui";
-import { resolveCoverSrc } from "../lib/covers";
-import { MEDIA_TABS } from "./Library";
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { BookOpen, Globe, Library as LibraryIcon, Users } from 'lucide-react';
+import { getDashboard } from '../lib/api';
+import { listCharacters } from '../lib/knowledge';
+import { listWorks } from '../lib/works';
+import { Badge, Button, Card, Spinner } from '../components/ui';
+import { resolveCoverSrc } from '../lib/covers';
+import { CoverImage } from '../components/CoverImage';
+import { MEDIA_TABS } from './Library';
 
 /**
  * Beranda publik (build "public") — gaya wiki Fandom, baca saja.
@@ -18,36 +19,36 @@ import { MEDIA_TABS } from "./Library";
  */
 
 function formatLabel(value: string): string {
-  return value.replaceAll("_", " ");
+  return value.replaceAll('_', ' ');
 }
 
 function initials(title: string): string {
   const words = title.trim().split(/\s+/).filter(Boolean);
   return words
     .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase() ?? "")
-    .join("");
+    .map((word) => word[0]?.toUpperCase() ?? '')
+    .join('');
 }
 
 export default function PublicHome() {
   // Karya unggulan: rating tertinggi (sort "rating" sudah didukung API).
   const featuredQuery = useQuery({
-    queryKey: ["public-home", "featured"],
-    queryFn: () => listWorks({ sort: "rating", limit: 6 }),
+    queryKey: ['public-home', 'featured'],
+    queryFn: () => listWorks({ sort: 'rating', limit: 6 }),
     staleTime: 60_000,
   });
 
   // Karakter populer: ambil beberapa karakter pertama (tidak ada metrik
   // popularitas di API, jadi tampilkan yang terbaru dari list).
   const charactersQuery = useQuery({
-    queryKey: ["public-home", "characters"],
+    queryKey: ['public-home', 'characters'],
     queryFn: () => listCharacters({ limit: 8, page: 1 }),
     staleTime: 60_000,
   });
 
   // Update terbaru + hitungan koleksi dari /api/dashboard.
   const dashboardQuery = useQuery({
-    queryKey: ["dashboard"],
+    queryKey: ['dashboard'],
     queryFn: getDashboard,
     staleTime: 60_000,
   });
@@ -64,8 +65,8 @@ export default function PublicHome() {
         <p className="text-4xl font-bold tracking-tight">PFL</p>
         <h1 className="mt-1 text-xl font-semibold">Personal Fandom Library</h1>
         <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[rgb(var(--color-text-muted))]">
-          Ensiklopedia pribadi — semua lore, karakter, universe, dan timeline
-          dari judul-judul yang diikuti, dalam satu tempat.
+          Ensiklopedia pribadi — semua lore, karakter, universe, dan timeline dari judul-judul yang
+          diikuti, dalam satu tempat.
         </p>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           <Badge>Mode Publik — tampilan baca saja</Badge>
@@ -78,19 +79,21 @@ export default function PublicHome() {
         {stats ? (
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-[rgb(var(--color-text-muted))]">
             <span>
-              <span className="font-semibold text-[rgb(var(--color-text))]">{stats.works}</span>{" "}
+              <span className="font-semibold text-[rgb(var(--color-text))]">{stats.works}</span>{' '}
               karya
             </span>
             <span>
-              <span className="font-semibold text-[rgb(var(--color-text))]">{stats.characters}</span>{" "}
+              <span className="font-semibold text-[rgb(var(--color-text))]">
+                {stats.characters}
+              </span>{' '}
               karakter
             </span>
             <span>
-              <span className="font-semibold text-[rgb(var(--color-text))]">{stats.universes}</span>{" "}
+              <span className="font-semibold text-[rgb(var(--color-text))]">{stats.universes}</span>{' '}
               universe
             </span>
             <span>
-              <span className="font-semibold text-[rgb(var(--color-text))]">{stats.events}</span>{" "}
+              <span className="font-semibold text-[rgb(var(--color-text))]">{stats.events}</span>{' '}
               event
             </span>
           </div>
@@ -110,27 +113,28 @@ export default function PublicHome() {
             <Spinner className="h-6 w-6" />
           </div>
         ) : featured.length === 0 ? (
-          <p className="text-sm text-[rgb(var(--color-text-muted))]">
-            Belum ada karya di library.
-          </p>
+          <p className="text-sm text-[rgb(var(--color-text-muted))]">Belum ada karya di library.</p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {featured.map((work) => (
               <Link key={work.id} to={`/library/${work.id}`}>
                 <Card className="h-full overflow-hidden p-0 transition-shadow hover:shadow-md">
-                  {work.coverPath ? (
-                    <img
-                      src={resolveCoverSrc(work.coverPath) ?? ""}
-                      alt={`Cover ${work.title}`}
-                      className="aspect-[3/4] w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex aspect-[3/4] w-full items-center justify-center bg-muted text-4xl font-bold text-[rgb(var(--color-text-muted))]">
-                      {initials(work.title)}
-                    </div>
-                  )}
+                  <CoverImage
+                    src={resolveCoverSrc(work.coverPath)}
+                    alt={`Cover ${work.title}`}
+                    title={work.title}
+                    className="aspect-[3/4] w-full object-cover"
+                    placeholderClassName="flex aspect-[3/4] w-full items-center justify-center bg-muted text-4xl font-bold text-[rgb(var(--color-text-muted))]"
+                  />
                   <div className="p-4">
-                    <p className="font-medium leading-snug">{work.title}</p>
+                    {/* Judul di-clamp 2 baris + area judul tinggi tetap
+                        (v1.6.4) — sama seperti kartu grid Library. */}
+                    <p
+                      className="line-clamp-2 min-h-[2.75rem] font-medium leading-snug"
+                      title={work.title}
+                    >
+                      {work.title}
+                    </p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       <Badge className="capitalize">{formatLabel(work.mediaType)}</Badge>
                       <Badge className="capitalize">{formatLabel(work.status)}</Badge>
@@ -152,7 +156,7 @@ export default function PublicHome() {
       <section className="mb-8">
         <h2 className="mb-3 text-lg font-semibold">Jelajahi per Kategori</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {MEDIA_TABS.filter((tab) => tab.id !== "all").map((tab) => (
+          {MEDIA_TABS.filter((tab) => tab.id !== 'all').map((tab) => (
             <Link key={tab.id} to={`/library?tab=${tab.id}`}>
               <Card className="flex h-full items-center gap-3 transition-shadow hover:shadow-md">
                 <LibraryIcon className="h-5 w-5 shrink-0 text-accent" />
@@ -226,7 +230,7 @@ export default function PublicHome() {
                     </div>
                   </div>
                   <p className="mt-2 line-clamp-3 text-sm text-[rgb(var(--color-text-muted))]">
-                    {character.description || "Belum ada deskripsi."}
+                    {character.description || 'Belum ada deskripsi.'}
                   </p>
                 </Card>
               </Link>
