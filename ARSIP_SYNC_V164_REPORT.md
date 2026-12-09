@@ -176,7 +176,12 @@ fixture, bukan bug kode).
 ## Push
 
 - Base remote sebelum push: `a3f36bb` (v1.6.3, terverifikasi lewat GitHub API).
-- (diisi setelah push)
+- Semua 20 file yang diubah diunggah satu per satu lewat
+  `github_upload.py put` (tanpa force-push) dan diverifikasi
+  byte-per-byte lewat GitHub API (blob SHA lokal = remote untuk
+  semua file).
+- Head akhir: `4d28c4a` — "PFL v1.6.4: cover dari Storage Arsip +
+  grid Library seragam".
 
 ## Yang BELUM terverifikasi (butuh langkah lanjut)
 
