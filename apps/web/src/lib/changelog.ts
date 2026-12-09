@@ -15,6 +15,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.3.0",
+    date: "2026-12-09",
+    changes: [
+      "Flow link di halaman cek update karya: tempel link judul sumber saja (MangaDex, Jikan, AniList, Shinigami, Komiku) → judul, status, dan chapter/cover terdeteksi tanpa isi External ID manual.",
+      "Karya di library dicocokkan otomatis dari judul (normalisasi lowercase + buang tanda baca; skor 100 cocok persis, 85 mengandung, token-overlap %; threshold 60) — kalau cocok, karya terpilih otomatis.",
+      "Kalau tidak cocok, tombol “Buat karya baru dari link ini” membuat karya dari metadata + menambah watchlist dalam satu klik; cover gagal di-download tidak menggagalkan pembuatan; duplikat judul → 409.",
+      "Endpoint baru resolve link (tanpa tulis DB; 400 link tidak dikenali, 502 sumber gagal) dan buat karya dari link (201).",
+      "Batasan: Komiku dari VM/server non-Indonesia ditolak Cloudflare 403 (gagal graceful, verifikasi live dari PC/homelab masih tertunda); tidak ada auto-apply proposal; kolom External ID tetap ada sebagai fallback manual.",
+    ],
+  },
+  {
     version: "1.2.0",
     date: "2026-12-09",
     changes: [
