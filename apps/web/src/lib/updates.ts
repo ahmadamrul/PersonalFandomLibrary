@@ -32,6 +32,59 @@ export const UPDATE_SOURCES: { value: UpdateSource; label: string }[] = [
   { value: "anilist", label: "AniList" },
 ];
 
+export interface ParsedSourceUrl {
+  source: UpdateSource;
+  externalId: string;
+}
+
+const MANGADEX_UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Ambil sumber + External ID dari link judul yang ditempel user.
+ * Hanya ID-nya yang dipakai buat pengecekan — domain boleh ganti,
+ * ID tetap sama selama judulnya sama. Kembalikan null kalau link
+ * tidak dikenali (bukan URL judul MangaDex/MAL/AniList).
+ */
+export function parseSourceUrl(raw: string): ParsedSourceUrl | null {
+  let url: URL;
+  try {
+    url = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  const host = url.hostname.replace(/^www\./, "");
+  const parts = url.pathname.split("/").filter(Boolean);
+
+  if (host === "mangadex.org" || host === "mangadex.com") {
+    if (parts[0] === "title" && parts[1] && MANGADEX_UUID_RE.test(parts[1])) {
+      return { source: "mangadex", externalId: parts[1] };
+    }
+    return null;
+  }
+  if (host === "myanimelist.net") {
+    if (
+      (parts[0] === "manga" || parts[0] === "anime") &&
+      parts[1] &&
+      /^\d+$/.test(parts[1])
+    ) {
+      return { source: "jikan", externalId: parts[1] };
+    }
+    return null;
+  }
+  if (host === "anilist.co") {
+    if (
+      (parts[0] === "manga" || parts[0] === "anime") &&
+      parts[1] &&
+      /^\d+$/.test(parts[1])
+    ) {
+      return { source: "anilist", externalId: parts[1] };
+    }
+    return null;
+  }
+  return null;
+}
+
 export type UpdateProposalField =
   | "latest_chapter"
   | "latest_episode"
