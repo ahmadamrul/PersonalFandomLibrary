@@ -37,6 +37,7 @@ import Tracker from "./pages/Tracker";
 import UniverseDetail from "./pages/UniverseDetail";
 import UniverseForm from "./pages/UniverseForm";
 import Universes from "./pages/Universes";
+import Updates from "./pages/Updates";
 import Wiki from "./pages/Wiki";
 import WikiDetail from "./pages/WikiDetail";
 import WikiForm from "./pages/WikiForm";
@@ -105,6 +106,7 @@ export const privateRoutes: RouteObject[] = [
       { path: "graph", element: <Graph /> },
       { path: "health", element: <Health /> },
       { path: "import", element: <Import /> },
+      { path: "updates", element: <Updates /> },
       { path: "pely", element: <Pely /> },
       { path: "settings", element: <Settings /> },
       { path: "activity", element: <Activity /> },
