@@ -1,10 +1,10 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
-import Library from "../pages/Library";
-import WorkForm from "../pages/WorkForm";
-import type { WorksPage } from "../lib/works";
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import Library from '../pages/Library';
+import WorkForm from '../pages/WorkForm';
+import type { WorksPage } from '../lib/works';
 
 function createClient() {
   return new QueryClient({
@@ -23,31 +23,30 @@ function renderWithProviders(ui: React.ReactElement, initialEntries: string[]) {
 
 function mockFetchForWorks(page: WorksPage) {
   return vi.fn((url: string) => {
-    if (url.includes("/api/tags")) {
+    if (url.includes('/api/tags')) {
       return Promise.resolve({
         ok: true,
         status: 200,
         json: () => Promise.resolve([]),
       });
     }
-    if (url.includes("/api/genres")) {
+    if (url.includes('/api/genres')) {
       return Promise.resolve({
         ok: true,
         status: 200,
-        json: () =>
-          Promise.resolve([{ name: "Fantasy", count: 1 }]),
+        json: () => Promise.resolve([{ name: 'Fantasy', count: 1 }]),
       });
     }
-    if (url.includes("/api/works")) {
+    if (url.includes('/api/works')) {
       // Mock sadar parameter: filter `type` (tunggal maupun koma),
       // paginasi server-side via page/limit, `total` = jumlah cocok.
-      const parsed = new URL(url, "http://localhost");
-      const typeParam = parsed.searchParams.get("type");
-      const limit = Number(parsed.searchParams.get("limit") ?? "12");
-      const pageNum = Number(parsed.searchParams.get("page") ?? "1");
+      const parsed = new URL(url, 'http://localhost');
+      const typeParam = parsed.searchParams.get('type');
+      const limit = Number(parsed.searchParams.get('limit') ?? '12');
+      const pageNum = Number(parsed.searchParams.get('page') ?? '1');
       let items = page.items;
       if (typeParam) {
-        const types = typeParam.split(",");
+        const types = typeParam.split(',');
         items = items.filter((work) => types.includes(work.mediaType));
       }
       const total = items.length;
@@ -76,34 +75,34 @@ function mockFetchForWorks(page: WorksPage) {
 const samplePage: WorksPage = {
   items: [
     {
-      id: "work-1",
-      title: "Overgeared",
-      description: "Novel tentang Grid.",
-      mediaType: "novel",
-      status: "reading",
+      id: 'work-1',
+      title: 'Overgeared',
+      description: 'Novel tentang Grid.',
+      mediaType: 'novel',
+      status: 'reading',
       releaseYear: 2014,
-      author: "Park Saenal",
-      artist: "",
-      studio: "",
-      publisher: "",
+      author: 'Park Saenal',
+      artist: '',
+      studio: '',
+      publisher: '',
       rating: 90,
-      genres: ["Fantasy"],
-      tags: ["game"],
+      genres: ['Fantasy'],
+      tags: ['game'],
     },
     {
-      id: "work-2",
-      title: "Solo Leveling",
-      description: "Manhwa tentang Sung Jinwoo.",
-      mediaType: "manhwa",
-      status: "completed",
+      id: 'work-2',
+      title: 'Solo Leveling',
+      description: 'Manhwa tentang Sung Jinwoo.',
+      mediaType: 'manhwa',
+      status: 'completed',
       releaseYear: 2018,
-      author: "Chugong",
-      artist: "DUBU",
-      studio: "",
-      publisher: "",
+      author: 'Chugong',
+      artist: 'DUBU',
+      studio: '',
+      publisher: '',
       rating: 95,
-      genres: ["Action"],
-      tags: ["hunter"],
+      genres: ['Action'],
+      tags: ['hunter'],
     },
   ],
   total: 2,
@@ -120,71 +119,71 @@ const emptyPage: WorksPage = {
   totalPages: 1,
 };
 
-describe("Library", () => {
+describe('Library', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("menampilkan daftar karya dari API", async () => {
-    vi.stubGlobal("fetch", mockFetchForWorks(samplePage));
+  it('menampilkan daftar karya dari API', async () => {
+    vi.stubGlobal('fetch', mockFetchForWorks(samplePage));
     renderWithProviders(
       <Routes>
         <Route path="/library" element={<Library />} />
       </Routes>,
-      ["/library"],
+      ['/library'],
     );
 
-    expect(await screen.findByText("Overgeared")).toBeInTheDocument();
-    expect(screen.getByText("Solo Leveling")).toBeInTheDocument();
-    expect(screen.getByText("Halaman 1 dari 1 · 2 karya")).toBeInTheDocument();
+    expect(await screen.findByText('Overgeared')).toBeInTheDocument();
+    expect(screen.getByText('Solo Leveling')).toBeInTheDocument();
+    expect(screen.getByText('Halaman 1 dari 1 · 2 karya')).toBeInTheDocument();
   });
 
-  it("menampilkan EmptyState saat list kosong", async () => {
-    vi.stubGlobal("fetch", mockFetchForWorks(emptyPage));
+  it('menampilkan EmptyState saat list kosong', async () => {
+    vi.stubGlobal('fetch', mockFetchForWorks(emptyPage));
     renderWithProviders(
       <Routes>
         <Route path="/library" element={<Library />} />
       </Routes>,
-      ["/library"],
+      ['/library'],
     );
 
-    expect(await screen.findByText("Belum ada judul di library")).toBeInTheDocument();
+    expect(await screen.findByText('Belum ada judul di library')).toBeInTheDocument();
   });
 
-  it("toggle tampilan list mengubah aria-pressed dan tetap menampilkan karya", async () => {
-    vi.stubGlobal("fetch", mockFetchForWorks(samplePage));
+  it('toggle tampilan list mengubah aria-pressed dan tetap menampilkan karya', async () => {
+    vi.stubGlobal('fetch', mockFetchForWorks(samplePage));
     renderWithProviders(
       <Routes>
         <Route path="/library" element={<Library />} />
       </Routes>,
-      ["/library"],
+      ['/library'],
     );
 
-    await screen.findByText("Overgeared");
-    const listButton = screen.getByRole("button", { name: "Tampilan list" });
-    expect(listButton).toHaveAttribute("aria-pressed", "false");
+    await screen.findByText('Overgeared');
+    const listButton = screen.getByRole('button', { name: 'Tampilan list' });
+    expect(listButton).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(listButton);
-    expect(listButton).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("Overgeared")).toBeInTheDocument();
-    expect(screen.getByText("Solo Leveling")).toBeInTheDocument();
+    expect(listButton).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Overgeared')).toBeInTheDocument();
+    expect(screen.getByText('Solo Leveling')).toBeInTheDocument();
   });
 
-  it("filter genre dan rating minimal dikirim sebagai query param works", async () => {
+  it('filter genre dan rating minimal dikirim sebagai query param works', async () => {
     const fetchMock = mockFetchForWorks(samplePage);
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal('fetch', fetchMock);
     renderWithProviders(
       <Routes>
         <Route path="/library" element={<Library />} />
       </Routes>,
-      ["/library"],
+      ['/library'],
     );
 
-    await screen.findByText("Overgeared");
-    fireEvent.change(screen.getByLabelText("Filter genre"), {
-      target: { value: "Fantasy" },
+    await screen.findByText('Overgeared');
+    fireEvent.change(screen.getByLabelText('Filter genre'), {
+      target: { value: 'Fantasy' },
     });
-    fireEvent.change(screen.getByLabelText("Rating minimal"), {
-      target: { value: "70" },
+    fireEvent.change(screen.getByLabelText('Rating minimal'), {
+      target: { value: '70' },
     });
 
     await waitFor(() => {
@@ -192,82 +191,82 @@ describe("Library", () => {
       expect(
         calls.some(
           (url) =>
-            url.includes("/api/works") &&
-            url.includes("genre=Fantasy") &&
-            url.includes("minRating=70"),
+            url.includes('/api/works') &&
+            url.includes('genre=Fantasy') &&
+            url.includes('minRating=70'),
         ),
       ).toBe(true);
     });
   });
 
-  it("filter tahun dikirim sebagai query param works", async () => {
+  it('filter tahun dikirim sebagai query param works', async () => {
     const fetchMock = mockFetchForWorks(samplePage);
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal('fetch', fetchMock);
     renderWithProviders(
       <Routes>
         <Route path="/library" element={<Library />} />
       </Routes>,
-      ["/library"],
+      ['/library'],
     );
 
-    await screen.findByText("Overgeared");
-    fireEvent.change(screen.getByLabelText("Filter tahun rilis"), {
-      target: { value: "2026" },
+    await screen.findByText('Overgeared');
+    fireEvent.change(screen.getByLabelText('Filter tahun rilis'), {
+      target: { value: '2026' },
     });
 
     await waitFor(() => {
       const calls = fetchMock.mock.calls.map((call) => String(call[0]));
-      expect(
-        calls.some((url) => url.includes("/api/works") && url.includes("year=2026")),
-      ).toBe(true);
+      expect(calls.some((url) => url.includes('/api/works') && url.includes('year=2026'))).toBe(
+        true,
+      );
     });
   });
 });
 
-describe("Library — tab kategori media", () => {
+describe('Library — tab kategori media', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("menampilkan jumlah karya per tab", async () => {
-    vi.stubGlobal("fetch", mockFetchForWorks(samplePage));
+  it('menampilkan jumlah karya per tab', async () => {
+    vi.stubGlobal('fetch', mockFetchForWorks(samplePage));
     renderWithProviders(
       <Routes>
         <Route path="/library" element={<Library />} />
       </Routes>,
-      ["/library"],
+      ['/library'],
     );
 
     // samplePage: 1 novel + 1 manhwa.
-    expect(await screen.findByRole("tab", { name: "Semua (2)" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Novel (1)" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Manga (1)" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Anime (0)" })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Semua (2)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Novel (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Manga (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Anime (0)' })).toBeInTheDocument();
   });
 
-  it("klik tab Manga mengirim type koma + paginasi server-side", async () => {
+  it('klik tab Manga mengirim type koma + paginasi server-side', async () => {
     const fetchMock = mockFetchForWorks(samplePage);
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal('fetch', fetchMock);
     renderWithProviders(
       <Routes>
         <Route path="/library" element={<Library />} />
       </Routes>,
-      ["/library"],
+      ['/library'],
     );
 
-    await screen.findByText("Overgeared");
-    fireEvent.click(screen.getByRole("tab", { name: /Manga/ }));
+    await screen.findByText('Overgeared');
+    fireEvent.click(screen.getByRole('tab', { name: /Manga/ }));
 
     await waitFor(() => {
       const calls = fetchMock.mock.calls.map((call) => String(call[0]));
       expect(
         calls.some(
           (url) =>
-            url.includes("/api/works") &&
-            url.includes("type=manga") &&
-            url.includes("manhwa") &&
-            url.includes("manhua") &&
-            url.includes("limit=12"),
+            url.includes('/api/works') &&
+            url.includes('type=manga') &&
+            url.includes('manhwa') &&
+            url.includes('manhua') &&
+            url.includes('limit=12'),
         ),
       ).toBe(true);
     });
@@ -277,254 +276,258 @@ describe("Library — tab kategori media", () => {
       expect(
         calls.some(
           (url) =>
-            url.includes("/api/works") &&
-            url.includes("type=manga") &&
-            url.includes("limit=1"),
+            url.includes('/api/works') && url.includes('type=manga') && url.includes('limit=1'),
         ),
       ).toBe(true);
     });
   });
 
-  it("klik tab Manga memfilter daftar ke manga/manhwa/manhua", async () => {
-    vi.stubGlobal("fetch", mockFetchForWorks(samplePage));
+  it('klik tab Manga memfilter daftar ke manga/manhwa/manhua', async () => {
+    vi.stubGlobal('fetch', mockFetchForWorks(samplePage));
     renderWithProviders(
       <Routes>
         <Route path="/library" element={<Library />} />
       </Routes>,
-      ["/library"],
+      ['/library'],
     );
 
-    await screen.findByText("Overgeared");
-    fireEvent.click(screen.getByRole("tab", { name: /Manga/ }));
+    await screen.findByText('Overgeared');
+    fireEvent.click(screen.getByRole('tab', { name: /Manga/ }));
 
     // Tunggu hasil filter selesai dimuat (klik tab memicu refetch — selama
     // loading, daftar kosong sesaat, jadi jangan assert dari ketiadaan saja).
-    expect(await screen.findByText("Solo Leveling")).toBeInTheDocument();
-    expect(screen.queryByText("Overgeared")).not.toBeInTheDocument();
-    expect(screen.getByText("Halaman 1 dari 1 · 1 karya")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Manga/ })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(await screen.findByText('Solo Leveling')).toBeInTheDocument();
+    expect(screen.queryByText('Overgeared')).not.toBeInTheDocument();
+    expect(screen.getByText('Halaman 1 dari 1 · 1 karya')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Manga/ })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it("klik tab Anime memakai filter server type=anime dan dropdown ikut berubah", async () => {
+  it('klik tab Anime memakai filter server type=anime dan dropdown ikut berubah', async () => {
     const fetchMock = mockFetchForWorks(samplePage);
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal('fetch', fetchMock);
     renderWithProviders(
       <Routes>
         <Route path="/library" element={<Library />} />
       </Routes>,
-      ["/library"],
+      ['/library'],
     );
 
-    await screen.findByText("Overgeared");
-    fireEvent.click(screen.getByRole("tab", { name: /Anime/ }));
+    await screen.findByText('Overgeared');
+    fireEvent.click(screen.getByRole('tab', { name: /Anime/ }));
 
     await waitFor(() => {
       const calls = fetchMock.mock.calls.map((call) => String(call[0]));
-      expect(
-        calls.some(
-          (url) => url.includes("/api/works") && url.includes("type=anime"),
-        ),
-      ).toBe(true);
+      expect(calls.some((url) => url.includes('/api/works') && url.includes('type=anime'))).toBe(
+        true,
+      );
     });
-    expect(
-      (screen.getByLabelText("Filter tipe media") as HTMLSelectElement).value,
-    ).toBe("anime");
-    expect(screen.getByRole("tab", { name: /Anime/ })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect((screen.getByLabelText('Filter tipe media') as HTMLSelectElement).value).toBe('anime');
+    expect(screen.getByRole('tab', { name: /Anime/ })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it("ubah filter tipe manual membuat tab ikut berubah (sinkron dua arah)", async () => {
+  it('ubah filter tipe manual membuat tab ikut berubah (sinkron dua arah)', async () => {
     const fetchMock = mockFetchForWorks(samplePage);
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal('fetch', fetchMock);
     renderWithProviders(
       <Routes>
         <Route path="/library" element={<Library />} />
       </Routes>,
-      ["/library"],
+      ['/library'],
     );
 
-    await screen.findByText("Overgeared");
-    expect(screen.getByRole("tab", { name: /Semua/ })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    await screen.findByText('Overgeared');
+    expect(screen.getByRole('tab', { name: /Semua/ })).toHaveAttribute('aria-selected', 'true');
 
-    fireEvent.change(screen.getByLabelText("Filter tipe media"), {
-      target: { value: "manhwa" },
+    fireEvent.change(screen.getByLabelText('Filter tipe media'), {
+      target: { value: 'manhwa' },
     });
-    expect(screen.getByRole("tab", { name: /Manga/ })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(screen.getByRole('tab', { name: /Manga/ })).toHaveAttribute('aria-selected', 'true');
     await waitFor(() => {
       const calls = fetchMock.mock.calls.map((call) => String(call[0]));
-      expect(
-        calls.some(
-          (url) => url.includes("/api/works") && url.includes("type=manhwa"),
-        ),
-      ).toBe(true);
+      expect(calls.some((url) => url.includes('/api/works') && url.includes('type=manhwa'))).toBe(
+        true,
+      );
     });
 
-    fireEvent.change(screen.getByLabelText("Filter tipe media"), {
-      target: { value: "" },
+    fireEvent.change(screen.getByLabelText('Filter tipe media'), {
+      target: { value: '' },
     });
-    expect(screen.getByRole("tab", { name: /Semua/ })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(screen.getByRole('tab', { name: /Semua/ })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it("?tab=manga di URL langsung mengaktifkan tab Manga", async () => {
-    vi.stubGlobal("fetch", mockFetchForWorks(samplePage));
+  it('?tab=manga di URL langsung mengaktifkan tab Manga', async () => {
+    vi.stubGlobal('fetch', mockFetchForWorks(samplePage));
     renderWithProviders(
       <Routes>
         <Route path="/library" element={<Library />} />
       </Routes>,
-      ["/library?tab=manga"],
+      ['/library?tab=manga'],
     );
 
     // Tunggu data termuat dulu (sebelum itu spinner, Overgeared memang
     // belum ada — jangan jadikan itu bukti filter bekerja).
-    expect(await screen.findByText("Solo Leveling")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Manga/ })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(await screen.findByText('Solo Leveling')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Manga/ })).toHaveAttribute('aria-selected', 'true');
     await waitFor(() => {
-      expect(screen.queryByText("Overgeared")).not.toBeInTheDocument();
+      expect(screen.queryByText('Overgeared')).not.toBeInTheDocument();
     });
   });
 
-  it("?tab tidak valid kembali ke Semua", async () => {
-    vi.stubGlobal("fetch", mockFetchForWorks(samplePage));
+  it('?tab tidak valid kembali ke Semua', async () => {
+    vi.stubGlobal('fetch', mockFetchForWorks(samplePage));
     renderWithProviders(
       <Routes>
         <Route path="/library" element={<Library />} />
       </Routes>,
-      ["/library?tab=ngawur"],
+      ['/library?tab=ngawur'],
     );
 
-    expect(await screen.findByText("Overgeared")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Semua/ })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(screen.getByText("Solo Leveling")).toBeInTheDocument();
+    expect(await screen.findByText('Overgeared')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Semua/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('Solo Leveling')).toBeInTheDocument();
   });
 });
 
-describe("WorkForm", () => {
+describe('WorkForm', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("menampilkan error validasi saat title kosong", async () => {
+  it('menampilkan error validasi saat title kosong', async () => {
     const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal('fetch', fetchMock);
     renderWithProviders(
       <Routes>
         <Route path="/library/new" element={<WorkForm />} />
       </Routes>,
-      ["/library/new"],
+      ['/library/new'],
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
 
-    expect(await screen.findByText("Judul wajib diisi.")).toBeInTheDocument();
+    expect(await screen.findByText('Judul wajib diisi.')).toBeInTheDocument();
     // Tidak ada request create yang dikirim saat validasi gagal.
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
-describe("Library — kepadatan tampilan (v1.6.1)", () => {
+describe('Library — kepadatan tampilan (v1.6.1)', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
-    window.localStorage.removeItem("pfl-library-density");
+    window.localStorage.removeItem('pfl-library-density');
   });
 
-  it("slider kepadatan tampil dengan default 0 dan grid memakai minmax 320px", async () => {
-    vi.stubGlobal("fetch", mockFetchForWorks(samplePage));
+  it('slider kepadatan tampil dengan default 0 dan grid memakai minmax 320px', async () => {
+    vi.stubGlobal('fetch', mockFetchForWorks(samplePage));
     renderWithProviders(
       <Routes>
         <Route path="/library" element={<Library />} />
       </Routes>,
-      ["/library"],
+      ['/library'],
     );
 
-    await screen.findByText("Overgeared");
-    const slider = screen.getByRole("slider", { name: "Kepadatan tampilan" });
-    expect(slider).toHaveValue("0");
-    expect(
-      document.querySelector("div[style*='minmax(320px']"),
-    ).not.toBeNull();
+    await screen.findByText('Overgeared');
+    const slider = screen.getByRole('slider', { name: 'Kepadatan tampilan' });
+    expect(slider).toHaveValue('0');
+    expect(document.querySelector("div[style*='minmax(320px']")).not.toBeNull();
   });
 
-  it("geser slider ke 5: tersimpan di localStorage dan grid mengecil ke 155px", async () => {
-    vi.stubGlobal("fetch", mockFetchForWorks(samplePage));
+  it('geser slider ke 5: tersimpan di localStorage dan grid mengecil ke 155px', async () => {
+    vi.stubGlobal('fetch', mockFetchForWorks(samplePage));
     renderWithProviders(
       <Routes>
         <Route path="/library" element={<Library />} />
       </Routes>,
-      ["/library"],
+      ['/library'],
     );
 
-    await screen.findByText("Overgeared");
-    const slider = screen.getByRole("slider", { name: "Kepadatan tampilan" });
-    fireEvent.change(slider, { target: { value: "5" } });
+    await screen.findByText('Overgeared');
+    const slider = screen.getByRole('slider', { name: 'Kepadatan tampilan' });
+    fireEvent.change(slider, { target: { value: '5' } });
 
-    expect(slider).toHaveValue("5");
-    expect(window.localStorage.getItem("pfl-library-density")).toBe("5");
+    expect(slider).toHaveValue('5');
+    expect(window.localStorage.getItem('pfl-library-density')).toBe('5');
     await waitFor(() => {
-      expect(
-        document.querySelector("div[style*='minmax(155px']"),
-      ).not.toBeNull();
+      expect(document.querySelector("div[style*='minmax(155px']")).not.toBeNull();
     });
   });
 
-  it("mode list: thumbnail mengecil dari 80px ke 20px di langkah 5", async () => {
-    vi.stubGlobal("fetch", mockFetchForWorks(samplePage));
+  it('mode list: thumbnail mengecil dari 80px ke 20px di langkah 5', async () => {
+    vi.stubGlobal('fetch', mockFetchForWorks(samplePage));
     renderWithProviders(
       <Routes>
         <Route path="/library" element={<Library />} />
       </Routes>,
-      ["/library"],
+      ['/library'],
     );
 
-    await screen.findByText("Overgeared");
-    fireEvent.click(screen.getByRole("button", { name: "Tampilan list" }));
+    await screen.findByText('Overgeared');
+    fireEvent.click(screen.getByRole('button', { name: 'Tampilan list' }));
     // Placeholder cover Overgeared = inisial "O" di dalam div thumbnail.
-    const thumb = screen.getByText("O");
-    expect(thumb).toHaveStyle({ height: "80px", width: "56px" });
+    const thumb = screen.getByText('O');
+    expect(thumb).toHaveStyle({ height: '80px', width: '56px' });
 
-    fireEvent.change(screen.getByRole("slider", { name: "Kepadatan tampilan" }), {
-      target: { value: "5" },
+    fireEvent.change(screen.getByRole('slider', { name: 'Kepadatan tampilan' }), {
+      target: { value: '5' },
     });
     await waitFor(() => {
-      expect(thumb).toHaveStyle({ height: "20px", width: "14px" });
+      expect(thumb).toHaveStyle({ height: '20px', width: '14px' });
     });
   });
 
-  it("nilai tersimpan di localStorage dipakai saat load", async () => {
-    window.localStorage.setItem("pfl-library-density", "3");
-    vi.stubGlobal("fetch", mockFetchForWorks(samplePage));
+  it('judul kartu grid di-clamp 2 baris dengan area tinggi tetap', async () => {
+    vi.stubGlobal('fetch', mockFetchForWorks(samplePage));
     renderWithProviders(
       <Routes>
         <Route path="/library" element={<Library />} />
       </Routes>,
-      ["/library"],
+      ['/library'],
     );
 
-    await screen.findByText("Overgeared");
-    expect(
-      screen.getByRole("slider", { name: "Kepadatan tampilan" }),
-    ).toHaveValue("3");
-    expect(
-      document.querySelector("div[style*='minmax(205px']"),
-    ).not.toBeNull();
+    const title = await screen.findByText('Overgeared');
+    expect(title).toHaveClass('line-clamp-2', 'min-h-[2.75rem]');
+    // Judul lengkap tetap tersedia lewat tooltip.
+    expect(title).toHaveAttribute('title', 'Overgeared');
+  });
+
+  it('cover yang gagal load diganti placeholder inisial, bukan ikon rusak', async () => {
+    const pageWithCover: WorksPage = {
+      total: 2,
+      page: 1,
+      limit: 12,
+      totalPages: 1,
+      items: [
+        { ...samplePage.items[0]!, coverPath: 'covers/overgeared.jpg' },
+        samplePage.items[1]!,
+      ],
+    };
+    vi.stubGlobal('fetch', mockFetchForWorks(pageWithCover));
+    renderWithProviders(
+      <Routes>
+        <Route path="/library" element={<Library />} />
+      </Routes>,
+      ['/library'],
+    );
+
+    const img = await screen.findByAltText('Cover Overgeared');
+    expect(img.tagName).toBe('IMG');
+    fireEvent.error(img);
+    expect(document.querySelector('img')).toBeNull();
+    expect(screen.getByText('O')).toBeInTheDocument();
+  });
+
+  it('nilai tersimpan di localStorage dipakai saat load', async () => {
+    window.localStorage.setItem('pfl-library-density', '3');
+    vi.stubGlobal('fetch', mockFetchForWorks(samplePage));
+    renderWithProviders(
+      <Routes>
+        <Route path="/library" element={<Library />} />
+      </Routes>,
+      ['/library'],
+    );
+
+    await screen.findByText('Overgeared');
+    expect(screen.getByRole('slider', { name: 'Kepadatan tampilan' })).toHaveValue('3');
+    expect(document.querySelector("div[style*='minmax(205px']")).not.toBeNull();
   });
 });
