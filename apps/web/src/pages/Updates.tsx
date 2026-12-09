@@ -11,6 +11,7 @@ import {
   listProposals,
   listWatchlist,
   notifyUpdatesChanged,
+  parseSourceUrl,
   rejectProposals,
   UPDATE_SOURCES,
   type CheckResult,
@@ -208,6 +209,10 @@ export default function Updates() {
   const [formError, setFormError] = useState<string | null>(null);
   const [formDone, setFormDone] = useState<string | null>(null);
   const [deleteBusyId, setDeleteBusyId] = useState<string | null>(null);
+
+  // Link yang ditempel di kolom URL sumber langsung dikenali — sumber
+  // dan External ID terisi otomatis (lihat onChange di bawah).
+  const detectedSource = parseSourceUrl(formSourceUrl);
 
   const refreshProposals = useCallback(async () => {
     const [pending, all] = await Promise.all([
@@ -508,9 +513,10 @@ export default function Updates() {
               Daftar pantauan (watchlist)
             </h2>
             <p className="mb-4 text-sm text-[rgb(var(--color-text-muted))]">
-              Tambahkan karya yang mau dipantau update-nya. Cara menemukan ID:
-              MangaDex — UUID di URL manga; Jikan — angka ID MAL di URL;
-              AniList — angka ID di URL.
+              Tempel link judulnya di kolom URL sumber — sumber dan
+              External ID terisi otomatis. Atau isi manual: MangaDex —
+              UUID di URL manga; Jikan — angka ID MAL di URL; AniList —
+              angka ID di URL.
             </p>
 
             <div className="flex flex-wrap items-end gap-2">
@@ -567,11 +573,25 @@ export default function Updates() {
                 <input
                   type="url"
                   value={formSourceUrl}
-                  onChange={(event) => setFormSourceUrl(event.target.value)}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setFormSourceUrl(value);
+                    const parsed = parseSourceUrl(value);
+                    if (parsed) {
+                      setFormSource(parsed.source);
+                      setFormExternalId(parsed.externalId);
+                    }
+                  }}
                   placeholder="https://…"
                   aria-label="URL sumber (opsional)"
                   className="rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent"
                 />
+                {detectedSource && (
+                  <span className="text-xs text-emerald-700 dark:text-emerald-300">
+                    Terdeteksi: {SOURCE_LABELS[detectedSource.source]} — ID{" "}
+                    {detectedSource.externalId}
+                  </span>
+                )}
               </label>
               <Button onClick={handleAddWatchlist} disabled={formBusy}>
                 {formBusy ? "Menambahkan…" : "Tambah pantauan"}
