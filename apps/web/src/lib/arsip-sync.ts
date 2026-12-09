@@ -49,6 +49,8 @@ export interface ArsipSyncProposal {
   arsipUpdatedAt: number | null;
   pflUpdatedAt: number | null;
   status: string;
+  /** Pesan error apply terakhir (v1.6.3) — null = belum pernah gagal. */
+  lastError: string | null;
   /** Epoch-ms (number), sama seperti yang dikembalikan API. */
   createdAt: number;
 }
