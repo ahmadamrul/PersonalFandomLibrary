@@ -1,7 +1,7 @@
 # Laporan — Sync Arsip v1.6.2: Apply All + data lengkap + proposal cover-only
 
 Tanggal: 10 Des 2026. Versi: 1.6.1 → **1.6.2**. Head awal: `8392018` (v1.6.1).
-Head akhir: _diisi setelah push_.
+Head akhir: `fe6af89a2c0475630e71c594d83960f3ef535edc` (v1.6.2).
 
 Fitur ini menutup tiga celah yang ditemukan tes live 9 Des 2026
 (refresh menghasilkan "Dicek 132 judul: 126 baru, 0 update, 0 konflik"):
