@@ -687,6 +687,12 @@ export const arsipSyncProposals = sqliteTable(
     oldGenres: text('old_genres'),
     newLinks: text('new_links'),
     oldLinks: text('old_links'),
+    // v1.6.3: last apply failure message for a still-pending
+    // proposal (NULL = never failed). Set on apply failure (single
+    // or apply-all), cleared on apply/reject, and a proposal rebuilt
+    // by refresh starts NULL again. Shown on the proposal card so
+    // the reason survives a reload.
+    lastError: text('last_error'),
     arsipUpdatedAt: integer('arsip_updated_at'),
     pflUpdatedAt: integer('pfl_updated_at'),
     status: text('status').notNull().default('pending'),
