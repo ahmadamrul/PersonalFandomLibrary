@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fetchSourceSnapshot, SourceError } from '../lib/sources.js';
+import { matchWork, normalizeTitle, parseSourceUrl } from '../lib/resolve.js';
 import { setupTestServer } from './test-server.js';
 
 // "Pembaruan" v1 — watchlist + proposals. The global fetch is mocked
@@ -39,6 +40,65 @@ interface ProposalItem {
   status: string;
   isEnding: boolean;
   detectedAt: number;
+}
+
+// Komiku title-page fixture, mimicking the structure observed live
+// 9 Dec 2026 (fairy-tail): info table with a Status row, a
+// "Daftar Chapter" table newest first, chapter links
+// /<slug>-chapter-<n>/, and the same bulk date 25/08/2020 on every
+// row (dates are untrustworthy and are never parsed). `heading` is
+// the "Komik <Judul>" page heading when present.
+function komikuHtml(args: {
+  slug: string;
+  statusRow: string;
+  chapters: number[];
+  heading?: string;
+}): string {
+  const rows = args.chapters
+    .map(
+      (n) =>
+        `<tr><td><a href="https://komiku.org/${args.slug}-chapter-${n}/">Chapter ${n}</a></td><td>25/08/2020</td></tr>`,
+    )
+    .join('\n');
+  return [
+    '<html><head><title>Komiku</title></head><body>',
+    args.heading ?? '',
+    `<table class="inftable">${args.statusRow}</table>`,
+    '<h2>Daftar Chapter</h2>',
+    '<table><tr><th>Chapter</th><th>Tanggal Rilis</th></tr>',
+    rows,
+    '</table></body></html>',
+  ].join('\n');
+}
+
+// Fairy Tail title page with a "Komik Fairy Tail" heading, a Tipe
+// row, Status End, and a decimal chapter (489.5).
+function komikuFairyTailHtml(): string {
+  return komikuHtml({
+    slug: 'fairy-tail',
+    statusRow:
+      '<tr><td>Status:</td><td>End</td></tr><tr><td>Tipe:</td><td>Manga</td></tr>',
+    chapters: [545, 544, 489.5, 489, 1],
+    heading: '<h1>Komik Fairy Tail</h1>',
+  });
+}
+
+// Solo Leveling title page: Tipe Manga, Status Ongoing.
+function komikuSoloLevelingHtml(): string {
+  return komikuHtml({
+    slug: 'solo-leveling',
+    statusRow:
+      '<tr><td>Status:</td><td>Ongoing</td></tr><tr><td>Tipe:</td><td>Manga</td></tr>',
+    chapters: [10, 9],
+    heading: '<h1>Komik Solo Leveling</h1>',
+  });
+}
+
+function mockJsonResponse(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
 }
 
 // Mutable knobs the mock fetch reads.
@@ -81,6 +141,71 @@ function mockFetch(input: unknown): Promise<Response> {
         headers: { 'content-type': 'image/jpeg' },
       }),
     );
+  }
+  if (url.startsWith('https://api.shinigami.io/v1/manga/detail/')) {
+    const id = url.split('/manga/detail/')[1] ?? '';
+    if (id === '6db525c6-ef1e-4292-b169-dc4b6ade7484') {
+      // Gukbap fixture, live 9 Dec 2026.
+      return Promise.resolve(
+        mockJsonResponse({
+          retcode: 0,
+          data: {
+            manga_id: id,
+            title: 'Surviving On The Northern Front With Gukbap',
+            status: 1,
+            latest_chapter_number: 6,
+            total_chapters: 6,
+            cover_image_url:
+              'https://cdn.shinigami.gg/thumbnail/cover/banner_1796223061895_6qyr9j.jpg',
+          },
+        }),
+      );
+    }
+    return Promise.resolve(new Response('upstream error', { status: 500 }));
+  }
+  if (url.startsWith('https://cdn.shinigami.gg/')) {
+    return Promise.resolve(
+      new Response(FAKE_JPEG, {
+        status: 200,
+        headers: { 'content-type': 'image/jpeg' },
+      }),
+    );
+  }
+  if (url.startsWith('https://api.jikan.moe/v4/manga/1')) {
+    return Promise.resolve(
+      mockJsonResponse({
+        data: {
+          mal_id: 1,
+          title: 'Berserk',
+          status: 'Finished',
+          chapters: 100,
+          images: { jpg: { large_image_url: 'https://cdn.myanimelist.net/images/manga/1/1.jpg' } },
+        },
+      }),
+    );
+  }
+  if (url.startsWith('https://komiku.org/manga/')) {
+    if (url.includes('/blocked-manga/')) {
+      // Cloudflare block, as seen from this VM (HTTP 403).
+      return Promise.resolve(new Response('Attention Required!', { status: 403 }));
+    }
+    if (url.includes('/fairy-tail/')) {
+      return Promise.resolve(
+        new Response(komikuFairyTailHtml(), {
+          status: 200,
+          headers: { 'content-type': 'text/html' },
+        }),
+      );
+    }
+    if (url.includes('/solo-leveling/')) {
+      return Promise.resolve(
+        new Response(komikuSoloLevelingHtml(), {
+          status: 200,
+          headers: { 'content-type': 'text/html' },
+        }),
+      );
+    }
+    return Promise.resolve(new Response('not found', { status: 404 }));
   }
   return Promise.resolve(new Response('not found', { status: 404 }));
 }
@@ -463,31 +588,8 @@ describe('source snapshot mapping (direct lib tests, injected fetch)', () => {
     });
   }
 
-  // Komiku title-page fixture, mimicking the structure observed live
-  // 9 Dec 2026 (fairy-tail): info table with a Status row, a
-  // "Daftar Chapter" table newest first, chapter links
-  // /<slug>-chapter-<n>/, and the same bulk date 25/08/2020 on every
-  // row (dates are untrustworthy and are never parsed).
-  function komikuHtml(args: {
-    slug: string;
-    statusRow: string;
-    chapters: number[];
-  }): string {
-    const rows = args.chapters
-      .map(
-        (n) =>
-          `<tr><td><a href="https://komiku.org/${args.slug}-chapter-${n}/">Chapter ${n}</a></td><td>25/08/2020</td></tr>`,
-      )
-      .join('\n');
-    return [
-      '<html><head><title>Komiku</title></head><body>',
-      `<table class="inftable">${args.statusRow}</table>`,
-      '<h2>Daftar Chapter</h2>',
-      '<table><tr><th>Chapter</th><th>Tanggal Rilis</th></tr>',
-      rows,
-      '</table></body></html>',
-    ].join('\n');
-  }
+  // (komikuHtml fixture helper lives at module scope so the mock
+  // fetch above can serve the same pages.)
 
   it('MangaDex: numeric lastChapter kept, "Oneshot" skipped, hiatus maps to reading', async () => {
     const fetchImpl = (async () =>
@@ -574,6 +676,7 @@ describe('source snapshot mapping (direct lib tests, injected fetch)', () => {
       fetchImpl,
     );
     expect(snapshot).toEqual({
+      title: 'Surviving On The Northern Front With Gukbap',
       status: 'reading',
       latestChapter: 6,
       totalChapter: 6,
@@ -811,6 +914,466 @@ describe('source snapshot mapping (direct lib tests, injected fetch)', () => {
   });
 });
 
+describe('source snapshot titles (link-only flow)', () => {
+  it('MangaDex: title prefers "en", falls back to the first language', async () => {
+    const enFirst = (async () =>
+      mockJsonResponse({
+        data: {
+          attributes: {
+            title: { ja: '日本語タイトル', en: 'English Title' },
+            status: 'ongoing',
+            lastChapter: '10',
+          },
+          relationships: [],
+        },
+      })) as typeof fetch;
+    const snapshot = await fetchSourceSnapshot('mangadex', 'abc', 'manga', enFirst);
+    expect(snapshot.title).toBe('English Title');
+
+    const onlyJa = (async () =>
+      mockJsonResponse({
+        data: {
+          attributes: { title: { ja: '日本語タイトル' }, status: 'ongoing' },
+          relationships: [],
+        },
+      })) as typeof fetch;
+    expect((await fetchSourceSnapshot('mangadex', 'abc', 'manga', onlyJa)).title).toBe(
+      '日本語タイトル',
+    );
+  });
+
+  it('Jikan: title comes from item.title', async () => {
+    const fetchImpl = (async () =>
+      mockJsonResponse({
+        data: { title: 'Berserk', status: 'Finished', chapters: 100 },
+      })) as typeof fetch;
+    const snapshot = await fetchSourceSnapshot('jikan', '1', 'manga', fetchImpl);
+    expect(snapshot.title).toBe('Berserk');
+    expect(snapshot.status).toBe('completed');
+    expect(snapshot.totalChapter).toBe(100);
+  });
+
+  it('AniList: title prefers romaji, then english, then native', async () => {
+    const allTitles = (async () =>
+      mockJsonResponse({
+        data: {
+          Media: {
+            title: { romaji: 'Romaji Title', english: 'English Title', native: 'ネイティブ' },
+            status: 'FINISHED',
+          },
+        },
+      })) as typeof fetch;
+    expect((await fetchSourceSnapshot('anilist', '1', 'manga', allTitles)).title).toBe(
+      'Romaji Title',
+    );
+
+    const noRomaji = (async () =>
+      mockJsonResponse({
+        data: {
+          Media: {
+            title: { romaji: null, english: 'English Title', native: 'ネイティブ' },
+            status: 'FINISHED',
+          },
+        },
+      })) as typeof fetch;
+    expect((await fetchSourceSnapshot('anilist', '1', 'manga', noRomaji)).title).toBe(
+      'English Title',
+    );
+
+    const onlyNative = (async () =>
+      mockJsonResponse({
+        data: {
+          Media: {
+            title: { romaji: null, english: null, native: 'ネイティブ' },
+            status: 'FINISHED',
+          },
+        },
+      })) as typeof fetch;
+    expect((await fetchSourceSnapshot('anilist', '1', 'manga', onlyNative)).title).toBe(
+      'ネイティブ',
+    );
+  });
+
+  it('Komiku: title from the "Komik <Judul>" heading, Tipe gives mediaTypeHint', async () => {
+    const html = komikuHtml({
+      slug: 'fake-manhwa',
+      statusRow:
+        '<tr><td>Status:</td><td>Ongoing</td></tr><tr><td>Tipe:</td><td>Manhwa</td></tr>',
+      chapters: [12, 11],
+      heading: '<h1>Komik Fake Manhwa Title</h1>',
+    });
+    const fetchImpl = (async () =>
+      new Response(html, {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      })) as typeof fetch;
+    expect(await fetchSourceSnapshot('komiku', 'fake-manhwa', 'manga', fetchImpl)).toEqual({
+      latestChapter: 12,
+      totalChapter: 12,
+      status: 'reading',
+      title: 'Fake Manhwa Title',
+      mediaTypeHint: 'manhwa',
+    });
+  });
+
+  it('Komiku: title from the <title> tag fallback, no Tipe row leaves the hint absent', async () => {
+    const html = [
+      '<html><head><title>Komik Solo Leveling - Komiku</title></head><body>',
+      '<table class="inftable"><tr><td>Status:</td><td>Ongoing</td></tr></table>',
+      '<table><tr><td><a href="https://komiku.org/solo-leveling-chapter-10/">Chapter 10</a></td></tr></table>',
+      '</body></html>',
+    ].join('\n');
+    const fetchImpl = (async () =>
+      new Response(html, {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      })) as typeof fetch;
+    const snapshot = await fetchSourceSnapshot('komiku', 'solo-leveling', 'manga', fetchImpl);
+    expect(snapshot.title).toBe('Solo Leveling');
+    expect(snapshot.mediaTypeHint).toBeUndefined();
+    expect(snapshot.latestChapter).toBe(10);
+  });
+});
+
+describe('lib/resolve: parseSourceUrl, normalizeTitle, matchWork', () => {
+  it('parseSourceUrl recognizes every source link shape', () => {
+    expect(
+      parseSourceUrl('https://mangadex.org/title/123e4567-e89b-12d3-a456-426614174000'),
+    ).toEqual({ source: 'mangadex', externalId: '123e4567-e89b-12d3-a456-426614174000' });
+    expect(parseSourceUrl('https://myanimelist.net/manga/1/Berserk')).toEqual({
+      source: 'jikan',
+      externalId: '1',
+      kind: 'manga',
+    });
+    expect(parseSourceUrl('https://myanimelist.net/anime/21/One_Piece')).toEqual({
+      source: 'jikan',
+      externalId: '21',
+      kind: 'anime',
+    });
+    expect(parseSourceUrl('https://anilist.co/anime/21')).toEqual({
+      source: 'anilist',
+      externalId: '21',
+      kind: 'anime',
+    });
+    expect(
+      parseSourceUrl(
+        'https://s1.shinigami.mx/series/6db525c6-ef1e-4292-b169-dc4b6ade7484',
+      ),
+    ).toEqual({
+      source: 'shinigami',
+      externalId: '6db525c6-ef1e-4292-b169-dc4b6ade7484',
+    });
+    expect(parseSourceUrl('https://komiku.org/manga/fairy-tail/')).toEqual({
+      source: 'komiku',
+      externalId: 'fairy-tail',
+    });
+    expect(parseSourceUrl('https://komiku.org/fairy-tail-chapter-545/')).toEqual({
+      source: 'komiku',
+      externalId: 'fairy-tail',
+    });
+  });
+
+  it('parseSourceUrl returns null for unknown links', () => {
+    expect(parseSourceUrl('https://example.com/foo')).toBeNull();
+    expect(parseSourceUrl('https://mangadex.org/title/not-a-uuid')).toBeNull();
+    expect(parseSourceUrl('https://myanimelist.net/manga/abc')).toBeNull();
+    expect(parseSourceUrl('https://komiku.org/')).toBeNull();
+    expect(parseSourceUrl('not a url')).toBeNull();
+    expect(parseSourceUrl('')).toBeNull();
+  });
+
+  it('normalizeTitle lowercases, drops punctuation, collapses spaces', () => {
+    expect(normalizeTitle('  FAIRY   TAIL! ')).toBe('fairy tail');
+    expect(normalizeTitle("L'Attaque des Titans")).toBe('l attaque des titans');
+    expect(normalizeTitle('One-Piece:  Episode 1')).toBe('one piece episode 1');
+  });
+
+  it('matchWork: exact 100, contains 85, token share, below 60 is null', () => {
+    const works = [
+      { id: 'a', title: 'Fairy Tail' },
+      { id: 'b', title: 'Fairy Tail Zero' },
+      { id: 'c', title: 'One Piece' },
+    ];
+    expect(matchWork('Fairy Tail', works)).toEqual({
+      workId: 'a',
+      title: 'Fairy Tail',
+      score: 100,
+    });
+    // Case / punctuation differences still normalize to an exact match.
+    expect(matchWork('FAIRY TAIL!', works)).toEqual({
+      workId: 'a',
+      title: 'Fairy Tail',
+      score: 100,
+    });
+    // One title contains the other.
+    expect(matchWork('Fairy Tail', [{ id: 'b', title: 'Fairy Tail Zero' }])).toEqual({
+      workId: 'b',
+      title: 'Fairy Tail Zero',
+      score: 85,
+    });
+    // Token share: 2 of 3 tokens match -> 67.
+    expect(
+      matchWork('The Legendary Hero', [{ id: 'x', title: 'The Legendary Mage' }]),
+    ).toEqual({ workId: 'x', title: 'The Legendary Mage', score: 67 });
+    // No shared tokens -> null.
+    expect(matchWork('Naruto', works)).toBeNull();
+    expect(matchWork('', works)).toBeNull();
+    // Best score wins.
+    expect(
+      matchWork('Fairy Tail', [
+        { id: 'b', title: 'Fairy Tail Zero' },
+        { id: 'a', title: 'Fairy Tail' },
+      ]),
+    ).toEqual({ workId: 'a', title: 'Fairy Tail', score: 100 });
+  });
+});
+
+interface ResolveResponse {
+  source: string;
+  externalId: string;
+  title: string;
+  status?: string;
+  latestChapter?: number;
+  latestEpisode?: number;
+  totalChapter?: number;
+  totalEpisode?: number;
+  coverUrl?: string;
+  mediaType: string;
+  match: { workId: string; title: string; score: number } | null;
+}
+
+interface CreatedFromLinkResponse {
+  work: {
+    id: string;
+    title: string;
+    mediaType: string;
+    status: string;
+    coverPath: string | null;
+    latestChapter: number | null;
+    latestEpisode: number | null;
+    totalChapter: number | null;
+    totalEpisode: number | null;
+  };
+  watchlist: WatchlistItem;
+  coverError?: string;
+}
+
+const GUKBAP_UUID = '6db525c6-ef1e-4292-b169-dc4b6ade7484';
+const GUKBAP_LINK = `https://s1.shinigami.mx/series/${GUKBAP_UUID}`;
+const FAIRY_TAIL_LINK = 'https://komiku.org/manga/fairy-tail/';
+const BERSERK_LINK = 'https://myanimelist.net/manga/1/Berserk';
+const SOLO_LEVELING_LINK = 'https://komiku.org/manga/solo-leveling/';
+
+async function resolveLink(sourceUrl: string): Promise<{ status: number; body: unknown }> {
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/updates/resolve',
+    payload: { sourceUrl },
+  });
+  return { status: res.statusCode, body: res.json() as unknown };
+}
+
+describe('link-only endpoints: POST /api/updates/resolve and /api/updates/create-from-link', () => {
+  // NOTE: these tests share one DB and run in order — the create
+  // test must run before any work titled like its source exists,
+  // and the match tests run after the works they match exist.
+  let gukbapWorkId: string;
+
+  it('resolve: Shinigami link, no match yet', async () => {
+    const { status, body } = await resolveLink(GUKBAP_LINK);
+    expect(status).toBe(200);
+    const resolved = body as ResolveResponse;
+    expect(resolved.source).toBe('shinigami');
+    expect(resolved.externalId).toBe(GUKBAP_UUID);
+    expect(resolved.title).toBe('Surviving On The Northern Front With Gukbap');
+    expect(resolved.status).toBe('reading');
+    expect(resolved.latestChapter).toBe(6);
+    expect(resolved.totalChapter).toBe(6);
+    expect(resolved.coverUrl).toContain('cdn.shinigami.gg');
+    expect(resolved.mediaType).toBe('manhwa');
+    expect(resolved.match).toBeNull();
+  });
+
+  it('resolve: Komiku link (Fairy Tail, incl. decimal chapter 489.5)', async () => {
+    const { status, body } = await resolveLink(FAIRY_TAIL_LINK);
+    expect(status).toBe(200);
+    const resolved = body as ResolveResponse;
+    expect(resolved.source).toBe('komiku');
+    expect(resolved.externalId).toBe('fairy-tail');
+    expect(resolved.title).toBe('Fairy Tail');
+    expect(resolved.status).toBe('completed');
+    expect(resolved.latestChapter).toBe(545);
+    expect(resolved.totalChapter).toBe(545);
+    expect(resolved.coverUrl).toBeUndefined();
+    expect(resolved.mediaType).toBe('manga');
+    expect(resolved.match).toBeNull();
+  });
+
+  it('resolve: Jikan link (Berserk)', async () => {
+    const { status, body } = await resolveLink(BERSERK_LINK);
+    expect(status).toBe(200);
+    const resolved = body as ResolveResponse;
+    expect(resolved.source).toBe('jikan');
+    expect(resolved.externalId).toBe('1');
+    expect(resolved.title).toBe('Berserk');
+    expect(resolved.status).toBe('completed');
+    expect(resolved.totalChapter).toBe(100);
+    expect(resolved.coverUrl).toContain('cdn.myanimelist.net');
+    expect(resolved.mediaType).toBe('manga');
+    expect(resolved.match).toBeNull();
+  });
+
+  it('resolve: unrecognized link and bad body are 400', async () => {
+    const unknown = await resolveLink('https://example.com/some-title');
+    expect(unknown.status).toBe(400);
+    expect(
+      (unknown.body as { error: { code: string; message: string } }).error.code,
+    ).toBe('VALIDATION_ERROR');
+    expect(
+      (unknown.body as { error: { message: string } }).error.message,
+    ).toContain('unrecognized source link');
+
+    const badBody = await app.inject({
+      method: 'POST',
+      url: '/api/updates/resolve',
+      payload: { sourceUrl: 'not a url' },
+    });
+    expect(badBody.statusCode).toBe(400);
+  });
+
+  it('resolve: a dead source is a clear 502, per source', async () => {
+    const deadShinigami = await resolveLink(
+      'https://s1.shinigami.mx/series/dead0000-0000-4000-8000-000000000000',
+    );
+    expect(deadShinigami.status).toBe(502);
+    expect(
+      (deadShinigami.body as { error: { code: string; message: string } }).error.code,
+    ).toBe('UPSTREAM_ERROR');
+    expect(
+      (deadShinigami.body as { error: { message: string } }).error.message,
+    ).toContain('shinigami');
+
+    // Komiku from this VM is Cloudflare-blocked (403) — a per-source
+    // error, not a crash.
+    const blockedKomiku = await resolveLink('https://komiku.org/manga/blocked-manga/');
+    expect(blockedKomiku.status).toBe(502);
+    expect(
+      (blockedKomiku.body as { error: { message: string } }).error.message,
+    ).toContain('komiku');
+  });
+
+  it('create-from-link: Shinigami Gukbap succeeds (201, work + watchlist, cover downloaded)', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/updates/create-from-link',
+      payload: { sourceUrl: GUKBAP_LINK },
+    });
+    expect(res.statusCode).toBe(201);
+    const created = res.json() as CreatedFromLinkResponse;
+    expect(created.work.title).toBe('Surviving On The Northern Front With Gukbap');
+    expect(created.work.mediaType).toBe('manhwa');
+    expect(created.work.status).toBe('reading');
+    expect(created.work.latestChapter).toBe(6);
+    expect(created.work.totalChapter).toBe(6);
+    expect(created.work.coverPath?.startsWith('covers/')).toBe(true);
+    expect(created.coverError).toBeUndefined();
+    expect(created.watchlist.workId).toBe(created.work.id);
+    expect(created.watchlist.source).toBe('shinigami');
+    expect(created.watchlist.externalId).toBe(GUKBAP_UUID);
+    expect(created.watchlist.sourceUrl).toBe(GUKBAP_LINK);
+    gukbapWorkId = created.work.id;
+
+    // The work row itself persisted with the snapshot values.
+    const fetched = await app.inject({
+      method: 'GET',
+      url: `/api/works/${created.work.id}`,
+    });
+    expect(fetched.statusCode).toBe(200);
+    const workBody = fetched.json() as { title: string; mediaType: string; latestChapter: number };
+    expect(workBody.title).toBe('Surviving On The Northern Front With Gukbap');
+    expect(workBody.mediaType).toBe('manhwa');
+    expect(workBody.latestChapter).toBe(6);
+  });
+
+  it('create-from-link: the same link again is a 409 duplicate', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/updates/create-from-link',
+      payload: { sourceUrl: GUKBAP_LINK },
+    });
+    expect(res.statusCode).toBe(409);
+    const body = res.json() as {
+      error: { code: string; message: string };
+      existingWorkId: string;
+    };
+    expect(body.error.code).toBe('CONFLICT');
+    expect(body.existingWorkId).toBe(gukbapWorkId);
+  });
+
+  it('resolve: exact title match scores 100', async () => {
+    const { status, body } = await resolveLink(GUKBAP_LINK);
+    expect(status).toBe(200);
+    expect((body as ResolveResponse).match).toEqual({
+      workId: gukbapWorkId,
+      title: 'Surviving On The Northern Front With Gukbap',
+      score: 100,
+    });
+  });
+
+  it('resolve: case/punctuation differences still match at 100', async () => {
+    await createWork('BERSERK!');
+    const { status, body } = await resolveLink(BERSERK_LINK);
+    expect(status).toBe(200);
+    const match = (body as ResolveResponse).match;
+    expect(match?.title).toBe('BERSERK!');
+    expect(match?.score).toBe(100);
+  });
+
+  it('resolve: a containing title scores 85', async () => {
+    await createWork('Fairy Tail Zero');
+    const { status, body } = await resolveLink(FAIRY_TAIL_LINK);
+    expect(status).toBe(200);
+    const match = (body as ResolveResponse).match;
+    expect(match?.title).toBe('Fairy Tail Zero');
+    expect(match?.score).toBe(85);
+  });
+
+  it('resolve: an unrelated title matches nothing', async () => {
+    await createWork('One Piece');
+    const { status, body } = await resolveLink(SOLO_LEVELING_LINK);
+    expect(status).toBe(200);
+    const resolved = body as ResolveResponse;
+    expect(resolved.title).toBe('Solo Leveling');
+    expect(resolved.status).toBe('reading');
+    expect(resolved.latestChapter).toBe(10);
+    expect(resolved.match).toBeNull();
+  });
+
+  it('create-from-link: mediaType override wins over the source hint, unknown link is 400', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/updates/create-from-link',
+      payload: { sourceUrl: SOLO_LEVELING_LINK, mediaType: 'manhwa' },
+    });
+    expect(res.statusCode).toBe(201);
+    const created = res.json() as CreatedFromLinkResponse;
+    // Fixture Tipe is Manga; the body override wins.
+    expect(created.work.mediaType).toBe('manhwa');
+    expect(created.work.title).toBe('Solo Leveling');
+    expect(created.work.status).toBe('reading');
+    expect(created.work.latestChapter).toBe(10);
+    expect(created.watchlist.source).toBe('komiku');
+    expect(created.watchlist.externalId).toBe('solo-leveling');
+
+    const unknown = await app.inject({
+      method: 'POST',
+      url: '/api/updates/create-from-link',
+      payload: { sourceUrl: 'https://example.com/nope' },
+    });
+    expect(unknown.statusCode).toBe(400);
+  });
+});
+
 // Public mode (PFL_MODE=public): /api/updates is not a public endpoint,
 // so the mode guard 404s it without revealing it exists. Same
 // env-before-import pattern as search.test.ts / auth.test.ts.
@@ -854,6 +1417,16 @@ describe('public mode (PFL_MODE=public)', () => {
         method: 'POST',
         url: '/api/updates/check',
         payload: {},
+      },
+      {
+        method: 'POST',
+        url: '/api/updates/resolve',
+        payload: { sourceUrl: 'https://komiku.org/manga/fairy-tail/' },
+      },
+      {
+        method: 'POST',
+        url: '/api/updates/create-from-link',
+        payload: { sourceUrl: 'https://komiku.org/manga/fairy-tail/' },
       },
     ] as const) {
       const res = await publicApp.inject(req);
