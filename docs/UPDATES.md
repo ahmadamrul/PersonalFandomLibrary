@@ -1,7 +1,7 @@
 # Pembaruan (auto-update dengan diff-review) — v1
 
 Fitur **Pembaruan** mengecek karya yang kamu pantau ke sumber eksternal
-(MangaDex / Jikan / AniList / Shinigami), lalu mengubah setiap perbedaan menjadi
+(MangaDex / Jikan / AniList / Shinigami / Komiku), lalu mengubah setiap perbedaan menjadi
 **proposal** yang harus kamu setujui satu-satu. Halaman: **Pembaruan**
 (menu Sistem, privat saja).
 
@@ -25,6 +25,11 @@ yang dicentang. Proposal yang tidak kamu setujui bisa **ditolak**.
      dari `s1.shinigami.mx/series/6db525c6-ef1e-4292-b169-dc4b6ade7484`.
      Tempel link series di kolom URL sumber → sumber + External ID
      terisi otomatis (sama seperti sumber lain).
+   - Komiku: slug judul di URL, mis. `fairy-tail` dari
+     `komiku.org/manga/fairy-tail/`. Tempel link judul
+     (`komiku.org/manga/<slug>/`) atau link chapter
+     (`komiku.org/<slug>-chapter-<nomor>/`) di kolom URL sumber →
+     sumber + External ID terisi otomatis.
    - URL sumber boleh diisi (opsional) supaya proposal menampilkan
      tautan "Lihat di sumber".
    - Satu karya hanya boleh dipantau sekali per sumber (duplikat → 409).
@@ -110,6 +115,34 @@ Semua sumber **gratis, tanpa API key**:
   - Chapter bernomor desimal (mis. `112.3`) di-skip oleh adapter —
     tidak ditebak, tidak menghasilkan proposal (sesuai aturan snapshot
     parsial di bawah).
+- **Komiku** — **bukan API**: adapter fetch halaman judul
+  `https://komiku.org/manga/<slug>/` sebagai HTML (User-Agent
+  browser, timeout 15 detik) lalu parse status dan daftar chapter
+  dari HTML-nya. TIDAK ada API Komiku.
+  - Pola URL: judul `https://komiku.org/manga/<slug>/` — External ID
+    = slug judul; chapter
+    `https://komiku.org/<slug>-chapter-<nomor>/`.
+  - Pemetaan status (terverifikasi): `End` → `completed`, `Ongoing`
+    → `reading`. Nilai status lain tidak ditebak dan tidak
+    menghasilkan proposal status.
+  - Chapter terbaru = **nilai numerik maksimum** dari daftar chapter
+    di halaman judul; **chapter desimal ikut dihitung** (mis. `489.5`
+    lebih besar dari `489`). `total_chapter` = chapter terbaru
+    (Komiku tidak melaporkan total terpisah).
+  - **TIDAK ada proposal cover** dari Komiku — `og:image` tidak
+    terbukti, jadi adapter tidak pernah mengusulkan cover.
+  - Contoh terverifikasi: Fairy Tail, Status `End`, chapter terbaru
+    545, ada chapter desimal 489.5.
+  - **Batasan Cloudflare**: fetch dari VM ditolak dengan HTTP 403;
+    browser di perangkat user (IP Indonesia) lolos. Cek yang kena
+    403 dicatat sebagai gagal untuk karya itu saja (graceful,
+    per-karya — lihat batas teknis di bawah), cek karya lain tetap
+    jalan. **Cek live dari PC/homelab belum terverifikasi** — belum
+    terbukti adapter ini lolos Cloudflare di luar VM.
+  - **Tanggal di tabel chapter tidak bisa dipercaya**: semua baris
+    menampilkan tanggal yang sama (contoh terverifikasi: semuanya
+    `25/08/2020` di Fairy Tail). Adapter tidak memakai tanggal
+    sama sekali — hanya nomor chapter dan status.
 
 Batas teknis lain:
 
@@ -183,8 +216,13 @@ mesin pengembangan (VM) ini.
 - Fitur ini **privat saja**: di mode publik, semua endpoint
   `/api/updates/*` menjawab 404, dan bundle web publik tidak
   mengandung halaman Pembaruan sama sekali.
-- **Komiku BELUM didukung** sebagai sumber Pembaruan (belum ada
-  adapter; jangan jadikan sumber pantauan).
+- **Komiku**: fetch HTML dengan User-Agent browser, timeout 15
+  detik; chapter desimal ikut dihitung, chapter terbaru = max
+  numerik, total chapter = chapter max; status `End` → `completed`,
+  `Ongoing` → `reading`, nilai lain tidak ditebak; TIDAK ada proposal
+  cover. Cloudflare menolak fetch dari VM (HTTP 403, gagal graceful
+  per-karya); cek live dari PC/homelab belum terverifikasi; tanggal
+  di tabel chapter tidak bisa dipercaya dan tidak dipakai.
 - **Shinigami**: website-nya (`s1.shinigami.mx`) diblokir dari server
   non-Indonesia — cek update hanya lewat API (`api.shinigami.io`),
   bukan lewat website. Chapter bernomor desimal di-skip (lihat
