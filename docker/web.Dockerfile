@@ -8,7 +8,11 @@ RUN corepack enable && corepack prepare pnpm@10.34.9 --activate
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/web/package.json apps/web/
-RUN pnpm install --filter @pfl/web --prod=false
+# --filter @pfl/web... (with "...") installs @pfl/web AND its workspace
+# dependencies (@pfl/shared, e.g. zod). Plain --filter @pfl/web does not
+# install @pfl/shared's own deps, so `tsc` fails with
+# "Cannot find module 'zod'" (first homelab Docker build, 9 Dec 2026).
+RUN pnpm install --filter @pfl/web... --prod=false
 COPY tsconfig.base.json ./
 COPY packages/shared packages/shared
 COPY apps/web apps/web
