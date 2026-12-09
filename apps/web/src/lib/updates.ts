@@ -19,18 +19,19 @@ import { request } from "./works";
  *
  * CATATAN KONTRAK (terverifikasi 9 Des 2026, agen verifikasi):
  * nilai literal `source` API dan UI SAMA — huruf kecil
- * ("mangadex" | "jikan" | "anilist" | "shinigami"); `createdAt`/`detectedAt`
+ * ("mangadex" | "jikan" | "anilist" | "shinigami" | "komiku"); `createdAt`/`detectedAt`
  * API berupa epoch-ms (number), bukan string ISO.
  */
 
 /** Sumber eksternal yang bisa dipantau. */
-export type UpdateSource = "mangadex" | "jikan" | "anilist" | "shinigami";
+export type UpdateSource = "mangadex" | "jikan" | "anilist" | "shinigami" | "komiku";
 
 export const UPDATE_SOURCES: { value: UpdateSource; label: string }[] = [
   { value: "mangadex", label: "MangaDex" },
   { value: "jikan", label: "Jikan" },
   { value: "anilist", label: "AniList" },
   { value: "shinigami", label: "Shinigami" },
+  { value: "komiku", label: "Komiku" },
 ];
 
 export interface ParsedSourceUrl {
@@ -42,10 +43,11 @@ const MANGADEX_UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Ambil sumber + External ID dari link judul yang ditempel user.
+ * Ambil sumber + External ID dari link judul (atau link chapter Komiku)
+ * yang ditempel user.
  * Hanya ID-nya yang dipakai buat pengecekan — domain boleh ganti,
  * ID tetap sama selama judulnya sama. Kembalikan null kalau link
- * tidak dikenali (bukan URL judul MangaDex/MAL/AniList/Shinigami).
+ * tidak dikenali (bukan URL judul MangaDex/MAL/AniList/Shinigami/Komiku).
  */
 export function parseSourceUrl(raw: string): ParsedSourceUrl | null {
   let url: URL;
@@ -86,6 +88,17 @@ export function parseSourceUrl(raw: string): ParsedSourceUrl | null {
   if (host === "s1.shinigami.mx" || host === "shinigami.mx") {
     if (parts[0] === "series" && parts[1] && MANGADEX_UUID_RE.test(parts[1])) {
       return { source: "shinigami", externalId: parts[1] };
+    }
+    return null;
+  }
+  if (host === "komiku.org") {
+    if (parts[0] === "manga" && parts[1]) {
+      return { source: "komiku", externalId: parts[1] };
+    }
+    const chapterMatch = parts[0]?.match(/^(.+)-chapter-\d+(\.\d+)?$/);
+    const chapterSlug = chapterMatch?.[1];
+    if (chapterSlug) {
+      return { source: "komiku", externalId: chapterSlug };
     }
     return null;
   }
