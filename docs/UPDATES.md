@@ -1,0 +1,175 @@
+# Pembaruan (auto-update dengan diff-review) — v1
+
+Fitur **Pembaruan** mengecek karya yang kamu pantau ke sumber eksternal
+(MangaDex / Jikan / AniList), lalu mengubah setiap perbedaan menjadi
+**proposal** yang harus kamu setujui satu-satu. Halaman: **Pembaruan**
+(menu Sistem, privat saja).
+
+## Aturan mutlak: tidak ada auto-apply
+
+Tidak ada satu pun perubahan yang diterapkan otomatis. `POST
+/api/updates/check` hanya **membaca** sumber dan **membuat proposal
+pending** — data karya tidak berubah, cover tidak di-download.
+Perubahan baru terjadi saat kamu menekan **Terapkan** untuk proposal
+yang dicentang. Proposal yang tidak kamu setujui bisa **ditolak**.
+
+## Cara pakai
+
+1. **Tambah pantauan (watchlist).** Di halaman Pembaruan, pilih karya,
+   pilih sumber, isi External ID, lalu "Tambah pantauan".
+   - MangaDex: UUID manga di URL, mis. `f9c33607-…` dari
+     `mangadex.org/title/f9c33607-…`.
+   - Jikan: angka ID MyAnimeList di URL, mis. `123`.
+   - AniList: angka ID di URL AniList, mis. `123`.
+   - URL sumber boleh diisi (opsional) supaya proposal menampilkan
+     tautan "Lihat di sumber".
+   - Satu karya hanya boleh dipantau sekali per sumber (duplikat → 409).
+2. **Cek update.** Tekan "Cek update" — semua karya di watchlist dicek
+   ke sumbernya. Hasilnya: jumlah karya dicek, jumlah proposal baru,
+   dan daftar karya yang gagal dicek beserta alasannya.
+3. **Diff-review.** Setiap proposal menampilkan nilai lama vs nilai
+   baru berdampingan. Proposal cover menampilkan gambar lama vs baru.
+   Proposal yang menandai karya tamat (status baru `completed`)
+   diberi badge **"Ending terdeteksi"**.
+4. **Terapkan / tolak.** Centang proposal, lalu "Terapkan yang
+   dicentang" atau "Tolak yang dicentang". Menerapkan proposal
+   mengubah baris karya dan mencatatnya di Activity Log
+   (`update_apply`, lengkap dengan nilai lama dan baru). Menolak hanya
+   mengubah status proposal menjadi `rejected`.
+5. **Riwayat.** Proposal yang sudah diterapkan / ditolak tampil di
+   bagian Riwayat halaman yang sama.
+
+Badge angka di menu sidebar "Pembaruan" menunjukkan jumlah proposal
+pending saat ini dan ikut ter-refresh setelah cek / terapkan / tolak.
+
+## Yang dicek — dan yang tidak
+
+Yang dideteksi v1 (per karya, sesuai yang dilaporkan sumber):
+
+| Field | Keterangan |
+| --- | --- |
+| `latest_chapter` | Chapter terbaru (MangaDex `lastChapter`) |
+| `latest_episode` | Episode terbaru |
+| `status` | Status karya (`reading` / `completed` / `planned`) |
+| `total_chapter` | Total chapter yang diketahui sumber |
+| `total_episode` | Total episode yang diketahui sumber |
+| `cover` | URL cover baru dari sumber |
+
+Yang **TIDAK** dideteksi v1 — ini sengaja di luar cakupan:
+
+- Hubungan baru, istri/pasangan baru, atau perubahan relasi karakter.
+- Detail ending / spoiler / sinopsis.
+- Genre, tag, atau deskripsi baru.
+
+Untuk hal-hal di atas, pakai jalur chat (tanya LYNX/PELY dulu, lalu
+update manual) — bukan fitur ini.
+
+## Sumber data dan batasnya
+
+Semua sumber **gratis, tanpa API key**:
+
+- **MangaDex** — `GET api.mangadex.org/manga/{id}?includes[]=cover_art`.
+  Status `ongoing`/`hiatus` dipetakan ke `reading`, `completed` ke
+  `completed`. Cover dari `uploads.mangadex.org`.
+- **Jikan** — `GET api.jikan.moe/v4/manga/{id}` atau `/anime/{id}`
+  (anime bila `mediaType` karya = `anime`, selain itu manga). Jikan
+  meminta maksimal **~3 request/detik**, jadi pemanggilan dijeda
+  minimal 350 ms. Status `Finished`/`Finished Airing` → `completed`,
+  `Publishing`/`Currently Airing` → `reading`, sisanya → `planned`.
+- **AniList** — `POST graphql.anilist.co` (query `Media`). External ID
+  harus angka. `FINISHED` → `completed`, `RELEASING`/`HIATUS` →
+  `reading`, `CANCELLED`/`NOT_YET_RELEASED` → `planned`.
+
+Batas teknis lain:
+
+- **Timeout 15 detik** per request ke sumber. Timeout / HTTP error /
+  respons bukan JSON → sumber itu dicatat sebagai **gagal untuk karya
+  tersebut saja** (`failures` di hasil cek), cek karya lain tetap
+  jalan — bukan crash.
+- Snapshot bersifat parsial: field yang tidak dilaporkan sumber
+  (atau nilainya bukan angka bulat, mis. chapter `"Oneshot"` /
+  `"12.5"`) tidak pernah ditebak dan tidak menghasilkan proposal.
+- Cover hanya di-download **saat proposal cover diterapkan**, tidak
+  pernah saat cek. Download memakai allowlist host
+  (`uploads.mangadex.org`, `s4.anilist.co`, `cdn.myanimelist.net`,
+  `image.tmdb.org`, `*.supabase.co`), cek MIME image, batas 10 MB,
+  timeout 15 detik. Download gagal → proposal tetap pending dan bisa
+  dicoba lagi.
+
+## Dedupe proposal
+
+Cek ulang tidak membuat proposal duplikat: kombinasi karya + field +
+nilai baru yang sama **tidak** dibuat lagi selama masih ada proposal
+`pending` atau `applied` untuk kombinasi itu. Proposal yang
+**ditolak** tidak ikut dedupe — cek berikutnya akan mengusulkannya
+lagi (sengaja, supaya penolakan tidak permanen).
+
+## Cek berkala (nanti, di homelab)
+
+Build ini **tidak** menyertakan cron / scheduler bawaan — cek hanya
+berjalan saat kamu menekan tombol "Cek update". Untuk cek berkala di
+homelab nanti, jalankan dari mesin homelab:
+
+```bash
+curl -X POST http://localhost:3001/api/updates/check \
+  -H 'Content-Type: application/json' -d '{}'
+```
+
+- Untuk satu karya saja: `-d '{"workId": "<id-karya>"}'`.
+- Kalau password privat aktif (`PFL_PRIVATE_PASSWORD_HASH`), request
+  butuh cookie sesi login — login dulu lewat `/api/auth/login`,
+  lalu sertakan cookie-nya (`curl -b cookies.txt`). Tanpa cookie,
+  API menjawab 401.
+- Jadwalkan dengan **cron atau systemd timer di homelab** (mis.
+  sekali sehari). Itu konfigurasi deployment, bukan bagian dari
+  build ini.
+
+## Di mana gambar tersimpan
+
+Cover yang diterapkan disimpan di bawah `STORAGE_ROOT/covers/`
+(`STORAGE_ROOT` default: `data/storage` di repo, bisa diubah lewat
+env `STORAGE_ROOT`; di Docker: `/data/storage`, volume bernama
+`pfl-storage` — lihat `docker-compose.yml`). Di database, karya hanya
+menyimpan path relatif `covers/<file>` (`works.coverPath`), dan
+disajikan lewat `GET /api/covers/:file`. Saat pindah ke homelab /
+Docker, jadikan direktori storage ini volume — jangan hardcode path
+mesin pengembangan (VM) ini.
+
+## Keterbatasan yang diketahui (v1)
+
+- Dropdown "Karya" di form tambah watchlist hanya menampilkan
+  **100 karya pertama** (diurutkan berdasarkan judul). Kalau karyamu
+  tidak muncul, cari dulu lewat Library untuk memastikan judulnya,
+  atau tambah watchlist lewat API langsung.
+- Cover lama vs baru dibandingkan sebagai **URL sumber vs path lokal**
+  (`works.coverPath`). Setelah proposal cover diterapkan, path lokal
+  tersimpan — yang mencegah proposal cover yang sama muncul lagi
+  adalah dedupe (di atas), bukan perbandingan string.
+- Satu karya bisa dipantau di beberapa sumber sekaligus, tapi setiap
+  sumber hanya sekali (unik per pasangan karya + sumber).
+- Proposal `applied`/`rejected` tidak bisa diubah kembali — kalau
+  salah terapkan, perbaiki manual lewat halaman edit karya.
+- Fitur ini **privat saja**: di mode publik, semua endpoint
+  `/api/updates/*` menjawab 404, dan bundle web publik tidak
+  mengandung halaman Pembaruan sama sekali.
+
+## Endpoint (privat saja)
+
+| Method | Path | Keterangan |
+| --- | --- | --- |
+| GET | `/api/updates/watchlist` | Daftar pantauan (`{ items }`) |
+| POST | `/api/updates/watchlist` | Tambah pantauan (201; 409 bila duplikat) |
+| DELETE | `/api/updates/watchlist/:id` | Hapus pantauan (204) |
+| POST | `/api/updates/check` | Cek ke sumber → `{ checked, proposalsCreated, failures }` |
+| GET | `/api/updates/proposals?status=pending\|applied\|rejected\|all` | Daftar proposal (default `pending`) |
+| GET | `/api/updates/pending-count` | `{ count }` untuk badge sidebar |
+| POST | `/api/updates/apply` | Terapkan `{ proposalIds }` → `{ results: [{ id, applied, error? }] }` |
+| POST | `/api/updates/reject` | Tolak `{ proposalIds }` → `{ results: [{ id, rejected, error? }] }` |
+
+Semua waktu (`createdAt`, `detectedAt`) berupa epoch-milis (number).
+Field proposal: `id`, `workId`, `workTitle`, `field`, `oldValue`
+(string angka, atau `null`), `newValue` (string; cover = URL sumber),
+`source`, `sourceUrl`, `status`, `isEnding`, `detectedAt`.
+Implementasi: `apps/api/src/routes/updates.ts`,
+`apps/api/src/lib/sources.ts`, migrasi `0011_updates_watchlist.sql`;
+UI: `apps/web/src/lib/updates.ts`, `apps/web/src/pages/Updates.tsx`.
