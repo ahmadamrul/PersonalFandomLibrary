@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { BellRing, Check, RefreshCw, Trash2, X } from "lucide-react";
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
 import { resolveCoverSrc } from "../lib/covers";
@@ -19,7 +19,7 @@ import {
   type UpdateSource,
   type WatchlistItem,
 } from "../lib/updates";
-import { listWorks, type Work } from "../lib/works";
+import { getWork, listWorks, type Work } from "../lib/works";
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -177,6 +177,9 @@ function ProposalCard({
 /* ------------------------------------------------------------------ */
 
 export default function Updates() {
+  // Datang dari tombol "Pantau" di halaman karya (?work=<id>): karya
+  // langsung terpilih di form tambah pantauan.
+  const [searchParams] = useSearchParams();
   const [proposals, setProposals] = useState<UpdateProposal[] | null>(null);
   const [history, setHistory] = useState<UpdateProposal[]>([]);
   const [watchlist, setWatchlist] = useState<WatchlistItem[] | null>(null);
@@ -195,7 +198,9 @@ export default function Updates() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   /* --- Form tambah watchlist --- */
-  const [formWorkId, setFormWorkId] = useState("");
+  const [formWorkId, setFormWorkId] = useState(
+    () => searchParams.get("work") ?? "",
+  );
   const [formSource, setFormSource] = useState<UpdateSource>("mangadex");
   const [formExternalId, setFormExternalId] = useState("");
   const [formSourceUrl, setFormSourceUrl] = useState("");
@@ -238,6 +243,25 @@ export default function Updates() {
   useEffect(() => {
     void refreshAll();
   }, [refreshAll]);
+
+  // Dropdown karya hanya memuat 100 pertama — kalau karya dari ?work=
+  // tidak ada di daftar, ambil satu karya itu supaya tetap terpilih
+  // dengan judul yang benar.
+  useEffect(() => {
+    if (!formWorkId || works.some((work) => work.id === formWorkId)) return;
+    let cancelled = false;
+    void getWork(formWorkId)
+      .then((work) => {
+        if (!cancelled) setWorks((prev) => [...prev, work]);
+      })
+      .catch(() => {
+        // ID tidak valid — biarkan form menampilkan placeholder;
+        // API akan menolak saat tambah pantauan.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [formWorkId, works]);
 
   const toggleSelected = (id: string) => {
     setSelected((prev) => {
