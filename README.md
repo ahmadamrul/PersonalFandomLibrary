@@ -6,15 +6,15 @@ TV series, drama, and games. It combines a media library, a fandom wiki, a
 character database, lore and timelines, a reading/watching tracker, notes,
 theories, a discussion archive, global search, and a knowledge graph.
 
-> **Status: Phase 9 + PELY + round 3 (8 Des 2026) + Import (9 Des 2026) + Pembaruan (9 Des 2026).**
-> Versi aplikasi saat ini **v1.2.0** — riwayat perubahan: [CHANGELOG.md](CHANGELOG.md) (juga tampil di aplikasi, footer sidebar → Log Update).
+> **Status: Phase 9 + PELY + round 3 (8 Des 2026) + Import (9 Des 2026) + Pembaruan (9 Des 2026) + Flow link (9 Des 2026).**
+> Versi aplikasi saat ini **v1.3.0** — riwayat perubahan: [CHANGELOG.md](CHANGELOG.md) (juga tampil di aplikasi, footer sidebar → Log Update).
 > The monorepo builds, typechecks, and passes 316 tests (API 197, web
 > 119); the API serves all 112 routes from a real SQLite database seeded
 > with the legacy static-site data; the web app covers every module,
 > including the local assistant PELY, data-quality insights, reading
 > goals, spoiler/source metadata, and the Pembaruan update-review
 > feature (watchlist + proposals from MangaDex/Jikan/AniList/Shinigami/Komiku, never
-> auto-applied — see [docs/UPDATES.md](docs/UPDATES.md)). Round 3 split the app into two
+> auto-applied, plus link-only flow to resolve a source link and create a work from it — see [docs/UPDATES.md](docs/UPDATES.md)). Round 3 split the app into two
 > build-time variants — **private** (full app, optional single-user
 > password lock) and **public** (read-only wiki) — with no runtime
 > toggle; see [Public vs private builds](#public-vs-private-builds).
