@@ -416,6 +416,47 @@ describe("parseSourceUrl — tempel link, ID terisi otomatis", () => {
     });
   });
 
+  it("Shinigami: UUID dari URL series (s1, tanpa s1, dan www)", () => {
+    expect(
+      parseSourceUrl(
+        "https://s1.shinigami.mx/series/6db525c6-ef1e-4292-b169-dc4b6ade7484",
+      ),
+    ).toEqual({
+      source: "shinigami",
+      externalId: "6db525c6-ef1e-4292-b169-dc4b6ade7484",
+    });
+    expect(
+      parseSourceUrl(
+        "https://shinigami.mx/series/6db525c6-ef1e-4292-b169-dc4b6ade7484",
+      ),
+    ).toEqual({
+      source: "shinigami",
+      externalId: "6db525c6-ef1e-4292-b169-dc4b6ade7484",
+    });
+    expect(
+      parseSourceUrl(
+        "https://www.s1.shinigami.mx/series/6db525c6-ef1e-4292-b169-dc4b6ade7484",
+      ),
+    ).toEqual({
+      source: "shinigami",
+      externalId: "6db525c6-ef1e-4292-b169-dc4b6ade7484",
+    });
+  });
+
+  it("Shinigami: bukan UUID atau domain lain → null", () => {
+    expect(
+      parseSourceUrl("https://s1.shinigami.mx/series/bukan-uuid"),
+    ).toBeNull();
+    expect(
+      parseSourceUrl("https://shinigami.mx/series/bukan-uuid"),
+    ).toBeNull();
+    expect(
+      parseSourceUrl(
+        "https://example.com/series/6db525c6-ef1e-4292-b169-dc4b6ade7484",
+      ),
+    ).toBeNull();
+  });
+
   it("Link tidak dikenali → null (bukan URL judul)", () => {
     expect(parseSourceUrl("https://mangadex.org/")).toBeNull();
     expect(parseSourceUrl("https://mangadex.org/title/bukan-uuid")).toBeNull();
