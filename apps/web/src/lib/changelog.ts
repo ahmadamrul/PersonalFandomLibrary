@@ -15,6 +15,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.4.0",
+    date: "2026-12-09",
+    changes: [
+      "Tema tersimpan di server: ganti tema sekali, berlaku sama di semua device dan browser (tidak lagi hanya localStorage per alamat).",
+      "Endpoint baru untuk tema di server (privat saja; mode public 404, tanpa sesi 401; hanya dark|light, selain itu 400); tema disimpan di application_settings key theme.",
+      "Tema tetap tersimpan lokal sebagai fallback: kalau server tidak terjangkau atau belum login, toggle tetap jalan; halaman login tetap pakai tema lokal.",
+      "Batasan: verifikasi live dari PC/homelab belum dilakukan — langkah user: git pull + rebuild + cek tema di dua device.",
+    ],
+  },
+  {
     version: "1.3.0",
     date: "2026-12-09",
     changes: [
