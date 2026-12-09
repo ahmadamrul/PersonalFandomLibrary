@@ -14,6 +14,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 // - mangadex: GET api.mangadex.org/manga/{id}?includes[]=cover_art
 // - jikan:    GET api.jikan.moe/v4/manga/{id} | /anime/{id}
 // - anilist:  POST graphql.anilist.co (Media query)
+// - shinigami: GET api.shinigami.io/v1/manga/detail/{uuid}
+//              (+ GET api.shinigami.io/v1/chapter/{uuid}/list as a
+//              fallback for the latest chapter, cursor pages — see
+//              fetchShinigamiSnapshot below)
 //
 // Status values are PFL work statuses (WORK_STATUSES in
 // packages/shared: planned | reading | watching | completed | paused |
@@ -24,6 +28,17 @@ import { setTimeout as sleep } from 'node:timers/promises';
 // AniList CANCELLED / NOT_YET_RELEASED fall back to 'planned', the
 // same fallback mapJikanStatus uses for unknown values.
 //
+// Shinigami status is numeric — verified live 9 Dec 2026, never
+// guessed: 1 -> reading ("Surviving On The Northern Front With
+// Gukbap", status 1, latest ch 6; the site lists it Ongoing),
+// 2 -> completed ("The Greatest Estate Developer", status 2, latest
+// ch 222; Wikipedia / MAL / ChapterBrief confirm it ended at ch 222),
+// 3 -> reading (PFL has no hiatus status, same convention as the
+// MangaDex/AniList hiatus mapping above: "Mercenary Enrollment",
+// status 3, latest ch 280, on hiatus since Apr 2026 per ChapterBrief
+// and not finished; "Reaper Of The Drifting Moon", status 3, listed
+// "On hiatus" on Tappytoon). Any other value maps to nothing.
+//
 // Every request uses global fetch (injected via fetchImpl so tests can
 // mock it with vi.stubGlobal('fetch', ...)) with a 15 s timeout.
 // Jikan asks callers to stay under ~3 req/s, so calls are spaced at
@@ -33,7 +48,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 // This lib never detects new relationships / wives / ending details —
 // that is explicitly out of scope for this feature.
 
-export const UPDATE_SOURCES = ['mangadex', 'jikan', 'anilist'] as const;
+export const UPDATE_SOURCES = ['mangadex', 'jikan', 'anilist', 'shinigami'] as const;
 export type UpdateSource = (typeof UPDATE_SOURCES)[number];
 
 export interface SourceSnapshot {
@@ -287,6 +302,123 @@ async function fetchAnilistSnapshot(
 }
 
 // ---------------------------------------------------------------------------
+// Shinigami (manhwa only; external id is the series UUID)
+// ---------------------------------------------------------------------------
+// GET api.shinigami.io/v1/manga/detail/{uuid} ->
+//   { retcode: 0, data: { manga_id, title, status: number,
+//     latest_chapter_number: number, total_chapters: number,
+//     cover_image_url: "https://cdn.shinigami.gg/thumbnail/cover/..." } }
+// GET api.shinigami.io/v1/chapter/{uuid}/list ->
+//   { retcode: 0, meta: { has_next: bool, limit: 12, next_cursor },
+//     data: [{ chapter_number: number, ... }] } — newest first.
+//
+// Pagination is cursor-based, verified live 9 Dec 2026 on "Mercenary
+// Enrollment" (280 chapters): meta.next_cursor is passed back as
+// ?cursor=<value> and the next page starts where the previous ended
+// (ch 280..269, then 268..257, ...). ?page=2 and ?offset=12 are
+// IGNORED by the API — both return page 1 again (same first/last
+// chapter, same next_cursor) — so they must not be used. A full walk
+// of that title is 24 pages / 281 rows (incl. a chapter 0).
+// The chapter list is only fetched when the detail's
+// latest_chapter_number is not a valid integer (e.g. a decimal like
+// 112.3 for "Eternally Regressing Knight", which parseCount skips) —
+// when the detail already gives a valid number, no list request is
+// made. The walk stops at has_next === false or after
+// SHINIGAMI_MAX_CHAPTER_PAGES pages, whichever comes first.
+// A retcode !== 0 throws SourceError (per-work failure, not a crash).
+
+const SHINIGAMI_MAX_CHAPTER_PAGES = 50;
+
+function mapShinigamiStatus(raw: number | undefined): string | undefined {
+  if (raw === 2) return 'completed';
+  if (raw === 1 || raw === 3) return 'reading';
+  return undefined;
+}
+
+function shinigamiDataOrThrow(
+  data: unknown,
+  url: string,
+): Record<string, unknown> {
+  const record = asRecord(data);
+  if (record === null) {
+    throw new SourceError('shinigami', `request to ${url} returned an unexpected body`);
+  }
+  if (record.retcode !== 0) {
+    throw new SourceError(
+      'shinigami',
+      `request to ${url} failed with retcode ${String(record.retcode)}`,
+    );
+  }
+  const inner = asRecord(record.data);
+  if (inner === null) {
+    throw new SourceError('shinigami', `request to ${url} returned no data object`);
+  }
+  return inner;
+}
+
+async function fetchShinigamiLatestChapterFromList(
+  externalId: string,
+  fetchImpl: FetchImpl,
+): Promise<number | undefined> {
+  let cursor: string | undefined;
+  let max: number | undefined;
+  for (let page = 0; page < SHINIGAMI_MAX_CHAPTER_PAGES; page++) {
+    const url =
+      `https://api.shinigami.io/v1/chapter/${encodeURIComponent(externalId)}/list` +
+      (cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`);
+    const { data } = await fetchJsonOrThrow('shinigami', url, fetchImpl);
+    const record = asRecord(data);
+    if (record === null || record.retcode !== 0) {
+      throw new SourceError(
+        'shinigami',
+        `chapter list request to ${url} failed with retcode ${record === null ? 'unknown' : String(record.retcode)}`,
+      );
+    }
+    if (Array.isArray(record.data)) {
+      for (const item of record.data) {
+        const chapter = asRecord(item);
+        if (chapter === null) continue;
+        // Decimals (e.g. 112.3) are skipped by parseCount, never guessed.
+        const number = parseCount(chapter.chapter_number);
+        if (number !== undefined && (max === undefined || number > max)) max = number;
+      }
+    }
+    const meta = asRecord(record.meta);
+    const hasNext = meta !== null && meta.has_next === true;
+    const nextCursor = meta === null ? undefined : strField(meta, 'next_cursor');
+    if (!hasNext || nextCursor === undefined) break;
+    cursor = nextCursor;
+  }
+  return max;
+}
+
+async function fetchShinigamiSnapshot(
+  externalId: string,
+  fetchImpl: FetchImpl,
+): Promise<SourceSnapshot> {
+  const url = `https://api.shinigami.io/v1/manga/detail/${encodeURIComponent(externalId)}`;
+  const { data } = await fetchJsonOrThrow('shinigami', url, fetchImpl);
+  const detail = shinigamiDataOrThrow(data, url);
+  const snapshot: SourceSnapshot = {};
+  const status = mapShinigamiStatus(intField(detail, 'status'));
+  if (status !== undefined) snapshot.status = status;
+  const latestChapter = parseCount(detail.latest_chapter_number);
+  if (latestChapter !== undefined) {
+    snapshot.latestChapter = latestChapter;
+  } else {
+    // Detail gave no usable chapter (e.g. a decimal) — fall back to
+    // walking the chapter list for the highest integer chapter.
+    const fromList = await fetchShinigamiLatestChapterFromList(externalId, fetchImpl);
+    if (fromList !== undefined) snapshot.latestChapter = fromList;
+  }
+  const totalChapter = intField(detail, 'total_chapters');
+  if (totalChapter !== undefined) snapshot.totalChapter = totalChapter;
+  const coverUrl = strField(detail, 'cover_image_url');
+  if (coverUrl !== undefined) snapshot.coverUrl = coverUrl;
+  return snapshot;
+}
+
+// ---------------------------------------------------------------------------
 // Entry point
 // ---------------------------------------------------------------------------
 
@@ -303,6 +435,8 @@ export async function fetchSourceSnapshot(
       return fetchJikanSnapshot(externalId, workMediaType, fetchImpl);
     case 'anilist':
       return fetchAnilistSnapshot(externalId, workMediaType, fetchImpl);
+    case 'shinigami':
+      return fetchShinigamiSnapshot(externalId, fetchImpl);
     default:
       throw new SourceError(
         source,
