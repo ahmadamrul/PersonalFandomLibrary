@@ -1,8 +1,8 @@
-# Refresh Arsip dari Supabase — Kontrak (v1.6.2, 10 Des 2026)
+# Refresh Arsip dari Supabase — Kontrak (v1.6.3, 10 Des 2026)
 
-> v1.6.2 menambah proposal cover-only, Terapkan Semua, dan data
-> lengkap (deskripsi/genre/link) di atas kontrak v1.6.0 — aturan merge
-> AND dan sifat read-only tidak berubah.
+> v1.6.3 menambah jendela konfirmasi + progress terapkan sekaligus,
+> tiga host cover di allowlist, dan error apply persisten di atas
+> kontrak v1.6.2 — aturan merge AND dan sifat read-only tidak berubah.
 
 Tombol **Refresh dari Arsip** di halaman Sync Arsip (privat saja)
 menarik katalog Arsip Buku Gua dari Supabase dan membangun **satu
@@ -121,14 +121,21 @@ null — penting untuk proposal cover-only yang `newChapter` dan
    deskripsi, genre, link baca baru).
 4. Centang → **Terapkan yang dicentang** (sisi Arsip) / **Tolak yang
    dicentang**, atau per baris Terapkan/Tolak; konflik punya tombol
-   **Pakai Arsip** / **Pakai PFL**. **Terapkan Semua** (v1.6.2)
-   menerapkan semua proposal pending sekaligus — tombol minta
-   konfirmasi dulu (dialog menyebut jumlah proposal pending; konflik
-   dilewati), loop jalan di server, dan halaman menampilkan ringkasan
+   **Pakai Arsip** / **Pakai PFL**. **Terapkan Semua** (v1.6.2,
+   jendela konfirmasi + progress v1.6.3) menerapkan semua proposal
+   pending sekaligus — tombol membuka jendela konfirmasi dulu (kartu
+   di tengah, menyebut jumlah proposal pending; konflik dilewati),
+   lalu loop jalan per proposal dari client supaya jendela bisa
+   menunjukkan progress live (spinner + "Menerapkan X dari N
+   proposal…" + bilah progress + judul yang sedang diproses; tombol
+   ditutup selama berjalan), dan selesai → ringkasan
    `{ applied, failed: [{ id, title, error }], skipped, total }`:
    yang gagal (mis. cover gagal di-download) tetap pending dan bisa
    dicoba lagi; yang sudah diterapkan sebelum gagal **tetap**
-   diterapkan (tidak ada rollback).
+   diterapkan (tidak ada rollback). Endpoint server
+   `POST /api/sync/arsip/proposals/apply-all` tetap ada dengan
+   semantik yang sama untuk pemakaian API. Terapkan Semua TIDAK
+   pernah jalan otomatis — selalu butuh Terapkan ditekan di jendela.
 5. Satu proposal pending per `arsip_comic_id`: refresh ulang menimpa
    proposal pending lama untuk komik yang sama — tidak dobel.
    Proposal yang sudah applied/rejected tetap tersimpan sebagai
@@ -148,13 +155,37 @@ null — penting untuk proposal cover-only yang `newChapter` dan
   (allowlist sudah termasuk `*.supabase.co`). Gagal download pada
   update/konflik membiarkan proposal tetap pending (bisa retry);
   pada add, karya tetap dibuat tanpa cover.
+- Allowlist cover (v1.6.3): `thumbnail.komiku.org` (CDN thumbnail
+  Komiku — Komiku sudah jadi sumber PFL; situs bacanya,
+  `komiku.org`, tetap ditolak), `komikindo.ch` (host cover
+  Komikindo), `cdn.toonverse.net` (CDN ToonVerse, sumber metadata
+  Arsip seperti Shinigami). Ketiganya ditambahkan karena refresh
+  live 10 Des 2026 membuktikan tiga cover ditolak HANYA karena
+  host-nya belum ada di daftar (God of Martial Arts, Komik Please
+  Don't Die!, Teacher's Efforts). Validasi MIME + batas 10 MB +
+  timeout tidak berubah.
+
+## Error apply persisten (v1.6.3)
+
+- Kolom `last_error` (TEXT NULL, migrasi `0015`) di
+  `arsip_sync_proposals`: saat apply gagal (per baris maupun
+  Terapkan Semua), pesan error disimpan ke proposal itu dan tampil
+  di kartu proposal sampai diterapkan/ditolak/dibangun ulang oleh
+  refresh. Sebelumnya error hanya ada di banner hasil yang hilang
+  saat reload — user tidak bisa lagi melihat kenapa 3 proposal
+  cover-only gagal.
+- Refresh membangun ulang proposal pending (baris baru) sehingga
+  `last_error` lama terhapus; proposal yang tidak dibangun ulang
+  (mis. tidak ada di katalog saat refresh) menyimpan error lamanya.
 
 ## Endpoint (privat saja — mode public 404, tanpa sesi 401)
 
 - `POST /api/sync/arsip/refresh` — tanpa body; jawaban seperti di
   atas. 503 kalau Supabase belum dikonfigurasi; 502 `UPSTREAM_ERROR`
   kalau Supabase gagal.
-- `GET /api/sync/arsip/proposals` — pending saja, urut judul.
+- `GET /api/sync/arsip/proposals` — pending saja, urut judul. Tiap
+  item membawa `lastError` (v1.6.3): pesan error apply terakhir,
+  null kalau belum pernah gagal.
 - `POST /api/sync/arsip/proposals/:id/apply` — body
   `{ side?: "arsip" | "pfl" }` (hanya berarti untuk `conflict`).
 - `POST /api/sync/arsip/proposals/apply-all` (v1.6.2) — tanpa body;
