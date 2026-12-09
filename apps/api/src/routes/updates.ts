@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { db } from '../db/index.js';
 import {
+  externalReferences,
   updateProposals,
   watchlist,
   works,
@@ -12,8 +13,10 @@ import {
 } from '../db/schema.js';
 import { logActivity } from '../lib/activity.js';
 import { formatZodError, isUniqueConstraintError, sendError } from '../lib/errors.js';
-import { fetchSourceSnapshot, SourceError, type SourceSnapshot } from '../lib/sources.js';
+import { matchWork, parseSourceUrl } from '../lib/resolve.js';
+import { fetchSourceSnapshot, SourceError, type SourceSnapshot, type UpdateSource } from '../lib/sources.js';
 import { downloadCoverToStorage } from '../lib/storage.js';
+import { slugifyName } from './works.js';
 
 // ---------------------------------------------------------------------------
 // "Pembaruan" v1 — update watchlist + proposals (diff-review, never auto)
@@ -57,6 +60,42 @@ const proposalsQuerySchema = z.object({
 
 const proposalIdsBodySchema = z.object({
   proposalIds: z.array(z.string().min(1)),
+});
+
+// Media-type vocabulary — mirrored from MEDIA_TYPES in
+// packages/shared/src/index.ts (the API does not depend on
+// @pfl/shared; see the same mirror in routes/works.ts).
+const MEDIA_TYPE_VALUES = [
+  'novel',
+  'light_novel',
+  'manga',
+  'manhwa',
+  'manhua',
+  'anime',
+  'movie',
+  'series',
+  'drama',
+  'game',
+  'other',
+] as const;
+
+const WORK_STATUS_VALUES = [
+  'planned',
+  'reading',
+  'watching',
+  'completed',
+  'paused',
+  'dropped',
+  'on_hold',
+] as const;
+
+const resolveBodySchema = z.object({
+  sourceUrl: z.string().url(),
+});
+
+const createFromLinkBodySchema = z.object({
+  sourceUrl: z.string().url(),
+  mediaType: z.enum(MEDIA_TYPE_VALUES).optional(),
 });
 
 function toWatchlistItem(row: typeof watchlist.$inferSelect, workTitle: string): {
@@ -117,6 +156,116 @@ async function findWork(id: string): Promise<Work | undefined> {
 
 function numOrNull(value: number | null | undefined): string | null {
   return value === null || value === undefined ? null : String(value);
+}
+
+// ---------------------------------------------------------------------------
+// Link-only flow — resolve one pasted link (shared by /resolve and
+// /create-from-link; writes nothing). Steps: parse the URL, fetch the
+// source snapshot, require a title. A source failure is a 502 with
+// the SourceError message (per-source, never a crash); an
+// unrecognized link is a 400; a snapshot without a title is a 502 —
+// the title is never guessed or left empty.
+// ---------------------------------------------------------------------------
+
+interface ResolvedLink {
+  source: UpdateSource;
+  externalId: string;
+  sourceUrl: string;
+  title: string;
+  mediaType: string;
+  snapshot: SourceSnapshot;
+}
+
+type ResolveLinkResult =
+  | { ok: true; resolved: ResolvedLink }
+  | { ok: false; status: number; code: string; message: string };
+
+async function resolveLink(sourceUrl: string): Promise<ResolveLinkResult> {
+  const parsed = parseSourceUrl(sourceUrl);
+  if (parsed === null) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      message:
+        `unrecognized source link: ${sourceUrl} ` +
+        '(expected a MangaDex, MyAnimeList, AniList, Shinigami, or Komiku title link)',
+    };
+  }
+  // The media type the fetch needs: /manga/ vs /anime/ for Jikan and
+  // AniList, "manhwa" for Shinigami, "manga" for MangaDex and Komiku
+  // (Komiku's own "Tipe:" hint only decides the stored type, below).
+  const fetchMediaType =
+    parsed.source === 'jikan' || parsed.source === 'anilist'
+      ? (parsed.kind ?? 'manga')
+      : parsed.source === 'shinigami'
+        ? 'manhwa'
+        : 'manga';
+  let snapshot: SourceSnapshot;
+  try {
+    snapshot = await fetchSourceSnapshot(parsed.source, parsed.externalId, fetchMediaType);
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      code: 'UPSTREAM_ERROR',
+      message:
+        err instanceof SourceError
+          ? err.message
+          : err instanceof Error
+            ? `${parsed.source}: ${err.message}`
+            : `${parsed.source}: unknown error`,
+    };
+  }
+  const title = snapshot.title?.trim();
+  if (title === undefined || title === '') {
+    return {
+      ok: false,
+      status: 502,
+      code: 'UPSTREAM_ERROR',
+      message: `${parsed.source} did not return a title for ${parsed.externalId}`,
+    };
+  }
+  const mediaType =
+    parsed.source === 'komiku' ? (snapshot.mediaTypeHint ?? 'manga') : fetchMediaType;
+  return {
+    ok: true,
+    resolved: {
+      source: parsed.source,
+      externalId: parsed.externalId,
+      sourceUrl,
+      title,
+      mediaType,
+      snapshot,
+    },
+  };
+}
+
+// Work ids follow the seed convention (id = slug of the title); a
+// taken slug gets a -2, -3, ... suffix — same logic as
+// routes/imports.ts (which this file must not depend on).
+function nextWorkId(title: string, taken: Set<string>): string {
+  const base = slugifyName(title);
+  if (!taken.has(base)) {
+    taken.add(base);
+    return base;
+  }
+  let n = 2;
+  for (;;) {
+    const candidate = `${base}-${n}`;
+    if (!taken.has(candidate)) {
+      taken.add(candidate);
+      return candidate;
+    }
+    n += 1;
+  }
+}
+
+// works.latest/total columns are integers; a snapshot decimal (e.g.
+// Komiku 489.5) is stored floored, the same convention the apply
+// step uses (Number.parseInt). Undefined stays null.
+function floorOrNull(value: number | undefined): number | null {
+  return value === undefined ? null : Math.floor(value);
 }
 
 // One candidate difference: { field, oldValue, newValue } when the
@@ -487,5 +636,200 @@ export function updatesRoutes(app: FastifyInstance): void {
       results.push({ id, rejected: true });
     }
     return { results };
+  });
+
+  // -----------------------------------------------------------------------
+  // Link-only flow — resolve a pasted link, then optionally create the
+  // work from it. Both endpoints are private-only like the rest of
+  // /api/updates (not in PUBLIC_GET_PREFIXES, lib/mode-guard.ts).
+  //
+  // POST /api/updates/resolve — no DB writes: parse the link, fetch
+  // the source snapshot, match the source title against the works in
+  // the DB, and return the snapshot + the best match (or null).
+  // POST /api/updates/create-from-link — same resolve, then: a title
+  // match (score >= 60) is a 409 duplicate, never a second copy;
+  // otherwise create the work + an externalReferences row + a
+  // watchlist row and answer 201. A failed cover download never
+  // blocks creation (same best-effort rule as the import routes).
+  // -----------------------------------------------------------------------
+
+  app.post('/api/updates/resolve', async (request, reply) => {
+    const parsed = resolveBodySchema.safeParse(request.body);
+    if (!parsed.success) {
+      sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
+      return;
+    }
+    const result = await resolveLink(parsed.data.sourceUrl);
+    if (!result.ok) {
+      sendError(reply, result.status, result.code, result.message);
+      return;
+    }
+    const { resolved } = result;
+    const allWorks = await db.select({ id: works.id, title: works.title }).from(works);
+    const match = matchWork(resolved.title, allWorks);
+    return {
+      source: resolved.source,
+      externalId: resolved.externalId,
+      title: resolved.title,
+      ...(resolved.snapshot.status !== undefined
+        ? { status: resolved.snapshot.status }
+        : {}),
+      ...(resolved.snapshot.latestChapter !== undefined
+        ? { latestChapter: resolved.snapshot.latestChapter }
+        : {}),
+      ...(resolved.snapshot.latestEpisode !== undefined
+        ? { latestEpisode: resolved.snapshot.latestEpisode }
+        : {}),
+      ...(resolved.snapshot.totalChapter !== undefined
+        ? { totalChapter: resolved.snapshot.totalChapter }
+        : {}),
+      ...(resolved.snapshot.totalEpisode !== undefined
+        ? { totalEpisode: resolved.snapshot.totalEpisode }
+        : {}),
+      ...(resolved.snapshot.coverUrl !== undefined
+        ? { coverUrl: resolved.snapshot.coverUrl }
+        : {}),
+      mediaType: resolved.mediaType,
+      match:
+        match === null
+          ? null
+          : { workId: match.workId, title: match.title, score: match.score },
+    };
+  });
+
+  app.post('/api/updates/create-from-link', async (request, reply) => {
+    const parsed = createFromLinkBodySchema.safeParse(request.body);
+    if (!parsed.success) {
+      sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
+      return;
+    }
+    const result = await resolveLink(parsed.data.sourceUrl);
+    if (!result.ok) {
+      sendError(reply, result.status, result.code, result.message);
+      return;
+    }
+    const { resolved } = result;
+
+    const allWorks = await db.select({ id: works.id, title: works.title }).from(works);
+    const match = matchWork(resolved.title, allWorks);
+    if (match !== null) {
+      return reply.status(409).send({
+        error: {
+          code: 'CONFLICT',
+          message: `a work titled "${match.title}" already exists (match score ${match.score})`,
+        },
+        existingWorkId: match.workId,
+      });
+    }
+
+    const mediaType = parsed.data.mediaType ?? resolved.mediaType;
+    const status =
+      resolved.snapshot.status !== undefined &&
+      (WORK_STATUS_VALUES as readonly string[]).includes(resolved.snapshot.status)
+        ? resolved.snapshot.status
+        : 'planned';
+    const latestChapter = floorOrNull(resolved.snapshot.latestChapter);
+    const latestEpisode = floorOrNull(resolved.snapshot.latestEpisode);
+    const totalChapter = floorOrNull(resolved.snapshot.totalChapter);
+    const totalEpisode = floorOrNull(resolved.snapshot.totalEpisode);
+
+    // Cover download is best-effort: a failure leaves coverPath null
+    // and is reported as coverError, never a failed creation.
+    let coverPath: string | null = null;
+    let coverError: string | undefined;
+    if (resolved.snapshot.coverUrl !== undefined) {
+      const downloaded = await downloadCoverToStorage(resolved.snapshot.coverUrl);
+      if ('coverPath' in downloaded) {
+        coverPath = downloaded.coverPath;
+      } else {
+        coverError = downloaded.error;
+      }
+    }
+
+    const ids = new Set(allWorks.map((work) => work.id));
+    const id = nextWorkId(resolved.title, ids);
+    const now = Date.now();
+    const watchlistId = randomUUID();
+    try {
+      db.transaction((tx) => {
+        tx.insert(works)
+          .values({
+            id,
+            title: resolved.title,
+            originalTitle: null,
+            altTitles: null,
+            description: '',
+            mediaType,
+            status,
+            releaseYear: null,
+            author: '',
+            artist: '',
+            studio: '',
+            publisher: '',
+            rating: null,
+            coverPath,
+            totalChapter,
+            totalEpisode,
+            latestChapter,
+            latestEpisode,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .run();
+        tx.insert(externalReferences)
+          .values({
+            id: randomUUID(),
+            entityType: 'works',
+            entityId: id,
+            label: resolved.source,
+            url: resolved.sourceUrl,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .run();
+        tx.insert(watchlist)
+          .values({
+            id: watchlistId,
+            workId: id,
+            source: resolved.source,
+            externalId: resolved.externalId,
+            sourceUrl: resolved.sourceUrl,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .run();
+      });
+    } catch (err) {
+      sendError(
+        reply,
+        500,
+        'INTERNAL_ERROR',
+        `could not create work: ${err instanceof Error ? err.message : 'unknown error'}`,
+      );
+      return;
+    }
+
+    const createdWatchlist = (
+      await db.select().from(watchlist).where(eq(watchlist.id, watchlistId)).limit(1)
+    )[0];
+    if (createdWatchlist === undefined) {
+      sendError(reply, 500, 'INTERNAL_ERROR', 'watchlist entry was not created');
+      return;
+    }
+    return reply.status(201).send({
+      work: {
+        id,
+        title: resolved.title,
+        mediaType,
+        status,
+        coverPath,
+        latestChapter,
+        latestEpisode,
+        totalChapter,
+        totalEpisode,
+      },
+      watchlist: toWatchlistItem(createdWatchlist, resolved.title),
+      ...(coverError !== undefined ? { coverError } : {}),
+    });
   });
 }
