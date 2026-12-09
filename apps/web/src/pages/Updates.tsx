@@ -396,7 +396,7 @@ export default function Updates() {
     <div>
       <PageHeader
         title="Pembaruan"
-        description="Cek update dari MangaDex / Jikan / AniList, lalu setujui satu-satu sebelum diterapkan."
+        description="Cek update dari MangaDex / Jikan / AniList / Shinigami, lalu setujui satu-satu sebelum diterapkan."
         actions={
           <Button onClick={handleCheck} disabled={checkBusy || loading}>
             <RefreshCw className="h-4 w-4" />
@@ -516,7 +516,7 @@ export default function Updates() {
               Tempel link judulnya di kolom URL sumber — sumber dan
               External ID terisi otomatis. Atau isi manual: MangaDex —
               UUID di URL manga; Jikan — angka ID MAL di URL; AniList —
-              angka ID di URL.
+              angka ID di URL; Shinigami — UUID di URL series.
             </p>
 
             <div className="flex flex-wrap items-end gap-2">
