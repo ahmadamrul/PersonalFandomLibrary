@@ -5,6 +5,7 @@ import Activity from "./pages/Activity";
 import CharacterDetail from "./pages/CharacterDetail";
 import CharacterForm from "./pages/CharacterForm";
 import Characters from "./pages/Characters";
+import Changelog from "./pages/Changelog";
 import Collections from "./pages/Collections";
 import Dashboard from "./pages/Dashboard";
 import DiscussionDetail from "./pages/DiscussionDetail";
@@ -110,6 +111,7 @@ export const privateRoutes: RouteObject[] = [
       { path: "pely", element: <Pely /> },
       { path: "settings", element: <Settings /> },
       { path: "activity", element: <Activity /> },
+      { path: "changelog", element: <Changelog /> },
     ],
   },
   { path: "/login", element: <Login /> },
