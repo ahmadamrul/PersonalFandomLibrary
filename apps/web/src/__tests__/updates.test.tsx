@@ -374,6 +374,45 @@ describe("Sidebar — badge pending-count Pembaruan", () => {
   });
 });
 
+describe("parseSourceUrl — Komiku", () => {
+  it("link judul /manga/<slug>/ → slug sebagai External ID", () => {
+    expect(parseSourceUrl("https://komiku.org/manga/fairy-tail/")).toEqual({
+      source: "komiku",
+      externalId: "fairy-tail",
+    });
+  });
+
+  it("link judul tanpa trailing slash juga dikenali", () => {
+    expect(parseSourceUrl("https://komiku.org/manga/fairy-tail")).toEqual({
+      source: "komiku",
+      externalId: "fairy-tail",
+    });
+  });
+
+  it("link chapter /<slug>-chapter-<nomor>/ → slug judul", () => {
+    expect(
+      parseSourceUrl("https://komiku.org/fairy-tail-chapter-545/"),
+    ).toEqual({ source: "komiku", externalId: "fairy-tail" });
+  });
+
+  it("link chapter desimal (489.5) → slug judul", () => {
+    expect(
+      parseSourceUrl("https://komiku.org/fairy-tail-chapter-489.5/"),
+    ).toEqual({ source: "komiku", externalId: "fairy-tail" });
+  });
+
+  it("www.komiku.org + slug bersambung dikenali", () => {
+    expect(
+      parseSourceUrl("https://www.komiku.org/manga/overgeared-new/"),
+    ).toEqual({ source: "komiku", externalId: "overgeared-new" });
+  });
+
+  it("halaman utama dan /manga/ tanpa slug → null", () => {
+    expect(parseSourceUrl("https://komiku.org/")).toBeNull();
+    expect(parseSourceUrl("https://komiku.org/manga/")).toBeNull();
+  });
+});
+
 describe("parseSourceUrl — tempel link, ID terisi otomatis", () => {
   it("MangaDex: UUID dari URL title (dengan slug + query)", () => {
     expect(
