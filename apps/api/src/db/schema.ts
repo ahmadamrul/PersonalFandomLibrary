@@ -633,6 +633,28 @@ export const updateProposals = sqliteTable(
 );
 
 // ---------------------------------------------------------------------------
+// Arsip chapter sync (migration 0012). One row links one Arsip comic id
+// to one PFL work (both UNIQUE), so a chapter push from Arsip always
+// lands on the same work even if the title it sends changes. PFL stores
+// only the link; it never talks to Supabase — the Arsip client initiates
+// the sync while on Tailscale (see routes/arsip-sync.ts).
+// ---------------------------------------------------------------------------
+
+export const arsipSyncLinks = sqliteTable(
+  'arsip_sync_links',
+  {
+    id: text('id').primaryKey(),
+    arsipComicId: text('arsip_comic_id').notNull().unique(),
+    workId: text('work_id')
+      .notNull()
+      .unique()
+      .references(() => works.id, { onDelete: 'cascade' }),
+    ...timestamps(),
+  },
+  (t) => [index('arsip_sync_links_work_id_idx').on(t.workId)],
+);
+
+// ---------------------------------------------------------------------------
 // Inferred row types (select / insert)
 // ---------------------------------------------------------------------------
 
@@ -700,3 +722,5 @@ export type WatchlistEntry = typeof watchlist.$inferSelect;
 export type NewWatchlistEntry = typeof watchlist.$inferInsert;
 export type UpdateProposal = typeof updateProposals.$inferSelect;
 export type NewUpdateProposal = typeof updateProposals.$inferInsert;
+export type ArsipSyncLink = typeof arsipSyncLinks.$inferSelect;
+export type NewArsipSyncLink = typeof arsipSyncLinks.$inferInsert;
