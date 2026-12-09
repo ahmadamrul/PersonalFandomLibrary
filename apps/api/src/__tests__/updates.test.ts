@@ -524,6 +524,138 @@ describe('source snapshot mapping (direct lib tests, injected fetch)', () => {
     });
   });
 
+  it('Shinigami: detail success (Gukbap fixture, live 9 Dec 2026) — no chapter list call', async () => {
+    const calls: string[] = [];
+    const fetchImpl = (async (input: unknown) => {
+      calls.push(String(input));
+      return jsonResponse({
+        retcode: 0,
+        data: {
+          manga_id: '6db525c6-ef1e-4292-b169-dc4b6ade7484',
+          title: 'Surviving On The Northern Front With Gukbap',
+          status: 1,
+          latest_chapter_number: 6,
+          total_chapters: 6,
+          cover_image_url:
+            'https://cdn.shinigami.gg/thumbnail/cover/banner_1796223061895_6qyr9j.jpg',
+        },
+      });
+    }) as typeof fetch;
+    const snapshot = await fetchSourceSnapshot(
+      'shinigami',
+      '6db525c6-ef1e-4292-b169-dc4b6ade7484',
+      'manhwa',
+      fetchImpl,
+    );
+    expect(snapshot).toEqual({
+      status: 'reading',
+      latestChapter: 6,
+      totalChapter: 6,
+      coverUrl: 'https://cdn.shinigami.gg/thumbnail/cover/banner_1796223061895_6qyr9j.jpg',
+    });
+    // Detail already gave a valid chapter — the chapter list is not fetched.
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain('/manga/detail/6db525c6-ef1e-4292-b169-dc4b6ade7484');
+  });
+
+  it('Shinigami: status 2 maps to completed, status 3 maps to reading', async () => {
+    const detailFetch = (status: number, latest: number) =>
+      (async () =>
+        jsonResponse({
+          retcode: 0,
+          data: { status, latest_chapter_number: latest, total_chapters: latest },
+        })) as typeof fetch;
+    // The Greatest Estate Developer, live 9 Dec 2026: status 2, latest 222.
+    expect(
+      await fetchSourceSnapshot(
+        'shinigami',
+        '6193d77a-1470-4365-9663-33027409325f',
+        'manhwa',
+        detailFetch(2, 222),
+      ),
+    ).toEqual({ status: 'completed', latestChapter: 222, totalChapter: 222 });
+    // Mercenary Enrollment, live 9 Dec 2026: status 3, latest 280.
+    expect(
+      await fetchSourceSnapshot(
+        'shinigami',
+        'b80f7a1a-d572-417b-a5e0-9ac6097bf0be',
+        'manhwa',
+        detailFetch(3, 280),
+      ),
+    ).toEqual({ status: 'reading', latestChapter: 280, totalChapter: 280 });
+  });
+
+  it('Shinigami: retcode != 0 and HTTP errors throw SourceError', async () => {
+    const badRetcode = (async () =>
+      jsonResponse({ retcode: 1, message: 'not found', data: null })) as typeof fetch;
+    await expect(
+      fetchSourceSnapshot('shinigami', 'no-such-uuid', 'manhwa', badRetcode),
+    ).rejects.toThrow(SourceError);
+    await expect(
+      fetchSourceSnapshot('shinigami', 'no-such-uuid', 'manhwa', badRetcode),
+    ).rejects.toThrow(/shinigami/);
+
+    const httpError = (async () => new Response('oops', { status: 500 })) as typeof fetch;
+    await expect(
+      fetchSourceSnapshot('shinigami', 'x', 'manhwa', httpError),
+    ).rejects.toThrow(/shinigami/);
+  });
+
+  it('Shinigami: decimal latest chapter falls back to a cursor-paged chapter list', async () => {
+    const calls: string[] = [];
+    const fetchImpl = (async (input: unknown) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.includes('/manga/detail/')) {
+        // Eternally Regressing Knight style: decimal latest chapter.
+        return jsonResponse({
+          retcode: 0,
+          data: { status: 1, latest_chapter_number: 112.3, total_chapters: 113 },
+        });
+      }
+      if (url.includes('cursor=c1')) {
+        return jsonResponse({
+          retcode: 0,
+          meta: { has_next: false, limit: 12 },
+          data: [{ chapter_number: 12 }, { chapter_number: 7 }],
+        });
+      }
+      return jsonResponse({
+        retcode: 0,
+        meta: { has_next: true, limit: 12, next_cursor: 'c1' },
+        data: [{ chapter_number: 5 }, { chapter_number: 3.5 }, { chapter_number: 3 }],
+      });
+    }) as typeof fetch;
+    const snapshot = await fetchSourceSnapshot('shinigami', 'some-uuid', 'manhwa', fetchImpl);
+    // Decimal 112.3 skipped; max integer across both pages is 12
+    // (the 3.5 in page 1 is skipped too, never guessed).
+    expect(snapshot).toEqual({
+      status: 'reading',
+      latestChapter: 12,
+      totalChapter: 113,
+    });
+    expect(calls).toHaveLength(3);
+    expect(calls[1]).toContain('/chapter/some-uuid/list');
+    expect(calls[1]).not.toContain('cursor=');
+    expect(calls[2]).toContain('cursor=c1');
+  });
+
+  it('Shinigami: decimal latest chapter with an empty chapter list leaves it absent', async () => {
+    const fetchImpl = (async (input: unknown) => {
+      const url = String(input);
+      if (url.includes('/manga/detail/')) {
+        return jsonResponse({
+          retcode: 0,
+          data: { status: 1, latest_chapter_number: 112.3, total_chapters: 113 },
+        });
+      }
+      return jsonResponse({ retcode: 0, meta: { has_next: false, limit: 12 }, data: [] });
+    }) as typeof fetch;
+    const snapshot = await fetchSourceSnapshot('shinigami', 'some-uuid', 'manhwa', fetchImpl);
+    expect(snapshot).toEqual({ status: 'reading', totalChapter: 113 });
+    expect(snapshot.latestChapter).toBeUndefined();
+  });
+
   it('an HTTP error throws SourceError naming the source', async () => {
     const failingFetch = (async () =>
       new Response('oops', { status: 500 })) as typeof fetch;
