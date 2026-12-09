@@ -15,6 +15,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.6.0",
+    date: "2026-12-09",
+    changes: [
+      "Refresh katalog Arsip dari Supabase (hanya dibaca, kunci service_role dari env server): tiap judul yang mau ditambah atau diubah muncul sebagai proposal — Baru, Update, atau Konflik — dengan beda lama-vs-baru (chapter, cover, status); tidak ada yang berubah sebelum Apply eksplisit.",
+      "Aturan merge AND (lebih ketat dari last-write-wins v1.5.0): update hanya diusulkan kalau chapter Arsip LEBIH TINGGI DAN waktu Arsip LEBIH BARU; kalau satu sisi chapter lebih tinggi tapi sisi lain waktu lebih baru → Konflik, user pilih sisi manual. Aturan yang sama dipakai dorongan chapter v1.5.0 (push basi kini ditolak sebagai stale).",
+      "Apply proposal: Baru membuat karya + link Arsip + progres + cover (best-effort); Update mengubah chapter/cover/status + riwayat progres kalau chapter berubah; Konflik sisi PFL menandai applied tanpa mengubah data; apply ulang = no-op. Satu proposal pending per komik Arsip.",
+      "Cover Arsip hanya di-download saat Apply; cover lokal yang sudah ada tidak pernah diusulkan diganti. Halaman refresh Arsip (privat saja) dengan checkbox + apply/reject massal dan per baris.",
+      "PFL tetap jalan penuh tanpa Supabase: refresh adalah satu-satunya fitur yang bergantung ke Supabase — tanpa kunci di .env server, refresh menjawab 503 dan semua fitur lain tidak terpengaruh; PFL tidak pernah menulis ke Supabase dan tidak pernah menyimpan/log kunci.",
+      "Batasan: verifikasi live dengan kunci service_role asli belum dilakukan (langkah homelab: user menaruh kunci di .env server, restart API, cek halaman refresh Arsip); halaman refresh Arsip belum dicek visual di browser.",
+    ],
+  },
+  {
     version: "1.5.0",
     date: "2026-12-09",
     changes: [
