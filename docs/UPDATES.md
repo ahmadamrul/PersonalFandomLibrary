@@ -1,7 +1,7 @@
 # Pembaruan (auto-update dengan diff-review) — v1
 
 Fitur **Pembaruan** mengecek karya yang kamu pantau ke sumber eksternal
-(MangaDex / Jikan / AniList), lalu mengubah setiap perbedaan menjadi
+(MangaDex / Jikan / AniList / Shinigami), lalu mengubah setiap perbedaan menjadi
 **proposal** yang harus kamu setujui satu-satu. Halaman: **Pembaruan**
 (menu Sistem, privat saja).
 
@@ -21,6 +21,10 @@ yang dicentang. Proposal yang tidak kamu setujui bisa **ditolak**.
      `mangadex.org/title/f9c33607-…`.
    - Jikan: angka ID MyAnimeList di URL, mis. `123`.
    - AniList: angka ID di URL AniList, mis. `123`.
+   - Shinigami: UUID series di URL, mis. `6db525c6-ef1e-4292-b169-dc4b6ade7484`
+     dari `s1.shinigami.mx/series/6db525c6-ef1e-4292-b169-dc4b6ade7484`.
+     Tempel link series di kolom URL sumber → sumber + External ID
+     terisi otomatis (sama seperti sumber lain).
    - URL sumber boleh diisi (opsional) supaya proposal menampilkan
      tautan "Lihat di sumber".
    - Satu karya hanya boleh dipantau sekali per sumber (duplikat → 409).
@@ -79,6 +83,33 @@ Semua sumber **gratis, tanpa API key**:
 - **AniList** — `POST graphql.anilist.co` (query `Media`). External ID
   harus angka. `FINISHED` → `completed`, `RELEASING`/`HIATUS` →
   `reading`, `CANCELLED`/`NOT_YET_RELEASED` → `planned`.
+- **Shinigami** — API `https://api.shinigami.io/v1`, gratis tanpa API
+  key, bisa diakses dari server (VM). **Bukan scraping HTML**: website
+  Shinigami adalah React SPA dan memblokir akses dari server
+  non-Indonesia (`COUNTRY NOT ALLOWED`) plus bot-wall di browser —
+  adapter memakai API saja.
+  - `GET /manga/detail/{uuid}` → `{ retcode: 0, data: { manga_id,
+    title, description, status, latest_chapter_number,
+    latest_chapter_time, total_chapters, cover_image_url,
+    cover_portrait_url } }`. Cover dari `cdn.shinigami.gg`
+    (`https://cdn.shinigami.gg/thumbnail/cover/...`).
+  - `GET /chapter/{uuid}/list` → `{ retcode: 0, meta: { has_next,
+    limit: 12 }, data: [{ chapter_number, ... }] }` — daftar chapter
+    dipaginasi, limit 12 per halaman (parameter halaman: lihat
+    `lib/sources.ts`).
+  - Pola URL: `https://s1.shinigami.mx/series/<uuid>` — External ID =
+    UUID series.
+  - Pemetaan status (terverifikasi, lihat tabel di bawah):
+
+    | Status Shinigami | PFL | Bukti |
+    | --- | --- | --- |
+    | `1` | `reading` | "Surviving On The Northern Front With Gukbap" (UUID `6db525c6-ef1e-4292-b169-dc4b6ade7484`), status 1, chapter terbaru 6; website menampilkan Ongoing |
+    | `2` | `completed` | "The Greatest Estate Developer" (UUID `6193d77a-1470-4365-9663-33027409325f`), status 2, latest 222; Wikipedia / MAL / ChapterBrief mengonfirmasi tamat di 222 chapter |
+    | `3` | `reading` | Hiatus — PFL tidak punya status hiatus, jadi dipetakan ke `reading`. "Mercenary Enrollment" status 3, latest 280, hiatus sejak Apr 2026; "Reaper of the Drifting Moon" status 3, terdaftar "On hiatus" |
+
+  - Chapter bernomor desimal (mis. `112.3`) di-skip oleh adapter —
+    tidak ditebak, tidak menghasilkan proposal (sesuai aturan snapshot
+    parsial di bawah).
 
 Batas teknis lain:
 
@@ -152,6 +183,12 @@ mesin pengembangan (VM) ini.
 - Fitur ini **privat saja**: di mode publik, semua endpoint
   `/api/updates/*` menjawab 404, dan bundle web publik tidak
   mengandung halaman Pembaruan sama sekali.
+- **Komiku BELUM didukung** sebagai sumber Pembaruan (belum ada
+  adapter; jangan jadikan sumber pantauan).
+- **Shinigami**: website-nya (`s1.shinigami.mx`) diblokir dari server
+  non-Indonesia — cek update hanya lewat API (`api.shinigami.io`),
+  bukan lewat website. Chapter bernomor desimal di-skip (lihat
+  bagian sumber di atas).
 
 ## Endpoint (privat saja)
 
