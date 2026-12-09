@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Check, HelpCircle, RefreshCw, X } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
+import { CoverImage } from '../components/CoverImage';
 import { resolveCoverSrc } from '../lib/covers';
 import {
   applyArsipProposal,
@@ -198,33 +199,27 @@ function ProposalCard({
             <figcaption className="mb-1 text-xs font-medium text-[rgb(var(--color-text-muted))]">
               Cover lama
             </figcaption>
-            {oldCoverSrc ? (
-              <img
-                src={oldCoverSrc}
-                alt={`Cover lama ${proposal.title}`}
-                className="h-36 w-24 rounded object-cover"
-              />
-            ) : (
-              <div className="flex h-36 w-24 items-center justify-center rounded bg-muted text-xl font-bold text-[rgb(var(--color-text-muted))]">
-                {proposal.title.charAt(0).toUpperCase()}
-              </div>
-            )}
+            <CoverImage
+              src={oldCoverSrc}
+              alt={`Cover lama ${proposal.title}`}
+              title={proposal.title}
+              className="h-36 w-24 rounded object-cover"
+              placeholderClassName="flex h-36 w-24 items-center justify-center rounded bg-muted text-xl font-bold text-[rgb(var(--color-text-muted))]"
+              fallback={proposal.title.charAt(0).toUpperCase()}
+            />
           </figure>
           <figure>
             <figcaption className="mb-1 text-xs font-medium text-[rgb(var(--color-text-muted))]">
               Cover baru
             </figcaption>
-            {proposal.newCoverUrl ? (
-              <img
-                src={proposal.newCoverUrl}
-                alt={`Cover baru ${proposal.title}`}
-                className="h-36 w-24 rounded object-cover"
-              />
-            ) : (
-              <div className="flex h-36 w-24 items-center justify-center rounded bg-muted text-xl font-bold text-[rgb(var(--color-text-muted))]">
-                —
-              </div>
-            )}
+            <CoverImage
+              src={proposal.newCoverUrl}
+              alt={`Cover baru ${proposal.title}`}
+              title={proposal.title}
+              className="h-36 w-24 rounded object-cover"
+              placeholderClassName="flex h-36 w-24 items-center justify-center rounded bg-muted text-xl font-bold text-[rgb(var(--color-text-muted))]"
+              fallback="—"
+            />
           </figure>
         </div>
       ) : null}
@@ -699,6 +694,16 @@ export default function SyncArsip() {
             Dicek {result.checked} judul: {result.added} baru, {result.updated} update,{' '}
             {result.conflicts} konflik.
           </p>
+          {/* Statistik cover (v1.6.4): dari mana cover tiap judul
+              yang dicek berasal — tautan, path, listing Storage, atau
+              masih tanpa cover. */}
+          {result.coverStats ? (
+            <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">
+              Cover: {result.coverStats.fromCoverUrl} dari tautan,{' '}
+              {result.coverStats.fromRelativePath} dari path, {result.coverStats.fromStorageListing}{' '}
+              dari Storage, {result.coverStats.missing} tanpa cover.
+            </p>
+          ) : null}
           {result.failures.length > 0 ? (
             <ul className="mt-2 list-disc pl-5 text-sm text-[rgb(var(--color-text-muted))]">
               {result.failures.map((failure, index) => (
