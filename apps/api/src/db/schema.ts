@@ -655,6 +655,42 @@ export const arsipSyncLinks = sqliteTable(
 );
 
 // ---------------------------------------------------------------------------
+// Arsip refresh proposals (migration 0013). One row per Arsip comic a
+// refresh proposes to add or change — kind 'add' | 'update' |
+// 'conflict' (see docs/ARSIP_REFRESH.md for the AND merge rule).
+// old_* is the PFL side, new_* is the Arsip side; the refresh itself
+// never applies anything. work_id is NULL for 'add' proposals until
+// the work is created by applying one.
+// ---------------------------------------------------------------------------
+
+export const arsipSyncProposals = sqliteTable(
+  'arsip_sync_proposals',
+  {
+    id: text('id').primaryKey(),
+    arsipComicId: text('arsip_comic_id').notNull(),
+    workId: text('work_id').references(() => works.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    kind: text('kind').notNull(),
+    oldChapter: integer('old_chapter'),
+    newChapter: integer('new_chapter'),
+    oldCoverPath: text('old_cover_path'),
+    newCoverUrl: text('new_cover_url'),
+    oldStatus: text('old_status'),
+    newStatus: text('new_status'),
+    arsipUpdatedAt: integer('arsip_updated_at'),
+    pflUpdatedAt: integer('pfl_updated_at'),
+    status: text('status').notNull().default('pending'),
+    decidedAt: integer('decided_at'),
+    ...timestamps(),
+  },
+  (t) => [
+    index('arsip_sync_proposals_arsip_comic_id_idx').on(t.arsipComicId),
+    index('arsip_sync_proposals_status_idx').on(t.status),
+    index('arsip_sync_proposals_work_id_idx').on(t.workId),
+  ],
+);
+
+// ---------------------------------------------------------------------------
 // Inferred row types (select / insert)
 // ---------------------------------------------------------------------------
 
@@ -724,3 +760,5 @@ export type UpdateProposal = typeof updateProposals.$inferSelect;
 export type NewUpdateProposal = typeof updateProposals.$inferInsert;
 export type ArsipSyncLink = typeof arsipSyncLinks.$inferSelect;
 export type NewArsipSyncLink = typeof arsipSyncLinks.$inferInsert;
+export type ArsipSyncProposal = typeof arsipSyncProposals.$inferSelect;
+export type NewArsipSyncProposal = typeof arsipSyncProposals.$inferInsert;
