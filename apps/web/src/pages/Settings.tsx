@@ -12,6 +12,7 @@ import {
   importData,
   loadPreferences,
   savePreferences,
+  saveServerTheme,
   type AppPreferences,
   type ImportSummary,
 } from "../lib/settings";
@@ -44,6 +45,11 @@ export default function Settings() {
     updatePrefs({ ...prefs, theme });
     // applyTheme sudah dipanggil savePreferences; pastikan langsung terasa.
     applyTheme(theme);
+    // Sinkron ke server (fire-and-forget, gagal = diam saja). Ini
+    // satu-satunya tempat Settings menyimpan tema ke server — Layout
+    // hanya menerima event THEME_CHANGE_EVENT dan menggeser state-nya,
+    // jadi tidak ada dobel-save.
+    void saveServerTheme(theme);
   };
 
   const handleExport = async () => {
@@ -155,6 +161,8 @@ export default function Settings() {
               const defaults = { ...DEFAULT_PREFERENCES };
               setPrefs(defaults);
               savePreferences(defaults);
+              // Reset juga mengubah tema -> sinkronkan ke server.
+              void saveServerTheme(defaults.theme);
             }}
           >
             Kembalikan ke Default
