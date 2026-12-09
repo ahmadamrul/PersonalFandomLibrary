@@ -516,7 +516,9 @@ export const activityLogs = sqliteTable(
 // proposed by PELY sits here with status 'pending' until the user confirms
 // it via POST /api/pely/chat/confirm; only then is it executed.
 // application_settings is a generic key/value store; PELY uses it for the
-// 'pely_provider' key ('local' is the only accepted value).
+// 'pely_provider' key ('local' is the only accepted value), and the
+// server-synced theme setting uses it for the 'theme' key
+// ('dark' | 'light', see routes/settings.ts).
 // ---------------------------------------------------------------------------
 
 export const pelyConversations = sqliteTable('pely_conversations', {
