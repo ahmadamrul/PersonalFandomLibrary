@@ -300,8 +300,7 @@ export default function Layout() {
               </button>
             )}
           </div>
-          {/* Spacer: search pindah ke kanan, bukan di tengah */}
-          <div className="min-w-0 flex-1" aria-hidden="true" />
+          {/* Search rata kiri, tepat setelah tombol menu */}
           <form
             role="search"
             className="flex min-w-0 items-center gap-2"
@@ -321,6 +320,8 @@ export default function Layout() {
               className="w-40 min-w-0 rounded-md border border-[rgb(var(--color-border))] bg-background px-3 py-1.5 text-sm outline-none placeholder:text-[rgb(var(--color-text-muted))] focus:ring-2 focus:ring-accent sm:w-56 lg:w-72"
             />
           </form>
+          {/* Spacer: tombol tema tetap di kanan */}
+          <div className="min-w-0 flex-1" aria-hidden="true" />
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
