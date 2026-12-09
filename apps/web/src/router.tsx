@@ -30,6 +30,7 @@ import Pely from "./pages/Pely";
 import ProgressForm from "./pages/ProgressForm";
 import Search from "./pages/Search";
 import Settings from "./pages/Settings";
+import SyncArsip from "./pages/SyncArsip";
 import Theories from "./pages/Theories";
 import TheoryDetail from "./pages/TheoryDetail";
 import TheoryForm from "./pages/TheoryForm";
@@ -108,6 +109,7 @@ export const privateRoutes: RouteObject[] = [
       { path: "health", element: <Health /> },
       { path: "import", element: <Import /> },
       { path: "updates", element: <Updates /> },
+      { path: "sync-arsip", element: <SyncArsip /> },
       { path: "pely", element: <Pely /> },
       { path: "settings", element: <Settings /> },
       { path: "activity", element: <Activity /> },
