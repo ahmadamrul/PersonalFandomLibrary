@@ -1,0 +1,374 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import Updates from "../pages/Updates";
+import Layout from "../components/Layout";
+
+function renderUpdates() {
+  return render(
+    <MemoryRouter>
+      <Updates />
+    </MemoryRouter>,
+  );
+}
+
+const pendingProposals = [
+  {
+    id: "prop-1",
+    workId: "work-sl",
+    workTitle: "Solo Leveling",
+    field: "latest_chapter",
+    oldValue: "178",
+    newValue: "179",
+    source: "mangadex",
+    sourceUrl: "https://mangadex.org/title/abc",
+    status: "pending",
+    isEnding: false,
+    detectedAt: 1765274400000,
+  },
+  {
+    id: "prop-2",
+    workId: "work-op",
+    workTitle: "One Piece",
+    field: "status",
+    oldValue: "reading",
+    newValue: "completed",
+    source: "jikan",
+    sourceUrl: null,
+    status: "pending",
+    isEnding: true,
+    detectedAt: 1765270800000,
+  },
+  {
+    id: "prop-3",
+    workId: "work-sl",
+    workTitle: "Solo Leveling",
+    field: "cover",
+    oldValue: "covers/sl-old.jpg",
+    newValue: "https://cdn.example.com/sl-new.jpg",
+    source: "mangadex",
+    sourceUrl: null,
+    status: "pending",
+    isEnding: false,
+    detectedAt: 1765267200000,
+  },
+];
+
+const historyProposals = [
+  {
+    id: "prop-4",
+    workId: "work-sl",
+    workTitle: "Solo Leveling",
+    field: "latest_chapter",
+    oldValue: "170",
+    newValue: "171",
+    source: "mangadex",
+    sourceUrl: null,
+    status: "applied",
+    isEnding: false,
+    detectedAt: 1765188000000,
+  },
+  {
+    id: "prop-5",
+    workId: "work-op",
+    workTitle: "One Piece",
+    field: "total_chapter",
+    oldValue: "1100",
+    newValue: "1101",
+    source: "jikan",
+    sourceUrl: null,
+    status: "rejected",
+    isEnding: false,
+    detectedAt: 1765184400000,
+  },
+];
+
+const watchlistResponse = {
+  items: [
+    {
+      id: "wl-1",
+      workId: "work-sl",
+      workTitle: "Solo Leveling",
+      source: "mangadex",
+      externalId: "f9c33607-1111-2222-3333-444455556666",
+      sourceUrl: "https://mangadex.org/title/abc",
+      createdAt: 1765188000000,
+    },
+  ],
+};
+
+const worksResponse = {
+  items: [
+    { id: "work-sl", title: "Solo Leveling" },
+    { id: "work-op", title: "One Piece" },
+  ],
+  total: 2,
+  page: 1,
+  limit: 100,
+  totalPages: 1,
+};
+
+const checkResponse = {
+  checked: 2,
+  proposalsCreated: 2,
+  failures: [
+    {
+      workId: "work-op",
+      workTitle: "One Piece",
+      source: "jikan",
+      error: "Sumber tidak merespons",
+    },
+  ],
+};
+
+function mockFetch() {
+  return vi.fn((url: string, init?: RequestInit) => {
+    if (url.includes("/api/updates/proposals?status=pending")) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ items: pendingProposals }),
+      });
+    }
+    if (url.includes("/api/updates/proposals?status=all")) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve({ items: [...pendingProposals, ...historyProposals] }),
+      });
+    }
+    if (url.includes("/api/updates/watchlist")) {
+      if ((init as RequestInit | undefined)?.method === "DELETE") {
+        return Promise.resolve({ ok: true, status: 204, json: () => Promise.resolve(undefined) });
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(watchlistResponse),
+      });
+    }
+    if (url.includes("/api/updates/check")) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(checkResponse),
+      });
+    }
+    if (url.includes("/api/updates/apply")) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve({ results: [{ id: "prop-1", applied: true }] }),
+      });
+    }
+    if (url.includes("/api/updates/reject")) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve({ results: [{ id: "prop-1", rejected: true }] }),
+      });
+    }
+    if (url.includes("/api/updates/pending-count")) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ count: 3 }),
+      });
+    }
+    if (url.includes("/api/works")) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(worksResponse),
+      });
+    }
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({}),
+    });
+  });
+}
+
+describe("Halaman Pembaruan — proposal pending", () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("render daftar proposal + diff lama/baru tampil", async () => {
+    vi.stubGlobal("fetch", mockFetch());
+    renderUpdates();
+
+    expect(await screen.findByText("Chapter terbaru")).toBeInTheDocument();
+    expect(screen.getAllByText("Solo Leveling").length).toBeGreaterThan(0);
+    // Diff chapter: lama 178, baru 179.
+    expect(screen.getByText("178")).toBeInTheDocument();
+    expect(screen.getByText("179")).toBeInTheDocument();
+    // Label field Bahasa Indonesia.
+    expect(screen.getByText("Status")).toBeInTheDocument();
+    // "Cover baru" muncul dua kali: badge field + caption thumbnail baru.
+    expect(screen.getAllByText("Cover baru").length).toBeGreaterThan(0);
+    // Catatan: tidak ada yang berubah otomatis.
+    expect(
+      screen.getByText(/Tidak ada yang berubah otomatis/),
+    ).toBeInTheDocument();
+  });
+
+  it("proposal ending diberi badge 'Ending terdeteksi'", async () => {
+    vi.stubGlobal("fetch", mockFetch());
+    renderUpdates();
+
+    expect(await screen.findByText("Ending terdeteksi")).toBeInTheDocument();
+    // Status baru 'completed' tampil di kartu One Piece.
+    expect(screen.getByText("completed")).toBeInTheDocument();
+  });
+
+  it("proposal cover menampilkan dua thumbnail (lama lokal, baru eksternal)", async () => {
+    vi.stubGlobal("fetch", mockFetch());
+    renderUpdates();
+
+    const oldImg = await screen.findByAltText("Cover lama Solo Leveling");
+    const newImg = screen.getByAltText("Cover baru Solo Leveling");
+    // Cover lama: coverPath lokal "covers/..." -> /api/covers/<file>.
+    expect(oldImg.getAttribute("src")).toBe("/api/covers/sl-old.jpg");
+    // Cover baru: URL sumber dipakai langsung.
+    expect(newImg.getAttribute("src")).toBe(
+      "https://cdn.example.com/sl-new.jpg",
+    );
+  });
+
+  it("centang satu proposal -> apply mengirim ID itu ke endpoint", async () => {
+    const fetchMock = mockFetch();
+    vi.stubGlobal("fetch", fetchMock);
+    renderUpdates();
+
+    await screen.findByText("Chapter terbaru");
+    fireEvent.click(
+      screen.getByLabelText("Pilih proposal Solo Leveling Chapter terbaru"),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /Terapkan yang dicentang \(1\)/ }),
+    );
+
+    expect(await screen.findByText(/1 proposal diterapkan/)).toBeInTheDocument();
+
+    const applyCall = fetchMock.mock.calls.find(
+      ([url, init]) =>
+        String(url) === "/api/updates/apply" &&
+        (init as RequestInit | undefined)?.method === "POST",
+    );
+    expect(applyCall).toBeDefined();
+    const sentBody = JSON.parse(
+      String((applyCall?.[1] as RequestInit).body),
+    ) as { proposalIds: string[] };
+    expect(sentBody.proposalIds).toEqual(["prop-1"]);
+  });
+
+  it("tombol 'Cek update' menampilkan hasil cek + daftar failures", async () => {
+    vi.stubGlobal("fetch", mockFetch());
+    renderUpdates();
+
+    await screen.findByText("Chapter terbaru");
+    fireEvent.click(screen.getByRole("button", { name: "Cek update" }));
+
+    expect(await screen.findByText(/Dicek 2 karya/)).toBeInTheDocument();
+    expect(screen.getByText(/2 proposal baru/)).toBeInTheDocument();
+    expect(screen.getByText(/Gagal: One Piece/)).toBeInTheDocument();
+    expect(screen.getByText(/Sumber tidak merespons/)).toBeInTheDocument();
+  });
+
+  it("watchlist tampil + riwayat applied/rejected dikelompokkan", async () => {
+    vi.stubGlobal("fetch", mockFetch());
+    renderUpdates();
+
+    await screen.findByText("Chapter terbaru");
+    // Watchlist: external ID MangaDex tampil.
+    expect(
+      screen.getByText("f9c33607-1111-2222-3333-444455556666"),
+    ).toBeInTheDocument();
+    // Bantuan cara menemukan ID tampil.
+    expect(screen.getByText(/UUID di URL manga/)).toBeInTheDocument();
+    // Riwayat: diterapkan dan ditolak terpisah.
+    expect(screen.getByText(/Diterapkan \(1\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Ditolak \(1\)/)).toBeInTheDocument();
+  });
+});
+
+describe("Sidebar — badge pending-count Pembaruan", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.unstubAllGlobals();
+  });
+
+  it("badge angka tampil di nav Pembaruan saat pending-count > 0", async () => {
+    vi.stubGlobal("fetch", mockFetch());
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/"]}>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route index element={<div>Home</div>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const badge = await screen.findByLabelText("3 proposal pending");
+    expect(badge).toBeInTheDocument();
+    expect(badge.textContent).toBe("3");
+    const navLink = screen.getByRole("link", { name: /Pembaruan/ });
+    expect(navLink.getAttribute("href")).toBe("/updates");
+  });
+
+  it("badge disembunyikan saat endpoint pending-count gagal", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        if (String(url).includes("/api/updates/pending-count")) {
+          return Promise.resolve({
+            ok: false,
+            status: 500,
+            json: () =>
+              Promise.resolve({ error: { message: "Server error" } }),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({}),
+        });
+      }),
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/"]}>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route index element={<div>Home</div>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await screen.findByText("PFL");
+    await waitFor(() =>
+      expect(screen.queryByLabelText(/proposal pending/)).toBeNull(),
+    );
+    // Nav tetap ada, halaman tidak crash.
+    expect(
+      screen.getByRole("link", { name: /Pembaruan/ }),
+    ).toBeInTheDocument();
+  });
+});
