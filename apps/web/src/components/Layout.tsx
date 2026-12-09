@@ -33,7 +33,11 @@ import { cn } from "../lib/utils";
 import { APP_VERSION } from "../lib/version";
 import { IS_PUBLIC_BUILD } from "../lib/appMode";
 import { getPendingCount, UPDATES_CHANGED_EVENT } from "../lib/updates";
-import { THEME_CHANGE_EVENT } from "../lib/settings";
+import {
+  fetchServerTheme,
+  saveServerTheme,
+  THEME_CHANGE_EVENT,
+} from "../lib/settings";
 import PelyPanel from "./PelyPanel";
 
 interface NavItem {
@@ -166,6 +170,22 @@ export default function Layout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const navigate = useNavigate();
 
+  // Tema server (build privat saja): muat sekali saat mount; tema
+  // server menang atas localStorage. Tema awal dari localStorage sudah
+  // diterapkan sinkron lewat useState, jadi tidak ada flash kasar —
+  // hanya satu pergantian class bila server menyimpan tema lain.
+  // Gagal fetch (404/401/jaringan) = tetap pakai localStorage, diam-diam.
+  useEffect(() => {
+    if (IS_PUBLIC_BUILD) return;
+    let cancelled = false;
+    fetchServerTheme().then((serverTheme) => {
+      if (!cancelled && serverTheme !== null) setTheme(serverTheme);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Badge "Pembaruan": muat sekali saat mount + refresh tiap kali
   // halaman Pembaruan selesai cek/terapkan/tolak (event
   // UPDATES_CHANGED_EVENT). Gagal fetch = badge disembunyikan saja,
@@ -234,7 +254,17 @@ export default function Layout() {
     return () => window.removeEventListener(THEME_CHANGE_EVENT, handler);
   }, []);
 
-  const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
+  const toggleTheme = () => {
+    const next: Theme = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    // Fire-and-forget: gagal simpan ke server = diam saja, toggle
+    // tetap jalan (localStorage ditulis efek [theme] seperti biasa).
+    // Perubahan tema dari Settings TIDAK lewat sini — Settings menyimpan
+    // sendiri ke server (handleThemeChange), lalu event
+    // THEME_CHANGE_EVENT hanya menggeser state Layout, jadi tidak ada
+    // dobel-save.
+    void saveServerTheme(next);
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-background md:flex-row">
