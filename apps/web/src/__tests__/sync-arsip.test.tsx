@@ -119,6 +119,7 @@ const refreshResponse = {
   added: 1,
   updated: 1,
   conflicts: 1,
+  coverStats: { fromCoverUrl: 5, fromRelativePath: 1, fromStorageListing: 2, missing: 1 },
   failures: [{ title: 'Solo Leveling', error: 'duplicate title in Arsip catalog — skipped' }],
 };
 
@@ -224,6 +225,9 @@ describe('Halaman Sync Arsip — proposal pending', () => {
 
     expect(
       await screen.findByText(/Dicek 9 judul: 1 baru, 1 update, 1 konflik/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Cover: 5 dari tautan, 1 dari path, 2 dari Storage, 1 tanpa cover/),
     ).toBeInTheDocument();
     expect(
       fetchMock.mock.calls.some(
