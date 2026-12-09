@@ -458,6 +458,7 @@ function toProposalItem(row: ArsipSyncProposal): Record<string, unknown> {
     arsipUpdatedAt: row.arsipUpdatedAt,
     pflUpdatedAt: row.pflUpdatedAt,
     status: row.status,
+    lastError: row.lastError,
     createdAt: row.createdAt,
   };
 }
@@ -880,7 +881,48 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
     coverError?: string;
   }
 
+  // v1.6.3 — persistent apply errors: a failed apply stores its
+  // message on the proposal (last_error), so the card can show WHY it
+  // failed even after a reload. Best-effort on purpose: persisting
+  // the error must never mask the apply outcome, so a failure to
+  // write it is swallowed here.
+  async function saveApplyError(proposalId: string, error: string): Promise<void> {
+    try {
+      await db
+        .update(arsipSyncProposals)
+        .set({ lastError: error, updatedAt: Date.now() })
+        .where(eq(arsipSyncProposals.id, proposalId));
+    } catch {
+      // The apply result is what matters; a lost error note is not.
+    }
+  }
+
+  // Wrapper around the real apply logic: on success the stored error
+  // (if any) is cleared, on failure it is saved. A thrown error is
+  // also recorded before it propagates to the caller.
   async function applyProposalRow(
+    proposal: ArsipSyncProposal,
+    side: 'arsip' | 'pfl',
+  ): Promise<ApplyProposalResult> {
+    try {
+      const result = await applyProposalRowInner(proposal, side);
+      if (result.applied) {
+        await db
+          .update(arsipSyncProposals)
+          .set({ lastError: null, updatedAt: Date.now() })
+          .where(eq(arsipSyncProposals.id, proposal.id));
+      } else if (result.error !== undefined) {
+        await saveApplyError(proposal.id, result.error);
+      }
+      return result;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'unknown error';
+      await saveApplyError(proposal.id, message);
+      throw err;
+    }
+  }
+
+  async function applyProposalRowInner(
     proposal: ArsipSyncProposal,
     side: 'arsip' | 'pfl',
   ): Promise<ApplyProposalResult> {
@@ -1243,6 +1285,10 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
   // that proposal pending and records it in `failed`, and the loop
   // continues with the next one. Nothing is rolled back: proposals
   // applied before a failure stay applied, and the summary says so.
+  // v1.6.3: the /sync-arsip page drives the same work per proposal
+  // from the client instead (so it can show live progress), but this
+  // endpoint stays as the API equivalent — same semantics, same
+  // summary shape.
   app.post('/api/sync/arsip/proposals/apply-all', async () => {
     const pending = await db
       .select()
@@ -1307,7 +1353,7 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
     const now = Date.now();
     await db
       .update(arsipSyncProposals)
-      .set({ status: 'rejected', decidedAt: now, updatedAt: now })
+      .set({ status: 'rejected', lastError: null, decidedAt: now, updatedAt: now })
       .where(eq(arsipSyncProposals.id, proposal.id));
     return { rejected: true, proposalId: proposal.id };
   });
