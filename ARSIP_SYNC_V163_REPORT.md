@@ -127,6 +127,18 @@ test vitest: arsip-refresh (mock host `*.supabase.co`) dan storage.test.ts
   `apps/web/src/lib/changelog.ts` — versi 1.6.3.
 - `docs/ARSIP_REFRESH.md` — jendela + progress + allowlist + error persisten.
 
+## Push
+
+- Base remote sebelum push: `cda3134` (v1.6.2, terverifikasi lewat GitHub API).
+- Push pertama (helper `github_push_contents.py`) terpotong oleh restart
+  runtime di tengah jalan — 10 dari 15 file sudah naik, 5 file
+  (`apps/web/src/lib/arsip-sync.ts`, `apps/web/src/lib/changelog.ts`,
+  `apps/web/src/pages/SyncArsip.tsx`, `docs/ARSIP_REFRESH.md`,
+  `package.json`) belum. Kelima file itu diunggah satu per satu lewat
+  `github_upload.py put` dan diverifikasi byte-per-byte.
+- Head akhir: `5191155` — semua 15 file yang diubah terverifikasi identik
+  dengan lokal (perbandingan konten via API). Tidak ada force-push.
+
 ## Yang BELUM terverifikasi (butuh langkah lanjut)
 
 1. **Deploy ke homelab** — v1.6.3 belum di-deploy (backup baru, pull,
