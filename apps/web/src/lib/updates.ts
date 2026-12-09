@@ -1,4 +1,5 @@
-import { request } from "./works";
+import type { MediaType, WorkStatus } from "@pfl/shared";
+import { request, type Work } from "./works";
 
 /**
  * Client Pembaruan / auto-update dengan diff-review (v1, UI saja).
@@ -184,6 +185,66 @@ export interface RejectResultItem {
 
 export interface RejectResult {
   results: RejectResultItem[];
+}
+
+export interface ResolveMatch {
+  workId: string;
+  title: string;
+  score: number;
+}
+
+/**
+ * Hasil kenali link (POST /api/updates/resolve): snapshot judul di
+ * sumber + karya lokal yang cocok (kalau ada).
+ */
+export interface ResolveResult {
+  source: UpdateSource;
+  externalId: string;
+  title: string;
+  status?: WorkStatus | null;
+  latestChapter?: number | null;
+  latestEpisode?: number | null;
+  totalChapter?: number | null;
+  totalEpisode?: number | null;
+  coverUrl?: string | null;
+  mediaType: MediaType;
+  match: ResolveMatch | null;
+}
+
+export interface CreateFromLinkResult {
+  work: Work;
+  watchlist: WatchlistItem;
+}
+
+/**
+ * Kenali link judul di sumber (400 link tidak dikenali, 502 sumber
+ * gagal — pesan asli API dilempar sebagai Error lewat `request`).
+ */
+export function resolveLink(sourceUrl: string): Promise<ResolveResult> {
+  return request<ResolveResult>("/updates/resolve", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sourceUrl }),
+  });
+}
+
+/**
+ * Buat karya baru dari link + tambahkan ke watchlist (201; 409 kalau
+ * judulnya sudah ada sebagai karya). Hanya dipanggil dari tombol
+ * "Buat karya baru dari link ini" — tidak pernah otomatis.
+ */
+export function createFromLink(
+  sourceUrl: string,
+  mediaType?: MediaType,
+): Promise<CreateFromLinkResult> {
+  return request<CreateFromLinkResult>("/updates/create-from-link", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      sourceUrl,
+      ...(mediaType ? { mediaType } : {}),
+    }),
+  });
 }
 
 export function listWatchlist(): Promise<{ items: WatchlistItem[] }> {
