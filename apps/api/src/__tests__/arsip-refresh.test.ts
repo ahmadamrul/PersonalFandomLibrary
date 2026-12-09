@@ -37,6 +37,7 @@ function comicRow(args: {
   coverUrl?: string | null;
   readingStatus?: string;
   updatedAt?: number;
+  note?: string;
 }): Record<string, unknown> {
   return {
     id: args.id,
@@ -44,6 +45,7 @@ function comicRow(args: {
     cover_url: args.coverUrl ?? null,
     reading_status: args.readingStatus ?? 'reading',
     updated_at: iso(args.updatedAt ?? T1),
+    note: args.note ?? null,
   };
 }
 
@@ -60,14 +62,20 @@ function progressRow(args: {
 }
 
 // Canned catalog. Expected refresh outcome (see the first test):
-// - Damn Reincarnation 32@T1 (PFL 21@seed) -> 'update' (+ cover).
+// - Damn Reincarnation 32@T1 (PFL 21@seed) -> 'update' (+ cover,
+//   + note -> description, + genre labels, + reading link).
 // - Overgeared 2000@T1 (PFL 2059@seed) -> 'conflict' (chapter lower,
 //   time newer).
 // - Legendary Hero 1400@OLD (PFL 1302@seed) -> 'conflict' (chapter
 //   higher, time older).
 // - Eat Run Love 5@T1 (PFL no chapter) -> 'update' (+ status reading).
-// - Solo Leveling 179@T1 (not in PFL) -> 'add' (+ cover).
+// - Solo Leveling 179@T1 (not in PFL) -> 'add' (+ cover, + note,
+//   + genre labels, + 2 reading links).
 // - Komik Aneh, label "Special" (unparseable) -> 'add', no chapter.
+// - Sunshine Through the Rain: no chapter, same status, OLD time,
+//   cover differs -> cover-only 'update' (v1.6.2).
+// - Never Ending Summer: no chapter, same status, no PFL progress,
+//   cover differs -> cover-only 'update' (v1.6.2).
 // - The First Frost: no progress, same status, no cover -> nothing.
 // - Second "Solo Leveling" row -> failures (duplicate title).
 // - Empty-title row -> failures (skipped).
@@ -76,6 +84,7 @@ const comicsFixture: Record<string, unknown>[] = [
     id: 'arsip-damn',
     title: 'Damn Reincarnation',
     coverUrl: `${SUPABASE_COVER_HOST}/storage/v1/object/public/covers/damn.jpg`,
+    note: 'Reinkarnasi Hamel, pahlawan yang dikhianati.',
   }),
   comicRow({
     id: 'arsip-overgeared',
@@ -93,6 +102,7 @@ const comicsFixture: Record<string, unknown>[] = [
     id: 'arsip-solo',
     title: 'Solo Leveling',
     coverUrl: `${SUPABASE_COVER_HOST}/storage/v1/object/public/covers/solo.jpg`,
+    note: 'Hunter terlemah jadi terkuat.',
   }),
   comicRow({ id: 'arsip-solo-dup', title: 'Solo Leveling' }),
   comicRow({ id: 'arsip-aneh', title: 'Komik Aneh', coverUrl: 'https://example.com/aneh.jpg' }),
@@ -102,7 +112,70 @@ const comicsFixture: Record<string, unknown>[] = [
     readingStatus: 'completed',
     updatedAt: OLD,
   }),
+  comicRow({
+    id: 'arsip-sunshine',
+    title: 'Sunshine Through the Rain',
+    coverUrl: `${SUPABASE_COVER_HOST}/storage/v1/object/public/covers/sunshine.jpg`,
+    readingStatus: 'completed',
+    updatedAt: OLD,
+  }),
+  comicRow({
+    id: 'arsip-never',
+    title: 'Never Ending Summer',
+    coverUrl: `${SUPABASE_COVER_HOST}/storage/v1/object/public/covers/never.jpg`,
+    readingStatus: 'wantToRead',
+    updatedAt: OLD,
+  }),
   comicRow({ id: 'arsip-empty', title: '' }),
+];
+
+// Enrichment fixtures (v1.6.2): comic_sources (reading links),
+// library_labels + comic_labels (genres). Deliberate traps: a
+// 'collection' label (must NOT become a genre), a deleted source,
+// a source for a comic that is not in the catalog, and a label id
+// that does not exist in library_labels.
+const sourcesFixture: Record<string, unknown>[] = [
+  {
+    id: 'src-damn-1',
+    comic_id: 'arsip-damn',
+    name: 'Komiku',
+    url: 'https://komiku.org/manga/damn-reincarnation/',
+  },
+  {
+    id: 'src-solo-1',
+    comic_id: 'arsip-solo',
+    name: 'MangaDex',
+    url: 'https://mangadex.org/title/solo-leveling',
+  },
+  { id: 'src-solo-2', comic_id: 'arsip-solo', name: null, url: 'https://example.com/solo' },
+  {
+    id: 'src-solo-deleted',
+    comic_id: 'arsip-solo',
+    name: 'Hapus',
+    url: 'https://example.com/hapus',
+    deleted_at: iso(T1),
+  },
+  {
+    id: 'src-orphan',
+    comic_id: 'arsip-tidak-ada',
+    name: 'Orphan',
+    url: 'https://example.com/orphan',
+  },
+];
+
+const labelsFixture: Record<string, unknown>[] = [
+  { id: 'lbl-action', name: 'Action', normalized_name: 'action', kind: 'genre' },
+  { id: 'lbl-fantasy', name: 'Fantasy', normalized_name: 'fantasy', kind: 'genre' },
+  { id: 'lbl-fav', name: 'Favorit', normalized_name: 'favorit', kind: 'collection' },
+];
+
+const comicLabelsFixture: Record<string, unknown>[] = [
+  { comic_id: 'arsip-damn', label_id: 'lbl-action' },
+  { comic_id: 'arsip-damn', label_id: 'lbl-fantasy' },
+  { comic_id: 'arsip-damn', label_id: 'lbl-fav' },
+  { comic_id: 'arsip-solo', label_id: 'lbl-action' },
+  { comic_id: 'arsip-solo', label_id: 'lbl-fantasy' },
+  { comic_id: 'arsip-solo', label_id: 'lbl-missing' },
 ];
 
 const progressFixture: Record<string, unknown>[] = [
@@ -133,6 +206,30 @@ function mockFetch(input: unknown): Promise<Response> {
       }),
     );
   }
+  if (url.startsWith(`${SUPABASE_BASE}/rest/v1/comic_sources`)) {
+    return Promise.resolve(
+      new Response(JSON.stringify(sourcesFixture), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+  }
+  if (url.startsWith(`${SUPABASE_BASE}/rest/v1/library_labels`)) {
+    return Promise.resolve(
+      new Response(JSON.stringify(labelsFixture), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+  }
+  if (url.startsWith(`${SUPABASE_BASE}/rest/v1/comic_labels`)) {
+    return Promise.resolve(
+      new Response(JSON.stringify(comicLabelsFixture), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+  }
   if (url.startsWith(`${SUPABASE_COVER_HOST}/storage/`)) {
     return Promise.resolve(
       new Response(FAKE_JPEG, {
@@ -156,6 +253,12 @@ interface ProposalItem {
   newCoverUrl: string | null;
   oldStatus: string | null;
   newStatus: string | null;
+  oldDescription: string | null;
+  newDescription: string | null;
+  oldGenres: string[] | null;
+  newGenres: string[] | null;
+  oldLinks: { label: string; url: string }[] | null;
+  newLinks: { label: string; url: string }[] | null;
   arsipUpdatedAt: number | null;
   pflUpdatedAt: number | null;
   status: string;
@@ -205,14 +308,35 @@ async function getProgress(workId: string): Promise<Record<string, unknown>> {
   return res.json() as Record<string, unknown>;
 }
 
+async function getWork(workId: string): Promise<Record<string, unknown>> {
+  const res = await app.inject({ method: 'GET', url: `/api/works/${workId}` });
+  expect(res.statusCode).toBe(200);
+  return res.json() as Record<string, unknown>;
+}
+
+// External references have no dedicated read endpoint — the export
+// carries them, so tests read them from there.
+async function getExportRefs(): Promise<
+  { entityType: string; entityId: string; label: string; url: string }[]
+> {
+  const res = await app.inject({ method: 'GET', url: '/api/export' });
+  expect(res.statusCode).toBe(200);
+  const body = res.json() as {
+    data: {
+      externalReferences: { entityType: string; entityId: string; label: string; url: string }[];
+    };
+  };
+  return body.data.externalReferences;
+}
+
 describe('POST /api/sync/arsip/refresh', () => {
   it('builds add/update/conflict proposals from the canned catalog', async () => {
     const { status, body } = await refresh();
     expect(status).toBe(200);
     expect(body).toMatchObject({
-      checked: 9,
+      checked: 11,
       added: 2,
-      updated: 2,
+      updated: 4,
       conflicts: 2,
     });
     expect(body.failures).toEqual([
@@ -221,7 +345,7 @@ describe('POST /api/sync/arsip/refresh', () => {
     ]);
 
     const items = await listProposals();
-    expect(items.length).toBe(6);
+    expect(items.length).toBe(8);
     const titles = items.map((item) => item.title);
     expect(titles).toEqual([...titles].sort());
 
@@ -236,8 +360,16 @@ describe('POST /api/sync/arsip/refresh', () => {
       newStatus: null,
       arsipUpdatedAt: T1,
       status: 'pending',
+      newDescription: 'Reinkarnasi Hamel, pahlawan yang dikhianati.',
+      newGenres: ['Action', 'Fantasy'],
+      newLinks: [{ label: 'Komiku', url: 'https://komiku.org/manga/damn-reincarnation/' }],
     });
     expect(typeof damn?.pflUpdatedAt).toBe('number');
+    expect(typeof damn?.oldDescription).toBe('string');
+    expect(damn?.oldDescription?.length).toBeGreaterThan(0);
+    expect(damn?.oldGenres).toHaveLength(3);
+    expect(damn?.oldGenres).toEqual(expect.arrayContaining(['Action', 'Fantasy', 'Reincarnation']));
+    expect(damn?.oldLinks).toEqual([]);
 
     expect(items.find((item) => item.title === 'Overgeared')).toMatchObject({
       kind: 'conflict',
@@ -263,11 +395,46 @@ describe('POST /api/sync/arsip/refresh', () => {
       oldChapter: null,
       newChapter: 179,
       newStatus: 'reading',
+      newDescription: 'Hunter terlemah jadi terkuat.',
+      newGenres: ['Action', 'Fantasy'],
+      newLinks: [
+        { label: 'MangaDex', url: 'https://mangadex.org/title/solo-leveling' },
+        { label: 'example.com', url: 'https://example.com/solo' },
+      ],
     });
     expect(items.find((item) => item.title === 'Komik Aneh')).toMatchObject({
       kind: 'add',
       newChapter: null,
       newStatus: 'reading',
+      newDescription: null,
+      newGenres: null,
+      newLinks: null,
+    });
+    // Cover-only (v1.6.2): chapter + status agree, only the cover
+    // differs — still an 'update' proposal, with no chapter/status.
+    expect(items.find((item) => item.title === 'Sunshine Through the Rain')).toMatchObject({
+      kind: 'update',
+      oldChapter: null,
+      newChapter: null,
+      oldStatus: 'completed',
+      newStatus: null,
+      oldCoverPath: null,
+      newCoverUrl: `${SUPABASE_COVER_HOST}/storage/v1/object/public/covers/sunshine.jpg`,
+      newDescription: null,
+      newGenres: null,
+      newLinks: null,
+    });
+    expect(items.find((item) => item.title === 'Never Ending Summer')).toMatchObject({
+      kind: 'update',
+      oldChapter: null,
+      newChapter: null,
+      oldStatus: 'planned',
+      newStatus: null,
+      oldCoverPath: null,
+      newCoverUrl: `${SUPABASE_COVER_HOST}/storage/v1/object/public/covers/never.jpg`,
+      newDescription: null,
+      newGenres: null,
+      newLinks: null,
     });
     // The First Frost: same status, no chapter, no cover -> no proposal.
     expect(items.find((item) => item.title === 'The First Frost')).toBeUndefined();
@@ -276,8 +443,8 @@ describe('POST /api/sync/arsip/refresh', () => {
   it('a second refresh dedupes: still one pending proposal per comic', async () => {
     const { status, body } = await refresh();
     expect(status).toBe(200);
-    expect(body).toMatchObject({ checked: 9, added: 2, updated: 2, conflicts: 2 });
-    expect((await listProposals()).length).toBe(6);
+    expect(body).toMatchObject({ checked: 11, added: 2, updated: 4, conflicts: 2 });
+    expect((await listProposals()).length).toBe(8);
   });
 });
 
@@ -295,9 +462,22 @@ describe('POST /api/sync/arsip/proposals/:id/apply', () => {
       currentChapter: 32,
       updatedAt: T1,
     });
-    const work = await app.inject({ method: 'GET', url: '/api/works/damn-reincarnation' });
-    expect(work.statusCode).toBe(200);
-    expect((work.json() as { coverPath: string | null }).coverPath ?? '').toMatch(/^covers\//);
+    const work = await getWork('damn-reincarnation');
+    expect((work.coverPath as string | null) ?? '').toMatch(/^covers\//);
+    // Full data (v1.6.2): description + genres replaced, reading
+    // link added — the same note/genres/links the proposal carried.
+    expect(work.description).toBe('Reinkarnasi Hamel, pahlawan yang dikhianati.');
+    expect(work.genres).toEqual(['Action', 'Fantasy']);
+    expect(
+      (await getExportRefs()).filter(
+        (ref) => ref.entityType === 'works' && ref.entityId === 'damn-reincarnation',
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        label: 'Komiku',
+        url: 'https://komiku.org/manga/damn-reincarnation/',
+      }),
+    ]);
     const progress = await getProgress('damn-reincarnation');
     const history = await app.inject({
       method: 'GET',
@@ -344,9 +524,10 @@ describe('POST /api/sync/arsip/proposals/:id/apply', () => {
     });
     // The user explicitly picked Arsip, so even the older timestamp
     // applies — that is the point of the manual choice.
-    expect(
-      await getProgress('legendary-hero-academy-honors-student'),
-    ).toMatchObject({ currentChapter: 1400, updatedAt: OLD });
+    expect(await getProgress('legendary-hero-academy-honors-student')).toMatchObject({
+      currentChapter: 1400,
+      updatedAt: OLD,
+    });
   });
 
   it('applies an add: creates the work + link + progress + cover', async () => {
@@ -358,14 +539,25 @@ describe('POST /api/sync/arsip/proposals/:id/apply', () => {
     expect(status).toBe(200);
     expect(body).toMatchObject({ applied: true, workId: 'solo-leveling', kind: 'add' });
 
-    const work = await app.inject({ method: 'GET', url: '/api/works/solo-leveling' });
-    expect(work.statusCode).toBe(200);
-    expect(work.json()).toMatchObject({
+    const work = await getWork('solo-leveling');
+    expect(work).toMatchObject({
       title: 'Solo Leveling',
       mediaType: 'manga',
       status: 'reading',
     });
-    expect((work.json() as { coverPath: string | null }).coverPath ?? '').toMatch(/^covers\//);
+    expect((work.coverPath as string | null) ?? '').toMatch(/^covers\//);
+    // Full data (v1.6.2): the Arsip note, genre labels, and reading
+    // links are stored with the new work.
+    expect(work.description).toBe('Hunter terlemah jadi terkuat.');
+    expect(work.genres).toEqual(['Action', 'Fantasy']);
+    expect(
+      (await getExportRefs())
+        .filter((ref) => ref.entityType === 'works' && ref.entityId === 'solo-leveling')
+        .map((ref) => ({ label: ref.label, url: ref.url })),
+    ).toEqual([
+      { label: 'MangaDex', url: 'https://mangadex.org/title/solo-leveling' },
+      { label: 'example.com', url: 'https://example.com/solo' },
+    ]);
     expect(await getProgress('solo-leveling')).toMatchObject({
       currentChapter: 179,
       status: 'reading',
@@ -442,6 +634,89 @@ describe('POST /api/sync/arsip/proposals/:id/reject', () => {
   });
 });
 
+describe('cover-only proposals (v1.6.2)', () => {
+  it('applies a cover-only update: only the cover changes', async () => {
+    const items = await listProposals();
+    const sunshine = items.find((item) => item.title === 'Sunshine Through the Rain');
+    expect(sunshine).toBeDefined();
+
+    const beforeWork = await getWork('sunshine-through-the-rain');
+    const beforeProgress = await getProgress('sunshine-through-the-rain');
+
+    const { status, body } = await applyProposal(sunshine?.id ?? '');
+    expect(status).toBe(200);
+    expect(body).toMatchObject({
+      applied: true,
+      workId: 'sunshine-through-the-rain',
+      kind: 'update',
+    });
+
+    const afterWork = await getWork('sunshine-through-the-rain');
+    expect((afterWork.coverPath as string | null) ?? '').toMatch(/^covers\//);
+    // Nothing else moved: same description, same genres, same
+    // progress (completed, no chapter).
+    expect(afterWork.description).toBe(beforeWork.description);
+    expect(afterWork.genres).toEqual(beforeWork.genres);
+    expect(await getProgress('sunshine-through-the-rain')).toMatchObject({
+      status: beforeProgress.status,
+      currentChapter: beforeProgress.currentChapter ?? null,
+    });
+  });
+});
+
+describe('POST /api/sync/arsip/proposals/apply-all (v1.6.2)', () => {
+  it('applies all pending, skips conflicts, reports cover failures as failed', async () => {
+    // A fresh refresh rebuilds what is still open: Overgeared is a
+    // conflict again, Eat Run Love an update (it is a seed work, so
+    // never an 'add'), Komik Aneh a cover-only update (its cover
+    // still fails), Never Ending Summer cover-only. Damn / Legendary
+    // / Solo / Sunshine produce nothing now — their PFL data already
+    // matches Arsip.
+    const { status, body } = await refresh();
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ checked: 11, added: 0, updated: 3, conflicts: 1 });
+
+    const res = await app.inject({ method: 'POST', url: '/api/sync/arsip/proposals/apply-all' });
+    expect(res.statusCode).toBe(200);
+    const summary = res.json() as {
+      applied: number;
+      failed: { id: string; title: string; error: string }[];
+      skipped: number;
+      total: number;
+    };
+    expect(summary).toMatchObject({ applied: 2, skipped: 1, total: 4 });
+    expect(summary.failed).toHaveLength(1);
+    expect(summary.failed[0]?.title).toBe('Komik Aneh');
+    expect(typeof summary.failed[0]?.error).toBe('string');
+
+    // Only the conflict + the failed cover are still pending.
+    const remaining = await listProposals();
+    expect(remaining.map((item) => item.title).sort()).toEqual(['Komik Aneh', 'Overgeared']);
+    // The applied ones stuck: Eat Run Love is at chapter 5 now,
+    // Never Ending Summer has a cover.
+    expect(await getProgress('eat-run-love')).toMatchObject({
+      currentChapter: 5,
+      status: 'reading',
+    });
+    const never = await getWork('never-ending-summer');
+    expect((never.coverPath as string | null) ?? '').toMatch(/^covers\//);
+  });
+
+  it('a second apply-all retries only what is left (conflict still skipped)', async () => {
+    const res = await app.inject({ method: 'POST', url: '/api/sync/arsip/proposals/apply-all' });
+    expect(res.statusCode).toBe(200);
+    const summary = res.json() as {
+      applied: number;
+      failed: { id: string; title: string; error: string }[];
+      skipped: number;
+      total: number;
+    };
+    expect(summary).toMatchObject({ applied: 0, skipped: 1, total: 2 });
+    expect(summary.failed).toHaveLength(1);
+    expect(summary.failed[0]?.title).toBe('Komik Aneh');
+  });
+});
+
 describe('Arsip Supabase lib (direct unit tests, injected fetch)', () => {
   // The lib reads its config at import time, and this file imports it
   // statically (before beforeAll sets the env) — so fetchArsipCatalog
@@ -487,27 +762,71 @@ describe('Arsip Supabase lib (direct unit tests, injected fetch)', () => {
           headers: { 'content-type': 'application/json' },
         });
       }
+      if (url.includes('/rest/v1/comic_sources')) {
+        return new Response(JSON.stringify(sourcesFixture), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url.includes('/rest/v1/library_labels')) {
+        return new Response(JSON.stringify(labelsFixture), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url.includes('/rest/v1/comic_labels')) {
+        return new Response(JSON.stringify(comicLabelsFixture), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
       return new Response('not found', { status: 404 });
     }) as typeof fetch;
 
     const freshFetch = await freshFetchArsipCatalog();
     const { comics, skipped } = await freshFetch(fetchImpl);
-    // 9 rows minus the empty-title row = 8 comics; the duplicate
+    // 11 rows minus the empty-title row = 10 comics; the duplicate
     // title stays in the catalog (dedupe happens at refresh time).
-    expect(comics.length).toBe(8);
+    expect(comics.length).toBe(10);
     expect(skipped).toEqual([{ title: '', reason: 'missing id or title' }]);
 
     const damn = comics.find((comic) => comic.arsipComicId === 'arsip-damn');
-    expect(damn).toMatchObject({ title: 'Damn Reincarnation', chapter: 32, updatedAt: T1 });
+    expect(damn).toMatchObject({
+      title: 'Damn Reincarnation',
+      chapter: 32,
+      updatedAt: T1,
+      description: 'Reinkarnasi Hamel, pahlawan yang dikhianati.',
+      genres: ['Action', 'Fantasy'],
+      links: [{ label: 'Komiku', url: 'https://komiku.org/manga/damn-reincarnation/' }],
+    });
+    // The 'collection' label Favorit is NOT a genre, and the deleted
+    // source + orphan source never surface.
+    const solo = comics.find((comic) => comic.arsipComicId === 'arsip-solo');
+    expect(solo).toMatchObject({
+      title: 'Solo Leveling',
+      chapter: 179,
+      description: 'Hunter terlemah jadi terkuat.',
+      genres: ['Action', 'Fantasy'],
+      links: [
+        { label: 'MangaDex', url: 'https://mangadex.org/title/solo-leveling' },
+        { label: 'example.com', url: 'https://example.com/solo' },
+      ],
+    });
     const aneh = comics.find((comic) => comic.arsipComicId === 'arsip-aneh');
-    expect(aneh).toMatchObject({ title: 'Komik Aneh', chapter: null, updatedAt: T1 });
+    expect(aneh).toMatchObject({
+      title: 'Komik Aneh',
+      chapter: null,
+      updatedAt: T1,
+      description: null,
+      genres: [],
+      links: [],
+    });
     const frost = comics.find((comic) => comic.arsipComicId === 'arsip-frost');
     expect(frost).toMatchObject({ title: 'The First Frost', chapter: null, updatedAt: OLD });
   });
 
   it('fetchArsipCatalog throws UPSTREAM_ERROR when Supabase answers non-OK', async () => {
-    const fetchImpl = (async () =>
-      new Response('nope', { status: 500 })) as typeof fetch;
+    const fetchImpl = (async () => new Response('nope', { status: 500 })) as typeof fetch;
     const freshFetch = await freshFetchArsipCatalog();
     await expect(freshFetch(fetchImpl)).rejects.toMatchObject({
       code: 'UPSTREAM_ERROR',
@@ -612,6 +931,12 @@ describe('public mode (PFL_MODE=public)', () => {
       payload: {},
     });
     expect(apply.statusCode).toBe(404);
+
+    const applyAll = await publicApp.inject({
+      method: 'POST',
+      url: '/api/sync/arsip/proposals/apply-all',
+    });
+    expect(applyAll.statusCode).toBe(404);
 
     const reject = await publicApp.inject({
       method: 'POST',
