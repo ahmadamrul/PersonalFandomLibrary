@@ -18,6 +18,13 @@ import { setTimeout as sleep } from 'node:timers/promises';
 //              (+ GET api.shinigami.io/v1/chapter/{uuid}/list as a
 //              fallback for the latest chapter, cursor pages — see
 //              fetchShinigamiSnapshot below)
+// - komiku:    GET komiku.org/manga/{slug}/ (server-rendered HTML,
+//              no API — see fetchKomikuSnapshot below)
+//
+// Komiku cover: NO proposal is ever made for a Komiku cover in this
+// build. There is no evidence of an og:image tag in the title-page
+// HTML observed 9 Dec 2026, so a cover URL is never assumed —
+// fetchKomikuSnapshot simply never sets coverUrl.
 //
 // Status values are PFL work statuses (WORK_STATUSES in
 // packages/shared: planned | reading | watching | completed | paused |
@@ -48,7 +55,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 // This lib never detects new relationships / wives / ending details —
 // that is explicitly out of scope for this feature.
 
-export const UPDATE_SOURCES = ['mangadex', 'jikan', 'anilist', 'shinigami'] as const;
+export const UPDATE_SOURCES = ['mangadex', 'jikan', 'anilist', 'shinigami', 'komiku'] as const;
 export type UpdateSource = (typeof UPDATE_SOURCES)[number];
 
 export interface SourceSnapshot {
@@ -139,6 +146,42 @@ async function fetchJsonOrThrow(
     throw new SourceError(source, `request to ${url} returned non-JSON data`);
   }
   return { status: res.status, data };
+}
+
+// HTML variant of fetchJsonOrThrow: same timeout / error behaviour,
+// but reads res.text(). Used by Komiku, whose title page is
+// server-rendered HTML with no JSON API behind it.
+async function fetchTextOrThrow(
+  source: UpdateSource,
+  url: string,
+  fetchImpl: FetchImpl,
+  init: RequestInit = {},
+): Promise<string> {
+  let res: Response;
+  try {
+    res = await fetchImpl(url, {
+      ...init,
+      signal: AbortSignal.timeout(SOURCE_TIMEOUT_MS),
+      headers: { Accept: 'text/html', ...(init.headers ?? {}) },
+    });
+  } catch (err) {
+    const timedOut =
+      typeof err === 'object' && err !== null && 'name' in err && err.name === 'TimeoutError';
+    throw new SourceError(
+      source,
+      timedOut
+        ? `request to ${url} timed out after ${SOURCE_TIMEOUT_MS / 1000}s`
+        : `request to ${url} failed: ${err instanceof Error ? err.message : 'unknown error'}`,
+    );
+  }
+  if (!res.ok) {
+    throw new SourceError(source, `request to ${url} failed with status ${res.status}`);
+  }
+  try {
+    return await res.text();
+  } catch {
+    throw new SourceError(source, `request to ${url} returned unreadable data`);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -419,6 +462,124 @@ async function fetchShinigamiSnapshot(
 }
 
 // ---------------------------------------------------------------------------
+// Komiku (manga/manhwa/manhua; external id is the title slug, e.g.
+// "fairy-tail" for https://komiku.org/manga/fairy-tail/)
+// ---------------------------------------------------------------------------
+// The title page is server-rendered HTML — there is NO API (a search
+// for "/api/" in the page finds nothing), so the snapshot is parsed
+// out of the HTML string. Verified live 9 Dec 2026 on Fairy Tail:
+// the info table holds "Status: End", the "Daftar Chapter" table is
+// two columns (Chapter / Tanggal Rilis), newest first (545, 544, ...
+// 1), chapter links look like
+// https://komiku.org/fairy-tail-chapter-545/, and decimal chapters
+// exist ("Chapter 489.5").
+//
+// Two things are deliberately NOT trusted:
+// - Dates: every row in the chapter table shows the same bulk date
+//   (25/08/2020), so dates are never parsed or used for anything.
+// - Cover: no og:image tag was observed, so no coverUrl is ever set
+//   (see the header comment) — Komiku never proposes a cover.
+//
+// Fetching from this VM is BLOCKED by Cloudflare (HTTP 403
+// "Attention Required!"); a live fetch from an Indonesian IP (the
+// user's PC / homelab) is expected to pass but is UNVERIFIED. A
+// block is a per-work SourceError (the check records it in
+// failures[], it never crashes), detected two ways: a non-OK status,
+// or a 200 body containing a Cloudflare challenge marker.
+//
+// Status: "End" -> completed, "Ongoing" -> reading. Any other value
+// (or no status at all) leaves status absent — never guessed.
+// Latest chapter = the maximum numeric chapter number found in any
+// chapter href (decimals allowed, so 489.5 > 489). totalChapter is
+// that same maximum — NOT the row count, because the row count can
+// exceed the max when decimal chapters exist (Fairy Tail: 546 rows
+// but max 545, so the correct total is 545).
+//
+// NOTE on decimals: SourceSnapshot.latestChapter may be a decimal
+// (e.g. 489.5) and the proposal carries the exact string ("489.5"),
+// but works.latestChapter in the DB is an integer and the apply step
+// in routes/updates.ts uses Number.parseInt — so an applied decimal
+// proposal is stored as the floored integer. That apply behaviour is
+// intentionally left unchanged.
+
+const KOMIKU_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+const CLOUDFLARE_CHALLENGE_MARKERS = ['Attention Required', 'cf-challenge', 'Just a moment'];
+
+function mapKomikuStatus(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  const value = raw.trim().toLowerCase();
+  if (value === 'end') return 'completed';
+  if (value === 'ongoing') return 'reading';
+  return undefined;
+}
+
+// Status from the info table. Primary pattern is the observed cell
+// layout <td>Status:</td><td>VALUE</td>; the fallback takes "Status:"
+// followed by the next text node, for markup that does not use that
+// exact cell layout.
+function parseKomikuStatus(html: string): string | undefined {
+  const cellMatch = /<td[^>]*>\s*Status:\s*<\/td>\s*<td[^>]*>\s*([^<]+?)\s*<\/td>/i.exec(html);
+  if (cellMatch?.[1] !== undefined) return mapKomikuStatus(cellMatch[1]);
+  const textMatch = /Status:\s*(?:<[^>]+>\s*)*([^<]+)/i.exec(html);
+  if (textMatch?.[1] !== undefined) return mapKomikuStatus(textMatch[1]);
+  return undefined;
+}
+
+// Maximum numeric chapter from every chapter href, absolute or
+// relative, e.g. https://komiku.org/fairy-tail-chapter-545/ or
+// /fairy-tail-chapter-489.5/. Decimals are allowed. Returns
+// undefined when no chapter href exists at all.
+function parseKomikuLatestChapter(html: string): number | undefined {
+  let max: number | undefined;
+  const hrefPattern = /href\s*=\s*["']([^"']+)["']/gi;
+  let hrefMatch: RegExpExecArray | null;
+  while ((hrefMatch = hrefPattern.exec(html)) !== null) {
+    const chapterMatch = /-chapter-(\d+(?:\.\d+)?)(?:\/|$|\?|#)/.exec(hrefMatch[1] ?? '');
+    if (chapterMatch?.[1] === undefined) continue;
+    const number = Number(chapterMatch[1]);
+    if (Number.isFinite(number) && number >= 0 && (max === undefined || number > max)) {
+      max = number;
+    }
+  }
+  return max;
+}
+
+async function fetchKomikuSnapshot(
+  externalId: string,
+  fetchImpl: FetchImpl,
+): Promise<SourceSnapshot> {
+  const url = `https://komiku.org/manga/${encodeURIComponent(externalId)}/`;
+  const html = await fetchTextOrThrow('komiku', url, fetchImpl, {
+    headers: { 'User-Agent': KOMIKU_USER_AGENT },
+  });
+  if (CLOUDFLARE_CHALLENGE_MARKERS.some((marker) => html.includes(marker))) {
+    throw new SourceError(
+      'komiku',
+      `request to ${url} was blocked by a Cloudflare challenge`,
+    );
+  }
+  const latestChapter = parseKomikuLatestChapter(html);
+  if (latestChapter === undefined) {
+    throw new SourceError(
+      'komiku',
+      `request to ${url} returned a page with no chapter links (unexpected structure)`,
+    );
+  }
+  const snapshot: SourceSnapshot = {
+    latestChapter,
+    // totalChapter is the max chapter, not the row count — see the
+    // header comment above (decimal chapters inflate the row count).
+    totalChapter: latestChapter,
+  };
+  const status = parseKomikuStatus(html);
+  if (status !== undefined) snapshot.status = status;
+  // No coverUrl: no og:image evidence — never assumed (see header).
+  return snapshot;
+}
+
+// ---------------------------------------------------------------------------
 // Entry point
 // ---------------------------------------------------------------------------
 
@@ -437,6 +598,8 @@ export async function fetchSourceSnapshot(
       return fetchAnilistSnapshot(externalId, workMediaType, fetchImpl);
     case 'shinigami':
       return fetchShinigamiSnapshot(externalId, fetchImpl);
+    case 'komiku':
+      return fetchKomikuSnapshot(externalId, fetchImpl);
     default:
       throw new SourceError(
         source,
