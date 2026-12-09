@@ -35,6 +35,7 @@ const REQUIRED_PUBLIC_PATHS = [
   "/events/:id",
   "/graph",
   "/search",
+  "/changelog",
 ];
 
 const FORBIDDEN_PUBLIC_PATHS = [
