@@ -7,7 +7,7 @@ character database, lore and timelines, a reading/watching tracker, notes,
 theories, a discussion archive, global search, and a knowledge graph.
 
 > **Status: Phase 9 + PELY + round 3 (8 Des 2026) + Import (9 Des 2026) + Pembaruan (9 Des 2026) + Flow link (9 Des 2026).**
-> Versi aplikasi saat ini **v1.6.1** — riwayat perubahan: [CHANGELOG.md](CHANGELOG.md) (juga tampil di aplikasi, footer sidebar → Log Update).
+> Versi aplikasi saat ini **v1.6.2** — riwayat perubahan: [CHANGELOG.md](CHANGELOG.md) (juga tampil di aplikasi, footer sidebar → Log Update).
 > The monorepo builds, typechecks, and passes 316 tests (API 197, web
 > 119); the API serves all 112 routes from a real SQLite database seeded
 > with the legacy static-site data; the web app covers every module,
@@ -106,12 +106,12 @@ proxies `/api` to the API, so the SPA and the API are same-origin in dev.
 One codebase, two build-time variants (round 3) — there is no runtime
 toggle and no way to switch variants from inside a built app:
 
-| | Private (default) | Public |
-| --- | --- | --- |
-| Web | `pnpm build` / `pnpm build:private` | `pnpm build:public` (`VITE_APP_MODE=public`) |
-| API | `PFL_MODE=private` (or unset) | `PFL_MODE=public` |
+|         | Private (default)                                                                      | Public                                                                                                                                            |
+| ------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web     | `pnpm build` / `pnpm build:private`                                                    | `pnpm build:public` (`VITE_APP_MODE=public`)                                                                                                      |
+| API     | `PFL_MODE=private` (or unset)                                                          | `PFL_MODE=public`                                                                                                                                 |
 | Content | Full app: tracker, notes, theories, discussions, collections, PELY, settings, `/login` | Read-only wiki only (18 routes): Home, Library, Wiki, Characters, Universes, Locations, Organizations, Timeline, Events, Graph, Search, Changelog |
-| API | All 112 routes | Only `GET` on public read-only endpoints; everything else `404` |
+| API     | All 112 routes                                                                         | Only `GET` on public read-only endpoints; everything else `404`                                                                                   |
 
 The private variant can be locked with a single-user password (scrypt
 hash in `PFL_PRIVATE_PASSWORD_HASH`; generate with
@@ -132,24 +132,24 @@ In dev, the public variant is opened at
 All modules are implemented end-to-end (API + web pages) and covered by
 tests.
 
-| Module                                      | API                                             | Web pages                                 |
-| ------------------------------------------- | ----------------------------------------------- | ----------------------------------------- |
-| Dashboard                                   | `GET /api/dashboard` (counts + recently added) + `GET /api/insights` (PELY Insights) | Dashboard (Continue, Recently Updated, PELY Insights) |
+| Module                                      | API                                                                                    | Web pages                                                                                     |
+| ------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Dashboard                                   | `GET /api/dashboard` (counts + recently added) + `GET /api/insights` (PELY Insights)   | Dashboard (Continue, Recently Updated, PELY Insights)                                         |
 | Library (works)                             | CRUD + cover upload, genres, tags; filter `minRating`, `year`, sort `recent`/`updated` | Library (grid/list toggle, filter type/status/genre/tag/rating/tahun, sort), work detail/form |
-| Wiki                                        | CRUD + spoiler level + source/verification    | Wiki, wiki detail/form                    |
-| Characters                                  | CRUD + relationships + appearances              | Characters, character detail/form         |
-| Universes, locations, organizations, events | CRUD (+ event participants); events + spoiler/source metadata | Universes, universe detail/form, Locations, Organizations, Timeline |
-| Tracker (reading/watching progress)         | CRUD + per-work progress + stats + history + goals | Tracker (goals), progress form            |
-| Notes                                       | CRUD                                            | Notes, note detail/form                   |
-| Theories                                    | CRUD + spoiler level + source/verification    | Theories, theory detail/form              |
-| Discussions                                 | CRUD                                            | Discussions, discussion detail/form       |
-| Collections                                 | List, detail, create (no edit/delete yet)       | Collections                               |
-| Search                                      | FTS5 global search (`/api/search?q=…`)          | Search                                    |
-| Knowledge graph                             | Full graph + per-character subgraph             | Graph                                     |
-| Data quality                                | `GET /api/insights` (7 categories)              | Health                                    |
-| PELY (local assistant)                      | Chat + two-step confirm, conversations, provider (`local` only) | PELY page + floating panel on every page  |
-| Attachments                                 | Upload, list, download, delete (≤ 10 MB)        | Attachments section                       |
-| Export / import / backup                    | JSON export/import, SQLite backup, activity log | Settings                                  |
+| Wiki                                        | CRUD + spoiler level + source/verification                                             | Wiki, wiki detail/form                                                                        |
+| Characters                                  | CRUD + relationships + appearances                                                     | Characters, character detail/form                                                             |
+| Universes, locations, organizations, events | CRUD (+ event participants); events + spoiler/source metadata                          | Universes, universe detail/form, Locations, Organizations, Timeline                           |
+| Tracker (reading/watching progress)         | CRUD + per-work progress + stats + history + goals                                     | Tracker (goals), progress form                                                                |
+| Notes                                       | CRUD                                                                                   | Notes, note detail/form                                                                       |
+| Theories                                    | CRUD + spoiler level + source/verification                                             | Theories, theory detail/form                                                                  |
+| Discussions                                 | CRUD                                                                                   | Discussions, discussion detail/form                                                           |
+| Collections                                 | List, detail, create (no edit/delete yet)                                              | Collections                                                                                   |
+| Search                                      | FTS5 global search (`/api/search?q=…`)                                                 | Search                                                                                        |
+| Knowledge graph                             | Full graph + per-character subgraph                                                    | Graph                                                                                         |
+| Data quality                                | `GET /api/insights` (7 categories)                                                     | Health                                                                                        |
+| PELY (local assistant)                      | Chat + two-step confirm, conversations, provider (`local` only)                        | PELY page + floating panel on every page                                                      |
+| Attachments                                 | Upload, list, download, delete (≤ 10 MB)                                               | Attachments section                                                                           |
+| Export / import / backup                    | JSON export/import, SQLite backup, activity log                                        | Settings                                                                                      |
 
 ## PELY
 
@@ -171,18 +171,18 @@ applied by `apps/api/src/db/migrate.ts` (tracked in the `_migrations`
 table). Never edit a migration that has already been applied; add a new
 one instead.
 
-| Migration                         | Contents                                             |
-| --------------------------------- | ---------------------------------------------------- |
-| `0001_init.sql`                   | Core tables (works, characters, universes, notes, …) |
-| `0002_work_genres.sql`            | Work↔genre link table                                |
-| `0003_organizations_universe.sql` | Organizations + universe links                       |
-| `0004_fts5_search.sql`            | FTS5 full-text search index                          |
-| `0005_pely.sql`                   | PELY tables + `application_settings`                 |
-| `0006_progress_spoiler.sql`       | `progress_history`, `goals`, spoiler/source columns on wiki_pages, theories, events |
-| `0007_character_roles.sql`       | Backfill `role` on characters (main / supporting / NPC) |
-| `0008_fts5_search_broad.sql`     | FTS5 index extended to 10 entity types (adds universe, location, organization, discussion, event) |
-| `0009_work_totals.sql`           | `total_chapter/total_episode/total_volume/total_season` on works (progress %) |
-| `0010_character_descriptions_backfill.sql` | Backfill descriptions for Sienna/Anise/Kristina (Damn Reincarnation) |
+| Migration                                  | Contents                                                                                          |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `0001_init.sql`                            | Core tables (works, characters, universes, notes, …)                                              |
+| `0002_work_genres.sql`                     | Work↔genre link table                                                                             |
+| `0003_organizations_universe.sql`          | Organizations + universe links                                                                    |
+| `0004_fts5_search.sql`                     | FTS5 full-text search index                                                                       |
+| `0005_pely.sql`                            | PELY tables + `application_settings`                                                              |
+| `0006_progress_spoiler.sql`                | `progress_history`, `goals`, spoiler/source columns on wiki_pages, theories, events               |
+| `0007_character_roles.sql`                 | Backfill `role` on characters (main / supporting / NPC)                                           |
+| `0008_fts5_search_broad.sql`               | FTS5 index extended to 10 entity types (adds universe, location, organization, discussion, event) |
+| `0009_work_totals.sql`                     | `total_chapter/total_episode/total_volume/total_season` on works (progress %)                     |
+| `0010_character_descriptions_backfill.sql` | Backfill descriptions for Sienna/Anise/Kristina (Damn Reincarnation)                              |
 
 Full table list (30 tables), relations, FTS5, and seed data:
 [docs/DATABASE.md](docs/DATABASE.md).
@@ -258,37 +258,37 @@ clamped to 100), response `{ items, total, page, limit, totalPages }`
 (`GET /api/collections` and `GET /api/goals` are the exceptions: they
 return plain arrays).
 
-| Endpoint                                                                                                                | Description                                 |
-| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `GET /api/health`                                                                                                       | Liveness probe: `{ status, version, time }` |
-| `GET /api/dashboard`                                                                                                    | Counts + `recentlyAdded`                    |
-| `GET /api/works`, `GET /api/works/:id`                                                                                  | List / detail (paginated, filterable)       |
-| `POST /api/works`, `PATCH /api/works/:id`, `DELETE /api/works/:id`                                                      | Create / update / delete                    |
-| `POST /api/works/:id/cover`                                                                                             | Upload a cover image                        |
-| `GET /api/genres`, `GET /api/tags`                                                                                      | Genre / tag vocabulary                      |
-| `GET /api/collections`, `GET /api/collections/:id`, `POST /api/collections`                                             | Collections                                 |
-| `GET/POST/PATCH/DELETE /api/wiki/:id` (+ list)                                                                          | Wiki pages                                  |
-| `GET/POST/PATCH/DELETE /api/characters/:id` (+ list)                                                                    | Characters                                  |
-| `GET /api/characters/:id/relationships`                                                                                 | A character's relationships                 |
-| `POST /api/characters/:id/appearances`                                                                                  | Link a character to a work                  |
-| `GET/POST/PATCH/DELETE /api/universes/:id`, `/api/locations/:id`, `/api/organizations/:id`, `/api/events/:id` (+ lists) | Story world                                 |
-| `POST /api/events/:id/participants`                                                                                     | Add an event participant                    |
-| `GET/POST/PATCH/DELETE /api/progress/:id` (+ list)                                                                      | Reading/watching progress                   |
-| `GET /api/progress/stats`, `GET /api/progress/work/:workId`                                                             | Progress stats / per-work progress          |
-| `GET /api/progress/history`, `GET /api/progress/:id/history`                                                            | Progress history (append-only snapshots)    |
-| `GET/POST/DELETE /api/goals`                                                                                            | Reading goals (no edit; plain array)        |
-| `GET /api/insights`                                                                                                     | Data-quality findings (7 categories)        |
-| `POST /api/pely/chat`, `POST /api/pely/chat/confirm`                                                                    | PELY chat + two-step confirm                |
-| `GET/DELETE /api/pely/conversations/:id` (+ list)                                                                       | PELY conversations                          |
-| `GET/PUT /api/pely/provider`                                                                                            | PELY provider (`local` only)                |
-| `GET/POST/PATCH/DELETE /api/notes/:id`, `/api/theories/:id`, `/api/discussions/:id` (+ lists)                           | Notes, theories, discussions                |
-| `GET /api/search?q=…`                                                                                                   | FTS5 global search (400 without `q`)        |
-| `GET /api/graph`, `GET /api/graph/character/:id`                                                                        | Knowledge graph                             |
-| `GET /api/attachments`, `GET /api/attachments/:id`, `GET /api/attachments/:id/download`                                 | Attachments                                 |
-| `POST /api/attachments`, `DELETE /api/attachments/:id`                                                                  | Upload / delete (≤ 10 MB)                   |
-| `GET /api/export`, `POST /api/import`, `GET /api/backup`                                                                | Export / import / DB backup                 |
-| `GET /api/activity`                                                                                                     | Activity log (read-only, newest first)      |
-| `GET /api/auth/status`                                                                                                  | `{ authenticated, passwordEnabled }` (public info) |
+| Endpoint                                                                                                                | Description                                                                            |
+| ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `GET /api/health`                                                                                                       | Liveness probe: `{ status, version, time }`                                            |
+| `GET /api/dashboard`                                                                                                    | Counts + `recentlyAdded`                                                               |
+| `GET /api/works`, `GET /api/works/:id`                                                                                  | List / detail (paginated, filterable)                                                  |
+| `POST /api/works`, `PATCH /api/works/:id`, `DELETE /api/works/:id`                                                      | Create / update / delete                                                               |
+| `POST /api/works/:id/cover`                                                                                             | Upload a cover image                                                                   |
+| `GET /api/genres`, `GET /api/tags`                                                                                      | Genre / tag vocabulary                                                                 |
+| `GET /api/collections`, `GET /api/collections/:id`, `POST /api/collections`                                             | Collections                                                                            |
+| `GET/POST/PATCH/DELETE /api/wiki/:id` (+ list)                                                                          | Wiki pages                                                                             |
+| `GET/POST/PATCH/DELETE /api/characters/:id` (+ list)                                                                    | Characters                                                                             |
+| `GET /api/characters/:id/relationships`                                                                                 | A character's relationships                                                            |
+| `POST /api/characters/:id/appearances`                                                                                  | Link a character to a work                                                             |
+| `GET/POST/PATCH/DELETE /api/universes/:id`, `/api/locations/:id`, `/api/organizations/:id`, `/api/events/:id` (+ lists) | Story world                                                                            |
+| `POST /api/events/:id/participants`                                                                                     | Add an event participant                                                               |
+| `GET/POST/PATCH/DELETE /api/progress/:id` (+ list)                                                                      | Reading/watching progress                                                              |
+| `GET /api/progress/stats`, `GET /api/progress/work/:workId`                                                             | Progress stats / per-work progress                                                     |
+| `GET /api/progress/history`, `GET /api/progress/:id/history`                                                            | Progress history (append-only snapshots)                                               |
+| `GET/POST/DELETE /api/goals`                                                                                            | Reading goals (no edit; plain array)                                                   |
+| `GET /api/insights`                                                                                                     | Data-quality findings (7 categories)                                                   |
+| `POST /api/pely/chat`, `POST /api/pely/chat/confirm`                                                                    | PELY chat + two-step confirm                                                           |
+| `GET/DELETE /api/pely/conversations/:id` (+ list)                                                                       | PELY conversations                                                                     |
+| `GET/PUT /api/pely/provider`                                                                                            | PELY provider (`local` only)                                                           |
+| `GET/POST/PATCH/DELETE /api/notes/:id`, `/api/theories/:id`, `/api/discussions/:id` (+ lists)                           | Notes, theories, discussions                                                           |
+| `GET /api/search?q=…`                                                                                                   | FTS5 global search (400 without `q`)                                                   |
+| `GET /api/graph`, `GET /api/graph/character/:id`                                                                        | Knowledge graph                                                                        |
+| `GET /api/attachments`, `GET /api/attachments/:id`, `GET /api/attachments/:id/download`                                 | Attachments                                                                            |
+| `POST /api/attachments`, `DELETE /api/attachments/:id`                                                                  | Upload / delete (≤ 10 MB)                                                              |
+| `GET /api/export`, `POST /api/import`, `GET /api/backup`                                                                | Export / import / DB backup                                                            |
+| `GET /api/activity`                                                                                                     | Activity log (read-only, newest first)                                                 |
+| `GET /api/auth/status`                                                                                                  | `{ authenticated, passwordEnabled }` (public info)                                     |
 | `POST /api/auth/login`, `POST /api/auth/logout`                                                                         | Private-mode password login/logout (404 when no password configured or in public mode) |
 
 ## Deployment
