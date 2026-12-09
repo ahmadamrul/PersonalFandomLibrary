@@ -6,12 +6,14 @@ TV series, drama, and games. It combines a media library, a fandom wiki, a
 character database, lore and timelines, a reading/watching tracker, notes,
 theories, a discussion archive, global search, and a knowledge graph.
 
-> **Status: Phase 9 + PELY + round 3 (8 Des 2026) + Import (9 Des 2026).**
-> The monorepo builds, typechecks, and passes 291 tests (API 180, web
-> 111); the API serves all 104 routes from a real SQLite database seeded
+> **Status: Phase 9 + PELY + round 3 (8 Des 2026) + Import (9 Des 2026) + Pembaruan (9 Des 2026).**
+> The monorepo builds, typechecks, and passes 316 tests (API 197, web
+> 119); the API serves all 112 routes from a real SQLite database seeded
 > with the legacy static-site data; the web app covers every module,
 > including the local assistant PELY, data-quality insights, reading
-> goals, and spoiler/source metadata. Round 3 split the app into two
+> goals, spoiler/source metadata, and the Pembaruan update-review
+> feature (watchlist + proposals from MangaDex/Jikan/AniList, never
+> auto-applied — see [docs/UPDATES.md](docs/UPDATES.md)). Round 3 split the app into two
 > build-time variants — **private** (full app, optional single-user
 > password lock) and **public** (read-only wiki) — with no runtime
 > toggle; see [Public vs private builds](#public-vs-private-builds).
@@ -108,7 +110,7 @@ toggle and no way to switch variants from inside a built app:
 | Web | `pnpm build` / `pnpm build:private` | `pnpm build:public` (`VITE_APP_MODE=public`) |
 | API | `PFL_MODE=private` (or unset) | `PFL_MODE=public` |
 | Content | Full app: tracker, notes, theories, discussions, collections, PELY, settings, `/login` | Read-only wiki only (17 routes): Home, Library, Wiki, Characters, Universes, Locations, Organizations, Timeline, Events, Graph, Search |
-| API | All 104 routes | Only `GET` on public read-only endpoints; everything else `404` |
+| API | All 112 routes | Only `GET` on public read-only endpoints; everything else `404` |
 
 The private variant can be locked with a single-user password (scrypt
 hash in `PFL_PRIVATE_PASSWORD_HASH`; generate with
@@ -193,7 +195,7 @@ pnpm db:seed       # seed data from apps/api/src/db/seed-data.json
 ## Testing and build
 
 ```bash
-pnpm test           # all workspaces — 290 tests (API 179, web 111)
+pnpm test           # all workspaces — 316 tests (API 197, web 119)
 pnpm typecheck      # tsc --noEmit in all workspaces
 pnpm build          # all workspaces (api: tsc -> apps/api/dist,
                     #   web: vite -> apps/web/dist)
@@ -247,7 +249,7 @@ status, dan allowlist host cover: [docs/IMPORT.md](docs/IMPORT.md).
 
 ## API
 
-104 routes in total (counted from `apps/api/src/routes/*.ts`). Full
+112 routes in total (counted from `apps/api/src/routes/*.ts`). Full
 reference: [docs/API.md](docs/API.md). Errors always use the envelope
 `{ error: { code, message } }` and never leak internal details.
 Pagination: `?page=&limit=` (default 20, max 100 — larger values are
