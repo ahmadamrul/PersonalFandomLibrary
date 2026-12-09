@@ -505,3 +505,247 @@ describe("parseSourceUrl — tempel link, ID terisi otomatis", () => {
     expect(parseSourceUrl("")).toBeNull();
   });
 });
+
+describe("Flow link-saja — kenali link", () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const MANGADEX_URL =
+    "https://mangadex.org/title/f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d/solo-leveling";
+
+  const resolveMatchResponse = {
+    source: "mangadex",
+    externalId: "f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d",
+    title: "Solo Leveling",
+    status: "reading",
+    latestChapter: 179,
+    latestEpisode: null,
+    totalChapter: null,
+    totalEpisode: null,
+    coverUrl: null,
+    mediaType: "manhwa",
+    match: { workId: "work-sl", title: "Solo Leveling", score: 0.95 },
+  };
+
+  const resolveNoMatchResponse = {
+    source: "mangadex",
+    externalId: "f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d",
+    title: "Overgeared",
+    status: "reading",
+    latestChapter: 210,
+    latestEpisode: null,
+    totalChapter: null,
+    totalEpisode: null,
+    coverUrl: null,
+    mediaType: "manhwa",
+    match: null,
+  };
+
+  const createFromLinkResponse = {
+    work: {
+      id: "work-og",
+      title: "Overgeared",
+      description: "",
+      mediaType: "manhwa",
+      status: "reading",
+      author: "",
+      artist: "",
+      studio: "",
+      publisher: "",
+    },
+    watchlist: {
+      id: "wl-2",
+      workId: "work-og",
+      workTitle: "Overgeared",
+      source: "mangadex",
+      externalId: "f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d",
+      sourceUrl: MANGADEX_URL,
+      createdAt: 1765274400000,
+    },
+  };
+
+  function mockFetchLink({
+    resolveResponse,
+    resolveError,
+    createResponse,
+  }: {
+    resolveResponse?: unknown;
+    resolveError?: { status: number; message: string };
+    createResponse?: unknown;
+  }) {
+    const base = mockFetch();
+    return vi.fn((url: string, init?: RequestInit) => {
+      if (String(url) === "/api/updates/resolve") {
+        if (resolveError) {
+          return Promise.resolve({
+            ok: false,
+            status: resolveError.status,
+            json: () =>
+              Promise.resolve({
+                error: { code: "SOURCE_FAILED", message: resolveError.message },
+              }),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve(resolveResponse),
+        });
+      }
+      if (String(url) === "/api/updates/create-from-link") {
+        return Promise.resolve({
+          ok: true,
+          status: 201,
+          json: () => Promise.resolve(createResponse),
+        });
+      }
+      return base(url, init);
+    });
+  }
+
+  function resolveCalls(fetchMock: ReturnType<typeof vi.fn>) {
+    return fetchMock.mock.calls.filter(
+      ([url]) => String(url) === "/api/updates/resolve",
+    );
+  }
+
+  it("tempel link yang cocok → karya terpilih otomatis + ringkasan tampil", async () => {
+    const fetchMock = mockFetchLink({
+      resolveResponse: resolveMatchResponse,
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderUpdates();
+
+    await screen.findByText("Chapter terbaru");
+    fireEvent.change(screen.getByLabelText("Tempel link judul"), {
+      target: { value: MANGADEX_URL },
+    });
+
+    expect(
+      await screen.findByText(/Terdeteksi: MangaDex — Solo Leveling/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Chapter terbaru: 179/)).toBeInTheDocument();
+    expect(screen.getByText(/Status: reading/)).toBeInTheDocument();
+    // Karya match otomatis terpilih di dropdown.
+    expect(
+      (screen.getByLabelText("Karya yang dipantau") as HTMLSelectElement)
+        .value,
+    ).toBe("work-sl");
+    // Field manual disembunyikan setelah resolve berhasil.
+    expect(screen.queryByLabelText("External ID")).toBeNull();
+    expect(screen.queryByLabelText("Sumber pantauan")).toBeNull();
+    // Auto-resolve sekali saja untuk URL yang sama.
+    expect(resolveCalls(fetchMock)).toHaveLength(1);
+    const resolveCall = resolveCalls(fetchMock)[0];
+    expect(resolveCall).toBeDefined();
+    const sentBody = JSON.parse(
+      String((resolveCall?.[1] as RequestInit).body),
+    ) as { sourceUrl: string };
+    expect(sentBody.sourceUrl).toBe(MANGADEX_URL);
+  });
+
+  it("tombol 'Kenali link' memaksa resolve ulang untuk URL yang sama", async () => {
+    const fetchMock = mockFetchLink({
+      resolveResponse: resolveMatchResponse,
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderUpdates();
+
+    await screen.findByText("Chapter terbaru");
+    fireEvent.change(screen.getByLabelText("Tempel link judul"), {
+      target: { value: MANGADEX_URL },
+    });
+    await screen.findByText(/Terdeteksi: MangaDex — Solo Leveling/);
+    fireEvent.click(screen.getByRole("button", { name: "Kenali link" }));
+
+    await waitFor(() =>
+      expect(resolveCalls(fetchMock)).toHaveLength(2),
+    );
+  });
+
+  it("resolve tanpa match → tombol buat karya baru muncul, klik → karya terpilih + watchlist tertambah", async () => {
+    const fetchMock = mockFetchLink({
+      resolveResponse: resolveNoMatchResponse,
+      createResponse: createFromLinkResponse,
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderUpdates();
+
+    await screen.findByText("Chapter terbaru");
+    fireEvent.change(screen.getByLabelText("Tempel link judul"), {
+      target: { value: MANGADEX_URL },
+    });
+
+    const createButton = await screen.findByRole("button", {
+      name: "Buat karya baru dari link ini",
+    });
+    fireEvent.click(createButton);
+
+    expect(
+      await screen.findByText(/Karya baru "Overgeared" dibuat/),
+    ).toBeInTheDocument();
+    // Karya baru langsung terpilih di dropdown.
+    expect(
+      (screen.getByLabelText("Karya yang dipantau") as HTMLSelectElement)
+        .value,
+    ).toBe("work-og");
+    const createCall = fetchMock.mock.calls.find(
+      ([url]) => String(url) === "/api/updates/create-from-link",
+    );
+    expect(createCall).toBeDefined();
+    const sentBody = JSON.parse(
+      String((createCall?.[1] as RequestInit).body),
+    ) as { sourceUrl: string; mediaType: string };
+    expect(sentBody.sourceUrl).toBe(MANGADEX_URL);
+    expect(sentBody.mediaType).toBe("manhwa");
+  });
+
+  it("resolve gagal (502) → pesan error API tampil, form kembali manual", async () => {
+    vi.stubGlobal(
+      "fetch",
+      mockFetchLink({
+        resolveError: { status: 502, message: "Sumber tidak merespons" },
+      }),
+    );
+    renderUpdates();
+
+    await screen.findByText("Chapter terbaru");
+    fireEvent.change(screen.getByLabelText("Tempel link judul"), {
+      target: { value: MANGADEX_URL },
+    });
+
+    expect(
+      await screen.findByText("Sumber tidak merespons"),
+    ).toBeInTheDocument();
+    // Fallback manual tampil lagi.
+    expect(screen.getByLabelText("External ID")).toBeInTheDocument();
+    expect(screen.getByLabelText("Sumber pantauan")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: "Buat karya baru dari link ini",
+      }),
+    ).toBeNull();
+  });
+
+  it("link tidak dikenali → resolve tidak dipanggil, fallback manual tampil", async () => {
+    const fetchMock = mockFetchLink({});
+    vi.stubGlobal("fetch", fetchMock);
+    renderUpdates();
+
+    await screen.findByText("Chapter terbaru");
+    fireEvent.change(screen.getByLabelText("Tempel link judul"), {
+      target: { value: "https://example.com/title/123" },
+    });
+
+    await waitFor(() =>
+      expect(screen.getByLabelText("External ID")).toBeInTheDocument(),
+    );
+    expect(resolveCalls(fetchMock)).toHaveLength(0);
+    expect(
+      screen.queryByRole("button", {
+        name: "Buat karya baru dari link ini",
+      }),
+    ).toBeNull();
+  });
+});
