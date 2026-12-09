@@ -4,6 +4,13 @@ Riwayat perubahan aplikasi. Data yang sama juga tampil di halaman
 **Log Update** (`/changelog`) di aplikasi — kedua sumber ini harus
 dijaga sinkron.
 
+## v1.4.0 — 9 Des 2026
+
+- Tema tersimpan di server: ganti tema sekali, berlaku sama di semua device dan browser (tidak lagi hanya localStorage per alamat).
+- Endpoint baru untuk tema di server (privat saja; mode public 404, tanpa sesi 401; hanya dark|light, selain itu 400); tema disimpan di application_settings key theme.
+- Tema tetap tersimpan lokal sebagai fallback: kalau server tidak terjangkau atau belum login, toggle tetap jalan; halaman login tetap pakai tema lokal.
+- Batasan: verifikasi live dari PC/homelab belum dilakukan — langkah user: git pull + rebuild + cek tema di dua device.
+
 ## v1.3.0 — 9 Des 2026
 
 - Flow link di halaman cek update karya: tempel link judul sumber saja (MangaDex, Jikan, AniList, Shinigami, Komiku) → judul, status, dan chapter/cover terdeteksi tanpa isi External ID manual.
