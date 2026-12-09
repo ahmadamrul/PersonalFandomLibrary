@@ -16,6 +16,7 @@ import {
   MessagesSquare,
   Moon,
   NotebookPen,
+  RefreshCw,
   Search,
   Settings,
   Sun,
@@ -30,6 +31,7 @@ import type { LucideIcon } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { cn } from "../lib/utils";
 import { IS_PUBLIC_BUILD } from "../lib/appMode";
+import { getPendingCount, UPDATES_CHANGED_EVENT } from "../lib/updates";
 import { THEME_CHANGE_EVENT } from "../lib/settings";
 import PelyPanel from "./PelyPanel";
 
@@ -38,6 +40,8 @@ interface NavItem {
   label: string;
   icon: LucideIcon;
   end?: boolean;
+  /** Jumlah proposal pending — tampil sebagai badge bila > 0. */
+  badge?: number | null;
 }
 
 interface NavSection {
@@ -49,8 +53,9 @@ interface NavSection {
  * Navigasi per varian build (dipilih saat BUILD, bukan runtime).
  * Dipisah jadi dua daftar supaya string rute privat ("/tracker",
  * "/pely", ...) tidak ikut ter-bundle di varian publik.
+ * `pendingUpdates` hanya dipakai daftar privat (badge "Pembaruan").
  */
-function navSections(): NavSection[] {
+function navSections(pendingUpdates?: number | null): NavSection[] {
   if (IS_PUBLIC_BUILD) {
     return [
       {
@@ -121,6 +126,12 @@ function navSections(): NavSection[] {
         { to: "/activity", label: "Activity", icon: Activity },
         { to: "/health", label: "Health", icon: HeartPulse },
         { to: "/import", label: "Import", icon: Upload },
+        {
+          to: "/updates",
+          label: "Pembaruan",
+          icon: RefreshCw,
+          badge: pendingUpdates,
+        },
         { to: "/search", label: "Search", icon: Search },
         { to: "/settings", label: "Settings", icon: Settings },
       ],
@@ -145,11 +156,40 @@ function getInitialCollapsed(): boolean {
 export default function Layout() {
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
   const [searchQuery, setSearchQuery] = useState("");
+  // Jumlah proposal pending untuk badge nav "Pembaruan" (privat saja).
+  // null = belum dimuat / endpoint gagal -> badge disembunyikan.
+  const [pendingUpdates, setPendingUpdates] = useState<number | null>(null);
   // Sidebar desktop: sembunyi total (konten jadi lega), pilihan tersimpan.
   const [collapsed, setCollapsed] = useState<boolean>(getInitialCollapsed);
   // Sidebar mobile: drawer off-canvas, default tersembunyi (auto-hide).
   const [drawerOpen, setDrawerOpen] = useState(false);
   const navigate = useNavigate();
+
+  // Badge "Pembaruan": muat sekali saat mount + refresh tiap kali
+  // halaman Pembaruan selesai cek/terapkan/tolak (event
+  // UPDATES_CHANGED_EVENT). Gagal fetch = badge disembunyikan saja,
+  // halaman tidak boleh crash. Di build publik tidak di-fetch sama sekali.
+  useEffect(() => {
+    if (IS_PUBLIC_BUILD) return;
+    let cancelled = false;
+    const load = () => {
+      getPendingCount()
+        .then((result) => {
+          if (!cancelled && typeof result.count === "number") {
+            setPendingUpdates(result.count);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setPendingUpdates(null);
+        });
+    };
+    load();
+    window.addEventListener(UPDATES_CHANGED_EVENT, load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(UPDATES_CHANGED_EVENT, load);
+    };
+  }, []);
 
   useEffect(() => {
     window.localStorage.setItem(
@@ -242,13 +282,13 @@ export default function Layout() {
           </button>
         </div>
         <nav className="flex flex-col gap-4 px-3 pb-3 md:pb-4">
-          {navSections().map((section) => (
+          {navSections(pendingUpdates).map((section) => (
             <div key={section.title}>
               <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-muted))]">
                 {section.title}
               </p>
               <div className="flex flex-col gap-1">
-                {section.items.map(({ to, label, icon: Icon, end }) => (
+                {section.items.map(({ to, label, icon: Icon, end, badge }) => (
                   <NavLink
                     key={to}
                     to={to}
@@ -265,6 +305,14 @@ export default function Layout() {
                   >
                     <Icon className="h-4 w-4 shrink-0" />
                     {label}
+                    {badge !== undefined && badge !== null && badge > 0 ? (
+                      <span
+                        aria-label={`${badge} proposal pending`}
+                        className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-semibold text-white"
+                      >
+                        {badge}
+                      </span>
+                    ) : null}
                   </NavLink>
                 ))}
               </div>
