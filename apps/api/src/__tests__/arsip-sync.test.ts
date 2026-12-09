@@ -170,6 +170,25 @@ describe('POST /api/sync/arsip/chapter', () => {
     expect((unlinked.body as { error: { code: string } }).error.code).toBe('NO_MATCH');
   });
 
+  it('a push with a newer timestamp but a LOWER chapter is stale (AND rule)', async () => {
+    // Damn Reincarnation is at 31@T3. A push of chapter 20 with a
+    // NEWER timestamp (T4) must still be stale: the AND merge rule
+    // (v1.6.0) requires the chapter to be higher AND the time newer,
+    // so a newer-but-lower chapter never downgrades progress.
+    const res = await pushChapter({
+      arsipComicId: 'arsip-damn-1',
+      title: 'Damn Reincarnation',
+      currentChapter: 20,
+      updatedAt: T4,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ applied: false, reason: 'stale' });
+    expect(await getProgress('damn-reincarnation')).toMatchObject({
+      currentChapter: 31,
+      updatedAt: T3,
+    });
+  });
+
   it('a push with a different comic id for an already-linked work is 409 CONFLICT', async () => {
     const res = await pushChapter({
       arsipComicId: 'arsip-damn-2',
