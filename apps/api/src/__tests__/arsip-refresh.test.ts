@@ -262,6 +262,7 @@ interface ProposalItem {
   arsipUpdatedAt: number | null;
   pflUpdatedAt: number | null;
   status: string;
+  lastError: string | null;
   createdAt: number;
 }
 
@@ -714,6 +715,48 @@ describe('POST /api/sync/arsip/proposals/apply-all (v1.6.2)', () => {
     expect(summary).toMatchObject({ applied: 0, skipped: 1, total: 2 });
     expect(summary.failed).toHaveLength(1);
     expect(summary.failed[0]?.title).toBe('Komik Aneh');
+  });
+});
+
+describe('apply errors persist on the proposal (v1.6.3)', () => {
+  it('a failed apply-all leaves last_error on the failed proposal', async () => {
+    // State left by the apply-all describe above: Komik Aneh failed
+    // (its cover lives on example.com, not allowlisted), Overgeared
+    // is still a pending conflict. The error must survive on the
+    // card — before v1.6.3 it only lived in the result banner, which
+    // vanished on reload.
+    const items = await listProposals();
+    const aneh = items.find((item) => item.title === 'Komik Aneh');
+    expect(aneh).toBeDefined();
+    expect(aneh?.lastError).toContain('cover host not allowed');
+    expect(aneh?.lastError).toContain('example.com');
+    const overgeared = items.find((item) => item.title === 'Overgeared');
+    expect(overgeared).toBeDefined();
+    expect(overgeared?.lastError).toBeNull();
+  });
+
+  it('a failed single apply also stores last_error', async () => {
+    const items = await listProposals();
+    const aneh = items.find((item) => item.title === 'Komik Aneh');
+    const { status, body } = await applyProposal(aneh?.id ?? '');
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ applied: false });
+    const after = await listProposals();
+    const again = after.find((item) => item.title === 'Komik Aneh');
+    expect(again).toBeDefined();
+    expect(again?.lastError).toContain('cover host not allowed');
+  });
+
+  it('refresh rebuilds the proposal and clears last_error', async () => {
+    const { status } = await refresh();
+    expect(status).toBe(200);
+    // Komik Aneh is rebuilt as a fresh cover-only update row (the
+    // old pending row is dropped by the refresh), so it starts with
+    // a clean last_error — the stale failure does not stick around.
+    const items = await listProposals();
+    const aneh = items.find((item) => item.title === 'Komik Aneh');
+    expect(aneh).toBeDefined();
+    expect(aneh?.lastError).toBeNull();
   });
 });
 
