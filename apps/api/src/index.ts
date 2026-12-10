@@ -18,7 +18,17 @@ function isMainModule(): boolean {
 // Migrations run here (idempotent) so a fresh database always has its
 // tables before the first request or test.
 export async function buildServer(): Promise<FastifyInstance> {
-  const app = Fastify({ logger: process.env.NODE_ENV !== 'test' });
+  const app = Fastify({
+    logger: process.env.NODE_ENV !== 'test',
+    // Cover filenames can exceed Fastify's default maxParamLength
+    // (100): Arsip covers are stored as
+    // <uuid>-<slug>-cover-<timestamp>.webp, up to 122 chars in the
+    // live library (46 works) — with the default, GET
+    // /api/covers/:file answered 414 before reaching the handler and
+    // the Library showed initial placeholders. 255 leaves headroom
+    // for the longest slugs without renaming files or touching the DB.
+    routerOptions: { maxParamLength: 255 },
+  });
   // credentials: true so the HttpOnly session cookie (round 3 private
   // auth) works when the web origin differs from the API origin.
   await app.register(cors, { origin: config.webOrigin, credentials: true });
