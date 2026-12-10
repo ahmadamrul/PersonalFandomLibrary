@@ -15,6 +15,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.7.2',
+    date: '2026-12-10',
+    changes: [
+      'Library kini memakai infinite scroll: saat scroll mendekati bawah, karya berikutnya dimuat otomatis dan ditambahkan ke grid yang sudah ada — tidak ada lagi tombol halaman dan ruang kosong besar di bawah baris kartu terakhir. Tombol "Muat lagi" tetap tampil selama masih ada halaman berikutnya (dipakai kalau pemuatan otomatis gagal atau dimatikan), dan hitungan "Menampilkan X dari Y karya" ikut bertambah setiap halaman baru dimuat. Ganti filter, tab, sort, atau pencarian kembali ke halaman pertama. Berlaku di tampilan grid dan list, dan di build privat maupun publik.',
+      'Batasan: deploy homelab + cek visual live bahwa ruang kosong di bawah grid sudah terisi karya berikutnya saat scroll belum dilakukan.',
+    ],
+  },
+  {
     version: '1.7.1',
     date: '2026-12-10',
     changes: [
