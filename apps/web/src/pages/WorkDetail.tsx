@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BellRing, BookOpen, Pencil, Trash2 } from 'lucide-react';
@@ -23,14 +24,29 @@ import AttachmentsSection from '../components/AttachmentsSection';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 import WorkWikiTab from '../components/WorkWikiTab';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
-import { resolveCoverSrc } from '../lib/covers';
+import { listWorkCast } from '../lib/cast';
+import { resolveCoverSrc, resolvePortraitSrc } from '../lib/covers';
 import { CoverImage } from '../components/CoverImage';
 
 function formatLabel(value: string): string {
   return value.replaceAll('_', ' ');
 }
 
-export default function WorkDetail() {
+/**
+ * Halaman detail karya — dipakai router privat DAN publik.
+ *
+ * `renderCastAdmin` (opsional, hanya diisi router privat): panel
+ * pengambilan pemeran (fetch preview + konfirmasi). Sengaja
+ * disuntik lewat prop, bukan diimpor langsung — modul panel privat
+ * (lib/cast-admin) tidak boleh masuk bundle publik (lihat
+ * docs/BUILD_MODES.md). Di build publik prop ini kosong, jadi
+ * bagian Pemeran tampil read-only.
+ */
+export default function WorkDetail({
+  renderCastAdmin,
+}: {
+  renderCastAdmin?: (workId: string) => ReactNode;
+}) {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -118,6 +134,16 @@ export default function WorkDetail() {
     enabled: Boolean(id),
     retry: false,
   });
+
+  // Pemeran (v1.7.0) — read-only di kedua mode; pengambilan datanya
+  // (fetch/confirm) hanya lewat prop renderCastAdmin (privat).
+  const castQuery = useQuery({
+    queryKey: ['work-cast', id],
+    queryFn: () => listWorkCast(id ?? ''),
+    enabled: Boolean(id),
+    retry: false,
+  });
+  const castItems = castQuery.data?.items ?? [];
 
   const deleteMutation = useMutation({
     mutationFn: () => deleteWork(id ?? ''),
@@ -655,6 +681,57 @@ export default function WorkDetail() {
                   ))}
               </div>
             )}
+          </div>
+
+          {/* Pemeran (v1.7.0) — read-only di kedua mode. Panel
+              pengambilan (fetch preview + konfirmasi) hanya dirender
+              router privat lewat prop renderCastAdmin. */}
+          <div className="mt-6">
+            <h2 className="mb-3 text-lg font-semibold">Pemeran</h2>
+            {castQuery.isPending ? (
+              <div className="flex items-center py-4">
+                <Spinner className="h-6 w-6" />
+              </div>
+            ) : castItems.length === 0 ? (
+              <p className="text-sm text-[rgb(var(--color-text-muted))]">
+                Belum ada data pemeran untuk karya ini.
+              </p>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                {castItems.map((member) => {
+                  const photoSrc = resolvePortraitSrc(member.profilePath);
+                  return (
+                    <Card key={`${member.personId}-${member.characterName}`}>
+                      <Link to={`/persons/${member.personId}`}>
+                        {photoSrc ? (
+                          <img
+                            src={photoSrc}
+                            alt={member.name}
+                            className="aspect-[3/4] w-full rounded-lg border border-[rgb(var(--color-border))] object-cover"
+                          />
+                        ) : (
+                          <div className="flex aspect-[3/4] w-full items-center justify-center rounded-lg border border-[rgb(var(--color-border))] bg-muted text-4xl font-bold text-[rgb(var(--color-text-muted))]">
+                            {member.name.charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                      </Link>
+                      <p className="mt-2 text-sm font-medium">
+                        <Link
+                          to={`/persons/${member.personId}`}
+                          className="text-accent hover:underline"
+                        >
+                          {member.name}
+                        </Link>
+                      </p>
+                      <p className="text-sm text-[rgb(var(--color-text-muted))]">
+                        sebagai {member.characterName}
+                      </p>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
+            {renderCastAdmin?.(work.id)}
           </div>
 
           {!IS_PUBLIC_BUILD && (
