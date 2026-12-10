@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -76,8 +77,7 @@ function komikuHtml(args: {
 function komikuFairyTailHtml(): string {
   return komikuHtml({
     slug: 'fairy-tail',
-    statusRow:
-      '<tr><td>Status:</td><td>End</td></tr><tr><td>Tipe:</td><td>Manga</td></tr>',
+    statusRow: '<tr><td>Status:</td><td>End</td></tr><tr><td>Tipe:</td><td>Manga</td></tr>',
     chapters: [545, 544, 489.5, 489, 1],
     heading: '<h1>Komik Fairy Tail</h1>',
   });
@@ -87,8 +87,7 @@ function komikuFairyTailHtml(): string {
 function komikuSoloLevelingHtml(): string {
   return komikuHtml({
     slug: 'solo-leveling',
-    statusRow:
-      '<tr><td>Status:</td><td>Ongoing</td></tr><tr><td>Tipe:</td><td>Manga</td></tr>',
+    statusRow: '<tr><td>Status:</td><td>Ongoing</td></tr><tr><td>Tipe:</td><td>Manga</td></tr>',
     chapters: [10, 9],
     heading: '<h1>Komik Solo Leveling</h1>',
   });
@@ -257,9 +256,7 @@ async function addWatch(
   return res.json() as WatchlistItem;
 }
 
-async function getProposals(
-  status?: string,
-): Promise<ProposalItem[]> {
+async function getProposals(status?: string): Promise<ProposalItem[]> {
   const query = status === undefined ? '' : `?status=${status}`;
   const res = await app.inject({ method: 'GET', url: `/api/updates/proposals${query}` });
   expect(res.statusCode).toBe(200);
@@ -451,7 +448,9 @@ describe('POST /api/updates/apply and /api/updates/reject', () => {
     expect(activity.statusCode).toBe(200);
     const rows = (
       activity.json() as {
-        items: { detail: { proposalId?: string; oldValue?: string | null; newValue?: string } | null }[];
+        items: {
+          detail: { proposalId?: string; oldValue?: string | null; newValue?: string } | null;
+        }[];
       }
     ).items;
     const logged = rows.find((row) => row.detail?.proposalId === chapter?.id);
@@ -478,9 +477,7 @@ describe('POST /api/updates/apply and /api/updates/reject', () => {
         items: { detail: { proposalId?: string } | null }[];
       }
     ).items;
-    expect(
-      rowsAgain.filter((row) => row.detail?.proposalId === chapter?.id),
-    ).toHaveLength(1);
+    expect(rowsAgain.filter((row) => row.detail?.proposalId === chapter?.id)).toHaveLength(1);
   });
 
   it('rejects a proposal and only pending ones can be rejected', async () => {
@@ -646,7 +643,9 @@ describe('source snapshot mapping (direct lib tests, injected fetch)', () => {
     });
 
     const cancelledFetch = (async () =>
-      jsonResponse({ data: { Media: { status: 'CANCELLED', chapters: null, episodes: null } } })) as typeof fetch;
+      jsonResponse({
+        data: { Media: { status: 'CANCELLED', chapters: null, episodes: null } },
+      })) as typeof fetch;
     expect(await fetchSourceSnapshot('anilist', '1', 'anime', cancelledFetch)).toEqual({
       status: 'planned',
     });
@@ -725,9 +724,9 @@ describe('source snapshot mapping (direct lib tests, injected fetch)', () => {
     ).rejects.toThrow(/shinigami/);
 
     const httpError = (async () => new Response('oops', { status: 500 })) as typeof fetch;
-    await expect(
-      fetchSourceSnapshot('shinigami', 'x', 'manhwa', httpError),
-    ).rejects.toThrow(/shinigami/);
+    await expect(fetchSourceSnapshot('shinigami', 'x', 'manhwa', httpError)).rejects.toThrow(
+      /shinigami/,
+    );
   });
 
   it('Shinigami: decimal latest chapter falls back to a cursor-paged chapter list', async () => {
@@ -808,8 +807,7 @@ describe('source snapshot mapping (direct lib tests, injected fetch)', () => {
     expect(snapshot.coverUrl).toBeUndefined();
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe('https://komiku.org/manga/fairy-tail/');
-    const headers = (calls[0]?.init as { headers?: Record<string, string> } | undefined)
-      ?.headers;
+    const headers = (calls[0]?.init as { headers?: Record<string, string> } | undefined)?.headers;
     expect(headers?.Accept).toBe('text/html');
     expect(headers?.['User-Agent']).toContain('Mozilla');
   });
@@ -826,9 +824,11 @@ describe('source snapshot mapping (direct lib tests, injected fetch)', () => {
         status: 200,
         headers: { 'content-type': 'text/html' },
       })) as typeof fetch;
-    expect(
-      await fetchSourceSnapshot('komiku', 'fake-ongoing', 'manga', ongoingFetch),
-    ).toEqual({ latestChapter: 12, totalChapter: 12, status: 'reading' });
+    expect(await fetchSourceSnapshot('komiku', 'fake-ongoing', 'manga', ongoingFetch)).toEqual({
+      latestChapter: 12,
+      totalChapter: 12,
+      status: 'reading',
+    });
 
     // A status value Komiku reports that PFL does not map is left
     // out of the snapshot, never guessed.
@@ -903,14 +903,11 @@ describe('source snapshot mapping (direct lib tests, injected fetch)', () => {
   });
 
   it('an HTTP error throws SourceError naming the source', async () => {
-    const failingFetch = (async () =>
-      new Response('oops', { status: 500 })) as typeof fetch;
-    await expect(
-      fetchSourceSnapshot('jikan', '1', 'manga', failingFetch),
-    ).rejects.toThrow(SourceError);
-    await expect(
-      fetchSourceSnapshot('jikan', '1', 'manga', failingFetch),
-    ).rejects.toThrow(/jikan/);
+    const failingFetch = (async () => new Response('oops', { status: 500 })) as typeof fetch;
+    await expect(fetchSourceSnapshot('jikan', '1', 'manga', failingFetch)).rejects.toThrow(
+      SourceError,
+    );
+    await expect(fetchSourceSnapshot('jikan', '1', 'manga', failingFetch)).rejects.toThrow(/jikan/);
   });
 });
 
@@ -997,8 +994,7 @@ describe('source snapshot titles (link-only flow)', () => {
   it('Komiku: title from the "Komik <Judul>" heading, Tipe gives mediaTypeHint', async () => {
     const html = komikuHtml({
       slug: 'fake-manhwa',
-      statusRow:
-        '<tr><td>Status:</td><td>Ongoing</td></tr><tr><td>Tipe:</td><td>Manhwa</td></tr>',
+      statusRow: '<tr><td>Status:</td><td>Ongoing</td></tr><tr><td>Tipe:</td><td>Manhwa</td></tr>',
       chapters: [12, 11],
       heading: '<h1>Komik Fake Manhwa Title</h1>',
     });
@@ -1056,9 +1052,7 @@ describe('lib/resolve: parseSourceUrl, normalizeTitle, matchWork', () => {
       kind: 'anime',
     });
     expect(
-      parseSourceUrl(
-        'https://s1.shinigami.mx/series/6db525c6-ef1e-4292-b169-dc4b6ade7484',
-      ),
+      parseSourceUrl('https://s1.shinigami.mx/series/6db525c6-ef1e-4292-b169-dc4b6ade7484'),
     ).toEqual({
       source: 'shinigami',
       externalId: '6db525c6-ef1e-4292-b169-dc4b6ade7484',
@@ -1112,9 +1106,11 @@ describe('lib/resolve: parseSourceUrl, normalizeTitle, matchWork', () => {
       score: 85,
     });
     // Token share: 2 of 3 tokens match -> 67.
-    expect(
-      matchWork('The Legendary Hero', [{ id: 'x', title: 'The Legendary Mage' }]),
-    ).toEqual({ workId: 'x', title: 'The Legendary Mage', score: 67 });
+    expect(matchWork('The Legendary Hero', [{ id: 'x', title: 'The Legendary Mage' }])).toEqual({
+      workId: 'x',
+      title: 'The Legendary Mage',
+      score: 67,
+    });
     // No shared tokens -> null.
     expect(matchWork('Naruto', works)).toBeNull();
     expect(matchWork('', works)).toBeNull();
@@ -1140,6 +1136,8 @@ interface ResolveResponse {
   coverUrl?: string;
   mediaType: string;
   match: { workId: string; title: string; score: number } | null;
+  /** Set on a partial resolve: snapshot fetch failed, match found. */
+  snapshotError?: string;
 }
 
 interface CreatedFromLinkResponse {
@@ -1178,6 +1176,7 @@ describe('link-only endpoints: POST /api/updates/resolve and /api/updates/create
   // test must run before any work titled like its source exists,
   // and the match tests run after the works they match exist.
   let gukbapWorkId: string;
+  let damnWorkId: string;
 
   it('resolve: Shinigami link, no match yet', async () => {
     const { status, body } = await resolveLink(GUKBAP_LINK);
@@ -1226,12 +1225,12 @@ describe('link-only endpoints: POST /api/updates/resolve and /api/updates/create
   it('resolve: unrecognized link and bad body are 400', async () => {
     const unknown = await resolveLink('https://example.com/some-title');
     expect(unknown.status).toBe(400);
-    expect(
-      (unknown.body as { error: { code: string; message: string } }).error.code,
-    ).toBe('VALIDATION_ERROR');
-    expect(
-      (unknown.body as { error: { message: string } }).error.message,
-    ).toContain('unrecognized source link');
+    expect((unknown.body as { error: { code: string; message: string } }).error.code).toBe(
+      'VALIDATION_ERROR',
+    );
+    expect((unknown.body as { error: { message: string } }).error.message).toContain(
+      'unrecognized source link',
+    );
 
     const badBody = await app.inject({
       method: 'POST',
@@ -1246,20 +1245,20 @@ describe('link-only endpoints: POST /api/updates/resolve and /api/updates/create
       'https://s1.shinigami.mx/series/dead0000-0000-4000-8000-000000000000',
     );
     expect(deadShinigami.status).toBe(502);
-    expect(
-      (deadShinigami.body as { error: { code: string; message: string } }).error.code,
-    ).toBe('UPSTREAM_ERROR');
-    expect(
-      (deadShinigami.body as { error: { message: string } }).error.message,
-    ).toContain('shinigami');
+    expect((deadShinigami.body as { error: { code: string; message: string } }).error.code).toBe(
+      'UPSTREAM_ERROR',
+    );
+    expect((deadShinigami.body as { error: { message: string } }).error.message).toContain(
+      'shinigami',
+    );
 
     // Komiku from this VM is Cloudflare-blocked (403) — a per-source
     // error, not a crash.
     const blockedKomiku = await resolveLink('https://komiku.org/manga/blocked-manga/');
     expect(blockedKomiku.status).toBe(502);
-    expect(
-      (blockedKomiku.body as { error: { message: string } }).error.message,
-    ).toContain('komiku');
+    expect((blockedKomiku.body as { error: { message: string } }).error.message).toContain(
+      'komiku',
+    );
   });
 
   it('create-from-link: Shinigami Gukbap succeeds (201, work + watchlist, cover downloaded)', async () => {
@@ -1347,6 +1346,93 @@ describe('link-only endpoints: POST /api/updates/resolve and /api/updates/create
     expect(resolved.status).toBe('reading');
     expect(resolved.latestChapter).toBe(10);
     expect(resolved.match).toBeNull();
+  });
+
+  it('resolve: MangaDex fetch fails but the URL slug matches a work → 200 partial with match + snapshotError (v1.6.6)', async () => {
+    // Live 10 Des 2026: api.mangadex.org unreachable from the homelab
+    // — the pasted Damn Reincarnation link failed the fetch and the
+    // Karya dropdown stayed empty even though the link identifies it.
+    // (The work is one of the 11 seed works — do NOT create a second
+    // copy; the seed id is its slug.)
+    const seeded = await app.inject({
+      method: 'GET',
+      url: '/api/works/damn-reincarnation',
+    });
+    expect(seeded.statusCode).toBe(200);
+    damnWorkId = (seeded.json() as { id: string }).id;
+    const uuid = '6e769716-df1e-4d66-89cc-32f3b46e17dc';
+    mangadexThrowFor = uuid;
+    const { status, body } = await resolveLink(
+      `https://mangadex.org/title/${uuid}/damn-reincarnation`,
+    );
+    expect(status).toBe(200);
+    const resolved = body as ResolveResponse;
+    expect(resolved.source).toBe('mangadex');
+    expect(resolved.externalId).toBe(uuid);
+    expect(resolved.title).toBe('Damn Reincarnation');
+    expect(resolved.mediaType).toBe('manga');
+    expect(resolved.match).toEqual({
+      workId: damnWorkId,
+      title: 'Damn Reincarnation',
+      score: 100,
+    });
+    expect(resolved.snapshotError).toContain('mangadex');
+  });
+
+  it('resolve: fetch fails and nothing matches → still a 502', async () => {
+    const uuid = '00000000-0000-4000-8000-000000000000';
+    mangadexThrowFor = uuid;
+    const { status, body } = await resolveLink(
+      `https://mangadex.org/title/${uuid}/some-unknown-title`,
+    );
+    expect(status).toBe(502);
+    expect((body as { error: { code: string; message: string } }).error.code).toBe(
+      'UPSTREAM_ERROR',
+    );
+  });
+
+  it('resolve: fetch fails but a stored external reference matches → 200 partial (v1.6.6)', async () => {
+    const work = await createWork('Ref Match Work');
+    const uuid = '11111111-2222-4333-8444-555555555555';
+    const { db } = await import('../db/index.js');
+    const { externalReferences } = await import('../db/schema.js');
+    await db.insert(externalReferences).values({
+      id: randomUUID(),
+      entityType: 'work',
+      entityId: work.id,
+      label: 'MangaDex',
+      url: `https://mangadex.org/title/${uuid}`,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+    mangadexThrowFor = uuid;
+    // No slug in this link — only the stored reference can match it.
+    const { status, body } = await resolveLink(`https://mangadex.org/title/${uuid}`);
+    expect(status).toBe(200);
+    const resolved = body as ResolveResponse;
+    expect(resolved.match).toEqual({
+      workId: work.id,
+      title: 'Ref Match Work',
+      score: 100,
+    });
+    expect(resolved.snapshotError).toContain('mangadex');
+  });
+
+  it('create-from-link: fetch fails but the work already exists → 409, not 502 (v1.6.6)', async () => {
+    const uuid = '6e769716-df1e-4d66-89cc-32f3b46e17dc';
+    mangadexThrowFor = uuid;
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/updates/create-from-link',
+      payload: { sourceUrl: `https://mangadex.org/title/${uuid}/damn-reincarnation` },
+    });
+    expect(res.statusCode).toBe(409);
+    const body = res.json() as {
+      error: { code: string; message: string };
+      existingWorkId: string;
+    };
+    expect(body.error.code).toBe('CONFLICT');
+    expect(body.existingWorkId).toBe(damnWorkId);
   });
 
   it('create-from-link: mediaType override wins over the source hint, unknown link is 400', async () => {
