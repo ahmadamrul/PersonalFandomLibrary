@@ -39,6 +39,13 @@ const PUBLIC_GET_PREFIXES = [
   // STORAGE_ROOT/covers/ (traversal is rejected). No other import
   // endpoint is public — POST /api/import/* stays private-only.
   '/api/covers',
+  // GET /api/persons/:id is public on purpose: the public wiki shows
+  // cast members and their detail pages (read-only).
+  '/api/persons',
+  // GET /api/portraits/:file is public on purpose: the public wiki
+  // shows actor portraits, and the handler only ever serves files
+  // inside STORAGE_ROOT/portraits/ (traversal is rejected).
+  '/api/portraits',
 ] as const;
 
 function isPublicEndpoint(method: string, path: string): boolean {
