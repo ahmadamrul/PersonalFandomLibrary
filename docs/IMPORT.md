@@ -264,6 +264,9 @@ dengan `existingWorkId` — tidak pernah dibuat ganda.
 Menyajikan file di dalam `STORAGE_ROOT/covers/` (`works.coverPath`
 berbentuk `covers/<file>`). Content-type dari ekstensi (jpg/png/webp).
 Traversal (`../`, `/`, `\`) ditolak 400; file tidak ada → 404.
+Batas panjang parameter route dinaikkan ke 255 karakter (v1.6.6):
+nama file cover Arsip bisa 101–122 karakter dan batas default
+server (100) sempat menolaknya dengan 414 sebelum sempat dibaca.
 
 Route ini **sengaja publik** (terdaftar di `PUBLIC_GET_PREFIXES`,
 `apps/api/src/lib/mode-guard.ts`): halaman wiki publik menampilkan
