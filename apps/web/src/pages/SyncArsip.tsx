@@ -85,6 +85,10 @@ function ProposalCard({
   const linksToAdd = (proposal.newLinks ?? []).filter((link) => !oldLinkUrls.has(link.url));
   const showLinks = proposal.newLinks !== null && linksToAdd.length > 0;
   const showCover = proposal.oldCoverPath !== null || proposal.newCoverUrl !== null;
+  // v1.7.0 rating: baris diff tampil kalau proposal membawa rating
+  // baru (Arsip > 0) yang berbeda dari rating PFL.
+  const showRating = proposal.newRating !== null && proposal.oldRating !== proposal.newRating;
+  const formatRating = (value: number | null): string => (value === null ? '—' : `${value}/100`);
 
   return (
     <Card className="flex flex-col gap-3">
@@ -168,6 +172,15 @@ function ProposalCard({
             <dd>
               {oldGenres.length > 0 ? <span>{oldGenres.join(', ')} → </span> : null}
               <strong>{newGenres.join(', ')}</strong>
+            </dd>
+          </>
+        ) : null}
+        {showRating ? (
+          <>
+            <dt className="text-[rgb(var(--color-text-muted))]">Rating</dt>
+            <dd>
+              <span>{formatRating(proposal.oldRating)}</span> →{' '}
+              <strong>{formatRating(proposal.newRating)}</strong>
             </dd>
           </>
         ) : null}
