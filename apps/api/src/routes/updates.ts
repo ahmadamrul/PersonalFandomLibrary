@@ -40,7 +40,7 @@ import { slugifyName } from './works.js';
 // Private-only in every mode: /api/updates is not in
 // PUBLIC_GET_PREFIXES (lib/mode-guard.ts), so public mode 404s it.
 
-const SOURCE_VALUES = ['mangadex', 'jikan', 'anilist', 'shinigami', 'komiku'] as const;
+const SOURCE_VALUES = ['mangadex', 'jikan', 'anilist', 'shinigami', 'komiku', 'mydramalist'] as const;
 const FIELD_VALUES = [
   'latest_chapter',
   'latest_episode',
@@ -254,18 +254,34 @@ async function resolveLink(sourceUrl: string): Promise<ResolveLinkResult> {
       code: 'VALIDATION_ERROR',
       message:
         `unrecognized source link: ${sourceUrl} ` +
-        '(expected a MangaDex, MyAnimeList, AniList, Shinigami, or Komiku title link)',
+        '(expected a MangaDex, MyAnimeList, AniList, Shinigami, Komiku, or MyDramaList title link)',
+    };
+  }
+  // Link orang MyDramaList (/people/...) bukan link judul: tidak ada
+  // karya yang bisa dibuat/dipantau dari situ. Pesan ini yang tampil
+  // di UI — bukan "tidak dikenali" (link-nya dikenali sebagai MDL).
+  if (parsed.kind === 'person') {
+    return {
+      ok: false,
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      message:
+        'tautan orang MyDramaList bukan tautan judul — ' +
+        'tempel tautan drama (mydramalist.com/<id>-<judul>) untuk membuat/mantau karya',
     };
   }
   // The media type the fetch needs: /manga/ vs /anime/ for Jikan and
-  // AniList, "manhwa" for Shinigami, "manga" for MangaDex and Komiku
-  // (Komiku's own "Tipe:" hint only decides the stored type, below).
+  // AniList, "manhwa" for Shinigami, "drama" for MyDramaList, "manga"
+  // for MangaDex and Komiku (Komiku's own "Tipe:" hint only decides
+  // the stored type, below).
   const fetchMediaType =
     parsed.source === 'jikan' || parsed.source === 'anilist'
       ? (parsed.kind ?? 'manga')
       : parsed.source === 'shinigami'
         ? 'manhwa'
-        : 'manga';
+        : parsed.source === 'mydramalist'
+          ? 'drama'
+          : 'manga';
   let snapshot: SourceSnapshot;
   try {
     snapshot = await fetchSourceSnapshot(parsed.source, parsed.externalId, fetchMediaType);
