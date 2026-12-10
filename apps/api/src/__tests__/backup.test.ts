@@ -51,7 +51,9 @@ describe('export / import / backup', () => {
     expect(d.readingProgress?.length).toBe(11);
     expect(d.collections?.length).toBe(4);
     expect(d.collectionItems?.length).toBe(25);
-    expect(d.externalReferences?.length).toBe(12);
+    // v1.7.0: migrasi 0016 backfill 16 external reference (8 drama
+    // seed × TMDB + MyDramaList) di atas 12 yang sudah ada di seed.
+    expect(d.externalReferences?.length).toBe(28);
     expect(d.genres?.length).toBe(7);
     expect(d.tags?.length).toBe(8);
     expect(d.workTags?.length).toBeGreaterThan(0);
@@ -60,12 +62,8 @@ describe('export / import / backup', () => {
     // Migrasi 0007 backfill satu appearance per karakter seed (7 main,
     // 23 supporting) — bukan lagi kosong.
     expect(d.characterAppearances?.length).toBe(30);
-    expect(
-      d.characterAppearances?.filter((a) => a.role === "main").length,
-    ).toBe(7);
-    expect(
-      d.characterAppearances?.filter((a) => a.role === "supporting").length,
-    ).toBe(23);
+    expect(d.characterAppearances?.filter((a) => a.role === 'main').length).toBe(7);
+    expect(d.characterAppearances?.filter((a) => a.role === 'supporting').length).toBe(23);
     expect(d.attachments?.length).toBe(0);
     // activity_logs is deliberately NOT exported.
     expect('activityLogs' in d).toBe(false);
@@ -176,9 +174,7 @@ describe('export / import / backup', () => {
         payload: JSON.stringify(bad),
       });
       expect(res.statusCode).toBe(400);
-      expect((res.json() as { error: { code: string } }).error.code).toBe(
-        'VALIDATION_ERROR',
-      );
+      expect((res.json() as { error: { code: string } }).error.code).toBe('VALIDATION_ERROR');
     }
     // Nothing leaked in: the failed imports were fully rolled back.
     const works = await app.inject({ method: 'GET', url: '/api/works?limit=100' });
@@ -204,18 +200,12 @@ describe('export / import / backup', () => {
     const check = new DatabaseSync(path, { readOnly: true });
     try {
       const tables = check
-        .prepare(
-          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'works'",
-        )
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'works'")
         .get() as { name: string } | undefined;
       expect(tables?.name).toBe('works');
-      const count = check
-        .prepare('SELECT COUNT(*) AS n FROM works')
-        .get() as { n: number };
+      const count = check.prepare('SELECT COUNT(*) AS n FROM works').get() as { n: number };
       expect(count.n).toBe(11);
-      const chars = check
-        .prepare('SELECT COUNT(*) AS n FROM characters')
-        .get() as { n: number };
+      const chars = check.prepare('SELECT COUNT(*) AS n FROM characters').get() as { n: number };
       expect(chars.n).toBe(30);
     } finally {
       check.close();
