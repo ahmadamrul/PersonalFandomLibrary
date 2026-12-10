@@ -12,12 +12,16 @@ import {
   type NewCharacter,
   type NewCharacterAppearance,
 } from '../db/schema.js';
-import {
-  formatZodError,
-  isUniqueConstraintError,
-  sendError,
-} from '../lib/errors.js';
+import { formatZodError, isUniqueConstraintError, sendError } from '../lib/errors.js';
 import { paginatedResponse, parsePagination } from '../lib/pagination.js';
+import {
+  ALLOWED_COVER_MIME_TYPES,
+  CoverError,
+  downloadPortraitToStorage,
+  isAllowedPortraitHost,
+  saveImageBuffer,
+} from '../lib/storage.js';
+import { config } from '../config.js';
 
 // ---------------------------------------------------------------------------
 // Characters API (Phase 3)
@@ -70,18 +74,12 @@ const appearanceInputSchema = z.object({
 type CharacterInput = z.infer<typeof characterInputSchema>;
 
 async function findCharacter(id: string): Promise<Character | undefined> {
-  const rows = await db
-    .select()
-    .from(characters)
-    .where(eq(characters.id, id))
-    .limit(1);
+  const rows = await db.select().from(characters).where(eq(characters.id, id)).limit(1);
   const row = rows[0];
   return row === undefined ? undefined : row;
 }
 
-async function findWorkTitle(
-  workId: string | null,
-): Promise<{ id: string; title: string } | null> {
+async function findWorkTitle(workId: string | null): Promise<{ id: string; title: string } | null> {
   if (workId === null) return null;
   const rows = await db
     .select({ id: works.id, title: works.title })
@@ -166,6 +164,10 @@ async function findAppearances(characterId: string): Promise<AppearanceView[]> {
   return rows.map((row) => ({ ...row, role: row.role ?? 'supporting' }));
 }
 
+const portraitUrlSchema = z.object({
+  url: z.string().min(1),
+});
+
 export function charactersRoutes(app: FastifyInstance): void {
   app.get('/api/characters', async (request, reply) => {
     const parsed = listQuerySchema.safeParse(request.query);
@@ -179,12 +181,7 @@ export function charactersRoutes(app: FastifyInstance): void {
     const conditions = [];
     if (q !== undefined && q !== '') {
       const pattern = `%${q}%`;
-      conditions.push(
-        or(
-          like(characters.name, pattern),
-          like(characters.description, pattern),
-        ),
-      );
+      conditions.push(or(like(characters.name, pattern), like(characters.description, pattern)));
     }
     if (workId !== undefined) conditions.push(eq(characters.workId, workId));
 
@@ -314,6 +311,134 @@ export function charactersRoutes(app: FastifyInstance): void {
     return updated;
   });
 
+  // --- Portrait (v1.7.3) -------------------------------------------------
+  // POST /api/characters/:id/portrait — pasang foto karakter.
+  // Dua cara, mengikuti pola Ganti Cover karya:
+  // - JSON { url } — unduh dari URL (host harus di allowlist portrait)
+  //   ke storage/portraits/ lewat downloadPortraitToStorage.
+  // - Multipart file field "portrait" — simpan langsung seperti cover.
+  // Gagal unduh / host tidak diizinkan / file tidak valid -> error dan
+  // portrait yang sudah ada TIDAK diubah. Mode publik: guard global
+  // sudah menolak semua non-GET dengan 404; mode privat: butuh sesi.
+  app.post('/api/characters/:id/portrait', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const character = await findCharacter(id);
+    if (character === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `character ${id} not found`);
+      return;
+    }
+
+    let portraitPath: string;
+
+    if (typeof request.isMultipart === 'function' && request.isMultipart()) {
+      let file: Awaited<ReturnType<typeof request.file>>;
+      try {
+        file = await request.file();
+      } catch (err) {
+        const status =
+          typeof err === 'object' &&
+          err !== null &&
+          'statusCode' in err &&
+          typeof err.statusCode === 'number'
+            ? err.statusCode
+            : 400;
+        sendError(
+          reply,
+          status,
+          status === 413 ? 'FILE_TOO_LARGE' : 'INVALID_UPLOAD',
+          'could not read multipart upload',
+        );
+        return;
+      }
+      if (file === undefined) {
+        sendError(reply, 400, 'VALIDATION_ERROR', 'portrait file is required');
+        return;
+      }
+      if (!ALLOWED_COVER_MIME_TYPES.has(file.mimetype)) {
+        sendError(
+          reply,
+          400,
+          'INVALID_FILE_TYPE',
+          `portrait must be image/jpeg, image/png or image/webp (got ${file.mimetype})`,
+        );
+        return;
+      }
+      let buffer: Buffer;
+      try {
+        buffer = await file.toBuffer();
+      } catch (err) {
+        const isTooLarge =
+          typeof err === 'object' &&
+          err !== null &&
+          (('statusCode' in err && err.statusCode === 413) ||
+            ('code' in err && err.code === 'FST_REQ_FILE_TOO_LARGE'));
+        sendError(
+          reply,
+          isTooLarge ? 413 : 400,
+          isTooLarge ? 'FILE_TOO_LARGE' : 'INVALID_UPLOAD',
+          isTooLarge
+            ? `portrait exceeds the ${config.maxUploadBytes} byte limit`
+            : 'could not read uploaded portrait',
+        );
+        return;
+      }
+      try {
+        portraitPath = saveImageBuffer(buffer, file.mimetype, file.filename, 'portraits');
+      } catch (err) {
+        if (err instanceof CoverError) {
+          sendError(reply, err.status, err.code, err.message);
+          return;
+        }
+        sendError(reply, 500, 'INTERNAL_ERROR', 'could not save portrait');
+        return;
+      }
+    } else {
+      const parsed = portraitUrlSchema.safeParse(request.body);
+      if (!parsed.success) {
+        sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
+        return;
+      }
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(parsed.data.url);
+      } catch {
+        sendError(reply, 400, 'VALIDATION_ERROR', 'portrait url is not a valid URL');
+        return;
+      }
+      if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+        sendError(reply, 400, 'VALIDATION_ERROR', 'portrait url must use http(s)');
+        return;
+      }
+      if (!isAllowedPortraitHost(parsedUrl.hostname)) {
+        sendError(
+          reply,
+          400,
+          'PORTRAIT_HOST_NOT_ALLOWED',
+          `portrait host not allowed: ${parsedUrl.hostname}`,
+        );
+        return;
+      }
+      const downloaded = await downloadPortraitToStorage(parsed.data.url);
+      if (!('portraitPath' in downloaded)) {
+        sendError(reply, 502, 'PORTRAIT_DOWNLOAD_FAILED', downloaded.error);
+        return;
+      }
+      portraitPath = downloaded.portraitPath;
+    }
+
+    await db
+      .update(characters)
+      .set({ portraitPath, updatedAt: Date.now() })
+      .where(eq(characters.id, id));
+
+    const updated = await findCharacter(id);
+    if (updated === undefined) {
+      sendError(reply, 500, 'INTERNAL_ERROR', 'character was not updated');
+      return;
+    }
+    return updated;
+  });
+
   app.delete('/api/characters/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
     const existing = await findCharacter(id);
@@ -345,12 +470,7 @@ export function charactersRoutes(app: FastifyInstance): void {
     }
     const work = await findWorkTitle(parsed.data.workId);
     if (work === null) {
-      sendError(
-        reply,
-        404,
-        'NOT_FOUND',
-        `work ${parsed.data.workId} not found`,
-      );
+      sendError(reply, 404, 'NOT_FOUND', `work ${parsed.data.workId} not found`);
       return;
     }
     const now = Date.now();
@@ -386,41 +506,33 @@ export function charactersRoutes(app: FastifyInstance): void {
     });
   });
 
-  app.delete(
-    '/api/characters/:id/appearances/:appearanceId',
-    async (request, reply) => {
-      const { id, appearanceId } = request.params as {
-        id: string;
-        appearanceId: string;
-      };
-      const character = await findCharacter(id);
-      if (character === undefined) {
-        sendError(reply, 404, 'NOT_FOUND', `character ${id} not found`);
-        return;
-      }
-      const rows = await db
-        .select()
-        .from(characterAppearances)
-        .where(
-          and(
-            eq(characterAppearances.id, appearanceId),
-            eq(characterAppearances.characterId, id),
-          ),
-        )
-        .limit(1);
-      if (rows[0] === undefined) {
-        sendError(
-          reply,
-          404,
-          'NOT_FOUND',
-          `appearance ${appearanceId} not found for character ${id}`,
-        );
-        return;
-      }
-      await db
-        .delete(characterAppearances)
-        .where(eq(characterAppearances.id, appearanceId));
-      return reply.status(204).send();
-    },
-  );
+  app.delete('/api/characters/:id/appearances/:appearanceId', async (request, reply) => {
+    const { id, appearanceId } = request.params as {
+      id: string;
+      appearanceId: string;
+    };
+    const character = await findCharacter(id);
+    if (character === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `character ${id} not found`);
+      return;
+    }
+    const rows = await db
+      .select()
+      .from(characterAppearances)
+      .where(
+        and(eq(characterAppearances.id, appearanceId), eq(characterAppearances.characterId, id)),
+      )
+      .limit(1);
+    if (rows[0] === undefined) {
+      sendError(
+        reply,
+        404,
+        'NOT_FOUND',
+        `appearance ${appearanceId} not found for character ${id}`,
+      );
+      return;
+    }
+    await db.delete(characterAppearances).where(eq(characterAppearances.id, appearanceId));
+    return reply.status(204).send();
+  });
 }
