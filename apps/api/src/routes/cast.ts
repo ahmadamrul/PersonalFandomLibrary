@@ -1,9 +1,12 @@
-// Cast / pemeran (v1.7.0).
+// Cast / pemeran (v1.7.0; entri manual v1.7.1).
 //
 // Dua langkah, sesuai aturan PFL (tidak ada yang diterapkan
 // diam-diam):
 //   POST /api/works/:id/cast/fetch   — preview pemeran (TANPA tulis DB)
 //   POST /api/works/:id/cast/confirm — simpan pilihan user
+//   POST /api/works/:id/cast/manual  — tambah satu pemeran manual
+//                                      (data diketik, TANPA fetch sumber)
+//   DELETE /api/works/:id/cast/:castId — hapus satu baris pemeran
 //   GET  /api/works/:id/cast         — daftar pemeran karya (read-only)
 //   GET  /api/persons/:id            — detail orang + filmografi (read-only)
 //
@@ -90,6 +93,58 @@ export interface CastPreview {
 }
 
 const MAX_CREDITS_PER_PERSON = 20;
+
+/** Peran pemeran — dipakai fetch/confirm (v1.7.0) dan entri manual (v1.7.1). */
+const castRoleSchema = z.enum(['main', 'support', 'guest']);
+export type CastRole = z.infer<typeof castRoleSchema>;
+
+/**
+ * Id acara deterministik untuk kredit MANUAL: hash FNV-1a 31-bit dari
+ * judul ternormalisasi. person_credits butuh external_show_id integer
+ * NOT NULL + unik per (orang, sumber, acara); kredit manual tidak
+ * punya id sumber, jadi hash ini yang jadi kuncinya — judul yang sama
+ * = acara yang sama (dedupe via unique), dan tabrakan hash praktis
+ * tidak terjadi untuk ≤20 kredit per orang.
+ */
+export function manualCreditShowId(title: string): number {
+  let hash = 0x811c9dc5;
+  const normalized = normalizeTitle(title);
+  for (let i = 0; i < normalized.length; i++) {
+    hash ^= normalized.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0) % 0x7fffffff;
+}
+
+/**
+ * Parse mdlId dari link halaman orang MyDramaList
+ * (/people/{id}-{slug}). Null kalau URL-nya bukan halaman orang —
+ * pemanggil yang memutuskan (400), jangan tebak id dari URL lain.
+ */
+export function parseMdlPersonId(mdlUrl: string): number | null {
+  const parsed = parseSourceUrl(mdlUrl);
+  if (parsed === null || parsed.source !== 'mydramalist' || parsed.kind !== 'person') {
+    return null;
+  }
+  const match = /^(\d+)-/.exec(parsed.externalId);
+  if (match?.[1] === undefined) return null;
+  return Number.parseInt(match[1], 10);
+}
+
+const manualCreditSchema = z.object({
+  title: z.string().trim().min(1).max(300),
+  character: z.string().trim().max(300).nullable().optional(),
+  year: z.number().int().min(1900).max(2100).nullable().optional(),
+});
+
+const manualBodySchema = z.object({
+  name: z.string().trim().min(1).max(300),
+  characterName: z.string().trim().min(1).max(300),
+  role: castRoleSchema.default('support'),
+  photoUrl: z.string().url().nullable().optional(),
+  mdlUrl: z.string().url().nullable().optional(),
+  credits: z.array(manualCreditSchema).max(20).optional(),
+});
 
 // ---------------------------------------------------------------------------
 // Resolusi drama di sumber
@@ -297,10 +352,12 @@ export function castRoutes(app: FastifyInstance): void {
     }
     const rows = await db
       .select({
+        id: workCast.id,
         personId: persons.id,
         name: persons.name,
         profilePath: persons.profilePath,
         characterName: workCast.characterName,
+        role: workCast.role,
         orderIndex: workCast.orderIndex,
       })
       .from(workCast)
@@ -629,5 +686,237 @@ export function castRoutes(app: FastifyInstance): void {
       photoFailures,
       notes,
     };
+  });
+
+  // POST /api/works/:id/cast/manual — tambah SATU pemeran manual
+  // (v1.7.1). Data datang dari body, TANPA fetch ke MDL/TMDB:
+  // LYNX membaca halaman MDL lewat browser lalu mengetiknya ke sini
+  // (fetch server-side MDL diblokir Cloudflare dari homelab).
+  // Private-only. Satu-satunya tulis eksplisit: endpoint ini hanya
+  // menulis saat dipanggil dari UI manual.
+  app.post('/api/works/:id/cast/manual', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const parsed = manualBodySchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
+      return;
+    }
+    const workRows = await db.select().from(works).where(eq(works.id, id)).limit(1);
+    const work = workRows[0];
+    if (work === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `work ${id} not found`);
+      return;
+    }
+    const { name, characterName, role } = parsed.data;
+    const now = Date.now();
+    const notes: string[] = [];
+
+    // mdlId dari link halaman orang MDL (opsional). Link yang bukan
+    // halaman orang ditolak dengan pesan jelas — jangan tebak id dari
+    // URL lain. Tanpa link, upsert hanya by nama (migrasi 0017
+    // menghapus CHECK yang memaksa satu id terisi).
+    let mdlId: number | null = null;
+    if (parsed.data.mdlUrl !== undefined && parsed.data.mdlUrl !== null) {
+      mdlId = parseMdlPersonId(parsed.data.mdlUrl);
+      if (mdlId === null) {
+        sendError(
+          reply,
+          400,
+          'VALIDATION_ERROR',
+          'mdlUrl harus link halaman orang MyDramaList (/people/{id}-...)',
+        );
+        return;
+      }
+    }
+
+    // Foto profil (opsional): unduh ke storage/portraits/ dengan
+    // aturan yang sama seperti confirm. Gagal = simpan tanpa foto +
+    // photoFailed, BUKAN gagal total.
+    let portraitPath: string | null = null;
+    let photoFailed = false;
+    let photoError: string | null = null;
+    if (parsed.data.photoUrl !== undefined && parsed.data.photoUrl !== null) {
+      const downloaded = await downloadPortraitToStorage(parsed.data.photoUrl);
+      if ('portraitPath' in downloaded) {
+        portraitPath = downloaded.portraitPath;
+      } else {
+        photoFailed = true;
+        photoError = downloaded.error;
+      }
+    }
+
+    // Upsert orang (by mdlId, fallback nama sama persis — helper
+    // yang sama seperti confirm). Nama yang dikembalikan adalah nama
+    // tersimpan (kapitalisasi asli), bukan nama ketikan.
+    const existing = await findPersonForUpsert(mdlId, null, name);
+    let personId: string;
+    const displayName = existing?.name ?? name;
+    if (existing === undefined) {
+      personId = randomUUID();
+      const values: NewPerson = {
+        id: personId,
+        tmdbId: null,
+        mdlId,
+        name,
+        profilePath: portraitPath,
+        biography: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await db.insert(persons).values(values);
+    } else {
+      personId = existing.id;
+      const patch: Partial<NewPerson> = { updatedAt: now };
+      if (mdlId !== null && existing.mdlId === null) patch.mdlId = mdlId;
+      if (existing.profilePath === null && portraitPath !== null) {
+        patch.profilePath = portraitPath;
+      }
+      if (Object.keys(patch).length > 1) {
+        await db.update(persons).set(patch).where(eq(persons.id, personId));
+      }
+    }
+
+    // Duplikat (karya, orang, karakter) ditolak 409 — jangan dobel.
+    const dup = await db
+      .select({ id: workCast.id })
+      .from(workCast)
+      .where(
+        and(
+          eq(workCast.workId, work.id),
+          eq(workCast.personId, personId),
+          eq(workCast.characterName, characterName),
+        ),
+      )
+      .limit(1);
+    if (dup[0] !== undefined) {
+      sendError(
+        reply,
+        409,
+        'CONFLICT',
+        `${name} sudah tercatat sebagai ${characterName} di karya ini`,
+      );
+      return;
+    }
+
+    // Urutan: tempel di akhir daftar pemeran karya ini.
+    const existingOrders = await db
+      .select({ orderIndex: workCast.orderIndex })
+      .from(workCast)
+      .where(eq(workCast.workId, work.id));
+    const orderIndex =
+      existingOrders.reduce((max, row) => Math.max(max, row.orderIndex), -1) + 1;
+
+    const castId = randomUUID();
+    await db.insert(workCast).values({
+      id: castId,
+      workId: work.id,
+      personId,
+      characterName,
+      role,
+      orderIndex,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    // Filmografi manual: GABUNG, bukan ganti — kredit 'manual' yang
+    // sudah ada dipertahankan (entri parsial tidak boleh menghapus
+    // yang sudah diketik sebelumnya); maks 20 kredit per orang.
+    // source 'manual', external_show_id = hash judul (lihat
+    // manualCreditShowId); media_type 'drama' (entri manual adalah
+    // filmografi drama).
+    const submittedCredits = parsed.data.credits ?? [];
+    let creditsAdded = 0;
+    let creditsSkipped = 0;
+    if (submittedCredits.length > 0) {
+      const existingManual = await db
+        .select({ externalShowId: personCredits.externalShowId })
+        .from(personCredits)
+        .where(
+          and(eq(personCredits.personId, personId), eq(personCredits.source, 'manual')),
+        );
+      const seen = new Set(existingManual.map((row) => row.externalShowId));
+      const room = Math.max(0, MAX_CREDITS_PER_PERSON - seen.size);
+      const fresh: NewPersonCredit[] = [];
+      for (const credit of submittedCredits) {
+        const showId = manualCreditShowId(credit.title);
+        if (seen.has(showId)) {
+          creditsSkipped += 1;
+          continue;
+        }
+        if (fresh.length >= room) {
+          creditsSkipped += 1;
+          continue;
+        }
+        seen.add(showId);
+        fresh.push({
+          id: randomUUID(),
+          personId,
+          source: 'manual',
+          externalShowId: showId,
+          mediaType: 'drama',
+          title: credit.title,
+          character: credit.character ?? null,
+          year: credit.year ?? null,
+          posterPath: null,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+      if (fresh.length > 0) {
+        await db.insert(personCredits).values(fresh);
+        creditsAdded = fresh.length;
+      }
+      if (creditsSkipped > 0) {
+        notes.push(
+          `${creditsSkipped} kredit dilewati (sudah ada atau filmografi sudah ${MAX_CREDITS_PER_PERSON} kredit)`,
+        );
+      }
+    }
+
+    await logActivity('cast_manual_add', 'works', work.id, {
+      personId,
+      characterName,
+      role,
+      photoFailed,
+      creditsAdded,
+    });
+
+    return {
+      personId,
+      castId,
+      name: displayName,
+      characterName,
+      role,
+      profilePath: portraitPath,
+      photoFailed,
+      photoError,
+      creditsAdded,
+      creditsSkipped,
+      notes,
+    };
+  });
+
+  // DELETE /api/works/:id/cast/:castId — hapus SATU baris pemeran
+  // (v1.7.1, untuk koreksi salah ketik). Private-only. Hanya baris
+  // work_cast yang dihapus — orang + filmografinya tetap.
+  app.delete('/api/works/:id/cast/:castId', async (request, reply) => {
+    const { id, castId } = request.params as { id: string; castId: string };
+    const workRows = await db.select({ id: works.id }).from(works).where(eq(works.id, id)).limit(1);
+    if (workRows[0] === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `work ${id} not found`);
+      return;
+    }
+    const rows = await db.select().from(workCast).where(eq(workCast.id, castId)).limit(1);
+    const row = rows[0];
+    if (row === undefined || row.workId !== id) {
+      sendError(reply, 404, 'NOT_FOUND', `cast ${castId} not found`);
+      return;
+    }
+    await db.delete(workCast).where(eq(workCast.id, castId));
+    await logActivity('cast_delete', 'works', id, {
+      personId: row.personId,
+      characterName: row.characterName,
+    });
+    return { deleted: true };
   });
 }
