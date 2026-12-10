@@ -138,6 +138,17 @@ melaporkannya. `match` berisi karya dengan skor tertinggi, atau
 link tidak dikenali (pola URL tidak cocok dengan sumber mana pun),
 **502** sumber gagal dihubungi / gagal dibaca.
 
+**Resolve parsial (v1.6.6):** kalau sumber tidak bisa dihubungi tapi
+link-nya sendiri sudah mengidentifikasi sebuah karya — lewat tautan
+tersimpan yang mengarah ke sumber + id yang sama, atau slug judul di
+link (MangaDex) yang cocok dengan judul karya — resolve tetap
+menjawab 200 dengan `match` terisi dan `snapshotError` berisi pesan
+gagal fetch-nya; judul/metadata dari sumber kosong. UI memilih karya
+itu otomatis dan menampilkan `snapshotError` sebagai peringatan,
+bukan kegagalan resolve. Kalau tidak ada karya yang cocok, tetap
+502 seperti dulu. `create-from-link` dengan link yang sama menjawab
+409 (karya sudah ada), bukan 502.
+
 `POST /api/updates/create-from-link` — body `{ sourceUrl,
 mediaType? }`, respons 201 `{ work, watchlist }`. Error: **400**
 link tidak dikenali, **409** judul sudah ada di library, **502**
