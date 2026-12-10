@@ -18,6 +18,11 @@ import { config } from '../config.js';
 // [] because Row Level Security blocks it (verified 9 Dec 2026), so
 // the service_role key is required. No Supabase SDK is used: plain
 // global fetch with a 15 s timeout, the same pattern as lib/sources.ts.
+// Since v1.6.5 the same listing is also reused as an APPLY-time
+// fallback (resolveCoverFromStorageForComic): when a proposal's
+// cover URL fails to download, the apply retries with the file from
+// the Storage bucket instead of giving up — the refresh itself is
+// unchanged (its listing still only runs for empty cover_url).
 //
 // The key itself is NEVER logged and NEVER appears in an error message
 // (it only travels in the Authorization header). When the env vars are
@@ -360,6 +365,32 @@ async function resolveCoversFromStorage(
   );
   await Promise.all(workers);
   return resolved;
+}
+
+export type StorageCoverLookup =
+  { status: 'found'; url: string } | { status: 'not-configured' } | { status: 'not-found' };
+
+// Resolve ONE comic's cover from the Storage bucket (v1.6.5,
+// apply-time fallback): the same listing resolveCoversFromStorage
+// does for the refresh, but for a single comic at apply time —
+// used when the proposal's cover URL failed to download, so a cover
+// the user DID save in Arsip still gets a second chance instead of
+// the proposal failing outright. Read-only like everything else
+// here; 'not-configured' when the server env is missing (the caller
+// then keeps the original download error), 'not-found' when the
+// bucket has no file for this comic — including when a list itself
+// fails, since the listing is best-effort by design.
+export async function resolveCoverFromStorageForComic(
+  arsipComicId: string,
+  fetchImpl: FetchImpl = globalThis.fetch,
+): Promise<StorageCoverLookup> {
+  const baseUrl = config.supabaseUrl.replace(/\/+$/, '');
+  const key = config.supabaseServiceRoleKey;
+  if (baseUrl === '' || key === '') return { status: 'not-configured' };
+  const resolved = await resolveCoversFromStorage(baseUrl, key, fetchImpl, [arsipComicId]);
+  const url = resolved.get(arsipComicId);
+  if (url === undefined) return { status: 'not-found' };
+  return { status: 'found', url };
 }
 
 function urlHostname(url: string): string {
