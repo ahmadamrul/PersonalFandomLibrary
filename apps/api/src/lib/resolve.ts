@@ -29,10 +29,15 @@ export interface ParsedSourceUrl {
   externalId: string;
   /** /manga/ vs /anime/ path — Jikan and AniList only. */
   kind?: 'manga' | 'anime';
+  /**
+   * Title slug from the URL when the link carries one (MangaDex
+   * /title/<uuid>/<slug>). Used only as a fallback match signal when
+   * the source snapshot cannot be fetched — never as the title.
+   */
+  slug?: string;
 }
 
-const MANGADEX_UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MANGADEX_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function parseSourceUrl(raw: string): ParsedSourceUrl | null {
   let url: URL;
@@ -46,7 +51,11 @@ export function parseSourceUrl(raw: string): ParsedSourceUrl | null {
 
   if (host === 'mangadex.org' || host === 'mangadex.com') {
     if (parts[0] === 'title' && parts[1] !== undefined && MANGADEX_UUID_RE.test(parts[1])) {
-      return { source: 'mangadex', externalId: parts[1] };
+      return {
+        source: 'mangadex',
+        externalId: parts[1],
+        ...(parts[2] !== undefined ? { slug: parts[2] } : {}),
+      };
     }
     return null;
   }
