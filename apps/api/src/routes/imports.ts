@@ -5,11 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { config } from '../config.js';
 import { db } from '../db/index.js';
-import {
-  externalReferences,
-  readingProgress,
-  works,
-} from '../db/schema.js';
+import { externalReferences, readingProgress, works } from '../db/schema.js';
 import { logActivity } from '../lib/activity.js';
 import { formatZodError, sendError } from '../lib/errors.js';
 import {
@@ -18,12 +14,7 @@ import {
   downloadCoverToStorage,
   resolveInsideRoot,
 } from '../lib/storage.js';
-import {
-  replaceWorkGenres,
-  replaceWorkTags,
-  slugifyName,
-  type WorksTransaction,
-} from './works.js';
+import { replaceWorkGenres, replaceWorkTags, slugifyName, type WorksTransaction } from './works.js';
 
 // ---------------------------------------------------------------------------
 // Import API — Arsip JSON import + metadata lookup (Jikan / TMDB)
@@ -78,11 +69,11 @@ const ARSIP_STATUS_MAP: Record<string, string> = {
   'ingin dibaca': 'planned',
   'sedang dibaca': 'reading',
   'sedang ditonton': 'watching',
-  'selesai': 'completed',
-  'tamat': 'completed',
-  'dihentikan': 'dropped',
-  'dijeda': 'paused',
-  'ditunda': 'on_hold',
+  selesai: 'completed',
+  tamat: 'completed',
+  dihentikan: 'dropped',
+  dijeda: 'paused',
+  ditunda: 'on_hold',
 };
 
 const MEDIA_TYPE_MAP: Record<string, string> = {
@@ -253,9 +244,7 @@ function mapArsipMediaType(raw: unknown): string {
   return MEDIA_TYPE_MAP[s] ?? s;
 }
 
-function normalizeArsipItem(
-  raw: unknown,
-): { item: NormalizedArsipItem | null; errors: string[] } {
+function normalizeArsipItem(raw: unknown): { item: NormalizedArsipItem | null; errors: string[] } {
   const parsed = arsipItemSchema.safeParse(raw);
   if (!parsed.success) {
     return { item: null, errors: [formatZodError(parsed.error)] };
@@ -276,8 +265,7 @@ function normalizeArsipItem(
     genres: toStringList(data.genres),
     tags: toStringList(data.tags),
     rating: normalizeRatingValue(data.rating, data.ratingScale),
-    description:
-      toNonEmptyString(data.description) ?? toNonEmptyString(data.notes) ?? '',
+    description: toNonEmptyString(data.description) ?? toNonEmptyString(data.notes) ?? '',
     coverUrl: toNonEmptyString(data.coverUrl) ?? toNonEmptyString(data.cover),
     links: toLinks(data.readingLinks ?? data.sources ?? data.links),
   };
@@ -353,13 +341,8 @@ interface WorkInsertInput {
   references: { label: string; url: string }[];
 }
 
-function insertWorkWithRelations(
-  tx: WorksTransaction,
-  input: WorkInsertInput,
-  now: number,
-): void {
-  tx
-    .insert(works)
+function insertWorkWithRelations(tx: WorksTransaction, input: WorkInsertInput, now: number): void {
+  tx.insert(works)
     .values({
       id: input.id,
       title: input.title,
@@ -389,8 +372,7 @@ function insertWorkWithRelations(
   }
   if (input.progress !== null) {
     const status = input.progress.status;
-    tx
-      .insert(readingProgress)
+    tx.insert(readingProgress)
       .values({
         id: randomUUID(),
         workId: input.id,
@@ -400,9 +382,7 @@ function insertWorkWithRelations(
         currentVolume: null,
         currentSeason: null,
         startedAt:
-          status === 'reading' || status === 'watching' || status === 'completed'
-            ? now
-            : null,
+          status === 'reading' || status === 'watching' || status === 'completed' ? now : null,
         completedAt: status === 'completed' ? now : null,
         rating: null,
         notes: null,
@@ -412,8 +392,7 @@ function insertWorkWithRelations(
       .run();
   }
   for (const ref of input.references) {
-    tx
-      .insert(externalReferences)
+    tx.insert(externalReferences)
       .values({
         id: randomUUID(),
         entityType: 'works',
@@ -539,13 +518,9 @@ function mapJikanItem(data: unknown, isAnime: boolean): LookupResult | null {
   const images = asRecord(record.images);
   const jpg = images === null ? null : asRecord(images.jpg);
   const coverUrl =
-    jpg === null
-      ? undefined
-      : (strField(jpg, 'large_image_url') ?? strField(jpg, 'image_url'));
+    jpg === null ? undefined : (strField(jpg, 'large_image_url') ?? strField(jpg, 'image_url'));
   const score = numField(record, 'score');
-  const authors = isAnime
-    ? nameList(record.studios)
-    : nameList(record.authors);
+  const authors = isAnime ? nameList(record.studios) : nameList(record.authors);
   return {
     externalId: String(malId),
     title: strField(record, 'title_english') ?? title,
@@ -567,10 +542,7 @@ function mapJikanItem(data: unknown, isAnime: boolean): LookupResult | null {
   };
 }
 
-function mapTmdbItem(
-  data: unknown,
-  isMovie: boolean,
-): LookupResult | null {
+function mapTmdbItem(data: unknown, isMovie: boolean): LookupResult | null {
   const record = asRecord(data);
   if (record === null) return null;
   const id = numField(record, 'id');
@@ -578,9 +550,7 @@ function mapTmdbItem(
   if (id === undefined || title === undefined) return null;
   const dateStr = strField(record, isMovie ? 'release_date' : 'first_air_date');
   const year =
-    dateStr !== undefined && /^\d{4}/.test(dateStr)
-      ? Number(dateStr.slice(0, 4))
-      : undefined;
+    dateStr !== undefined && /^\d{4}/.test(dateStr) ? Number(dateStr.slice(0, 4)) : undefined;
   const poster = strField(record, 'poster_path');
   const vote = numField(record, 'vote_average');
   return {
@@ -594,10 +564,7 @@ function mapTmdbItem(
     // Search results only carry genre_ids, not names; the detail
     // endpoint used by /confirm fills genres in.
     genres: [],
-    coverUrl:
-      poster !== undefined
-        ? `https://image.tmdb.org/t/p/w500${poster}`
-        : undefined,
+    coverUrl: poster !== undefined ? `https://image.tmdb.org/t/p/w500${poster}` : undefined,
     sourceUrl: `https://www.themoviedb.org/${isMovie ? 'movie' : 'tv'}/${id}`,
     score: vote !== undefined && vote > 0 ? Math.round(vote * 10) : undefined,
   };
@@ -627,9 +594,7 @@ function mapTmdbDetail(data: unknown, isMovie: boolean): LookupResult | null {
 // Fetch + parse JSON with a 15 s timeout. Throws on network/timeout
 // errors so the caller can answer 502; a non-2xx HTTP status is
 // returned (not thrown) so the caller can map 429/404 specifically.
-async function fetchJson(
-  url: string,
-): Promise<{ status: number; data: unknown }> {
+async function fetchJson(url: string): Promise<{ status: number; data: unknown }> {
   const res = await fetch(url, {
     signal: AbortSignal.timeout(COVER_DOWNLOAD_TIMEOUT_MS),
     headers: { Accept: 'application/json' },
@@ -686,13 +651,7 @@ export function importsRoutes(app: FastifyInstance): void {
   // answers 404.
   app.get('/api/covers/:file', async (request, reply) => {
     const { file } = request.params as { file: string };
-    if (
-      file === '' ||
-      file === '.' ||
-      file === '..' ||
-      file.includes('/') ||
-      file.includes('\\')
-    ) {
+    if (file === '' || file === '.' || file === '..' || file.includes('/') || file.includes('\\')) {
       sendError(reply, 400, 'VALIDATION_ERROR', 'invalid cover file name');
       return;
     }
@@ -709,8 +668,35 @@ export function importsRoutes(app: FastifyInstance): void {
       return;
     }
     const ext = file.split('.').pop()?.toLowerCase() ?? '';
-    const contentType =
-      COVER_CONTENT_TYPE_BY_EXTENSION[ext] ?? 'application/octet-stream';
+    const contentType = COVER_CONTENT_TYPE_BY_EXTENSION[ext] ?? 'application/octet-stream';
+    return reply.type(contentType).send(readFileSync(target));
+  });
+
+  // GET /api/portraits/:file — serve a stored actor portrait. Public
+  // on purpose (see PUBLIC_GET_PREFIXES in lib/mode-guard.ts): the
+  // public wiki shows cast portraits. Only files inside
+  // STORAGE_ROOT/portraits/ are ever served; traversal is rejected
+  // with 400 and a missing file answers 404. Same shape as covers.
+  app.get('/api/portraits/:file', async (request, reply) => {
+    const { file } = request.params as { file: string };
+    if (file === '' || file === '.' || file === '..' || file.includes('/') || file.includes('\\')) {
+      sendError(reply, 400, 'VALIDATION_ERROR', 'invalid portrait file name');
+      return;
+    }
+    const portraitsDir = join(config.storageRoot, 'portraits');
+    let target: string;
+    try {
+      target = resolveInsideRoot(portraitsDir, file);
+    } catch {
+      sendError(reply, 400, 'VALIDATION_ERROR', 'invalid portrait file name');
+      return;
+    }
+    if (!existsSync(target)) {
+      sendError(reply, 404, 'NOT_FOUND', `portrait ${file} not found`);
+      return;
+    }
+    const ext = file.split('.').pop()?.toLowerCase() ?? '';
+    const contentType = COVER_CONTENT_TYPE_BY_EXTENSION[ext] ?? 'application/octet-stream';
     return reply.type(contentType).send(readFileSync(target));
   });
 
@@ -845,9 +831,7 @@ export function importsRoutes(app: FastifyInstance): void {
 
       const id = nextWorkId(item.title, ids);
       const now = Date.now();
-      const progressStatus = PROGRESS_STATUSES.has(item.status)
-        ? item.status
-        : 'planned';
+      const progressStatus = PROGRESS_STATUSES.has(item.status) ? item.status : 'planned';
       const needsProgress =
         item.currentChapter !== null ||
         item.currentEpisode !== null ||
@@ -948,12 +932,7 @@ export function importsRoutes(app: FastifyInstance): void {
         return;
       }
       if (fetched.status === 429) {
-        sendError(
-          reply,
-          429,
-          'RATE_LIMITED',
-          'Jikan rate limit, coba lagi sebentar',
-        );
+        sendError(reply, 429, 'RATE_LIMITED', 'Jikan rate limit, coba lagi sebentar');
         return;
       }
       if (fetched.status !== 200) {
@@ -966,10 +945,7 @@ export function importsRoutes(app: FastifyInstance): void {
         return;
       }
       const dataRecord = asRecord(fetched.data);
-      const rawItems =
-        dataRecord !== null && Array.isArray(dataRecord.data)
-          ? dataRecord.data
-          : [];
+      const rawItems = dataRecord !== null && Array.isArray(dataRecord.data) ? dataRecord.data : [];
       const results: LookupResult[] = [];
       for (const raw of rawItems) {
         const mapped = mapJikanItem(raw, isAnime);
@@ -1015,19 +991,12 @@ export function importsRoutes(app: FastifyInstance): void {
       return;
     }
     if (fetched.status !== 200) {
-      sendError(
-        reply,
-        502,
-        'UPSTREAM_ERROR',
-        `TMDB lookup failed with status ${fetched.status}`,
-      );
+      sendError(reply, 502, 'UPSTREAM_ERROR', `TMDB lookup failed with status ${fetched.status}`);
       return;
     }
     const dataRecord = asRecord(fetched.data);
     const rawItems =
-      dataRecord !== null && Array.isArray(dataRecord.results)
-        ? dataRecord.results
-        : [];
+      dataRecord !== null && Array.isArray(dataRecord.results) ? dataRecord.results : [];
     const results: LookupResult[] = [];
     for (const raw of rawItems) {
       const mapped = mapTmdbItem(raw, isMovie);
@@ -1057,9 +1026,7 @@ export function importsRoutes(app: FastifyInstance): void {
       // A user re-typing an anime candidate as "manhwa" in the UI
       // must not make confirm fetch /manga/{animeId}/full.
       const isAnime =
-        mediaTypeHint !== undefined
-          ? mediaTypeHint === 'anime'
-          : overrides?.mediaType === 'anime';
+        mediaTypeHint !== undefined ? mediaTypeHint === 'anime' : overrides?.mediaType === 'anime';
       const url = `https://api.jikan.moe/v4/${isAnime ? 'anime' : 'manga'}/${encodeURIComponent(externalId)}/full`;
       let fetched: { status: number; data: unknown };
       try {
@@ -1074,12 +1041,7 @@ export function importsRoutes(app: FastifyInstance): void {
         return;
       }
       if (fetched.status === 429) {
-        sendError(
-          reply,
-          429,
-          'RATE_LIMITED',
-          'Jikan rate limit, coba lagi sebentar',
-        );
+        sendError(reply, 429, 'RATE_LIMITED', 'Jikan rate limit, coba lagi sebentar');
         return;
       }
       if (fetched.status === 404) {
@@ -1101,17 +1063,14 @@ export function importsRoutes(app: FastifyInstance): void {
         return;
       }
       const dataRecord = asRecord(fetched.data);
-      detail =
-        dataRecord === null ? null : mapJikanItem(dataRecord.data, isAnime);
+      detail = dataRecord === null ? null : mapJikanItem(dataRecord.data, isAnime);
     } else {
       if (config.tmdbApiKey === '') {
         sendError(reply, 503, 'TMDB_NOT_CONFIGURED', 'TMDB_API_KEY belum diatur');
         return;
       }
       const isMovie =
-        mediaTypeHint !== undefined
-          ? mediaTypeHint === 'movie'
-          : overrides?.mediaType === 'movie';
+        mediaTypeHint !== undefined ? mediaTypeHint === 'movie' : overrides?.mediaType === 'movie';
       const params = new URLSearchParams({
         api_key: config.tmdbApiKey,
         language: 'en-US',
@@ -1213,7 +1172,9 @@ export function importsRoutes(app: FastifyInstance): void {
             genres: detail.genres,
             tags: [],
             progress: null,
-            references: [{ label: provider === 'jikan' ? 'MyAnimeList' : 'TMDB', url: detail.sourceUrl }],
+            references: [
+              { label: provider === 'jikan' ? 'MyAnimeList' : 'TMDB', url: detail.sourceUrl },
+            ],
           },
           now,
         );
