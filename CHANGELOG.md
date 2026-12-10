@@ -4,6 +4,11 @@ Riwayat perubahan aplikasi. Data yang sama juga tampil di halaman
 **Log Update** (`/changelog`) di aplikasi — kedua sumber ini harus
 dijaga sinkron.
 
+## v1.7.2 — 10 Des 2026
+
+- Infinite scroll di Library: grid tidak lagi dipaginasi per halaman — saat scroll mendekati bawah (sentinel + IntersectionObserver, 600px sebelum ujung), halaman berikutnya dari endpoint listing yang sama dimuat otomatis dan kartunya ditambahkan ke grid yang sudah ada (dedupe by id sebagai pengaman). Tombol "Muat lagi" selalu tampil selama masih ada halaman berikutnya (fallback kalau auto-load gagal atau dimatikan pengguna), hitungan "Menampilkan X dari Y karya" ter-update setiap halaman baru dimuat, dan kalau semua karya sudah tampil muncul "Semua karya sudah ditampilkan." Ganti filter (tab kategori, tipe/status/tag/genre/rating/tahun), sort, atau pencarian kembali ke halaman pertama. Berlaku di tampilan grid dan list, dan di build privat maupun publik (komponen Library dipakai bersama). Semantik pagination API tidak diubah — tidak ada endpoint baru, tidak ada migrasi, tidak ada perubahan data.
+- Batasan: deploy homelab + cek visual live bahwa ruang kosong di bawah grid sudah terisi karya berikutnya saat scroll belum dilakukan.
+
 ## v1.7.1 — 10 Des 2026
 
 - Tambah pemeran manual: form di bagian Pemeran halaman karya (mode privat) — nama aktor, nama karakter, peran (Utama/Pendukung/Tamu), URL foto (opsional), link halaman orang MyDramaList (opsional), filmografi (opsional, textarea satu drama per baris "Judul — Karakter (Tahun)"). Data yang diketik langsung disimpan lewat `POST /api/works/:id/cast/manual` — tanpa fetch ke sumber mana pun — berguna saat fetch server-side MyDramaList diblokir Cloudflare dari homelab (kasus live 10 Des 2026) dan kunci TMDB belum ada. Orang di-upsert by mdlId (dari link orang) atau nama ternormalisasi; duplikat (karya, orang, karakter) ditolak 409. Foto diunduh ke `storage/portraits/` seperti confirm; kalau gagal, pemeran tetap tersimpan tanpa foto dan kegagalannya dilaporkan (`photoFailed`). Filmografi disimpan sebagai kredit sumber `manual` (id acara = hash judul, maks 20/orang, digabung bukan diganti).
