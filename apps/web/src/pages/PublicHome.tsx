@@ -5,7 +5,7 @@ import { getDashboard } from '../lib/api';
 import { listCharacters } from '../lib/knowledge';
 import { listWorks } from '../lib/works';
 import { Badge, Button, Card, Spinner } from '../components/ui';
-import { resolveCoverSrc } from '../lib/covers';
+import { resolveCoverSrc, resolvePortraitSrc } from '../lib/covers';
 import { CoverImage } from '../components/CoverImage';
 import { MEDIA_TABS } from './Library';
 
@@ -209,9 +209,9 @@ export default function PublicHome() {
               <Link key={character.id} to={`/characters/${character.id}`}>
                 <Card className="h-full transition-shadow hover:shadow-md">
                   <div className="flex items-start gap-3">
-                    {character.portraitPath ? (
+                    {resolvePortraitSrc(character.portraitPath) ? (
                       <img
-                        src={character.portraitPath}
+                        src={resolvePortraitSrc(character.portraitPath) ?? undefined}
                         alt={`Potret ${character.name}`}
                         className="h-14 w-14 shrink-0 rounded-full object-cover"
                       />
