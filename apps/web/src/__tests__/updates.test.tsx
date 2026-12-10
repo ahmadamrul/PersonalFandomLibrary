@@ -398,6 +398,39 @@ describe('parseSourceUrl — Komiku', () => {
   });
 });
 
+describe('parseSourceUrl — MyDramaList (v1.7.0)', () => {
+  it('link drama /{id}-{slug} → externalId segmen lengkap', () => {
+    expect(parseSourceUrl('https://mydramalist.com/760711-solar-rain-today')).toEqual({
+      source: 'mydramalist',
+      externalId: '760711-solar-rain-today',
+    });
+  });
+
+  it('subpath drama (/cast, /episodes) diabaikan, tetap link drama', () => {
+    expect(parseSourceUrl('https://mydramalist.com/760711-solar-rain-today/cast')).toEqual({
+      source: 'mydramalist',
+      externalId: '760711-solar-rain-today',
+    });
+    expect(parseSourceUrl('https://mydramalist.com/722171-first-frost/episodes')).toEqual({
+      source: 'mydramalist',
+      externalId: '722171-first-frost',
+    });
+  });
+
+  it('link orang /people/{id}-{slug} dikenali (server yang menolaknya sebagai link judul)', () => {
+    expect(parseSourceUrl('https://mydramalist.com/people/20399-yang-chao-yue')).toEqual({
+      source: 'mydramalist',
+      externalId: '20399-yang-chao-yue',
+    });
+  });
+
+  it('URL numerik saja dan halaman utama → null (slug wajib)', () => {
+    expect(parseSourceUrl('https://mydramalist.com/760711')).toBeNull();
+    expect(parseSourceUrl('https://mydramalist.com/')).toBeNull();
+    expect(parseSourceUrl('https://mydramalist.com/search?q=sunshine')).toBeNull();
+  });
+});
+
 describe('parseSourceUrl — tempel link, ID terisi otomatis', () => {
   it('MangaDex: UUID dari URL title (dengan slug + query)', () => {
     expect(
