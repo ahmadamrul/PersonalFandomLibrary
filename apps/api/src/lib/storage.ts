@@ -59,6 +59,12 @@ export const COVER_DOWNLOAD_ALLOWED_HOSTS: readonly string[] = [
   // cdn.toonverse.net — cover CDN of ToonVerse, an Arsip metadata
   // source (same role as Shinigami here).
   'cdn.toonverse.net',
+  // v1.7.0: i.mydramalist.com — host foto MyDramaList (poster drama
+  // + foto profil aktor). Terverifikasi dari halaman MDL asli
+  // 10 Des 2026: semua gambar halaman orang/drama/cast memakai host
+  // ini. Host aset situs 'mydramalist.com/assets/...' bukan foto dan
+  // tidak perlu diunduh.
+  'i.mydramalist.com',
 ] as const;
 
 export const COVER_DOWNLOAD_TIMEOUT_MS = 15_000;
@@ -104,10 +110,18 @@ export function resolveInsideRoot(root: string, ...segments: string[]): string {
   return target;
 }
 
-// Validate + persist a cover image buffer under STORAGE_ROOT/covers/.
-// Returns the DB-relative path "covers/<file>". Throws CoverError on a
-// bad MIME type or an over-limit buffer.
-export function saveCoverBuffer(buffer: Buffer, mimeType: string, originalName?: string): string {
+// Validate + persist an image buffer under STORAGE_ROOT/<subdir>/.
+// Returns the DB-relative path "<subdir>/<file>". Throws CoverError
+// on a bad MIME type or an over-limit buffer. `subdir` is 'covers'
+// for work covers; 'portraits' (v1.7.0) for actor profile photos —
+// same validation, same naming, different folder so the two kinds
+// never collide.
+export function saveImageBuffer(
+  buffer: Buffer,
+  mimeType: string,
+  originalName: string | undefined,
+  subdir: 'covers' | 'portraits',
+): string {
   if (!ALLOWED_COVER_MIME_TYPES.has(mimeType)) {
     throw new CoverError(
       400,
@@ -123,12 +137,19 @@ export function saveCoverBuffer(buffer: Buffer, mimeType: string, originalName?:
     );
   }
   const storedName = `${randomUUID()}-${sanitizeCoverFilename(originalName ?? 'cover', mimeType)}`;
-  const coversDir = join(config.storageRoot, 'covers');
-  // Defense in depth: the sanitized name must stay inside covers/.
-  const storedPath = resolveInsideRoot(coversDir, storedName);
-  mkdirSync(coversDir, { recursive: true });
+  const dir = join(config.storageRoot, subdir);
+  // Defense in depth: the sanitized name must stay inside the dir.
+  const storedPath = resolveInsideRoot(dir, storedName);
+  mkdirSync(dir, { recursive: true });
   writeFileSync(storedPath, buffer);
-  return `covers/${storedName}`;
+  return `${subdir}/${storedName}`;
+}
+
+// Validate + persist a cover image buffer under STORAGE_ROOT/covers/.
+// Returns the DB-relative path "covers/<file>". Throws CoverError on a
+// bad MIME type or an over-limit buffer.
+export function saveCoverBuffer(buffer: Buffer, mimeType: string, originalName?: string): string {
+  return saveImageBuffer(buffer, mimeType, originalName, 'covers');
 }
 
 function isAllowedCoverHost(
@@ -149,7 +170,7 @@ function isAllowedCoverHost(
 
 export type CoverDownloadResult = { coverPath: string } | { error: string };
 
-// Download a remote cover image into STORAGE_ROOT/covers/.
+// Download a remote image into STORAGE_ROOT/<subdir>/.
 // Never throws for a download problem: every failure is returned as
 // { error } so the caller (import) can still create the work without a
 // cover and report the failure instead of aborting the import.
@@ -157,11 +178,14 @@ export type CoverDownloadResult = { coverPath: string } | { error: string };
 // after every redirect), redirects followed manually (max 5), 15 s
 // timeout, content-type must be a supported image MIME, body read as a
 // stream with a hard cap at config.maxUploadBytes.
+// `subdir` is 'covers' by default; 'portraits' (v1.7.0) stores actor
+// profile photos under STORAGE_ROOT/portraits/ with the same rules.
 export async function downloadCoverToStorage(
   url: string,
-  options: { allowedHosts?: readonly string[] } = {},
+  options: { allowedHosts?: readonly string[]; subdir?: 'covers' | 'portraits' } = {},
 ): Promise<CoverDownloadResult> {
   const allowedHosts = options.allowedHosts ?? COVER_DOWNLOAD_ALLOWED_HOSTS;
+  const subdir = options.subdir ?? 'covers';
   let current: string;
   try {
     current = new URL(url).toString();
@@ -274,7 +298,7 @@ export async function downloadCoverToStorage(
 
     const originalName = parsed.pathname.split('/').pop() ?? 'cover';
     try {
-      const coverPath = saveCoverBuffer(Buffer.concat(chunks, total), contentType, originalName);
+      const coverPath = saveImageBuffer(Buffer.concat(chunks, total), contentType, originalName, subdir);
       return { coverPath };
     } catch (err) {
       if (err instanceof CoverError) return { error: err.message };
@@ -284,4 +308,16 @@ export async function downloadCoverToStorage(
     }
   }
   return { error: `too many redirects while downloading cover: ${url}` };
+}
+
+export type PortraitDownloadResult = { portraitPath: string } | { error: string };
+
+// Download an actor profile photo (TMDB image.tmdb.org) into
+// STORAGE_ROOT/portraits/. Same rules as covers (allowlist, MIME,
+// 10 MB, 15 s timeout); failures are returned, never thrown, so one
+// failed photo never blocks the rest of a cast confirm.
+export async function downloadPortraitToStorage(url: string): Promise<PortraitDownloadResult> {
+  const downloaded = await downloadCoverToStorage(url, { subdir: 'portraits' });
+  if ('coverPath' in downloaded) return { portraitPath: downloaded.coverPath };
+  return { error: downloaded.error };
 }
