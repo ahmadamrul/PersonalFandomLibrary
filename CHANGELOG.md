@@ -4,6 +4,13 @@ Riwayat perubahan aplikasi. Data yang sama juga tampil di halaman
 **Log Update** (`/changelog`) di aplikasi — kedua sumber ini harus
 dijaga sinkron.
 
+## v1.7.1 — 10 Des 2026
+
+- Tambah pemeran manual: form di bagian Pemeran halaman karya (mode privat) — nama aktor, nama karakter, peran (Utama/Pendukung/Tamu), URL foto (opsional), link halaman orang MyDramaList (opsional), filmografi (opsional, textarea satu drama per baris "Judul — Karakter (Tahun)"). Data yang diketik langsung disimpan lewat `POST /api/works/:id/cast/manual` — tanpa fetch ke sumber mana pun — berguna saat fetch server-side MyDramaList diblokir Cloudflare dari homelab (kasus live 10 Des 2026) dan kunci TMDB belum ada. Orang di-upsert by mdlId (dari link orang) atau nama ternormalisasi; duplikat (karya, orang, karakter) ditolak 409. Foto diunduh ke `storage/portraits/` seperti confirm; kalau gagal, pemeran tetap tersimpan tanpa foto dan kegagalannya dilaporkan (`photoFailed`). Filmografi disimpan sebagai kredit sumber `manual` (id acara = hash judul, maks 20/orang, digabung bukan diganti).
+- Hapus satu baris pemeran: tombol Hapus di tiap kartu pemeran (mode privat, konfirmasi inline dua langkah, bukan `window.confirm`), `DELETE /api/works/:id/cast/:castId` — hanya baris work_cast yang dihapus; orang + filmografinya tetap.
+- Perubahan data (migrasi 0017): kolom `role` ditambahkan ke `work_cast` (default `'support'`); CHECK `persons` yang memaksa minimal satu id sumber dihapus supaya entri manual tanpa link bisa disimpan — recreate via temp table di dalam transaksi migrator, data pemeran yang sudah ada dipertahankan utuh (terverifikasi: baris persons + work_cast + person_credits utuh, CHECK hilang, FK + UNIQUE tetap ditegakkan). GET daftar pemeran kini juga mengembalikan id baris + peran.
+- Batasan: deploy homelab + pengisian pemeran manual live untuk 8 drama + cek visual form belum dilakukan.
+
 ## v1.7.0 — 10 Des 2026
 
 - Rating dari Arsip kini ikut refresh: kalau komik Arsip punya rating (0–5) dan rating PFL berbeda atau masih kosong, proposal Update membawa rating barunya (dikonversi ke skala 0–100) — tampil sebagai baris diff lama → baru di kartu proposal, dan baru diterapkan saat proposal diterapkan. Rating Arsip 0 berarti belum dinilai, jadi tidak pernah menimpa rating PFL dengan 0. Rating yang sudah ada di kartu Library tampil sebagai "★ 80/100" (mode privat). Aturan merge chapter (chapter lebih tinggi DAN waktu lebih baru) tidak berubah.
