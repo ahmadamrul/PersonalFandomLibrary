@@ -78,9 +78,16 @@ function progressRow(args: {
 //   + genre labels, + 2 reading links).
 // - Komik Aneh, label "Special" (unparseable) -> 'add', no chapter.
 // - Sunshine Through the Rain: no chapter, same status, OLD time,
-//   cover differs -> cover-only 'update' (v1.6.2).
+//   cover differs -> cover-only 'update' (v1.6.2). v1.6.5: its
+//   cover_url is DEAD (404) but a file exists in Storage, so the
+//   apply must use the Storage fallback.
 // - Never Ending Summer: no chapter, same status, no PFL progress,
-//   cover differs -> cover-only 'update' (v1.6.2).
+//   cover differs -> cover-only 'update' (v1.6.2). v1.6.5: its
+//   cover_url is DEAD (404) and there is NO file in Storage, so the
+//   apply must fail with the combined error.
+// - Komik Rusak (v1.6.5): new 'add'; cover_url DEAD (404), Storage
+//   file exists but its download ALSO 404s -> the add still creates
+//   the work, with a combined coverError.
 // - The First Frost: no progress, same status, no cover -> nothing.
 // - Second "Solo Leveling" row -> failures (duplicate title).
 // - Empty-title row -> failures (skipped).
@@ -120,18 +127,31 @@ const comicsFixture: Record<string, unknown>[] = [
   comicRow({
     id: 'arsip-sunshine',
     title: 'Sunshine Through the Rain',
-    coverUrl: `${SUPABASE_COVER_HOST}/storage/v1/object/public/covers/sunshine.jpg`,
+    // v1.6.5: cover_url MATI (404 di mock di bawah) — cover-nya hanya
+    // ada di Storage bucket, jadi apply harus memakai fallback.
+    coverUrl: 'https://komikindo.ch/wp-content/uploads/2026/02/sunshine-dead.jpg',
     readingStatus: 'completed',
     updatedAt: OLD,
   }),
   comicRow({
     id: 'arsip-never',
     title: 'Never Ending Summer',
-    coverUrl: `${SUPABASE_COVER_HOST}/storage/v1/object/public/covers/never.jpg`,
+    // v1.6.5: cover_url MATI (404 di mock) dan TIDAK ADA file di
+    // Storage — apply harus gagal dengan error gabungan.
+    coverUrl: 'https://cdn.toonverse.net/covers/never-dead.jpg',
     readingStatus: 'wantToRead',
     updatedAt: OLD,
   }),
   comicRow({ id: 'arsip-empty', title: '' }),
+  comicRow({
+    id: 'arsip-rusak',
+    title: 'Komik Rusak',
+    // v1.6.5: cover_url MATI (404 di mock) DAN file Storage-nya ada
+    // tapi download-nya juga 404 (mock mengembalikan 404 untuk URL
+    // yang mengandung 'rusak-cover') — apply harus gagal dengan
+    // error gabungan "fallback Storage juga gagal".
+    coverUrl: 'https://komikindo.ch/wp-content/uploads/2026/02/rusak-dead.jpg',
+  }),
 ];
 
 // Enrichment fixtures (v1.6.2): comic_sources (reading links),
@@ -222,6 +242,33 @@ function storageListResponse(prefix: string): Record<string, unknown>[] {
       },
     ];
   }
+  // v1.6.5: Sunshine punya file cover di Storage (dipakai fallback
+  // apply saat URL utamanya 404); Rusak juga punya file, tapi
+  // download-nya 404 (lihat mockFetch di bawah).
+  if (prefix === 'user-1/arsip-sunshine/') {
+    return [
+      {
+        name: 'sunshine-through-the-rain-cover-9.webp',
+        id: 'file-sunshine-1',
+        updated_at: iso(T1),
+        created_at: iso(T1),
+        last_accessed_at: null,
+        metadata: { size: 2345, mimetype: 'image/webp' },
+      },
+    ];
+  }
+  if (prefix === 'user-1/arsip-rusak/') {
+    return [
+      {
+        name: 'rusak-cover.webp',
+        id: 'file-rusak-1',
+        updated_at: iso(T1),
+        created_at: iso(T1),
+        last_accessed_at: null,
+        metadata: { size: 3456, mimetype: 'image/webp' },
+      },
+    ];
+  }
   return [];
 }
 
@@ -277,6 +324,11 @@ function mockFetch(input: unknown, init?: RequestInit): Promise<Response> {
     );
   }
   if (url.startsWith(`${SUPABASE_COVER_HOST}/storage/`)) {
+    // v1.6.5: file Storage Komik Rusak sudah dihapus di sumbernya —
+    // listing menemukannya, tapi download-nya 404.
+    if (url.includes('rusak-cover')) {
+      return Promise.resolve(new Response('not found', { status: 404 }));
+    }
     return Promise.resolve(
       new Response(FAKE_JPEG, {
         status: 200,
@@ -376,19 +428,38 @@ async function getExportRefs(): Promise<
   return body.data.externalReferences;
 }
 
+// Activity log rows (newest first) for one action, via
+// GET /api/activity — used to check the fallback flag (v1.6.5).
+async function getActivity(
+  action: string,
+): Promise<{ entityId: string | null; detail: Record<string, unknown> | null }[]> {
+  const res = await app.inject({
+    method: 'GET',
+    url: `/api/activity?action=${action}&entityType=works&limit=100`,
+  });
+  expect(res.statusCode).toBe(200);
+  return (
+    res.json() as {
+      items: { entityId: string | null; detail: Record<string, unknown> | null }[];
+    }
+  ).items;
+}
+
 describe('POST /api/sync/arsip/refresh', () => {
   it('builds add/update/conflict proposals from the canned catalog', async () => {
     const { status, body } = await refresh();
     expect(status).toBe(200);
     expect(body).toMatchObject({
-      checked: 11,
-      added: 2,
+      checked: 12,
+      added: 3,
       updated: 4,
       conflicts: 2,
-      // Cover stats (v1.6.4): 6 full URLs, 0 relative paths, Eat Run
-      // Love resolved from the Storage listing, 3 still cover-less
-      // (Legendary Hero, duplicate Solo row, The First Frost).
-      coverStats: { fromCoverUrl: 6, fromRelativePath: 0, fromStorageListing: 1, missing: 3 },
+      // Cover stats (v1.6.4): 7 full URLs (v1.6.5: Sunshine, Never
+      // dan Rusak tetap dihitung dari tautan — URL-nya penuh walau
+      // mati), 0 relative paths, Eat Run Love resolved from the
+      // Storage listing, 3 still cover-less (Legendary Hero,
+      // duplicate Solo row, The First Frost).
+      coverStats: { fromCoverUrl: 7, fromRelativePath: 0, fromStorageListing: 1, missing: 3 },
     });
     expect(body.failures).toEqual([
       { title: '', error: 'missing id or title' },
@@ -396,7 +467,7 @@ describe('POST /api/sync/arsip/refresh', () => {
     ]);
 
     const items = await listProposals();
-    expect(items.length).toBe(8);
+    expect(items.length).toBe(9);
     const titles = items.map((item) => item.title);
     expect(titles).toEqual([...titles].sort());
 
@@ -466,6 +537,8 @@ describe('POST /api/sync/arsip/refresh', () => {
     });
     // Cover-only (v1.6.2): chapter + status agree, only the cover
     // differs — still an 'update' proposal, with no chapter/status.
+    // v1.6.5: the cover_url is DEAD (404) — the URL rides along
+    // in the proposal; the Storage fallback only runs at apply time.
     expect(items.find((item) => item.title === 'Sunshine Through the Rain')).toMatchObject({
       kind: 'update',
       oldChapter: null,
@@ -473,7 +546,7 @@ describe('POST /api/sync/arsip/refresh', () => {
       oldStatus: 'completed',
       newStatus: null,
       oldCoverPath: null,
-      newCoverUrl: `${SUPABASE_COVER_HOST}/storage/v1/object/public/covers/sunshine.jpg`,
+      newCoverUrl: 'https://komikindo.ch/wp-content/uploads/2026/02/sunshine-dead.jpg',
       newDescription: null,
       newGenres: null,
       newLinks: null,
@@ -485,7 +558,19 @@ describe('POST /api/sync/arsip/refresh', () => {
       oldStatus: 'planned',
       newStatus: null,
       oldCoverPath: null,
-      newCoverUrl: `${SUPABASE_COVER_HOST}/storage/v1/object/public/covers/never.jpg`,
+      newCoverUrl: 'https://cdn.toonverse.net/covers/never-dead.jpg',
+      newDescription: null,
+      newGenres: null,
+      newLinks: null,
+    });
+    // v1.6.5: Komik Rusak — new 'add' with a dead cover URL.
+    expect(items.find((item) => item.title === 'Komik Rusak')).toMatchObject({
+      kind: 'add',
+      workId: null,
+      oldChapter: null,
+      newChapter: null,
+      newStatus: 'reading',
+      newCoverUrl: 'https://komikindo.ch/wp-content/uploads/2026/02/rusak-dead.jpg',
       newDescription: null,
       newGenres: null,
       newLinks: null,
@@ -497,8 +582,8 @@ describe('POST /api/sync/arsip/refresh', () => {
   it('a second refresh dedupes: still one pending proposal per comic', async () => {
     const { status, body } = await refresh();
     expect(status).toBe(200);
-    expect(body).toMatchObject({ checked: 11, added: 2, updated: 4, conflicts: 2 });
-    expect((await listProposals()).length).toBe(8);
+    expect(body).toMatchObject({ checked: 12, added: 3, updated: 4, conflicts: 2 });
+    expect((await listProposals()).length).toBe(9);
   });
 });
 
@@ -511,6 +596,9 @@ describe('POST /api/sync/arsip/proposals/:id/apply', () => {
     const { status, body } = await applyProposal(damn?.id ?? '');
     expect(status).toBe(200);
     expect(body).toMatchObject({ applied: true, workId: 'damn-reincarnation', kind: 'update' });
+    // v1.6.5: the primary cover downloaded fine, so the Storage
+    // fallback must NOT have run — no flag on the result.
+    expect(body.coverFromStorageFallback).toBeUndefined();
 
     expect(await getProgress('damn-reincarnation')).toMatchObject({
       currentChapter: 32,
@@ -638,11 +726,35 @@ describe('POST /api/sync/arsip/proposals/:id/apply', () => {
     expect(status).toBe(200);
     expect(body).toMatchObject({ applied: true, kind: 'add' });
     expect(typeof body.coverError).toBe('string');
+    // v1.6.5: the primary URL failed AND the Storage bucket has no
+    // file for this comic — the combined error must say both.
+    expect(body.coverError as string).toContain('cover host not allowed');
+    expect(body.coverError as string).toContain('tidak ada file cover di Storage');
 
     const workId = String(body.workId);
     const work = await app.inject({ method: 'GET', url: `/api/works/${workId}` });
     expect(work.statusCode).toBe(200);
     expect(work.json()).toMatchObject({ title: 'Komik Aneh', coverPath: null });
+  });
+
+  it('applies an add whose Storage fallback download also fails (combined coverError)', async () => {
+    const items = await listProposals();
+    const rusak = items.find((item) => item.title === 'Komik Rusak');
+    expect(rusak).toBeDefined();
+
+    const { status, body } = await applyProposal(rusak?.id ?? '');
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ applied: true, kind: 'add' });
+    expect(typeof body.coverError).toBe('string');
+    // v1.6.5: primary 404, Storage file found, but its download
+    // 404s too — the error must name the fallback attempt.
+    expect(body.coverError as string).toContain('cover download failed with status 404');
+    expect(body.coverError as string).toContain('fallback Storage juga gagal');
+
+    const workId = String(body.workId);
+    const work = await app.inject({ method: 'GET', url: `/api/works/${workId}` });
+    expect(work.statusCode).toBe(200);
+    expect(work.json()).toMatchObject({ title: 'Komik Rusak', coverPath: null });
   });
 
   it('unknown proposal ids are 404', async () => {
@@ -704,6 +816,17 @@ describe('cover-only proposals (v1.6.2)', () => {
       workId: 'sunshine-through-the-rain',
       kind: 'update',
     });
+    // v1.6.5: the primary cover URL 404s, but a file exists in
+    // Storage — the apply must have used the fallback, and the
+    // activity log must record it.
+    expect(body.coverFromStorageFallback).toBe(true);
+    const logRows = await getActivity('arsip_refresh_apply');
+    const sunshineLog = logRows.find(
+      (row) =>
+        (row.detail as { title?: string } | null)?.title === 'Sunshine Through the Rain' &&
+        row.entityId === 'sunshine-through-the-rain',
+    );
+    expect(sunshineLog?.detail).toMatchObject({ coverFromStorageFallback: true });
 
     const afterWork = await getWork('sunshine-through-the-rain');
     expect((afterWork.coverPath as string | null) ?? '').toMatch(/^covers\//);
@@ -722,13 +845,13 @@ describe('POST /api/sync/arsip/proposals/apply-all (v1.6.2)', () => {
   it('applies all pending, skips conflicts, reports cover failures as failed', async () => {
     // A fresh refresh rebuilds what is still open: Overgeared is a
     // conflict again, Eat Run Love an update (it is a seed work, so
-    // never an 'add'), Komik Aneh a cover-only update (its cover
-    // still fails), Never Ending Summer cover-only. Damn / Legendary
-    // / Solo / Sunshine produce nothing now — their PFL data already
-    // matches Arsip.
+    // never an 'add'), Komik Aneh + Komik Rusak + Never Ending
+    // Summer cover-only updates (their covers still fail). Damn /
+    // Legendary / Solo / Sunshine produce nothing now — their PFL
+    // data already matches Arsip.
     const { status, body } = await refresh();
     expect(status).toBe(200);
-    expect(body).toMatchObject({ checked: 11, added: 0, updated: 3, conflicts: 1 });
+    expect(body).toMatchObject({ checked: 12, added: 0, updated: 4, conflicts: 1 });
 
     const res = await app.inject({ method: 'POST', url: '/api/sync/arsip/proposals/apply-all' });
     expect(res.statusCode).toBe(200);
@@ -738,22 +861,37 @@ describe('POST /api/sync/arsip/proposals/apply-all (v1.6.2)', () => {
       skipped: number;
       total: number;
     };
-    expect(summary).toMatchObject({ applied: 2, skipped: 1, total: 4 });
-    expect(summary.failed).toHaveLength(1);
-    expect(summary.failed[0]?.title).toBe('Komik Aneh');
-    expect(typeof summary.failed[0]?.error).toBe('string');
+    expect(summary).toMatchObject({ applied: 1, skipped: 1, total: 5 });
+    expect(summary.failed).toHaveLength(3);
+    expect(summary.failed.map((f) => f.title).sort()).toEqual([
+      'Komik Aneh',
+      'Komik Rusak',
+      'Never Ending Summer',
+    ]);
+    // v1.6.5: Never's primary URL 404s and Storage has no file —
+    // the combined error must say both.
+    const neverFailed = summary.failed.find((f) => f.title === 'Never Ending Summer');
+    expect(neverFailed?.error).toContain('cover download failed with status 404');
+    expect(neverFailed?.error).toContain('tidak ada file cover di Storage');
+    const rusakFailed = summary.failed.find((f) => f.title === 'Komik Rusak');
+    expect(rusakFailed?.error).toContain('fallback Storage juga gagal');
 
-    // Only the conflict + the failed cover are still pending.
+    // Only the conflicts + the failed covers are still pending.
     const remaining = await listProposals();
-    expect(remaining.map((item) => item.title).sort()).toEqual(['Komik Aneh', 'Overgeared']);
-    // The applied ones stuck: Eat Run Love is at chapter 5 now,
-    // Never Ending Summer has a cover.
+    expect(remaining.map((item) => item.title).sort()).toEqual([
+      'Komik Aneh',
+      'Komik Rusak',
+      'Never Ending Summer',
+      'Overgeared',
+    ]);
+    // The applied one stuck: Eat Run Love is at chapter 5 now.
+    // Never Ending Summer still has no cover (both attempts failed).
     expect(await getProgress('eat-run-love')).toMatchObject({
       currentChapter: 5,
       status: 'reading',
     });
     const never = await getWork('never-ending-summer');
-    expect((never.coverPath as string | null) ?? '').toMatch(/^covers\//);
+    expect(never.coverPath).toBeNull();
   });
 
   it('a second apply-all retries only what is left (conflict still skipped)', async () => {
@@ -765,9 +903,13 @@ describe('POST /api/sync/arsip/proposals/apply-all (v1.6.2)', () => {
       skipped: number;
       total: number;
     };
-    expect(summary).toMatchObject({ applied: 0, skipped: 1, total: 2 });
-    expect(summary.failed).toHaveLength(1);
-    expect(summary.failed[0]?.title).toBe('Komik Aneh');
+    expect(summary).toMatchObject({ applied: 0, skipped: 1, total: 4 });
+    expect(summary.failed).toHaveLength(3);
+    expect(summary.failed.map((f) => f.title).sort()).toEqual([
+      'Komik Aneh',
+      'Komik Rusak',
+      'Never Ending Summer',
+    ]);
   });
 });
 
@@ -888,14 +1030,15 @@ describe('Arsip Supabase lib (direct unit tests, injected fetch)', () => {
 
     const freshFetch = await freshFetchArsipCatalog();
     const { comics, skipped, coverStats } = await freshFetch(fetchImpl);
-    // 11 rows minus the empty-title row = 10 comics; the duplicate
+    // 12 rows minus the empty-title row = 11 comics; the duplicate
     // title stays in the catalog (dedupe happens at refresh time).
-    expect(comics.length).toBe(10);
+    expect(comics.length).toBe(11);
     expect(skipped).toEqual([{ title: '', reason: 'missing id or title' }]);
-    // Cover stats (v1.6.4): 6 full URLs, 0 relative paths, Eat Run
-    // Love from the Storage listing, 3 still cover-less.
+    // Cover stats (v1.6.4): 7 full URLs (v1.6.5 adds Komik Rusak),
+    // 0 relative paths, Eat Run Love from the Storage listing,
+    // 3 still cover-less.
     expect(coverStats).toEqual({
-      fromCoverUrl: 6,
+      fromCoverUrl: 7,
       fromRelativePath: 0,
       fromStorageListing: 1,
       missing: 3,
@@ -1120,6 +1263,102 @@ describe('Arsip Supabase lib (direct unit tests, injected fetch)', () => {
       const bare = await freshFetch(makeFetchImpl({ coverUrl: 'covers/' }));
       expect(bare.comics[0]?.coverUrl).toBeNull();
       expect(bare.coverStats.missing).toBe(1);
+    });
+  });
+
+  describe('Storage fallback lookup (v1.6.5)', () => {
+    // Only the Storage list endpoint matters here; anything else
+    // is a 404. A `null` entry means that list fails (500).
+    function makeListFetch(storageByPrefix: Record<string, unknown[] | null>): typeof fetch {
+      return (async (input: unknown, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes('/storage/v1/object/list/covers')) {
+          const body = JSON.parse(String(init?.body ?? '{}')) as { prefix?: string };
+          const data = storageByPrefix[body.prefix ?? ''];
+          if (data === null) {
+            return new Response('boom', { status: 500 });
+          }
+          return new Response(JSON.stringify(data ?? []), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response('not found', { status: 404 });
+      }) as typeof fetch;
+    }
+
+    const lookupFile = (name: string, mimetype = 'image/webp') => ({
+      name,
+      id: 'file-1',
+      updated_at: iso(T1),
+      created_at: iso(T1),
+      last_accessed_at: null,
+      metadata: { size: 100, mimetype },
+    });
+    const lookupFolder = (name: string) => ({
+      name,
+      id: null,
+      updated_at: null,
+      created_at: null,
+      last_accessed_at: null,
+      metadata: null,
+    });
+
+    async function freshLookup() {
+      vi.resetModules();
+      const mod = await import('../lib/arsip-supabase.js');
+      return mod.resolveCoverFromStorageForComic;
+    }
+
+    it('finds the comic cover file in the bucket', async () => {
+      const lookup = await freshLookup();
+      const result = await lookup(
+        'arsip-sunshine',
+        makeListFetch({
+          '': [lookupFolder('user-1')],
+          'user-1/arsip-sunshine/': [lookupFile('sunshine-through-the-rain-cover-9.webp')],
+        }),
+      );
+      expect(result).toEqual({
+        status: 'found',
+        url: `${SUPABASE_BASE}/storage/v1/object/public/covers/user-1/arsip-sunshine/sunshine-through-the-rain-cover-9.webp`,
+      });
+    });
+
+    it('returns not-found when the comic has no folder or no file', async () => {
+      const lookup = await freshLookup();
+      const emptyRoot = makeListFetch({ '': [lookupFolder('user-1')] });
+      expect(await lookup('arsip-never', emptyRoot)).toEqual({ status: 'not-found' });
+      expect(
+        await lookup(
+          'arsip-sunshine',
+          makeListFetch({
+            '': [lookupFolder('user-1')],
+            'user-1/arsip-sunshine/': [],
+          }),
+        ),
+      ).toEqual({ status: 'not-found' });
+    });
+
+    it('returns not-found when the list itself fails', async () => {
+      const lookup = await freshLookup();
+      const result = await lookup('arsip-sunshine', makeListFetch({ '': null }));
+      expect(result).toEqual({ status: 'not-found' });
+    });
+
+    it('returns not-configured when the Supabase env is missing', async () => {
+      const savedUrl = process.env.SUPABASE_URL;
+      const savedKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      try {
+        delete process.env.SUPABASE_URL;
+        delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+        const lookup = await freshLookup();
+        const result = await lookup('arsip-sunshine', makeListFetch({}));
+        expect(result).toEqual({ status: 'not-configured' });
+      } finally {
+        if (savedUrl !== undefined) process.env.SUPABASE_URL = savedUrl;
+        if (savedKey !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = savedKey;
+      }
     });
   });
 });
