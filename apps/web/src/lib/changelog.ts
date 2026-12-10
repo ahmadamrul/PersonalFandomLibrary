@@ -15,6 +15,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.6.5',
+    date: '2026-12-10',
+    changes: [
+      'Fallback cover dari penyimpanan Arsip saat apply: kalau tautan cover di proposal gagal diunduh (misalnya 404 atau host tidak terjangkau dari server), apply kini mencoba sekali lagi dengan file cover yang tersimpan di bucket "covers" Arsip — dicari lewat daftar isi bucket berdasarkan id komik — sebelum menyerah. Kalau fallback berhasil, cover terpasang seperti biasa dan pemakaiannya tercatat di log aktivitas; kalau keduanya gagal, error gabungan menyebut kedua percobaan supaya jelas apa yang sudah dicoba. Berlaku untuk proposal Baru maupun Update; kegagalan satu proposal tidak menggagalkan yang lain. Tanpa konfigurasi Supabase di server, fallback dilewati diam-diam dan error aslinya yang dikembalikan.',
+      'Batasan: retry live dua proposal sisa (Komik Please Don\'t Die! dan Teacher\'s Efforts) + deploy homelab belum dilakukan.',
+    ],
+  },
+  {
     version: '1.6.4',
     date: '2026-12-10',
     changes: [
