@@ -80,6 +80,14 @@ export interface ArsipCatalogComic {
   status: string | null;
   /** Parsed chapter (floored int) or null when the label cannot be parsed. */
   chapter: number | null;
+  /**
+   * Rating Arsip (comics.rating, 0–5) dikonversi ke skala PFL 0–100
+   * (rating × 20) — v1.7.0. Null berarti "tidak ada sinyal": rating
+   * Arsip 0, kosong, atau bukan angka. Refresh hanya membuat
+   * proposal rating kalau nilai ini tidak null DAN berbeda dengan
+   * rating PFL.
+   */
+  rating: number | null;
   /** ms epoch of the newest progress change (client_updated_at), falling back to the comic row's updated_at. */
   updatedAt: number | null;
   /** Free-form note from Arsip (comics.note) — the comic's description. Null when empty. */
@@ -153,6 +161,26 @@ export function parseArsipChapterLabel(value: unknown): number | null {
   const parsed = Number.parseFloat(match[1]);
   if (!Number.isFinite(parsed) || parsed < 0) return null;
   return Math.floor(parsed);
+}
+
+// Rating Arsip (comics.rating, 0–5) -> skala PFL 0–100 (rating x 20).
+// 0 berarti "belum dinilai" di Arsip, jadi 0 / kosong / bukan angka /
+// di luar 0–5 semuanya null ("tidak ada sinyal"), bukan 0 —
+// membedakan "belum dinilai" dari "dinilai 0" tidak mungkin, dan
+// menimpa rating PFL dengan 0 karena Arsip belum menilai adalah
+// salah. Nilai 0–5 di-clamp dulu, lalu dikali 20 dan dibulatkan
+// (4 -> 80, 4.5 -> 90).
+export function parseArsipRating(value: unknown): number | null {
+  let rating: number | null = null;
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    rating = value;
+  } else if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number.parseFloat(value.trim());
+    rating = Number.isFinite(parsed) ? parsed : null;
+  }
+  if (rating === null || rating <= 0) return null;
+  if (rating > 5) rating = 5;
+  return Math.round(rating * 20);
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -481,7 +509,7 @@ export async function fetchArsipCatalog(
 
   const comicsUrl =
     `${baseUrl}/rest/v1/comics` +
-    `?select=id,title,cover_url,reading_status,updated_at,note,source_url,source_name,deleted_at` +
+    `?select=id,title,cover_url,reading_status,updated_at,note,source_url,source_name,rating,deleted_at` +
     `&deleted_at=is.null&order=title.asc&limit=${POSTGREST_LIMIT}`;
   const comicsData = await fetchPostgrestJson(comicsUrl, key, fetchImpl);
   if (!Array.isArray(comicsData)) {
@@ -573,6 +601,7 @@ export async function fetchArsipCatalog(
       coverUrl: cover.url,
       status: mapArsipSupabaseStatus(row.reading_status),
       chapter: progress?.chapter ?? null,
+      rating: parseArsipRating(row.rating),
       // The chapter-change time when there is progress; otherwise the
       // comic row's own updated_at (cover/status recency).
       updatedAt: progress?.updatedAt ?? parseMsEpoch(row.updated_at),
