@@ -150,6 +150,37 @@ akan tampil. Keempat tempat itu sekarang memakai `resolvePortraitSrc`
 > apps/api/dist/scripts/apply-character-portraits.js` dan verifikasi
 > halaman Characters menampilkan foto 23 karakter.
 
+Perintah exact (jalankan di homelab, di `~/apps/PersonalFandomLibrary`):
+
+```bash
+cp -r ~/apps/pfl-data ~/apps/pfl-data-backup-20261210-v173
+git checkout -- docker/web.Dockerfile
+git pull --ff-only origin main   # head target: 39df4d9b859f0f1d0b4a4777af4969dd2705beb5
+docker compose up --build -d
+docker compose ps
+docker compose exec api node apps/api/dist/scripts/apply-character-portraits.js
+```
+
+Verifikasi setelah deploy:
+
+- `docker compose ps`: `pfl-api` + `pfl-web` Up healthy.
+- Footer/sidebar web menampilkan **1.7.3**; migrasi tetap **17 total**
+  (tidak ada migrasi baru di v1.7.3); `.env` + `docker-compose.yml`
+  tidak diubah.
+- Output script bulk apply: `Done: 23 applied, 0 skipped, 0 failed`
+  (kalau dijalankan ulang: `0 applied, 23 skipped, 0 failed` — normal,
+  idempotent).
+- Buka halaman **Characters** di `http://100.74.101.44:5173`: **23
+  karakter menampilkan foto** (Grid, Irene, Mercedes, Marie Rose, Yura,
+  Jishuka, Eugene Lionhart, Sienna Merdein, Anise Slywood, Kristina
+  Rogeris, Lysinas, Luna Rubinance, Chelsea Lewellin, Chen Xia, Chloe
+  Mueller, Elena Zeron, Melina, Celia Zerdinger, Leo Plove, Zheng Yu,
+  Chen Yanzhou, Wen Yifan, Sang Yan); 7 karakter tanpa art tetap
+  inisial: Lunia El Lunda, Iliana Raden, Ar Tune, Eiran Ersar, Renacion
+  Plov, Abad Lewellin, Basara Ella von Saharan.
+- Cek khusus Anise Slywood + Kristina Rogeris (caveat medium gambar di
+  atas) dan pastikan foto tidak pecah/placeholder.
+
 ## Yang BELUM terverifikasi (langkah berikut, bukan bagian tugas ini)
 
 1. **Deploy homelab** — perlu prompt Gemini (lihat atas).
