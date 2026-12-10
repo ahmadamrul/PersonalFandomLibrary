@@ -7,7 +7,7 @@ import { listWorkCharacters, type Work, type WorkCharacter } from '../lib/works'
 import Markdown from './Markdown';
 import { SourceInfo, SpoilerBadge, SpoilerContent } from './Spoiler';
 import { Badge, Card, EmptyState, Spinner } from './ui';
-import { resolveCoverSrc } from '../lib/covers';
+import { resolveCoverSrc, resolvePortraitSrc } from '../lib/covers';
 import { CoverImage } from './CoverImage';
 
 /**
@@ -57,14 +57,17 @@ function characterInitials(name: string): string {
 }
 
 function CharacterCard({ character }: { character: WorkCharacter }) {
+  // v1.7.3: portraitPath tersimpan relatif ("portraits/<file>") — harus
+  // lewat resolvePortraitSrc supaya tampil.
+  const portraitSrc = resolvePortraitSrc(character.portraitPath);
   return (
     <Link
       to={`/characters/${character.characterId}`}
       className="group flex items-center gap-3 rounded-lg border border-[rgb(var(--color-border))] p-3 transition-colors hover:border-[rgb(var(--color-accent))] hover:bg-[rgb(var(--color-surface-muted))]"
     >
-      {character.portraitPath ? (
+      {portraitSrc ? (
         <img
-          src={character.portraitPath}
+          src={portraitSrc}
           alt={character.name}
           className="h-12 w-12 shrink-0 rounded-full object-cover"
         />
