@@ -20,6 +20,19 @@ import { setTimeout as sleep } from 'node:timers/promises';
 //              fetchShinigamiSnapshot below)
 // - komiku:    GET komiku.org/manga/{slug}/ (server-rendered HTML,
 //              no API — see fetchKomikuSnapshot below)
+// - mydramalist: GET mydramalist.com/{id}-{slug} (server-rendered
+//              HTML, no API — see fetchMydramalistSnapshot below).
+//              MDL butuh slug di URL: URL numerik saja
+//              (mydramalist.com/760711) mengembalikan HTTP 500
+//              (terverifikasi 10 Des 2026), jadi externalId MDL
+//              adalah segmen path lengkap "{id}-{slug}", bukan id
+//              numerik saja. Foto/poster MDL ada di i.mydramalist.com
+//              (lihat COVER_DOWNLOAD_ALLOWED_HOSTS di lib/storage.ts).
+//              MDL di balik Cloudflare: dari VM diblokir HTTP 403
+//              (terverifikasi 10 Des 2026), dari IP residensial
+//              kemungkinan lolos seperti Komiku dulu — TIDAK DIJAMIN.
+//              fetch MDL wajib gagal graceful (SourceError), bukan
+//              crash; caller mencatatnya sebagai failure per karya.
 //
 // Komiku cover: NO proposal is ever made for a Komiku cover in this
 // build. There is no evidence of an og:image tag in the title-page
@@ -55,7 +68,14 @@ import { setTimeout as sleep } from 'node:timers/promises';
 // This lib never detects new relationships / wives / ending details —
 // that is explicitly out of scope for this feature.
 
-export const UPDATE_SOURCES = ['mangadex', 'jikan', 'anilist', 'shinigami', 'komiku'] as const;
+export const UPDATE_SOURCES = [
+  'mangadex',
+  'jikan',
+  'anilist',
+  'shinigami',
+  'komiku',
+  'mydramalist',
+] as const;
 export type UpdateSource = (typeof UPDATE_SOURCES)[number];
 
 export interface SourceSnapshot {
@@ -547,7 +567,7 @@ async function fetchShinigamiSnapshot(
 const KOMIKU_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
-const CLOUDFLARE_CHALLENGE_MARKERS = ['Attention Required', 'cf-challenge', 'Just a moment'];
+export const CLOUDFLARE_CHALLENGE_MARKERS = ['Attention Required', 'cf-challenge', 'Just a moment'];
 
 function mapKomikuStatus(raw: string | undefined): string | undefined {
   if (raw === undefined) return undefined;
@@ -671,6 +691,128 @@ async function fetchKomikuSnapshot(
 }
 
 // ---------------------------------------------------------------------------
+// MyDramaList (v1.7.0) — drama snapshot untuk alur tempel link +
+// watchlist drama. HTML publik, tanpa key/login.
+// ---------------------------------------------------------------------------
+// Halaman judul MDL (server-rendered) yang dipakai:
+//   GET https://mydramalist.com/{externalId}
+// dengan externalId = segmen path lengkap "{id}-{slug}" (mis.
+// "760711-solar-rain-today"). URL numerik saja (mydramalist.com/760711)
+// mengembalikan HTTP 500 — terverifikasi 10 Des 2026 — jadi slug
+// WAJIB ada di externalId; parseSourceUrl (lib/resolve.ts) yang
+// menjaminnya.
+//
+// Yang diparse (semuanya best-effort kecuali judul):
+// - Judul: <meta property="og:title" content="Sunshine through the
+//   Rain (2026) - MyDramaList"> — akhiran " (YYYY) - MyDramaList"
+//   dibuang. Fallback: <title>. Tanpa judul, snapshot gagal
+//   (resolve butuh judul).
+// - Status: teks badge "Completed" / "Ongoing" / "Not Yet Aired" di
+//   dekat awal halaman (info box judul, sebelum review) — kemunculan
+//   pertama pola >...< yang cocok. Completed -> completed,
+//   Ongoing -> reading, Not Yet Aired -> planned. Tidak ketemu =
+//   status tidak ada, bukan tebakan.
+// - Total episode: label "Episodes:" di daftar detail
+//   ("Episodes: 32"). Tidak ketemu = tidak ada.
+// - Cover: <meta property="og:image"> — hanya dipakai kalau host-nya
+//   i.mydramalist.com (host foto MDL terverifikasi); URL lain
+//   diabaikan, bukan ditebak.
+// Sama seperti Komiku: diblokir Cloudflare (403 dari VM, terverifikasi
+// 10 Des 2026; dari IP residensial kemungkinan lolos, belum terbukti)
+//   -> SourceError per karya, bukan crash.
+
+const MDL_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+
+function parseMdlMetaContent(html: string, property: string): string | undefined {
+  const re = new RegExp(
+    `<meta\\s+property="${property}"\\s+content="([^"]+)"`,
+    'i',
+  );
+  const match = re.exec(html);
+  if (match?.[1] === undefined) return undefined;
+  const value = decodeHtmlEntities(match[1]).trim();
+  return value === '' ? undefined : value;
+}
+
+function parseMdlTitle(html: string): string | undefined {
+  const ogTitle = parseMdlMetaContent(html, 'og:title');
+  if (ogTitle !== undefined) {
+    const cleaned = ogTitle
+      .replace(/\s*\(\d{4}\)\s*-\s*MyDramaList\s*$/i, '')
+      .replace(/\s*-\s*MyDramaList\s*$/i, '')
+      .trim();
+    if (cleaned !== '') return cleaned;
+  }
+  const titleTag = /<title[^>]*>\s*(.+?)\s*<\/title>/is.exec(html);
+  if (titleTag?.[1] !== undefined) {
+    const cleaned = decodeHtmlEntities(titleTag[1])
+      .replace(/\s*\(\d{4}\)\s*-\s*MyDramaList\s*$/i, '')
+      .replace(/\s*-\s*MyDramaList\s*$/i, '')
+      .trim();
+    if (cleaned !== '') return cleaned;
+  }
+  return undefined;
+}
+
+function parseMdlStatus(html: string): string | undefined {
+  const match = />\s*(Completed|Ongoing|Not Yet Aired)\s*</.exec(html);
+  if (match?.[1] === undefined) return undefined;
+  if (match[1] === 'Completed') return 'completed';
+  if (match[1] === 'Ongoing') return 'reading';
+  return 'planned';
+}
+
+function parseMdlTotalEpisodes(html: string): number | undefined {
+  const labelled = /Episodes:\s*(?:<\/[^>]+>\s*)*(\d+)/i.exec(html);
+  if (labelled?.[1] !== undefined) return Number.parseInt(labelled[1], 10);
+  return undefined;
+}
+
+function parseMdlCover(html: string): string | undefined {
+  const ogImage = parseMdlMetaContent(html, 'og:image');
+  if (ogImage === undefined) return undefined;
+  let host = '';
+  try {
+    host = new URL(ogImage).hostname.toLowerCase();
+  } catch {
+    return undefined;
+  }
+  return host === 'i.mydramalist.com' ? ogImage : undefined;
+}
+
+async function fetchMydramalistSnapshot(
+  externalId: string,
+  fetchImpl: FetchImpl,
+): Promise<SourceSnapshot> {
+  const url = `https://mydramalist.com/${encodeURIComponent(externalId)}`;
+  const html = await fetchTextOrThrow('mydramalist', url, fetchImpl, {
+    headers: { 'User-Agent': MDL_USER_AGENT },
+  });
+  if (CLOUDFLARE_CHALLENGE_MARKERS.some((marker) => html.includes(marker))) {
+    throw new SourceError(
+      'mydramalist',
+      `request to ${url} was blocked by a Cloudflare challenge (MyDramaList menolak akses dari server ini)`,
+    );
+  }
+  const title = parseMdlTitle(html);
+  if (title === undefined) {
+    throw new SourceError(
+      'mydramalist',
+      `request to ${url} returned a page with no recognizable title (unexpected structure)`,
+    );
+  }
+  const snapshot: SourceSnapshot = { title };
+  const status = parseMdlStatus(html);
+  if (status !== undefined) snapshot.status = status;
+  const totalEpisode = parseMdlTotalEpisodes(html);
+  if (totalEpisode !== undefined) snapshot.totalEpisode = totalEpisode;
+  const coverUrl = parseMdlCover(html);
+  if (coverUrl !== undefined) snapshot.coverUrl = coverUrl;
+  return snapshot;
+}
+
+// ---------------------------------------------------------------------------
 // Entry point
 // ---------------------------------------------------------------------------
 
@@ -691,6 +833,8 @@ export async function fetchSourceSnapshot(
       return fetchShinigamiSnapshot(externalId, fetchImpl);
     case 'komiku':
       return fetchKomikuSnapshot(externalId, fetchImpl);
+    case 'mydramalist':
+      return fetchMydramalistSnapshot(externalId, fetchImpl);
     default:
       throw new SourceError(
         source,
