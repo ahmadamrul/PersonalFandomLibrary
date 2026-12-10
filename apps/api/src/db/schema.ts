@@ -717,7 +717,10 @@ export const arsipSyncProposals = sqliteTable(
 // persons: satu baris per aktor. Dikenali TMDB id-nya (tmdb_id,
 // UNIQUE) dan/atau MyDramaList id-nya (mdl_id, UNIQUE) — MDL adalah
 // sumber UTAMA (HTML publik, tanpa key/login), TMDB hanya cadangan
-// opsional. Minimal satu id harus terisi (CHECK di migrasi 0016).
+// opsional. Migrasi 0016 sempat memaksa minimal satu id terisi
+// (CHECK); migrasi 0017 menghapus CHECK itu supaya orang yang
+// ditambah manual tanpa link MDL (upsert by nama) tetap bisa
+// disimpan — kedua id boleh NULL untuk entri manual.
 // profile_path adalah path relatif "portraits/<file>" (foto diunduh
 // ke storage lokal, seperti cover di covers/) atau NULL kalau foto
 // tidak ada / gagal diunduh. biography boleh NULL (MDL tidak selalu
@@ -740,9 +743,11 @@ export const persons = sqliteTable(
 );
 
 // work_cast: siapa memerankan siapa di karya mana. order_index
-// adalah urutan billing TMDB (0 = pemeran utama). Satu orang bisa
-// memerankan beberapa karakter di karya yang sama, jadi uniknya
-// (work, person, character).
+// adalah urutan billing TMDB (0 = pemeran utama); entri manual
+// menempel di akhir (max + 1). role ('main' | 'support' | 'guest',
+// default 'support', migrasi 0017) adalah peran menurut sumber /
+// pengetik. Satu orang bisa memerankan beberapa karakter di karya
+// yang sama, jadi uniknya (work, person, character).
 export const workCast = sqliteTable(
   'work_cast',
   {
@@ -754,6 +759,7 @@ export const workCast = sqliteTable(
       .notNull()
       .references(() => persons.id, { onDelete: 'cascade' }),
     characterName: text('character_name').notNull(),
+    role: text('role').notNull().default('support'),
     orderIndex: integer('order_index').notNull().default(0),
     ...timestamps(),
   },
