@@ -8,12 +8,26 @@
  * lokal tidak rusak (sebelumnya coverPath dipakai mentah sebagai src).
  * Portrait karakter sengaja TIDAK lewat sini.
  */
-export function resolveCoverSrc(
-  coverPath: string | null | undefined,
-): string | null {
+export function resolveCoverSrc(coverPath: string | null | undefined): string | null {
   if (!coverPath) return null;
-  if (coverPath.startsWith("covers/")) {
-    return `/api/covers/${coverPath.slice("covers/".length)}`;
+  if (coverPath.startsWith('covers/')) {
+    return `/api/covers/${coverPath.slice('covers/'.length)}`;
   }
   return coverPath;
+}
+
+/**
+ * Helper foto pemeran (v1.7.0).
+ *
+ * Portrait aktor di DB tersimpan sebagai profilePath
+ * "portraits/<nama-file>" dan disajikan API lewat
+ * GET /api/portraits/:file. Nilai selain itu (URL http(s) — hanya
+ * muncul di preview sebelum confirm) dipakai langsung.
+ */
+export function resolvePortraitSrc(profilePath: string | null | undefined): string | null {
+  if (!profilePath) return null;
+  if (profilePath.startsWith('portraits/')) {
+    return `/api/portraits/${profilePath.slice('portraits/'.length)}`;
+  }
+  return profilePath;
 }
