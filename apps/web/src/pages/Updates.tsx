@@ -204,6 +204,10 @@ export default function Updates() {
 
   /* --- Kenali link (flow link-saja) --- */
   const [resolveResult, setResolveResult] = useState<ResolveResult | null>(null);
+  // Peringatan resolve parsial: fetch metadata sumber gagal, tapi
+  // link tetap mengenali sebuah karya — ditampilkan sebagai
+  // peringatan (bukan error merah), karya tetap terpilih.
+  const [resolveWarning, setResolveWarning] = useState<string | null>(null);
   const [resolveBusy, setResolveBusy] = useState(false);
   const [createBusy, setCreateBusy] = useState(false);
   // URL terakhir yang sudah di-resolve — auto-resolve hanya jalan kalau
@@ -228,6 +232,9 @@ export default function Updates() {
       if (sourceUrlRef.current.trim() !== trimmed) return;
       lastResolvedUrlRef.current = trimmed;
       setResolveResult(result);
+      // Resolve parsial (snapshot gagal, karya dikenali): karya tetap
+      // terpilih, kegagalan fetch jadi peringatan, bukan error.
+      setResolveWarning(result.snapshotError ?? null);
       setFormSource(result.source);
       setFormExternalId(result.externalId);
       // Karya yang cocok langsung terpilih; user tetap bisa ganti manual.
@@ -236,6 +243,7 @@ export default function Updates() {
       if (sourceUrlRef.current.trim() !== trimmed) return;
       lastResolvedUrlRef.current = null;
       setResolveResult(null);
+      setResolveWarning(null);
       // Pesan error API apa adanya; form kembali ke mode manual.
       setFormError(errorMessage(err, 'Link tidak bisa dikenali.'));
     } finally {
@@ -254,6 +262,7 @@ export default function Updates() {
     // Link berubah dari yang sudah di-resolve → hasil lama tidak berlaku.
     if (value.trim() !== lastResolvedUrlRef.current) {
       setResolveResult(null);
+      setResolveWarning(null);
     }
     // Auto-resolve saat link yang ditempel dikenali (sekali per URL).
     if (parsed) {
@@ -273,6 +282,7 @@ export default function Updates() {
       setFormWorkId(work.id);
       setFormDone(`Karya baru "${work.title}" dibuat dan ditambahkan ke pantauan.`);
       setResolveResult(null);
+      setResolveWarning(null);
       lastResolvedUrlRef.current = null;
       setFormSourceUrl('');
       sourceUrlRef.current = '';
@@ -684,6 +694,12 @@ export default function Updates() {
                   Terdeteksi: {SOURCE_LABELS[resolveResult.source] ?? resolveResult.source} —{' '}
                   {resolveResult.title}
                 </p>
+                {resolveWarning && (
+                  <p className="mt-0.5 text-amber-700 dark:text-amber-300" role="note">
+                    Metadata dari sumber tidak bisa diambil ({resolveWarning}), tapi karya di bawah
+                    sudah dikenali — kamu bisa langsung tambah pantauan.
+                  </p>
+                )}
                 {resolveSummary && <p className="mt-0.5">{resolveSummary}</p>}
                 {resolveResult.match ? (
                   <p className="mt-0.5">
