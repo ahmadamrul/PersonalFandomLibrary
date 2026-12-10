@@ -28,7 +28,7 @@ export interface ParsedSourceUrl {
   source: UpdateSource;
   externalId: string;
   /** /manga/ vs /anime/ path — Jikan and AniList only. */
-  kind?: 'manga' | 'anime';
+  kind?: 'manga' | 'anime' | 'person';
   /**
    * Title slug from the URL when the link carries one (MangaDex
    * /title/<uuid>/<slug>). Used only as a fallback match signal when
@@ -93,6 +93,30 @@ export function parseSourceUrl(raw: string): ParsedSourceUrl | null {
     const chapterSlug = chapterMatch?.[1];
     if (chapterSlug !== undefined) {
       return { source: 'komiku', externalId: chapterSlug };
+    }
+    return null;
+  }
+  if (host === 'mydramalist.com') {
+    // Halaman orang: /people/{id}-{slug} — dikenali supaya ditempel
+    // link orang tidak dijawab "tidak dikenali"; resolve (routes/
+    // updates.ts) menolaknya dengan pesan jelas karena link orang
+    // bukan link judul. externalId = segmen lengkap "{id}-{slug}".
+    if (parts[0] === 'people' && parts[1] !== undefined && /^\d+-.+/.test(parts[1])) {
+      return { source: 'mydramalist', externalId: parts[1], kind: 'person' };
+    }
+    // Halaman judul: /{id}-{slug} (subpath seperti /cast, /episodes,
+    // /statistics, /reviews diabaikan). externalId = segmen lengkap,
+    // BUKAN id numerik saja: URL numerik saja (mydramalist.com/
+    // 760711) mengembalikan HTTP 500 — terverifikasi 10 Des 2026.
+    // Pola terverifikasi dari URL halaman MDL asli, mis.
+    // /760711-solar-rain-today, /722171-first-frost,
+    // /68429-the-lighter-and-the-princess-gown.
+    if (parts[0] !== undefined && /^\d+-.+/.test(parts[0])) {
+      return {
+        source: 'mydramalist',
+        externalId: parts[0],
+        slug: parts[0].replace(/^\d+-/, ''),
+      };
     }
     return null;
   }
