@@ -1,4 +1,4 @@
-# Refresh Arsip dari Supabase — Kontrak (v1.6.3, 10 Des 2026)
+# Refresh Arsip dari Supabase — Kontrak (v1.7.0, 10 Des 2026)
 
 > v1.6.3 menambah jendela konfirmasi + progress terapkan sekaligus,
 > tiga host cover di allowlist, dan error apply persisten di atas
@@ -35,8 +35,13 @@ soal Supabase), `apps/api/src/routes/arsip-sync.ts`,
 ## Yang dibaca dari Supabase
 
 - `comics` — `id, title, cover_url, reading_status, updated_at,
-note, source_url, source_name` (baris `deleted_at` tidak null
+note, source_url, source_name, rating` (baris `deleted_at` tidak null
   dilewati, server-side dan client-side).
+- `rating` Arsip (0–5, v1.7.0) dikonversi ke skala PFL 0–100
+  (`rating × 20`, dibulatkan: 4 → 80, 4.5 → 90). Rating **0**
+  berarti "belum dinilai" — dikonversi ke null ("tidak ada sinyal"),
+  **tidak pernah** menimpa rating PFL dengan 0. Nilai di luar 0–5
+  di-clamp; bukan angka → null.
 - `reading_progresses` — `comic_id, chapter_label, client_updated_at`
   (baris `deleted_at` tidak null dilewati; progres terbaru per komik
   menang menurut `client_updated_at`).
@@ -66,14 +71,20 @@ Lebih ketat dari last-write-wins v1.5.0. Untuk tiap komik Arsip yang
 sudah ter-link ke PFL (via `arsip_sync_links` atau match judul
 ternormalisasi seperti `normalizeImportTitle`):
 
-| Kondisi                                                                                                                            | Hasil                                                                                                     |
-| ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| chapter Arsip **lebih tinggi DAN** waktu Arsip **lebih baru**                                                                      | proposal `update`                                                                                         |
-| chapter Arsip lebih tinggi tapi waktu lebih lama, **atau** sebaliknya (satu sisi chapter lebih tinggi, sisi lain waktu lebih baru) | proposal `conflict` — tidak auto-apply, user pilih sisi manual                                            |
-| PFL lebih tinggi **dan** lebih baru                                                                                                | **tidak ada proposal** (PFL sudah menang)                                                                 |
-| Komik Arsip tidak ada di PFL                                                                                                       | proposal `add`                                                                                            |
-| PFL belum menyimpan chapter sama sekali                                                                                            | cek waktu dilewati (tidak ada yang dilindungi)                                                            |
-| **Cover-only (v1.6.2)** — chapter/waktu tidak memicu update, tapi `cover_url` Arsip ada dan `cover_path` PFL masih null/berbeda    | proposal `update` yang **hanya membawa cover** (chapter/status/deskripsi/genre/link null = tidak berubah) |
+| Kondisi                                                                                                                            | Hasil                                                                                                                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| chapter Arsip **lebih tinggi DAN** waktu Arsip **lebih baru**                                                                      | proposal `update`                                                                                                                                                                               |
+| chapter Arsip lebih tinggi tapi waktu lebih lama, **atau** sebaliknya (satu sisi chapter lebih tinggi, sisi lain waktu lebih baru) | proposal `conflict` — tidak auto-apply, user pilih sisi manual                                                                                                                                  |
+| PFL lebih tinggi **dan** lebih baru                                                                                                | **tidak ada proposal** (PFL sudah menang)                                                                                                                                                       |
+| Komik Arsip tidak ada di PFL                                                                                                       | proposal `add`                                                                                                                                                                                  |
+| PFL belum menyimpan chapter sama sekali                                                                                            | cek waktu dilewati (tidak ada yang dilindungi)                                                                                                                                                  |
+| **Cover-only (v1.6.2)** — chapter/waktu tidak memicu update, tapi `cover_url` Arsip ada dan `cover_path` PFL masih null/berbeda    | proposal `update` yang **hanya membawa cover** (chapter/status/deskripsi/genre/link null = tidak berubah)                                                                                       |
+| **Rating (v1.7.0)** — tidak ada perbedaan chapter, tapi rating Arsip > 0 dan berbeda dengan rating PFL (atau PFL masih null)       | proposal `update` yang membawa rating (lama → baru, format "—" atau "X/100"); rating ikut menumpang proposal `update` penuh dan proposal cover-only selama sisi Arsip tidak lebih lama dari PFL |
+
+Rating adalah jalur seperti status/deskripsi/genre — **bukan
+pelonggaran aturan chapter**: aturan AND di atas tetap berlaku apa
+adanya; rating tidak pernah membuat chapter yang kalah jadi menang.
+Rating Arsip 0/kosong tidak pernah memicu proposal sendirian.
 
 Cover-only adalah jalur terpisah, **bukan pelonggaran aturan
 chapter**: aturan AND di atas tetap berlaku apa adanya; cover tidak
@@ -92,13 +103,15 @@ rendah dengan waktu lebih baru tidak lagi bisa menurunkan chapter PFL.
   gagal download cover tidak menggagalkan, dilaporkan `coverError`)
   **+ deskripsi + genre + link baca** dari proposal (v1.6.2).
 - **`update`** — Arsip menang menurut aturan AND, atau cover-only
-  (v1.6.2). Apply: update progres/cover/status sesuai proposal +
+  (v1.6.2), atau rating-only (v1.7.0). Apply: update progres/cover/status/rating sesuai proposal +
   tulis `progress_history` kalau chapter berubah + activity log.
   Kalau proposal membawa deskripsi/genre/link yang berbeda:
   deskripsi diganti, genre di-replace (hanya kalau daftar genre
   Arsip tidak kosong — genre kosong **tidak pernah** menghapus genre
   PFL), link ditambah yang belum ada saja (link buatan user **tidak
-  pernah** dihapus).
+  pernah** dihapus). Kalau proposal membawa rating baru (`newRating`
+  tidak null): `works.rating` diatur ke nilai itu; rating tidak
+  pernah dihapus/di-nol-kan oleh proposal.
 - **`conflict`** — chapter dan waktu berlawanan arah. Apply memakai
   sisi yang dipilih user (`{ side: "arsip" | "pfl" }`); sisi `pfl`
   menandai proposal applied **tanpa mengubah data**. Konflik
