@@ -204,6 +204,41 @@ sebagai proposal Update cover-only → Terapkan → cover keisi.
 Tidak ada migrasi data/backfill khusus; tidak ada karya yang
 diubah di luar alur proposal.
 
+### Fallback cover dari Storage saat apply (v1.6.5)
+
+Celah v1.6.4: listing Storage di refresh HANYA jalan kalau
+`cover_url` kosong. Dua cover live 10 Des 2026 membuktikan
+celahnya — Komik Please Don't Die! (`cover download failed with
+status 404` dari komikindo.ch, file sudah tidak ada di host itu)
+dan Teacher's Efforts (`could not download cover ...: fetch
+failed` dari cdn.toonverse.net, padahal URL yang sama tampil
+normal di browser user) — padahal cover keduanya ADA di bucket
+"covers" Arsip (user menegaskan). Karena `cover_url`-nya terisi,
+PFL tidak pernah mencari di Storage; begitu download URL gagal,
+tidak ada fallback sama sekali.
+
+Sejak v1.6.5, apply proposal (Baru DAN Update) mencoba sekali
+lagi sebelum menyerah: kalau download `newCoverUrl` gagal,
+`resolveCoverFromStorageForComic(arsipComicId)` me-list bucket
+yang sama seperti refresh (list root → folder id-user →
+`<id-user>/<id-komik>/`, pakai ulang logika listing yang sama,
+tanpa duplikasi) dan download URL publik hasil resolve itu.
+Kalau fallback berhasil, apply lanjut seperti biasa dengan cover
+itu dan pemakaiannya dicatat di log aktivitas
+(`coverFromStorageFallback: true`) serta di jawaban apply;
+kalau fallback juga gagal (tidak ada file, atau download-nya
+gagal), apply mengembalikan error GABUNGAN yang menyebut kedua
+percobaan (mis. `cover URL 404; tidak ada file cover di
+Storage` / `...; fallback Storage juga gagal: ...`). Tanpa
+konfigurasi Supabase di server, fallback dilewati diam-diam dan
+error aslinya yang dikembalikan. Kalau URL hasil resolve sama
+dengan URL yang baru gagal (mis. `cover_url` memang sudah URL
+publik Storage), tidak dicoba ulang. Kegagalan satu proposal
+tidak pernah menggagalkan proposal lain (perilaku Terapkan Semua
+tidak berubah). Refresh TIDAK berubah: listing tetap hanya untuk
+`cover_url` kosong, tanpa HEAD-check URL — refresh harus tetap
+cepat dan read-only.
+
 ### Grid Library seragam + fallback cover rusak (v1.6.4)
 
 - Judul kartu grid di-clamp 2 baris (`line-clamp-2`) dengan area
@@ -242,6 +277,8 @@ diubah di luar alur proposal.
   null kalau belum pernah gagal.
 - `POST /api/sync/arsip/proposals/:id/apply` — body
   `{ side?: "arsip" | "pfl" }` (hanya berarti untuk `conflict`).
+  Sejak v1.6.5 jawaban apply yang memakai fallback Storage
+  membawa `coverFromStorageFallback: true`.
 - `POST /api/sync/arsip/proposals/apply-all` (v1.6.2) — tanpa body;
   jawaban `{ applied, failed: [{ id, title, error }], skipped,
 total }`. Konflik dilewati (`skipped`); gagal cover tetap pending
@@ -257,6 +294,10 @@ total }`. Konflik dilewati (`skipped`); gagal cover tetap pending
   (hanya mock di test + smoke test) — setelah deploy, cek
   `coverStats` di ringkasan refresh: `fromStorageListing` harus
   > 0 kalau memang banyak cover yang tadinya kosong.
+- Fallback Storage saat apply (v1.6.5) juga belum terverifikasi
+  live: setelah deploy v1.6.5, tekan Terapkan pada 2 proposal sisa
+  (Komik Please Don't Die! dan Teacher's Efforts) — keduanya
+  harus berhasil terapkan dengan cover dari Storage.
 - Halaman Sync Arsip dan grid Library belum dicek visual di browser.
 - Katalog dibatasi 1000 baris per query PostgREST (cukup untuk 132
   komik Arsip saat ini); judul duplikat di katalog dilaporkan di
