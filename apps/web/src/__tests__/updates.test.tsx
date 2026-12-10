@@ -1,10 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import Updates from "../pages/Updates";
-import Layout from "../components/Layout";
-import { parseSourceUrl } from "../lib/updates";
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import Updates from '../pages/Updates';
+import Layout from '../components/Layout';
+import { parseSourceUrl } from '../lib/updates';
 
 function renderUpdates() {
   return render(
@@ -16,41 +16,41 @@ function renderUpdates() {
 
 const pendingProposals = [
   {
-    id: "prop-1",
-    workId: "work-sl",
-    workTitle: "Solo Leveling",
-    field: "latest_chapter",
-    oldValue: "178",
-    newValue: "179",
-    source: "mangadex",
-    sourceUrl: "https://mangadex.org/title/abc",
-    status: "pending",
+    id: 'prop-1',
+    workId: 'work-sl',
+    workTitle: 'Solo Leveling',
+    field: 'latest_chapter',
+    oldValue: '178',
+    newValue: '179',
+    source: 'mangadex',
+    sourceUrl: 'https://mangadex.org/title/abc',
+    status: 'pending',
     isEnding: false,
     detectedAt: 1765274400000,
   },
   {
-    id: "prop-2",
-    workId: "work-op",
-    workTitle: "One Piece",
-    field: "status",
-    oldValue: "reading",
-    newValue: "completed",
-    source: "jikan",
+    id: 'prop-2',
+    workId: 'work-op',
+    workTitle: 'One Piece',
+    field: 'status',
+    oldValue: 'reading',
+    newValue: 'completed',
+    source: 'jikan',
     sourceUrl: null,
-    status: "pending",
+    status: 'pending',
     isEnding: true,
     detectedAt: 1765270800000,
   },
   {
-    id: "prop-3",
-    workId: "work-sl",
-    workTitle: "Solo Leveling",
-    field: "cover",
-    oldValue: "covers/sl-old.jpg",
-    newValue: "https://cdn.example.com/sl-new.jpg",
-    source: "mangadex",
+    id: 'prop-3',
+    workId: 'work-sl',
+    workTitle: 'Solo Leveling',
+    field: 'cover',
+    oldValue: 'covers/sl-old.jpg',
+    newValue: 'https://cdn.example.com/sl-new.jpg',
+    source: 'mangadex',
     sourceUrl: null,
-    status: "pending",
+    status: 'pending',
     isEnding: false,
     detectedAt: 1765267200000,
   },
@@ -58,28 +58,28 @@ const pendingProposals = [
 
 const historyProposals = [
   {
-    id: "prop-4",
-    workId: "work-sl",
-    workTitle: "Solo Leveling",
-    field: "latest_chapter",
-    oldValue: "170",
-    newValue: "171",
-    source: "mangadex",
+    id: 'prop-4',
+    workId: 'work-sl',
+    workTitle: 'Solo Leveling',
+    field: 'latest_chapter',
+    oldValue: '170',
+    newValue: '171',
+    source: 'mangadex',
     sourceUrl: null,
-    status: "applied",
+    status: 'applied',
     isEnding: false,
     detectedAt: 1765188000000,
   },
   {
-    id: "prop-5",
-    workId: "work-op",
-    workTitle: "One Piece",
-    field: "total_chapter",
-    oldValue: "1100",
-    newValue: "1101",
-    source: "jikan",
+    id: 'prop-5',
+    workId: 'work-op',
+    workTitle: 'One Piece',
+    field: 'total_chapter',
+    oldValue: '1100',
+    newValue: '1101',
+    source: 'jikan',
     sourceUrl: null,
-    status: "rejected",
+    status: 'rejected',
     isEnding: false,
     detectedAt: 1765184400000,
   },
@@ -88,12 +88,12 @@ const historyProposals = [
 const watchlistResponse = {
   items: [
     {
-      id: "wl-1",
-      workId: "work-sl",
-      workTitle: "Solo Leveling",
-      source: "mangadex",
-      externalId: "f9c33607-1111-2222-3333-444455556666",
-      sourceUrl: "https://mangadex.org/title/abc",
+      id: 'wl-1',
+      workId: 'work-sl',
+      workTitle: 'Solo Leveling',
+      source: 'mangadex',
+      externalId: 'f9c33607-1111-2222-3333-444455556666',
+      sourceUrl: 'https://mangadex.org/title/abc',
       createdAt: 1765188000000,
     },
   ],
@@ -101,8 +101,8 @@ const watchlistResponse = {
 
 const worksResponse = {
   items: [
-    { id: "work-sl", title: "Solo Leveling" },
-    { id: "work-op", title: "One Piece" },
+    { id: 'work-sl', title: 'Solo Leveling' },
+    { id: 'work-op', title: 'One Piece' },
   ],
   total: 2,
   page: 1,
@@ -115,33 +115,32 @@ const checkResponse = {
   proposalsCreated: 2,
   failures: [
     {
-      workId: "work-op",
-      workTitle: "One Piece",
-      source: "jikan",
-      error: "Sumber tidak merespons",
+      workId: 'work-op',
+      workTitle: 'One Piece',
+      source: 'jikan',
+      error: 'Sumber tidak merespons',
     },
   ],
 };
 
 function mockFetch() {
   return vi.fn((url: string, init?: RequestInit) => {
-    if (url.includes("/api/updates/proposals?status=pending")) {
+    if (url.includes('/api/updates/proposals?status=pending')) {
       return Promise.resolve({
         ok: true,
         status: 200,
         json: () => Promise.resolve({ items: pendingProposals }),
       });
     }
-    if (url.includes("/api/updates/proposals?status=all")) {
+    if (url.includes('/api/updates/proposals?status=all')) {
       return Promise.resolve({
         ok: true,
         status: 200,
-        json: () =>
-          Promise.resolve({ items: [...pendingProposals, ...historyProposals] }),
+        json: () => Promise.resolve({ items: [...pendingProposals, ...historyProposals] }),
       });
     }
-    if (url.includes("/api/updates/watchlist")) {
-      if ((init as RequestInit | undefined)?.method === "DELETE") {
+    if (url.includes('/api/updates/watchlist')) {
+      if ((init as RequestInit | undefined)?.method === 'DELETE') {
         return Promise.resolve({ ok: true, status: 204, json: () => Promise.resolve(undefined) });
       }
       return Promise.resolve({
@@ -150,37 +149,35 @@ function mockFetch() {
         json: () => Promise.resolve(watchlistResponse),
       });
     }
-    if (url.includes("/api/updates/check")) {
+    if (url.includes('/api/updates/check')) {
       return Promise.resolve({
         ok: true,
         status: 200,
         json: () => Promise.resolve(checkResponse),
       });
     }
-    if (url.includes("/api/updates/apply")) {
+    if (url.includes('/api/updates/apply')) {
       return Promise.resolve({
         ok: true,
         status: 200,
-        json: () =>
-          Promise.resolve({ results: [{ id: "prop-1", applied: true }] }),
+        json: () => Promise.resolve({ results: [{ id: 'prop-1', applied: true }] }),
       });
     }
-    if (url.includes("/api/updates/reject")) {
+    if (url.includes('/api/updates/reject')) {
       return Promise.resolve({
         ok: true,
         status: 200,
-        json: () =>
-          Promise.resolve({ results: [{ id: "prop-1", rejected: true }] }),
+        json: () => Promise.resolve({ results: [{ id: 'prop-1', rejected: true }] }),
       });
     }
-    if (url.includes("/api/updates/pending-count")) {
+    if (url.includes('/api/updates/pending-count')) {
       return Promise.resolve({
         ok: true,
         status: 200,
         json: () => Promise.resolve({ count: 3 }),
       });
     }
-    if (url.includes("/api/works")) {
+    if (url.includes('/api/works')) {
       return Promise.resolve({
         ok: true,
         status: 200,
@@ -195,86 +192,78 @@ function mockFetch() {
   });
 }
 
-describe("Halaman Pembaruan — proposal pending", () => {
+describe('Halaman Pembaruan — proposal pending', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("render daftar proposal + diff lama/baru tampil", async () => {
-    vi.stubGlobal("fetch", mockFetch());
+  it('render daftar proposal + diff lama/baru tampil', async () => {
+    vi.stubGlobal('fetch', mockFetch());
     renderUpdates();
 
-    expect(await screen.findByText("Chapter terbaru")).toBeInTheDocument();
-    expect(screen.getAllByText("Solo Leveling").length).toBeGreaterThan(0);
+    expect(await screen.findByText('Chapter terbaru')).toBeInTheDocument();
+    expect(screen.getAllByText('Solo Leveling').length).toBeGreaterThan(0);
     // Diff chapter: lama 178, baru 179.
-    expect(screen.getByText("178")).toBeInTheDocument();
-    expect(screen.getByText("179")).toBeInTheDocument();
+    expect(screen.getByText('178')).toBeInTheDocument();
+    expect(screen.getByText('179')).toBeInTheDocument();
     // Label field Bahasa Indonesia.
-    expect(screen.getByText("Status")).toBeInTheDocument();
+    expect(screen.getByText('Status')).toBeInTheDocument();
     // "Cover baru" muncul dua kali: badge field + caption thumbnail baru.
-    expect(screen.getAllByText("Cover baru").length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Cover baru').length).toBeGreaterThan(0);
     // Catatan: tidak ada yang berubah otomatis.
-    expect(
-      screen.getByText(/Tidak ada yang berubah otomatis/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Tidak ada yang berubah otomatis/)).toBeInTheDocument();
   });
 
   it("proposal ending diberi badge 'Ending terdeteksi'", async () => {
-    vi.stubGlobal("fetch", mockFetch());
+    vi.stubGlobal('fetch', mockFetch());
     renderUpdates();
 
-    expect(await screen.findByText("Ending terdeteksi")).toBeInTheDocument();
+    expect(await screen.findByText('Ending terdeteksi')).toBeInTheDocument();
     // Status baru 'completed' tampil di kartu One Piece.
-    expect(screen.getByText("completed")).toBeInTheDocument();
+    expect(screen.getByText('completed')).toBeInTheDocument();
   });
 
-  it("proposal cover menampilkan dua thumbnail (lama lokal, baru eksternal)", async () => {
-    vi.stubGlobal("fetch", mockFetch());
+  it('proposal cover menampilkan dua thumbnail (lama lokal, baru eksternal)', async () => {
+    vi.stubGlobal('fetch', mockFetch());
     renderUpdates();
 
-    const oldImg = await screen.findByAltText("Cover lama Solo Leveling");
-    const newImg = screen.getByAltText("Cover baru Solo Leveling");
+    const oldImg = await screen.findByAltText('Cover lama Solo Leveling');
+    const newImg = screen.getByAltText('Cover baru Solo Leveling');
     // Cover lama: coverPath lokal "covers/..." -> /api/covers/<file>.
-    expect(oldImg.getAttribute("src")).toBe("/api/covers/sl-old.jpg");
+    expect(oldImg.getAttribute('src')).toBe('/api/covers/sl-old.jpg');
     // Cover baru: URL sumber dipakai langsung.
-    expect(newImg.getAttribute("src")).toBe(
-      "https://cdn.example.com/sl-new.jpg",
-    );
+    expect(newImg.getAttribute('src')).toBe('https://cdn.example.com/sl-new.jpg');
   });
 
-  it("centang satu proposal -> apply mengirim ID itu ke endpoint", async () => {
+  it('centang satu proposal -> apply mengirim ID itu ke endpoint', async () => {
     const fetchMock = mockFetch();
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal('fetch', fetchMock);
     renderUpdates();
 
-    await screen.findByText("Chapter terbaru");
-    fireEvent.click(
-      screen.getByLabelText("Pilih proposal Solo Leveling Chapter terbaru"),
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: /Terapkan yang dicentang \(1\)/ }),
-    );
+    await screen.findByText('Chapter terbaru');
+    fireEvent.click(screen.getByLabelText('Pilih proposal Solo Leveling Chapter terbaru'));
+    fireEvent.click(screen.getByRole('button', { name: /Terapkan yang dicentang \(1\)/ }));
 
     expect(await screen.findByText(/1 proposal diterapkan/)).toBeInTheDocument();
 
     const applyCall = fetchMock.mock.calls.find(
       ([url, init]) =>
-        String(url) === "/api/updates/apply" &&
-        (init as RequestInit | undefined)?.method === "POST",
+        String(url) === '/api/updates/apply' &&
+        (init as RequestInit | undefined)?.method === 'POST',
     );
     expect(applyCall).toBeDefined();
-    const sentBody = JSON.parse(
-      String((applyCall?.[1] as RequestInit).body),
-    ) as { proposalIds: string[] };
-    expect(sentBody.proposalIds).toEqual(["prop-1"]);
+    const sentBody = JSON.parse(String((applyCall?.[1] as RequestInit).body)) as {
+      proposalIds: string[];
+    };
+    expect(sentBody.proposalIds).toEqual(['prop-1']);
   });
 
   it("tombol 'Cek update' menampilkan hasil cek + daftar failures", async () => {
-    vi.stubGlobal("fetch", mockFetch());
+    vi.stubGlobal('fetch', mockFetch());
     renderUpdates();
 
-    await screen.findByText("Chapter terbaru");
-    fireEvent.click(screen.getByRole("button", { name: "Cek update" }));
+    await screen.findByText('Chapter terbaru');
+    fireEvent.click(screen.getByRole('button', { name: 'Cek update' }));
 
     expect(await screen.findByText(/Dicek 2 karya/)).toBeInTheDocument();
     expect(screen.getByText(/2 proposal baru/)).toBeInTheDocument();
@@ -282,15 +271,13 @@ describe("Halaman Pembaruan — proposal pending", () => {
     expect(screen.getByText(/Sumber tidak merespons/)).toBeInTheDocument();
   });
 
-  it("watchlist tampil + riwayat applied/rejected dikelompokkan", async () => {
-    vi.stubGlobal("fetch", mockFetch());
+  it('watchlist tampil + riwayat applied/rejected dikelompokkan', async () => {
+    vi.stubGlobal('fetch', mockFetch());
     renderUpdates();
 
-    await screen.findByText("Chapter terbaru");
+    await screen.findByText('Chapter terbaru');
     // Watchlist: external ID MangaDex tampil.
-    expect(
-      screen.getByText("f9c33607-1111-2222-3333-444455556666"),
-    ).toBeInTheDocument();
+    expect(screen.getByText('f9c33607-1111-2222-3333-444455556666')).toBeInTheDocument();
     // Bantuan cara menemukan ID tampil.
     expect(screen.getByText(/UUID di URL manga/)).toBeInTheDocument();
     // Riwayat: diterapkan dan ditolak terpisah.
@@ -299,20 +286,20 @@ describe("Halaman Pembaruan — proposal pending", () => {
   });
 });
 
-describe("Sidebar — badge pending-count Pembaruan", () => {
+describe('Sidebar — badge pending-count Pembaruan', () => {
   beforeEach(() => {
     window.localStorage.clear();
     vi.unstubAllGlobals();
   });
 
-  it("badge angka tampil di nav Pembaruan saat pending-count > 0", async () => {
-    vi.stubGlobal("fetch", mockFetch());
+  it('badge angka tampil di nav Pembaruan saat pending-count > 0', async () => {
+    vi.stubGlobal('fetch', mockFetch());
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
     render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/"]}>
+        <MemoryRouter initialEntries={['/']}>
           <Routes>
             <Route element={<Layout />}>
               <Route index element={<div>Home</div>} />
@@ -322,23 +309,22 @@ describe("Sidebar — badge pending-count Pembaruan", () => {
       </QueryClientProvider>,
     );
 
-    const badge = await screen.findByLabelText("3 proposal pending");
+    const badge = await screen.findByLabelText('3 proposal pending');
     expect(badge).toBeInTheDocument();
-    expect(badge.textContent).toBe("3");
-    const navLink = screen.getByRole("link", { name: /Pembaruan/ });
-    expect(navLink.getAttribute("href")).toBe("/updates");
+    expect(badge.textContent).toBe('3');
+    const navLink = screen.getByRole('link', { name: /Pembaruan/ });
+    expect(navLink.getAttribute('href')).toBe('/updates');
   });
 
-  it("badge disembunyikan saat endpoint pending-count gagal", async () => {
+  it('badge disembunyikan saat endpoint pending-count gagal', async () => {
     vi.stubGlobal(
-      "fetch",
+      'fetch',
       vi.fn((url: string) => {
-        if (String(url).includes("/api/updates/pending-count")) {
+        if (String(url).includes('/api/updates/pending-count')) {
           return Promise.resolve({
             ok: false,
             status: 500,
-            json: () =>
-              Promise.resolve({ error: { message: "Server error" } }),
+            json: () => Promise.resolve({ error: { message: 'Server error' } }),
           });
         }
         return Promise.resolve({
@@ -353,7 +339,7 @@ describe("Sidebar — badge pending-count Pembaruan", () => {
     });
     render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/"]}>
+        <MemoryRouter initialEntries={['/']}>
           <Routes>
             <Route element={<Layout />}>
               <Route index element={<div>Home</div>} />
@@ -363,203 +349,191 @@ describe("Sidebar — badge pending-count Pembaruan", () => {
       </QueryClientProvider>,
     );
 
-    await screen.findByText("PFL");
-    await waitFor(() =>
-      expect(screen.queryByLabelText(/proposal pending/)).toBeNull(),
-    );
+    await screen.findByText('PFL');
+    await waitFor(() => expect(screen.queryByLabelText(/proposal pending/)).toBeNull());
     // Nav tetap ada, halaman tidak crash.
-    expect(
-      screen.getByRole("link", { name: /Pembaruan/ }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Pembaruan/ })).toBeInTheDocument();
   });
 });
 
-describe("parseSourceUrl — Komiku", () => {
-  it("link judul /manga/<slug>/ → slug sebagai External ID", () => {
-    expect(parseSourceUrl("https://komiku.org/manga/fairy-tail/")).toEqual({
-      source: "komiku",
-      externalId: "fairy-tail",
+describe('parseSourceUrl — Komiku', () => {
+  it('link judul /manga/<slug>/ → slug sebagai External ID', () => {
+    expect(parseSourceUrl('https://komiku.org/manga/fairy-tail/')).toEqual({
+      source: 'komiku',
+      externalId: 'fairy-tail',
     });
   });
 
-  it("link judul tanpa trailing slash juga dikenali", () => {
-    expect(parseSourceUrl("https://komiku.org/manga/fairy-tail")).toEqual({
-      source: "komiku",
-      externalId: "fairy-tail",
+  it('link judul tanpa trailing slash juga dikenali', () => {
+    expect(parseSourceUrl('https://komiku.org/manga/fairy-tail')).toEqual({
+      source: 'komiku',
+      externalId: 'fairy-tail',
     });
   });
 
-  it("link chapter /<slug>-chapter-<nomor>/ → slug judul", () => {
-    expect(
-      parseSourceUrl("https://komiku.org/fairy-tail-chapter-545/"),
-    ).toEqual({ source: "komiku", externalId: "fairy-tail" });
+  it('link chapter /<slug>-chapter-<nomor>/ → slug judul', () => {
+    expect(parseSourceUrl('https://komiku.org/fairy-tail-chapter-545/')).toEqual({
+      source: 'komiku',
+      externalId: 'fairy-tail',
+    });
   });
 
-  it("link chapter desimal (489.5) → slug judul", () => {
-    expect(
-      parseSourceUrl("https://komiku.org/fairy-tail-chapter-489.5/"),
-    ).toEqual({ source: "komiku", externalId: "fairy-tail" });
+  it('link chapter desimal (489.5) → slug judul', () => {
+    expect(parseSourceUrl('https://komiku.org/fairy-tail-chapter-489.5/')).toEqual({
+      source: 'komiku',
+      externalId: 'fairy-tail',
+    });
   });
 
-  it("www.komiku.org + slug bersambung dikenali", () => {
-    expect(
-      parseSourceUrl("https://www.komiku.org/manga/overgeared-new/"),
-    ).toEqual({ source: "komiku", externalId: "overgeared-new" });
+  it('www.komiku.org + slug bersambung dikenali', () => {
+    expect(parseSourceUrl('https://www.komiku.org/manga/overgeared-new/')).toEqual({
+      source: 'komiku',
+      externalId: 'overgeared-new',
+    });
   });
 
-  it("halaman utama dan /manga/ tanpa slug → null", () => {
-    expect(parseSourceUrl("https://komiku.org/")).toBeNull();
-    expect(parseSourceUrl("https://komiku.org/manga/")).toBeNull();
+  it('halaman utama dan /manga/ tanpa slug → null', () => {
+    expect(parseSourceUrl('https://komiku.org/')).toBeNull();
+    expect(parseSourceUrl('https://komiku.org/manga/')).toBeNull();
   });
 });
 
-describe("parseSourceUrl — tempel link, ID terisi otomatis", () => {
-  it("MangaDex: UUID dari URL title (dengan slug + query)", () => {
+describe('parseSourceUrl — tempel link, ID terisi otomatis', () => {
+  it('MangaDex: UUID dari URL title (dengan slug + query)', () => {
     expect(
       parseSourceUrl(
-        "https://mangadex.org/title/f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d/overgeared?tab=chapters",
+        'https://mangadex.org/title/f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d/overgeared?tab=chapters',
       ),
     ).toEqual({
-      source: "mangadex",
-      externalId: "f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d",
+      source: 'mangadex',
+      externalId: 'f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d',
     });
   });
 
-  it("MangaDex: www + domain .com juga dikenali", () => {
+  it('MangaDex: www + domain .com juga dikenali', () => {
     expect(
-      parseSourceUrl(
-        "https://www.mangadex.com/title/f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d",
-      ),
+      parseSourceUrl('https://www.mangadex.com/title/f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d'),
     ).toEqual({
-      source: "mangadex",
-      externalId: "f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d",
+      source: 'mangadex',
+      externalId: 'f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d',
     });
   });
 
-  it("Jikan: angka ID dari URL manga dan anime MAL", () => {
-    expect(
-      parseSourceUrl("https://myanimelist.net/manga/12345/Overgeared"),
-    ).toEqual({ source: "jikan", externalId: "12345" });
-    expect(
-      parseSourceUrl("https://myanimelist.net/anime/52991/Sousou_no_Frieren"),
-    ).toEqual({ source: "jikan", externalId: "52991" });
-  });
-
-  it("AniList: angka ID dari URL manga dan anime", () => {
-    expect(
-      parseSourceUrl("https://anilist.co/manga/12345/Overgeared/"),
-    ).toEqual({ source: "anilist", externalId: "12345" });
-    expect(parseSourceUrl("https://anilist.co/anime/52991/")).toEqual({
-      source: "anilist",
-      externalId: "52991",
+  it('Jikan: angka ID dari URL manga dan anime MAL', () => {
+    expect(parseSourceUrl('https://myanimelist.net/manga/12345/Overgeared')).toEqual({
+      source: 'jikan',
+      externalId: '12345',
+    });
+    expect(parseSourceUrl('https://myanimelist.net/anime/52991/Sousou_no_Frieren')).toEqual({
+      source: 'jikan',
+      externalId: '52991',
     });
   });
 
-  it("Shinigami: UUID dari URL series (s1, tanpa s1, dan www)", () => {
-    expect(
-      parseSourceUrl(
-        "https://s1.shinigami.mx/series/6db525c6-ef1e-4292-b169-dc4b6ade7484",
-      ),
-    ).toEqual({
-      source: "shinigami",
-      externalId: "6db525c6-ef1e-4292-b169-dc4b6ade7484",
+  it('AniList: angka ID dari URL manga dan anime', () => {
+    expect(parseSourceUrl('https://anilist.co/manga/12345/Overgeared/')).toEqual({
+      source: 'anilist',
+      externalId: '12345',
     });
-    expect(
-      parseSourceUrl(
-        "https://shinigami.mx/series/6db525c6-ef1e-4292-b169-dc4b6ade7484",
-      ),
-    ).toEqual({
-      source: "shinigami",
-      externalId: "6db525c6-ef1e-4292-b169-dc4b6ade7484",
-    });
-    expect(
-      parseSourceUrl(
-        "https://www.s1.shinigami.mx/series/6db525c6-ef1e-4292-b169-dc4b6ade7484",
-      ),
-    ).toEqual({
-      source: "shinigami",
-      externalId: "6db525c6-ef1e-4292-b169-dc4b6ade7484",
+    expect(parseSourceUrl('https://anilist.co/anime/52991/')).toEqual({
+      source: 'anilist',
+      externalId: '52991',
     });
   });
 
-  it("Shinigami: bukan UUID atau domain lain → null", () => {
+  it('Shinigami: UUID dari URL series (s1, tanpa s1, dan www)', () => {
     expect(
-      parseSourceUrl("https://s1.shinigami.mx/series/bukan-uuid"),
-    ).toBeNull();
+      parseSourceUrl('https://s1.shinigami.mx/series/6db525c6-ef1e-4292-b169-dc4b6ade7484'),
+    ).toEqual({
+      source: 'shinigami',
+      externalId: '6db525c6-ef1e-4292-b169-dc4b6ade7484',
+    });
     expect(
-      parseSourceUrl("https://shinigami.mx/series/bukan-uuid"),
-    ).toBeNull();
+      parseSourceUrl('https://shinigami.mx/series/6db525c6-ef1e-4292-b169-dc4b6ade7484'),
+    ).toEqual({
+      source: 'shinigami',
+      externalId: '6db525c6-ef1e-4292-b169-dc4b6ade7484',
+    });
     expect(
-      parseSourceUrl(
-        "https://example.com/series/6db525c6-ef1e-4292-b169-dc4b6ade7484",
-      ),
+      parseSourceUrl('https://www.s1.shinigami.mx/series/6db525c6-ef1e-4292-b169-dc4b6ade7484'),
+    ).toEqual({
+      source: 'shinigami',
+      externalId: '6db525c6-ef1e-4292-b169-dc4b6ade7484',
+    });
+  });
+
+  it('Shinigami: bukan UUID atau domain lain → null', () => {
+    expect(parseSourceUrl('https://s1.shinigami.mx/series/bukan-uuid')).toBeNull();
+    expect(parseSourceUrl('https://shinigami.mx/series/bukan-uuid')).toBeNull();
+    expect(
+      parseSourceUrl('https://example.com/series/6db525c6-ef1e-4292-b169-dc4b6ade7484'),
     ).toBeNull();
   });
 
-  it("Link tidak dikenali → null (bukan URL judul)", () => {
-    expect(parseSourceUrl("https://mangadex.org/")).toBeNull();
-    expect(parseSourceUrl("https://mangadex.org/title/bukan-uuid")).toBeNull();
-    expect(parseSourceUrl("https://myanimelist.net/manga/abc/")).toBeNull();
-    expect(parseSourceUrl("https://example.com/title/123")).toBeNull();
-    expect(parseSourceUrl("bukan link")).toBeNull();
-    expect(parseSourceUrl("")).toBeNull();
+  it('Link tidak dikenali → null (bukan URL judul)', () => {
+    expect(parseSourceUrl('https://mangadex.org/')).toBeNull();
+    expect(parseSourceUrl('https://mangadex.org/title/bukan-uuid')).toBeNull();
+    expect(parseSourceUrl('https://myanimelist.net/manga/abc/')).toBeNull();
+    expect(parseSourceUrl('https://example.com/title/123')).toBeNull();
+    expect(parseSourceUrl('bukan link')).toBeNull();
+    expect(parseSourceUrl('')).toBeNull();
   });
 });
 
-describe("Flow link-saja — kenali link", () => {
+describe('Flow link-saja — kenali link', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
   });
 
   const MANGADEX_URL =
-    "https://mangadex.org/title/f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d/solo-leveling";
+    'https://mangadex.org/title/f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d/solo-leveling';
 
   const resolveMatchResponse = {
-    source: "mangadex",
-    externalId: "f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d",
-    title: "Solo Leveling",
-    status: "reading",
+    source: 'mangadex',
+    externalId: 'f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d',
+    title: 'Solo Leveling',
+    status: 'reading',
     latestChapter: 179,
     latestEpisode: null,
     totalChapter: null,
     totalEpisode: null,
     coverUrl: null,
-    mediaType: "manhwa",
-    match: { workId: "work-sl", title: "Solo Leveling", score: 0.95 },
+    mediaType: 'manhwa',
+    match: { workId: 'work-sl', title: 'Solo Leveling', score: 0.95 },
   };
 
   const resolveNoMatchResponse = {
-    source: "mangadex",
-    externalId: "f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d",
-    title: "Overgeared",
-    status: "reading",
+    source: 'mangadex',
+    externalId: 'f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d',
+    title: 'Overgeared',
+    status: 'reading',
     latestChapter: 210,
     latestEpisode: null,
     totalChapter: null,
     totalEpisode: null,
     coverUrl: null,
-    mediaType: "manhwa",
+    mediaType: 'manhwa',
     match: null,
   };
 
   const createFromLinkResponse = {
     work: {
-      id: "work-og",
-      title: "Overgeared",
-      description: "",
-      mediaType: "manhwa",
-      status: "reading",
-      author: "",
-      artist: "",
-      studio: "",
-      publisher: "",
+      id: 'work-og',
+      title: 'Overgeared',
+      description: '',
+      mediaType: 'manhwa',
+      status: 'reading',
+      author: '',
+      artist: '',
+      studio: '',
+      publisher: '',
     },
     watchlist: {
-      id: "wl-2",
-      workId: "work-og",
-      workTitle: "Overgeared",
-      source: "mangadex",
-      externalId: "f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d",
+      id: 'wl-2',
+      workId: 'work-og',
+      workTitle: 'Overgeared',
+      source: 'mangadex',
+      externalId: 'f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d',
       sourceUrl: MANGADEX_URL,
       createdAt: 1765274400000,
     },
@@ -576,14 +550,14 @@ describe("Flow link-saja — kenali link", () => {
   }) {
     const base = mockFetch();
     return vi.fn((url: string, init?: RequestInit) => {
-      if (String(url) === "/api/updates/resolve") {
+      if (String(url) === '/api/updates/resolve') {
         if (resolveError) {
           return Promise.resolve({
             ok: false,
             status: resolveError.status,
             json: () =>
               Promise.resolve({
-                error: { code: "SOURCE_FAILED", message: resolveError.message },
+                error: { code: 'SOURCE_FAILED', message: resolveError.message },
               }),
           });
         }
@@ -593,7 +567,7 @@ describe("Flow link-saja — kenali link", () => {
           json: () => Promise.resolve(resolveResponse),
         });
       }
-      if (String(url) === "/api/updates/create-from-link") {
+      if (String(url) === '/api/updates/create-from-link') {
         return Promise.resolve({
           ok: true,
           status: 201,
@@ -605,43 +579,38 @@ describe("Flow link-saja — kenali link", () => {
   }
 
   function resolveCalls(fetchMock: ReturnType<typeof vi.fn>) {
-    return fetchMock.mock.calls.filter(
-      ([url]) => String(url) === "/api/updates/resolve",
-    );
+    return fetchMock.mock.calls.filter(([url]) => String(url) === '/api/updates/resolve');
   }
 
-  it("tempel link yang cocok → karya terpilih otomatis + ringkasan tampil", async () => {
+  it('tempel link yang cocok → karya terpilih otomatis + ringkasan tampil', async () => {
     const fetchMock = mockFetchLink({
       resolveResponse: resolveMatchResponse,
     });
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal('fetch', fetchMock);
     renderUpdates();
 
-    await screen.findByText("Chapter terbaru");
-    fireEvent.change(screen.getByLabelText("Tempel link judul"), {
+    await screen.findByText('Chapter terbaru');
+    fireEvent.change(screen.getByLabelText('Tempel link judul'), {
       target: { value: MANGADEX_URL },
     });
 
-    expect(
-      await screen.findByText(/Terdeteksi: MangaDex — Solo Leveling/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Terdeteksi: MangaDex — Solo Leveling/)).toBeInTheDocument();
     expect(screen.getByText(/Chapter terbaru: 179/)).toBeInTheDocument();
     expect(screen.getByText(/Status: reading/)).toBeInTheDocument();
     // Karya match otomatis terpilih di dropdown.
-    expect(
-      (screen.getByLabelText("Karya yang dipantau") as HTMLSelectElement)
-        .value,
-    ).toBe("work-sl");
+    expect((screen.getByLabelText('Karya yang dipantau') as HTMLSelectElement).value).toBe(
+      'work-sl',
+    );
     // Field manual disembunyikan setelah resolve berhasil.
-    expect(screen.queryByLabelText("External ID")).toBeNull();
-    expect(screen.queryByLabelText("Sumber pantauan")).toBeNull();
+    expect(screen.queryByLabelText('External ID')).toBeNull();
+    expect(screen.queryByLabelText('Sumber pantauan')).toBeNull();
     // Auto-resolve sekali saja untuk URL yang sama.
     expect(resolveCalls(fetchMock)).toHaveLength(1);
     const resolveCall = resolveCalls(fetchMock)[0];
     expect(resolveCall).toBeDefined();
-    const sentBody = JSON.parse(
-      String((resolveCall?.[1] as RequestInit).body),
-    ) as { sourceUrl: string };
+    const sentBody = JSON.parse(String((resolveCall?.[1] as RequestInit).body)) as {
+      sourceUrl: string;
+    };
     expect(sentBody.sourceUrl).toBe(MANGADEX_URL);
   });
 
@@ -649,102 +618,128 @@ describe("Flow link-saja — kenali link", () => {
     const fetchMock = mockFetchLink({
       resolveResponse: resolveMatchResponse,
     });
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal('fetch', fetchMock);
     renderUpdates();
 
-    await screen.findByText("Chapter terbaru");
-    fireEvent.change(screen.getByLabelText("Tempel link judul"), {
+    await screen.findByText('Chapter terbaru');
+    fireEvent.change(screen.getByLabelText('Tempel link judul'), {
       target: { value: MANGADEX_URL },
     });
     await screen.findByText(/Terdeteksi: MangaDex — Solo Leveling/);
-    fireEvent.click(screen.getByRole("button", { name: "Kenali link" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kenali link' }));
 
-    await waitFor(() =>
-      expect(resolveCalls(fetchMock)).toHaveLength(2),
-    );
+    await waitFor(() => expect(resolveCalls(fetchMock)).toHaveLength(2));
   });
 
-  it("resolve tanpa match → tombol buat karya baru muncul, klik → karya terpilih + watchlist tertambah", async () => {
+  it('resolve tanpa match → tombol buat karya baru muncul, klik → karya terpilih + watchlist tertambah', async () => {
     const fetchMock = mockFetchLink({
       resolveResponse: resolveNoMatchResponse,
       createResponse: createFromLinkResponse,
     });
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal('fetch', fetchMock);
     renderUpdates();
 
-    await screen.findByText("Chapter terbaru");
-    fireEvent.change(screen.getByLabelText("Tempel link judul"), {
+    await screen.findByText('Chapter terbaru');
+    fireEvent.change(screen.getByLabelText('Tempel link judul'), {
       target: { value: MANGADEX_URL },
     });
 
-    const createButton = await screen.findByRole("button", {
-      name: "Buat karya baru dari link ini",
+    const createButton = await screen.findByRole('button', {
+      name: 'Buat karya baru dari link ini',
     });
     fireEvent.click(createButton);
 
-    expect(
-      await screen.findByText(/Karya baru "Overgeared" dibuat/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Karya baru "Overgeared" dibuat/)).toBeInTheDocument();
     // Karya baru langsung terpilih di dropdown.
-    expect(
-      (screen.getByLabelText("Karya yang dipantau") as HTMLSelectElement)
-        .value,
-    ).toBe("work-og");
+    expect((screen.getByLabelText('Karya yang dipantau') as HTMLSelectElement).value).toBe(
+      'work-og',
+    );
     const createCall = fetchMock.mock.calls.find(
-      ([url]) => String(url) === "/api/updates/create-from-link",
+      ([url]) => String(url) === '/api/updates/create-from-link',
     );
     expect(createCall).toBeDefined();
-    const sentBody = JSON.parse(
-      String((createCall?.[1] as RequestInit).body),
-    ) as { sourceUrl: string; mediaType: string };
+    const sentBody = JSON.parse(String((createCall?.[1] as RequestInit).body)) as {
+      sourceUrl: string;
+      mediaType: string;
+    };
     expect(sentBody.sourceUrl).toBe(MANGADEX_URL);
-    expect(sentBody.mediaType).toBe("manhwa");
+    expect(sentBody.mediaType).toBe('manhwa');
   });
 
-  it("resolve gagal (502) → pesan error API tampil, form kembali manual", async () => {
+  it('resolve gagal (502) → pesan error API tampil, form kembali manual', async () => {
     vi.stubGlobal(
-      "fetch",
+      'fetch',
       mockFetchLink({
-        resolveError: { status: 502, message: "Sumber tidak merespons" },
+        resolveError: { status: 502, message: 'Sumber tidak merespons' },
       }),
     );
     renderUpdates();
 
-    await screen.findByText("Chapter terbaru");
-    fireEvent.change(screen.getByLabelText("Tempel link judul"), {
+    await screen.findByText('Chapter terbaru');
+    fireEvent.change(screen.getByLabelText('Tempel link judul'), {
       target: { value: MANGADEX_URL },
     });
 
-    expect(
-      await screen.findByText("Sumber tidak merespons"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Sumber tidak merespons')).toBeInTheDocument();
     // Fallback manual tampil lagi.
-    expect(screen.getByLabelText("External ID")).toBeInTheDocument();
-    expect(screen.getByLabelText("Sumber pantauan")).toBeInTheDocument();
+    expect(screen.getByLabelText('External ID')).toBeInTheDocument();
+    expect(screen.getByLabelText('Sumber pantauan')).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", {
-        name: "Buat karya baru dari link ini",
+      screen.queryByRole('button', {
+        name: 'Buat karya baru dari link ini',
       }),
     ).toBeNull();
   });
 
-  it("link tidak dikenali → resolve tidak dipanggil, fallback manual tampil", async () => {
-    const fetchMock = mockFetchLink({});
-    vi.stubGlobal("fetch", fetchMock);
+  it('resolve parsial (fetch gagal, karya cocok) → karya terpilih + peringatan tampil (v1.6.6)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      mockFetchLink({
+        resolveResponse: {
+          ...resolveMatchResponse,
+          snapshotError:
+            'mangadex: request to https://api.mangadex.org/manga/f9c33607-9180-4e20-8a5f-9d7a1e2b3c4d?includes[]=cover_art failed: fetch failed',
+        },
+      }),
+    );
     renderUpdates();
 
-    await screen.findByText("Chapter terbaru");
-    fireEvent.change(screen.getByLabelText("Tempel link judul"), {
-      target: { value: "https://example.com/title/123" },
+    await screen.findByText('Chapter terbaru');
+    fireEvent.change(screen.getByLabelText('Tempel link judul'), {
+      target: { value: MANGADEX_URL },
     });
 
-    await waitFor(() =>
-      expect(screen.getByLabelText("External ID")).toBeInTheDocument(),
+    expect(await screen.findByText(/Terdeteksi: MangaDex — Solo Leveling/)).toBeInTheDocument();
+    // Karya match otomatis terpilih di dropdown.
+    expect((screen.getByLabelText('Karya yang dipantau') as HTMLSelectElement).value).toBe(
+      'work-sl',
     );
+    // Kegagalan fetch jadi peringatan, bukan error merah.
+    expect(screen.getByText(/Metadata dari sumber tidak bisa diambil/)).toBeInTheDocument();
+    expect(screen.queryByText('Sumber tidak merespons')).toBeNull();
+    // Tidak ada tombol buat karya baru (karya sudah ada).
+    expect(
+      screen.queryByRole('button', {
+        name: 'Buat karya baru dari link ini',
+      }),
+    ).toBeNull();
+  });
+
+  it('link tidak dikenali → resolve tidak dipanggil, fallback manual tampil', async () => {
+    const fetchMock = mockFetchLink({});
+    vi.stubGlobal('fetch', fetchMock);
+    renderUpdates();
+
+    await screen.findByText('Chapter terbaru');
+    fireEvent.change(screen.getByLabelText('Tempel link judul'), {
+      target: { value: 'https://example.com/title/123' },
+    });
+
+    await waitFor(() => expect(screen.getByLabelText('External ID')).toBeInTheDocument());
     expect(resolveCalls(fetchMock)).toHaveLength(0);
     expect(
-      screen.queryByRole("button", {
-        name: "Buat karya baru dari link ini",
+      screen.queryByRole('button', {
+        name: 'Buat karya baru dari link ini',
       }),
     ).toBeNull();
   });
