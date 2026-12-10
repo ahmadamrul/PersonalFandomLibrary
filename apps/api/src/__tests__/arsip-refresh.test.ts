@@ -7,6 +7,7 @@ import {
   fetchArsipCatalog,
   mapArsipSupabaseStatus,
   parseArsipChapterLabel,
+  parseArsipRating,
 } from '../lib/arsip-supabase.js';
 import { setupTestServer } from './test-server.js';
 
@@ -43,6 +44,8 @@ function comicRow(args: {
   readingStatus?: string;
   updatedAt?: number;
   note?: string;
+  /** Rating Arsip 0–5 (null = belum dinilai). */
+  rating?: number | null;
 }): Record<string, unknown> {
   return {
     id: args.id,
@@ -51,6 +54,7 @@ function comicRow(args: {
     reading_status: args.readingStatus ?? 'reading',
     updated_at: iso(args.updatedAt ?? T1),
     note: args.note ?? null,
+    rating: args.rating ?? null,
   };
 }
 
@@ -97,12 +101,17 @@ const comicsFixture: Record<string, unknown>[] = [
     title: 'Damn Reincarnation',
     coverUrl: `${SUPABASE_COVER_HOST}/storage/v1/object/public/covers/damn.jpg`,
     note: 'Reinkarnasi Hamel, pahlawan yang dikhianati.',
+    // v1.7.0: rating Arsip 4 -> proposal membawa rating 80 (PFL null).
+    rating: 4,
   }),
   comicRow({
     id: 'arsip-overgeared',
     title: 'Overgeared',
     coverUrl: `${SUPABASE_COVER_HOST}/storage/v1/object/public/covers/overgeared.jpg`,
     readingStatus: 'completed',
+    // v1.7.0: rating Arsip 0 = tidak ada sinyal — proposal konflik
+    // tidak membawa rating sama sekali.
+    rating: 0,
   }),
   comicRow({
     id: 'arsip-legendary',
@@ -115,6 +124,8 @@ const comicsFixture: Record<string, unknown>[] = [
     title: 'Solo Leveling',
     coverUrl: `${SUPABASE_COVER_HOST}/storage/v1/object/public/covers/solo.jpg`,
     note: 'Hunter terlemah jadi terkuat.',
+    // v1.7.0: rating Arsip 4.5 -> karya baru dibuat dengan rating 90.
+    rating: 4.5,
   }),
   comicRow({ id: 'arsip-solo-dup', title: 'Solo Leveling' }),
   comicRow({ id: 'arsip-aneh', title: 'Komik Aneh', coverUrl: 'https://example.com/aneh.jpg' }),
@@ -123,6 +134,9 @@ const comicsFixture: Record<string, unknown>[] = [
     title: 'The First Frost',
     readingStatus: 'completed',
     updatedAt: OLD,
+    // v1.7.0: rating Arsip 5 -> rating-only 'update' (PFL 54 -> 100);
+    // chapter/status/cover semua sepakat, hanya rating yang bergerak.
+    rating: 5,
   }),
   comicRow({
     id: 'arsip-sunshine',
@@ -357,6 +371,8 @@ interface ProposalItem {
   newGenres: string[] | null;
   oldLinks: { label: string; url: string }[] | null;
   newLinks: { label: string; url: string }[] | null;
+  oldRating: number | null;
+  newRating: number | null;
   arsipUpdatedAt: number | null;
   pflUpdatedAt: number | null;
   status: string;
@@ -452,7 +468,7 @@ describe('POST /api/sync/arsip/refresh', () => {
     expect(body).toMatchObject({
       checked: 12,
       added: 3,
-      updated: 4,
+      updated: 5,
       conflicts: 2,
       // Cover stats (v1.6.4): 7 full URLs (v1.6.5: Sunshine, Never
       // dan Rusak tetap dihitung dari tautan — URL-nya penuh walau
@@ -467,7 +483,7 @@ describe('POST /api/sync/arsip/refresh', () => {
     ]);
 
     const items = await listProposals();
-    expect(items.length).toBe(9);
+    expect(items.length).toBe(10);
     const titles = items.map((item) => item.title);
     expect(titles).toEqual([...titles].sort());
 
@@ -485,6 +501,9 @@ describe('POST /api/sync/arsip/refresh', () => {
       newDescription: 'Reinkarnasi Hamel, pahlawan yang dikhianati.',
       newGenres: ['Action', 'Fantasy'],
       newLinks: [{ label: 'Komiku', url: 'https://komiku.org/manga/damn-reincarnation/' }],
+      // v1.7.0: rating Arsip 4 menumpang proposal update (PFL null -> 80).
+      oldRating: null,
+      newRating: 80,
     });
     expect(typeof damn?.pflUpdatedAt).toBe('number');
     expect(typeof damn?.oldDescription).toBe('string');
@@ -497,6 +516,9 @@ describe('POST /api/sync/arsip/refresh', () => {
       kind: 'conflict',
       oldChapter: 2059,
       newChapter: 2000,
+      // v1.7.0: rating Arsip 0 = tidak ada sinyal — tidak dibawa.
+      oldRating: null,
+      newRating: null,
     });
     expect(items.find((item) => item.title.startsWith('The Legendary Hero'))).toMatchObject({
       kind: 'conflict',
@@ -522,6 +544,9 @@ describe('POST /api/sync/arsip/refresh', () => {
       newStatus: 'reading',
       newDescription: 'Hunter terlemah jadi terkuat.',
       newGenres: ['Action', 'Fantasy'],
+      // v1.7.0: rating Arsip 4.5 -> karya baru dibuat dengan rating 90.
+      oldRating: null,
+      newRating: 90,
       newLinks: [
         { label: 'MangaDex', url: 'https://mangadex.org/title/solo-leveling' },
         { label: 'example.com', url: 'https://example.com/solo' },
@@ -575,15 +600,28 @@ describe('POST /api/sync/arsip/refresh', () => {
       newGenres: null,
       newLinks: null,
     });
-    // The First Frost: same status, no chapter, no cover -> no proposal.
-    expect(items.find((item) => item.title === 'The First Frost')).toBeUndefined();
+    // v1.7.0: The First Frost — rating-only 'update': chapter/status/
+    // cover semua sepakat, hanya rating Arsip 5 (PFL 54 -> 100) yang
+    // bergerak. Proposal tidak membawa chapter/status/cover.
+    expect(items.find((item) => item.title === 'The First Frost')).toMatchObject({
+      kind: 'update',
+      oldChapter: null,
+      newChapter: null,
+      oldStatus: 'completed',
+      newStatus: null,
+      oldCoverPath: null,
+      newCoverUrl: null,
+      oldRating: 54,
+      newRating: 100,
+      arsipUpdatedAt: OLD,
+    });
   });
 
   it('a second refresh dedupes: still one pending proposal per comic', async () => {
     const { status, body } = await refresh();
     expect(status).toBe(200);
-    expect(body).toMatchObject({ checked: 12, added: 3, updated: 4, conflicts: 2 });
-    expect((await listProposals()).length).toBe(9);
+    expect(body).toMatchObject({ checked: 12, added: 3, updated: 5, conflicts: 2 });
+    expect((await listProposals()).length).toBe(10);
   });
 });
 
@@ -606,6 +644,8 @@ describe('POST /api/sync/arsip/proposals/:id/apply', () => {
     });
     const work = await getWork('damn-reincarnation');
     expect((work.coverPath as string | null) ?? '').toMatch(/^covers\//);
+    // v1.7.0: rating Arsip 4 ikut ter-apply (PFL null -> 80).
+    expect(work.rating).toBe(80);
     // Full data (v1.6.2): description + genres replaced, reading
     // link added — the same note/genres/links the proposal carried.
     expect(work.description).toBe('Reinkarnasi Hamel, pahlawan yang dikhianati.');
@@ -686,6 +726,8 @@ describe('POST /api/sync/arsip/proposals/:id/apply', () => {
       title: 'Solo Leveling',
       mediaType: 'manga',
       status: 'reading',
+      // v1.7.0: rating Arsip 4.5 -> karya baru dibuat dengan rating 90.
+      rating: 90,
     });
     expect((work.coverPath as string | null) ?? '').toMatch(/^covers\//);
     // Full data (v1.6.2): the Arsip note, genre labels, and reading
@@ -841,6 +883,32 @@ describe('cover-only proposals (v1.6.2)', () => {
   });
 });
 
+describe('rating proposals (v1.7.0)', () => {
+  it('applies a rating-only update: only works.rating moves (54 -> 100)', async () => {
+    const items = await listProposals();
+    const frost = items.find((item) => item.title === 'The First Frost');
+    expect(frost).toBeDefined();
+
+    const beforeWork = await getWork('the-first-frost');
+    expect(beforeWork.rating).toBe(54);
+
+    const { status, body } = await applyProposal(frost?.id ?? '');
+    expect(status).toBe(200);
+    expect(body).toMatchObject({
+      applied: true,
+      workId: 'the-first-frost',
+      kind: 'update',
+    });
+
+    const afterWork = await getWork('the-first-frost');
+    expect(afterWork.rating).toBe(100);
+    // Nothing else moved: same cover, same description, same genres.
+    expect(afterWork.coverPath).toBe(beforeWork.coverPath);
+    expect(afterWork.description).toBe(beforeWork.description);
+    expect(afterWork.genres).toEqual(beforeWork.genres);
+  });
+});
+
 describe('POST /api/sync/arsip/proposals/apply-all (v1.6.2)', () => {
   it('applies all pending, skips conflicts, reports cover failures as failed', async () => {
     // A fresh refresh rebuilds what is still open: Overgeared is a
@@ -976,6 +1044,22 @@ describe('Arsip Supabase lib (direct unit tests, injected fetch)', () => {
     expect(parseArsipChapterLabel(-1)).toBeNull();
   });
 
+  it('parses Arsip ratings 0–5 -> PFL 0–100 (v1.7.0); 0/empty/invalid -> null', () => {
+    expect(parseArsipRating(4)).toBe(80);
+    expect(parseArsipRating(4.5)).toBe(90);
+    expect(parseArsipRating(5)).toBe(100);
+    expect(parseArsipRating('4')).toBe(80);
+    expect(parseArsipRating(0)).toBeNull();
+    expect(parseArsipRating('0')).toBeNull();
+    expect(parseArsipRating(null)).toBeNull();
+    expect(parseArsipRating('')).toBeNull();
+    expect(parseArsipRating('nonsense')).toBeNull();
+    expect(parseArsipRating(-1)).toBeNull();
+    // Di atas 5 di-clamp, bukan ditolak — data Arsip yang aneh tidak
+    // boleh menggagalkan refresh.
+    expect(parseArsipRating(6)).toBe(100);
+  });
+
   it('maps Arsip reading_status values to PFL statuses', () => {
     expect(mapArsipSupabaseStatus('wantToRead')).toBe('planned');
     expect(mapArsipSupabaseStatus('reading')).toBe('reading');
@@ -1056,6 +1140,8 @@ describe('Arsip Supabase lib (direct unit tests, injected fetch)', () => {
       description: 'Reinkarnasi Hamel, pahlawan yang dikhianati.',
       genres: ['Action', 'Fantasy'],
       links: [{ label: 'Komiku', url: 'https://komiku.org/manga/damn-reincarnation/' }],
+      // v1.7.0: rating Arsip 4 -> 80.
+      rating: 80,
     });
     // The 'collection' label Favorit is NOT a genre, and the deleted
     // source + orphan source never surface.
@@ -1069,6 +1155,8 @@ describe('Arsip Supabase lib (direct unit tests, injected fetch)', () => {
         { label: 'MangaDex', url: 'https://mangadex.org/title/solo-leveling' },
         { label: 'example.com', url: 'https://example.com/solo' },
       ],
+      // v1.7.0: rating Arsip 4.5 -> 90.
+      rating: 90,
     });
     const aneh = comics.find((comic) => comic.arsipComicId === 'arsip-aneh');
     expect(aneh).toMatchObject({
@@ -1080,7 +1168,16 @@ describe('Arsip Supabase lib (direct unit tests, injected fetch)', () => {
       links: [],
     });
     const frost = comics.find((comic) => comic.arsipComicId === 'arsip-frost');
-    expect(frost).toMatchObject({ title: 'The First Frost', chapter: null, updatedAt: OLD });
+    expect(frost).toMatchObject({
+      title: 'The First Frost',
+      chapter: null,
+      updatedAt: OLD,
+      // v1.7.0: rating Arsip 5 -> 100.
+      rating: 100,
+    });
+    const overgeared = comics.find((comic) => comic.arsipComicId === 'arsip-overgeared');
+    // v1.7.0: rating Arsip 0 = tidak ada sinyal -> null.
+    expect(overgeared?.rating).toBeNull();
   });
 
   it('fetchArsipCatalog throws UPSTREAM_ERROR when Supabase answers non-OK', async () => {
