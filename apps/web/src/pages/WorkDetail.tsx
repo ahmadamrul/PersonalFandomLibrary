@@ -25,6 +25,7 @@ import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../compone
 import WorkWikiTab from '../components/WorkWikiTab';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
 import { listWorkCast } from '../lib/cast';
+import type { CastRole, WorkCastItem } from '../lib/cast';
 import { resolveCoverSrc, resolvePortraitSrc } from '../lib/covers';
 import { CoverImage } from '../components/CoverImage';
 
@@ -32,20 +33,31 @@ function formatLabel(value: string): string {
   return value.replaceAll('_', ' ');
 }
 
+/** Label peran pemeran (v1.7.1) — data publik, tampil di kedua mode. */
+const CAST_ROLE_LABEL: Record<CastRole, string> = {
+  main: 'Utama',
+  support: 'Pendukung',
+  guest: 'Tamu',
+};
+
 /**
  * Halaman detail karya — dipakai router privat DAN publik.
  *
  * `renderCastAdmin` (opsional, hanya diisi router privat): panel
- * pengambilan pemeran (fetch preview + konfirmasi). Sengaja
- * disuntik lewat prop, bukan diimpor langsung — modul panel privat
- * (lib/cast-admin) tidak boleh masuk bundle publik (lihat
- * docs/BUILD_MODES.md). Di build publik prop ini kosong, jadi
- * bagian Pemeran tampil read-only.
+ * pengambilan pemeran (fetch preview + konfirmasi) dan panel tambah
+ * pemeran manual. `renderCastRowActions` (opsional, hanya diisi
+ * router privat): aksi per baris pemeran (hapus satu baris).
+ * Keduanya sengaja disuntik lewat prop, bukan diimpor langsung —
+ * modul panel privat (lib/cast-admin) tidak boleh masuk bundle
+ * publik (lihat docs/BUILD_MODES.md). Di build publik kedua prop
+ * ini kosong, jadi bagian Pemeran tampil read-only.
  */
 export default function WorkDetail({
   renderCastAdmin,
+  renderCastRowActions,
 }: {
   renderCastAdmin?: (workId: string) => ReactNode;
+  renderCastRowActions?: (workId: string, member: WorkCastItem) => ReactNode;
 }) {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -724,8 +736,10 @@ export default function WorkDetail({
                         </Link>
                       </p>
                       <p className="text-sm text-[rgb(var(--color-text-muted))]">
-                        sebagai {member.characterName}
+                        sebagai {member.characterName} ·{' '}
+                        {CAST_ROLE_LABEL[member.role] ?? member.role}
                       </p>
+                      {renderCastRowActions?.(work.id, member)}
                     </Card>
                   );
                 })}
