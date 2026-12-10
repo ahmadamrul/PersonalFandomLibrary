@@ -1,33 +1,30 @@
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import { Plus, Users } from "lucide-react";
-import {
-  listCharacters,
-  linkedWorkTitle,
-  useWorkOptions,
-} from "../lib/knowledge";
-import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
-import Pagination from "../components/Pagination";
-import { IS_PUBLIC_BUILD } from "../lib/appMode";
+import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { Plus, Users } from 'lucide-react';
+import { listCharacters, linkedWorkTitle, useWorkOptions } from '../lib/knowledge';
+import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
+import Pagination from '../components/Pagination';
+import { resolvePortraitSrc } from '../lib/covers';
+import { IS_PUBLIC_BUILD } from '../lib/appMode';
 
 const PAGE_LIMIT = 12;
 
 const selectClass =
-  "rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent";
+  'rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent';
 
 function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   return words
     .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase() ?? "")
-    .join("");
+    .map((word) => word[0]?.toUpperCase() ?? '')
+    .join('');
 }
 
 export default function Characters() {
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [workId, setWorkId] = useState("");
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [workId, setWorkId] = useState('');
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -39,7 +36,7 @@ export default function Characters() {
   }, [search]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: ["characters", debouncedSearch, workId, page],
+    queryKey: ['characters', debouncedSearch, workId, page],
     queryFn: () =>
       listCharacters({
         q: debouncedSearch || undefined,
@@ -103,7 +100,7 @@ export default function Characters() {
       ) : isError ? (
         <EmptyState
           title="Gagal memuat karakter"
-          description={error instanceof Error ? error.message : "Terjadi kesalahan."}
+          description={error instanceof Error ? error.message : 'Terjadi kesalahan.'}
           action={<Button onClick={() => void refetch()}>Coba lagi</Button>}
         />
       ) : data.items.length === 0 ? (
@@ -112,10 +109,10 @@ export default function Characters() {
           title="Belum ada karakter"
           description={
             debouncedSearch || workId
-              ? "Tidak ada karakter yang cocok dengan filter ini."
+              ? 'Tidak ada karakter yang cocok dengan filter ini.'
               : IS_PUBLIC_BUILD
-                ? "Belum ada karakter tercatat."
-                : "Tambahkan karakter pertama kamu dari tombol Tambah Karakter."
+                ? 'Belum ada karakter tercatat.'
+                : 'Tambahkan karakter pertama kamu dari tombol Tambah Karakter.'
           }
           action={
             IS_PUBLIC_BUILD ? undefined : (
@@ -130,13 +127,16 @@ export default function Characters() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {data.items.map((character) => {
               const workTitle = linkedWorkTitle(character, works);
+              // v1.7.3: portraitPath tersimpan relatif ("portraits/<file>")
+              // — harus lewat resolvePortraitSrc supaya tampil.
+              const portraitSrc = resolvePortraitSrc(character.portraitPath);
               return (
                 <Link key={character.id} to={`/characters/${character.id}`}>
                   <Card className="h-full transition-shadow hover:shadow-md">
                     <div className="flex items-start gap-3">
-                      {character.portraitPath ? (
+                      {portraitSrc ? (
                         <img
-                          src={character.portraitPath}
+                          src={portraitSrc}
                           alt={`Potret ${character.name}`}
                           className="h-14 w-14 shrink-0 rounded-full object-cover"
                         />
@@ -149,7 +149,7 @@ export default function Characters() {
                         <p className="font-medium leading-snug">{character.name}</p>
                         {character.altNames && character.altNames.length > 0 ? (
                           <p className="mt-0.5 truncate text-xs text-[rgb(var(--color-text-muted))]">
-                            {character.altNames.join(", ")}
+                            {character.altNames.join(', ')}
                           </p>
                         ) : null}
                       </div>
@@ -160,7 +160,7 @@ export default function Characters() {
                       </div>
                     ) : null}
                     <p className="mt-2 line-clamp-3 text-sm text-[rgb(var(--color-text-muted))]">
-                      {character.description || "Belum ada deskripsi."}
+                      {character.description || 'Belum ada deskripsi.'}
                     </p>
                   </Card>
                 </Link>
