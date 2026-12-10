@@ -16,7 +16,12 @@ afterAll(async () => {
 });
 
 async function buildApp(env: Record<string, string | undefined>): Promise<FastifyInstance> {
-  for (const key of ['PFL_MODE', 'PFL_PRIVATE_PASSWORD_HASH', 'PFL_AUTH_SECRET', 'PFL_COOKIE_SECURE']) {
+  for (const key of [
+    'PFL_MODE',
+    'PFL_PRIVATE_PASSWORD_HASH',
+    'PFL_AUTH_SECRET',
+    'PFL_COOKIE_SECURE',
+  ]) {
     delete process.env[key];
   }
   for (const [key, value] of Object.entries(env)) {
@@ -119,9 +124,11 @@ describe('private mode with password', () => {
     expect(ok.statusCode).toBe(200);
     const cookie = sessionCookieFrom(ok);
     expect(cookie.startsWith('pfl_session=')).toBe(true);
-    const setCookie = (Array.isArray(ok.headers['set-cookie'])
-      ? ok.headers['set-cookie'][0]
-      : ok.headers['set-cookie']) as string;
+    const setCookie = (
+      Array.isArray(ok.headers['set-cookie'])
+        ? ok.headers['set-cookie'][0]
+        : ok.headers['set-cookie']
+    ) as string;
     expect(setCookie).toContain('HttpOnly');
     expect(setCookie).toContain('SameSite=Lax');
 
@@ -145,9 +152,11 @@ describe('private mode with password', () => {
       headers: { cookie },
     });
     expect(logout.statusCode).toBe(200);
-    const cleared = (Array.isArray(logout.headers['set-cookie'])
-      ? logout.headers['set-cookie'][0]
-      : logout.headers['set-cookie']) as string;
+    const cleared = (
+      Array.isArray(logout.headers['set-cookie'])
+        ? logout.headers['set-cookie'][0]
+        : logout.headers['set-cookie']
+    ) as string;
     expect(cleared).toContain('Max-Age=0');
     const relocked = await app.inject({ method: 'GET', url: '/api/works' });
     expect(relocked.statusCode).toBe(401);
@@ -261,5 +270,25 @@ describe('public mode', () => {
     expect(works.statusCode).toBe(200);
     const notes = await app.inject({ method: 'GET', url: '/api/notes' });
     expect(notes.statusCode).toBe(404);
+  });
+});
+
+describe('private mode with password — manual cast endpoints need a session', () => {
+  it('POST manual + DELETE cast without a session -> 401', async () => {
+    const hash = await makeHash(PASSWORD);
+    const app = await buildApp({ PFL_PRIVATE_PASSWORD_HASH: hash });
+
+    const manual = await app.inject({
+      method: 'POST',
+      url: '/api/works/sunshine-through-the-rain/cast/manual',
+      payload: { name: 'X', characterName: 'Y' },
+    });
+    expect(manual.statusCode).toBe(401);
+
+    const del = await app.inject({
+      method: 'DELETE',
+      url: '/api/works/sunshine-through-the-rain/cast/some-cast-id',
+    });
+    expect(del.statusCode).toBe(401);
   });
 });
