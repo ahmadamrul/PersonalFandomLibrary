@@ -6,6 +6,7 @@ import { arsipSyncRoutes } from './arsip-sync.js';
 import { attachmentsRoutes } from './attachments.js';
 import { authRoutes, authStatusRoutes } from './auth.js';
 import { backupRoutes } from './backup.js';
+import { castRoutes } from './cast.js';
 import { charactersRoutes } from './characters.js';
 import { collectionsRoutes } from './collections.js';
 import { discussionsRoutes } from './discussions.js';
@@ -54,6 +55,7 @@ export function registerRoutes(app: FastifyInstance): void {
   importsRoutes(app);
   updatesRoutes(app);
   arsipSyncRoutes(app);
+  castRoutes(app);
   activityRoutes(app);
   insightsRoutes(app);
   pelyRoutes(app);
