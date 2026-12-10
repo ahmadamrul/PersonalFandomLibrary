@@ -15,6 +15,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.7.0',
+    date: '2026-12-10',
+    changes: [
+      'Rating dari Arsip kini ikut refresh: kalau komik Arsip punya rating (0–5) dan rating PFL berbeda atau masih kosong, proposal Update membawa rating barunya (dikonversi ke skala 0–100) — tampil sebagai baris diff lama → baru di kartu proposal, dan baru diterapkan saat proposal diterapkan. Rating Arsip 0 berarti belum dinilai, jadi tidak pernah menimpa rating PFL dengan 0. Rating yang sudah ada di kartu Library tampil sebagai "★ 80/100" (mode privat). Aturan merge chapter (chapter lebih tinggi DAN waktu lebih baru) tidak berubah.',
+      'Data pemeran (cast) untuk drama: halaman karya kini punya bagian Pemeran — foto, nama asli aktor, dan nama karakter — dengan halaman detail orang yang menampilkan biografi dan filmografi (drama lain yang pernah dimainkan, menaut ke karya library bila judulnya cocok). Pengambilan data dua langkah (preview dulu, lalu simpan yang dipilih) dari MyDramaList (utama, tanpa kunci) dengan cadangan TMDB bila kuncinya terpasang; foto profil diunduh dan disimpan lokal di server, tidak pernah hotlink. Kalau satu foto gagal diunduh, pemeran tetap tersimpan tanpa foto dan kegagalannya dilaporkan. Mode publik menampilkan Pemeran dan halaman orang read-only, tanpa tombol pengambilan.',
+      'Tempel link MyDramaList kini dikenali di halaman cek update karya: link drama /{id}-{slug} dan link orang /people/{id}-{slug}; link orang ditolak dengan pesan jelas karena bukan link judul.',
+      'Batasan: fetch pemeran MyDramaList dari server homelab belum terverifikasi (dari VM diblokir Cloudflare, HTTP 403 — dari IP residensial kemungkinan lolos seperti Komiku dulu, tapi belum terbukti); live fetch TMDB butuh kunci yang belum dipasang; refresh live yang membawa rating + deploy homelab belum dilakukan.',
+    ],
+  },
+  {
     version: '1.6.6',
     date: '2026-12-10',
     changes: [
