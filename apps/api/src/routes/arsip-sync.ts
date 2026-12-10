@@ -24,6 +24,7 @@ import {
 import { logActivity } from '../lib/activity.js';
 import {
   fetchArsipCatalog,
+  resolveCoverFromStorageForComic,
   ArsipSupabaseError,
   type ArsipCatalogComic,
   type ArsipCatalogLink,
@@ -463,6 +464,40 @@ function toProposalItem(row: ArsipSyncProposal): Record<string, unknown> {
   };
 }
 
+// Cover download with a Supabase Storage fallback (v1.6.5).
+// The refresh only looks in the Storage bucket for comics whose
+// cover_url is empty (v1.6.4), so a comic whose cover_url is SET
+// but dead — 404, or a host the homelab cannot reach — never got a
+// second chance: the proposal just failed. The apply now retries
+// with the file the user saved in Arsip's "covers" bucket, resolved
+// by arsipComicId through the same listing the refresh uses
+// (list root -> user folders -> <user-id>/<comic-id>/, best-effort).
+// The combined error names BOTH attempts, so the card shows what
+// was actually tried. When Supabase is not configured the fallback
+// is skipped silently and the original error is returned, exactly
+// as if the fallback did not exist; when the fallback resolves to
+// the very URL that just failed (e.g. cover_url was already a
+// Storage public URL) it is not retried either.
+export type CoverDownloadWithFallback =
+  { coverPath: string; fromStorageFallback: boolean } | { error: string };
+
+export async function downloadCoverWithStorageFallback(
+  coverUrl: string,
+  arsipComicId: string,
+): Promise<CoverDownloadWithFallback> {
+  const first = await downloadCoverToStorage(coverUrl);
+  if ('coverPath' in first) return { coverPath: first.coverPath, fromStorageFallback: false };
+  const lookup = await resolveCoverFromStorageForComic(arsipComicId);
+  if (lookup.status === 'not-configured') return { error: first.error };
+  if (lookup.status === 'not-found') {
+    return { error: `${first.error}; tidak ada file cover di Storage` };
+  }
+  if (lookup.url === coverUrl) return { error: first.error };
+  const second = await downloadCoverToStorage(lookup.url);
+  if ('coverPath' in second) return { coverPath: second.coverPath, fromStorageFallback: true };
+  return { error: `${first.error}; fallback Storage juga gagal: ${second.error}` };
+}
+
 export function arsipSyncRoutes(app: FastifyInstance): void {
   app.post('/api/sync/arsip/chapter', async (request, reply) => {
     const parsed = pushBodySchema.safeParse(request.body);
@@ -883,6 +918,8 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
     kind?: ProposalKind;
     error?: string;
     coverError?: string;
+    /** True when the cover came from the Storage fallback (v1.6.5). */
+    coverFromStorageFallback?: boolean;
   }
 
   // v1.6.3 — persistent apply errors: a failed apply stores its
@@ -971,12 +1008,19 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
 
       // Cover first (best-effort): a failed download still creates
       // the work, like the Arsip import — the failure is reported.
+      // v1.6.5: a failed primary URL retries from the Storage bucket
+      // before giving up (downloadCoverWithStorageFallback).
       let coverPath: string | null = null;
       let coverError: string | undefined;
+      let usedStorageFallback = false;
       if (proposal.newCoverUrl !== null) {
-        const downloaded = await downloadCoverToStorage(proposal.newCoverUrl);
+        const downloaded = await downloadCoverWithStorageFallback(
+          proposal.newCoverUrl,
+          proposal.arsipComicId,
+        );
         if ('coverPath' in downloaded) {
           coverPath = downloaded.coverPath;
+          usedStorageFallback = downloaded.fromStorageFallback;
         } else {
           coverError = downloaded.error;
         }
@@ -1097,6 +1141,7 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
         kind: 'add',
         title: proposal.title,
         ...(coverError !== undefined ? { coverError } : {}),
+        ...(usedStorageFallback ? { coverFromStorageFallback: true } : {}),
       });
       return {
         applied: true,
@@ -1104,6 +1149,7 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
         workId,
         kind: 'add',
         ...(coverError !== undefined ? { coverError } : {}),
+        ...(usedStorageFallback ? { coverFromStorageFallback: true } : {}),
       };
     }
 
@@ -1119,8 +1165,12 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
 
     // Cover first: a failed download leaves the proposal pending
     // (retryable) and changes nothing — same convention as the
-    // update proposals in routes/updates.ts.
+    // update proposals in routes/updates.ts. v1.6.5: a failed
+    // primary URL retries from the Storage bucket before giving up
+    // (downloadCoverWithStorageFallback); only when BOTH attempts
+    // fail does the proposal stay pending, with the combined error.
     let newCoverPath: string | null = null;
+    let usedStorageFallback = false;
     const workRow = await db
       .select({ coverPath: works.coverPath, description: works.description })
       .from(works)
@@ -1128,11 +1178,15 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
       .limit(1);
     if (proposal.newCoverUrl !== null) {
       if (workRow[0]?.coverPath === null || workRow[0]?.coverPath === undefined) {
-        const downloaded = await downloadCoverToStorage(proposal.newCoverUrl);
+        const downloaded = await downloadCoverWithStorageFallback(
+          proposal.newCoverUrl,
+          proposal.arsipComicId,
+        );
         if (!('coverPath' in downloaded)) {
           return { applied: false, error: downloaded.error };
         }
         newCoverPath = downloaded.coverPath;
+        usedStorageFallback = downloaded.fromStorageFallback;
       }
     }
 
@@ -1249,12 +1303,14 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
       newChapter: proposal.newChapter,
       oldStatus: proposal.oldStatus,
       newStatus: proposal.newStatus,
+      ...(usedStorageFallback ? { coverFromStorageFallback: true } : {}),
     });
     return {
       applied: true,
       proposalId: proposal.id,
       workId: work.id,
       kind: proposal.kind as ProposalKind,
+      ...(usedStorageFallback ? { coverFromStorageFallback: true } : {}),
     };
   }
 
