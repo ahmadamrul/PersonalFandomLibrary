@@ -47,6 +47,7 @@ import WorkDetail from './pages/WorkDetail';
 import WorkForm from './pages/WorkForm';
 import PersonDetail from './pages/PersonDetail';
 import CastFetchPanel from './components/CastFetchPanel';
+import CastManualPanel, { CastDeleteButton } from './components/CastManualPanel';
 
 /**
  * Router varian PRIVATE (lengkap) — dipakai entry `main.tsx` saja.
@@ -71,7 +72,19 @@ export const privateRoutes: RouteObject[] = [
       { path: 'library/new', element: <WorkForm /> },
       {
         path: 'library/:id',
-        element: <WorkDetail renderCastAdmin={(workId) => <CastFetchPanel workId={workId} />} />,
+        element: (
+          <WorkDetail
+            renderCastAdmin={(workId) => (
+              <>
+                <CastFetchPanel workId={workId} />
+                <CastManualPanel workId={workId} />
+              </>
+            )}
+            renderCastRowActions={(workId, member) => (
+              <CastDeleteButton workId={workId} castId={member.id} name={member.name} />
+            )}
+          />
+        ),
       },
       { path: 'library/:id/edit', element: <WorkForm /> },
       { path: 'persons/:id', element: <PersonDetail /> },
