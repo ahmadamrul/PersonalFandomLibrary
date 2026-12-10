@@ -693,6 +693,11 @@ export const arsipSyncProposals = sqliteTable(
     // by refresh starts NULL again. Shown on the proposal card so
     // the reason survives a reload.
     lastError: text('last_error'),
+    // v1.7.0: rating (skala 0–100, sama seperti works.rating).
+    // old_* is the PFL side, new_* is the Arsip side (0–5 dikali 20);
+    // NULL means "proposal ini tidak membawa perubahan rating".
+    oldRating: integer('old_rating'),
+    newRating: integer('new_rating'),
     arsipUpdatedAt: integer('arsip_updated_at'),
     pflUpdatedAt: integer('pfl_updated_at'),
     status: text('status').notNull().default('pending'),
@@ -703,6 +708,87 @@ export const arsipSyncProposals = sqliteTable(
     index('arsip_sync_proposals_arsip_comic_id_idx').on(t.arsipComicId),
     index('arsip_sync_proposals_status_idx').on(t.status),
     index('arsip_sync_proposals_work_id_idx').on(t.workId),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Pemeran / cast drama (v1.7.0)
+// ---------------------------------------------------------------------------
+// persons: satu baris per aktor. Dikenali TMDB id-nya (tmdb_id,
+// UNIQUE) dan/atau MyDramaList id-nya (mdl_id, UNIQUE) — MDL adalah
+// sumber UTAMA (HTML publik, tanpa key/login), TMDB hanya cadangan
+// opsional. Minimal satu id harus terisi (CHECK di migrasi 0016).
+// profile_path adalah path relatif "portraits/<file>" (foto diunduh
+// ke storage lokal, seperti cover di covers/) atau NULL kalau foto
+// tidak ada / gagal diunduh. biography boleh NULL (MDL tidak selalu
+// punya).
+export const persons = sqliteTable(
+  'persons',
+  {
+    id: text('id').primaryKey(),
+    tmdbId: integer('tmdb_id').unique(),
+    mdlId: integer('mdl_id').unique(),
+    name: text('name').notNull(),
+    profilePath: text('profile_path'),
+    biography: text('biography'),
+    ...timestamps(),
+  },
+  (t) => [
+    index('persons_tmdb_id_idx').on(t.tmdbId),
+    index('persons_mdl_id_idx').on(t.mdlId),
+  ],
+);
+
+// work_cast: siapa memerankan siapa di karya mana. order_index
+// adalah urutan billing TMDB (0 = pemeran utama). Satu orang bisa
+// memerankan beberapa karakter di karya yang sama, jadi uniknya
+// (work, person, character).
+export const workCast = sqliteTable(
+  'work_cast',
+  {
+    id: text('id').primaryKey(),
+    workId: text('work_id')
+      .notNull()
+      .references(() => works.id, { onDelete: 'cascade' }),
+    personId: text('person_id')
+      .notNull()
+      .references(() => persons.id, { onDelete: 'cascade' }),
+    characterName: text('character_name').notNull(),
+    orderIndex: integer('order_index').notNull().default(0),
+    ...timestamps(),
+  },
+  (t) => [
+    unique('work_cast_work_person_character_unique').on(t.workId, t.personId, t.characterName),
+    index('work_cast_work_id_idx').on(t.workId),
+    index('work_cast_person_id_idx').on(t.personId),
+  ],
+);
+
+// person_credits: filmografi per orang — maks 20 teratas per orang,
+// urut seperti di sumber (MDL: terbaru dulu; TMDB: popularitas).
+// `source` ('mydramalist' | 'tmdb') + `external_show_id` (id acara
+// di sumber itu). poster_path adalah path poster TMDB ("/abc.jpg"),
+// TIDAK diunduh; untuk kredit MDL poster_path selalu NULL (tidak
+// hotlink gambar MDL — hanya judul + karakter + tahun).
+export const personCredits = sqliteTable(
+  'person_credits',
+  {
+    id: text('id').primaryKey(),
+    personId: text('person_id')
+      .notNull()
+      .references(() => persons.id, { onDelete: 'cascade' }),
+    source: text('source').notNull(),
+    externalShowId: integer('external_show_id').notNull(),
+    mediaType: text('media_type').notNull(),
+    title: text('title').notNull(),
+    character: text('character'),
+    year: integer('year'),
+    posterPath: text('poster_path'),
+    ...timestamps(),
+  },
+  (t) => [
+    unique('person_credits_person_source_show_unique').on(t.personId, t.source, t.externalShowId),
+    index('person_credits_person_id_idx').on(t.personId),
   ],
 );
 
@@ -778,3 +864,9 @@ export type ArsipSyncLink = typeof arsipSyncLinks.$inferSelect;
 export type NewArsipSyncLink = typeof arsipSyncLinks.$inferInsert;
 export type ArsipSyncProposal = typeof arsipSyncProposals.$inferSelect;
 export type NewArsipSyncProposal = typeof arsipSyncProposals.$inferInsert;
+export type Person = typeof persons.$inferSelect;
+export type NewPerson = typeof persons.$inferInsert;
+export type WorkCast = typeof workCast.$inferSelect;
+export type NewWorkCast = typeof workCast.$inferInsert;
+export type PersonCredit = typeof personCredits.$inferSelect;
+export type NewPersonCredit = typeof personCredits.$inferInsert;
