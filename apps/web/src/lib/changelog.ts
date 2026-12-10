@@ -15,6 +15,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.7.1',
+    date: '2026-12-10',
+    changes: [
+      'Pemeran kini bisa diisi secara manual per karya: form di bagian Pemeran (mode privat) menerima nama aktor, nama karakter, peran (Utama/Pendukung/Tamu), tautan foto, tautan halaman orang MyDramaList, dan filmografi (satu drama per baris, "Judul — Karakter (Tahun)") — berguna saat pengambilan otomatis dari server ditolak (MyDramaList diblokir Cloudflare dari homelab, kunci TMDB belum ada). Data yang diketik langsung disimpan tanpa mengambil data dari sumber mana pun; foto diunduh dan disimpan lokal di server seperti sebelumnya, dan kalau gagal pemeran tetap tersimpan tanpa foto. Baris filmografi yang tidak terbaca dilewati dengan peringatan.',
+      'Baris pemeran yang salah ketik bisa dihapus dari kartu pemeran (mode privat, konfirmasi inline dua langkah, bukan dialog browser) — hanya baris pemerannya yang dihapus; orang dan filmografinya tetap. Kartu pemeran kini menampilkan peran (Utama/Pendukung/Tamu).',
+      'Perubahan data: kolom peran ditambahkan ke daftar pemeran, dan syarat "orang harus punya id sumber" dihapus supaya entri manual tanpa tautan bisa disimpan; migrasi mempertahankan data pemeran yang sudah ada secara utuh.',
+      'Batasan: deploy homelab + pengisian pemeran manual live untuk 8 drama + cek visual form belum dilakukan.',
+    ],
+  },
+  {
     version: '1.7.0',
     date: '2026-12-10',
     changes: [
