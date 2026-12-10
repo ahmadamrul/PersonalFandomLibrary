@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -212,13 +212,7 @@ describe('POST /api/import/arsip/preview', () => {
       headers: {
         'content-type': `multipart/form-data; boundary=${boundary}`,
       },
-      payload: multipartFileBody(
-        boundary,
-        'file',
-        'arsip.json',
-        'application/json',
-        payload,
-      ),
+      payload: multipartFileBody(boundary, 'file', 'arsip.json', 'application/json', payload),
     });
     expect(res.statusCode).toBe(200);
     const body = res.json() as { duplicates: number };
@@ -239,8 +233,7 @@ describe('POST /api/import/arsip', () => {
           tags: ['Hunter'],
           rating: 9,
           ratingScale: 10,
-          coverUrl:
-            'https://cdn.myanimelist.net/images/manga/4/123.jpg',
+          coverUrl: 'https://cdn.myanimelist.net/images/manga/4/123.jpg',
           readingLinks: [{ label: 'Komiku', url: 'https://komiku.id/solo-leveling' }],
         },
         { title: 'Overgeared', type: 'manhwa' },
@@ -333,8 +326,7 @@ describe('POST /api/import/arsip', () => {
           {
             title: 'Broken Cover Novel',
             type: 'novel',
-            coverUrl:
-              'https://cdn.myanimelist.net/images/manga/4/404.jpg',
+            coverUrl: 'https://cdn.myanimelist.net/images/manga/4/404.jpg',
           },
           {
             title: 'Blocked Host Novel',
@@ -353,14 +345,10 @@ describe('POST /api/import/arsip', () => {
     expect(body.imported).toBe(2);
     expect(body.coverDownloaded).toBe(0);
     expect(body.coverFailed).toHaveLength(2);
-    expect(
-      body.coverFailed.some((entry) => entry.title === 'Broken Cover Novel'),
-    ).toBe(true);
+    expect(body.coverFailed.some((entry) => entry.title === 'Broken Cover Novel')).toBe(true);
     expect(
       body.coverFailed.some(
-        (entry) =>
-          entry.title === 'Blocked Host Novel' &&
-          entry.error.includes('not allowed'),
+        (entry) => entry.title === 'Blocked Host Novel' && entry.error.includes('not allowed'),
       ),
     ).toBe(true);
 
@@ -370,9 +358,7 @@ describe('POST /api/import/arsip', () => {
         url: `/api/works/${slug}`,
       });
       expect(workRes.statusCode).toBe(200);
-      expect(
-        (workRes.json() as { coverPath: string | null }).coverPath,
-      ).toBeNull();
+      expect((workRes.json() as { coverPath: string | null }).coverPath).toBeNull();
     }
   });
 });
@@ -414,12 +400,8 @@ describe('POST /api/import/lookup', () => {
     expect(first?.year).toBe(2020);
     expect(first?.author).toBe('Author A');
     expect(first?.score).toBe(85);
-    expect(first?.genres).toEqual(
-      expect.arrayContaining(['Action', 'School', 'Shounen']),
-    );
-    expect(first?.coverUrl).toBe(
-      'https://cdn.myanimelist.net/images/manga/1/1l.jpg',
-    );
+    expect(first?.genres).toEqual(expect.arrayContaining(['Action', 'School', 'Shounen']));
+    expect(first?.coverUrl).toBe('https://cdn.myanimelist.net/images/manga/1/1l.jpg');
     expect(second?.mediaType).toBe('manhwa');
     expect(second?.status).toBe('reading');
     expect(second?.score).toBe(73);
@@ -562,5 +544,29 @@ describe('GET /api/covers/:file', () => {
       url: '/api/covers/..%2F..%2Fsecret.txt',
     });
     expect([400, 404]).toContain(traversal.statusCode);
+  });
+
+  it('serves cover files with names over the old 100-char param limit (v1.6.6)', async () => {
+    // Live 10 Des 2026: 46 covers are <uuid>-<slug>-cover-<ts>.webp,
+    // 101–122 chars — Fastify's default maxParamLength (100) answered
+    // 414 before the handler, so the Library showed initials.
+    const longName = `${'x'.repeat(110)}-cover-1.jpg`; // 122 chars
+    const boundaryName = `${'y'.repeat(88)}-cover-1.jpg`; // 100 chars
+    expect(longName.length).toBe(122);
+    expect(boundaryName.length).toBe(100);
+    const coversDir = join(storageDir, 'covers');
+    mkdirSync(coversDir, { recursive: true });
+    writeFileSync(join(coversDir, longName), FAKE_JPEG);
+    writeFileSync(join(coversDir, boundaryName), FAKE_JPEG);
+
+    for (const name of [longName, boundaryName]) {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/covers/${name}`,
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.headers['content-type']).toBe('image/jpeg');
+      expect(res.body).toBe(FAKE_JPEG.toString('utf8'));
+    }
   });
 });
