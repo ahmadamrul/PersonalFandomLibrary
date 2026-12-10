@@ -166,6 +166,8 @@ interface PflState {
   description: string;
   genres: string[];
   links: ArsipCatalogLink[];
+  /** works.rating (0–100) — null = belum dinilai di PFL. */
+  rating: number | null;
 }
 
 type ProposalKind = 'add' | 'update' | 'conflict';
@@ -189,6 +191,11 @@ interface ProposalDraft {
   newGenres: string[] | null;
   oldLinks: ArsipCatalogLink[] | null;
   newLinks: ArsipCatalogLink[] | null;
+  // v1.7.0 rating: old_* = rating PFL, new_* = rating Arsip (0–5
+  // dikali 20). Null = proposal ini tidak membawa perubahan rating
+  // (rating Arsip 0/kosong = tidak ada sinyal).
+  oldRating: number | null;
+  newRating: number | null;
 }
 
 // JSON helpers for the genres/links proposal columns (stored as
@@ -265,9 +272,14 @@ function missingLinks(
 // - Any other chapter disagreement (one side higher, the other newer
 //   — or the time cannot be proven newer) -> 'conflict' (the user
 //   picks a side at apply time; nothing auto-applies).
-// - No chapter disagreement: a status/description/genres/links
-//   difference is an 'update' — but only when the Arsip side is not
-//   older than what PFL already has (stale info proposes nothing).
+// - No chapter disagreement: a status/description/genres/links/
+//   RATING (v1.7.0) difference is an 'update' — but only when the
+//   Arsip side is not older than what PFL already has (stale info
+//   proposes nothing). Rating ikut aturan yang sama seperti status:
+//   rating Arsip > 0 DAN berbeda dengan rating PFL -> dibawa di
+//   proposal (add, full update, atau menumpang cover-only); rating
+//   Arsip 0/kosong = tidak ada sinyal, tidak pernah menimpa rating
+//   PFL dengan 0.
 // - Cover-only (v1.6.2): a cover the PFL lacks is an 'update' on its
 //   own, EVEN when the chapter/time do not trigger an update —
 //   including when PFL wins on chapter+time. A missing cover has
@@ -300,11 +312,16 @@ function decideArsipProposal(arsip: ArsipCatalogComic, pfl: PflState | null): Pr
       newGenres: arsip.genres.length > 0 ? arsip.genres : null,
       oldLinks: null,
       newLinks: arsip.links.length > 0 ? arsip.links : null,
+      oldRating: null,
+      newRating: arsip.rating,
     };
   }
 
   const coverNew = arsip.coverUrl !== null && (pfl.coverPath === null || pfl.coverPath === '');
   const statusNew = arsip.status !== null && arsip.status !== pfl.status;
+  // v1.7.0: rating Arsip hanya dibawa kalau ada sinyal (> 0, sudah
+  // jadi null kalau 0/kosong di katalog) DAN berbeda dengan PFL.
+  const ratingNew = arsip.rating !== null && arsip.rating !== pfl.rating ? arsip.rating : null;
   const descriptionNew =
     arsip.description !== null && arsip.description !== pfl.description ? arsip.description : null;
   const genresNew =
@@ -313,7 +330,7 @@ function decideArsipProposal(arsip: ArsipCatalogComic, pfl: PflState | null): Pr
   const linksNewOrNull = linksNew.length > 0 ? linksNew : null;
 
   // Full draft: every Arsip value that differs from PFL (chapter,
-  // cover, status, description, genres, links).
+  // cover, status, description, genres, links, rating).
   const fullDraft = (kind: ProposalKind): ProposalDraft => ({
     kind,
     oldChapter: pfl.progressChapter,
@@ -330,6 +347,8 @@ function decideArsipProposal(arsip: ArsipCatalogComic, pfl: PflState | null): Pr
     newGenres: genresNew,
     oldLinks: linksNewOrNull !== null ? pfl.links : null,
     newLinks: linksNewOrNull,
+    oldRating: ratingNew !== null ? pfl.rating : null,
+    newRating: ratingNew,
   });
 
   // Cover-only draft: just the cover, nothing else moves.
@@ -349,6 +368,8 @@ function decideArsipProposal(arsip: ArsipCatalogComic, pfl: PflState | null): Pr
     newGenres: null,
     oldLinks: null,
     newLinks: null,
+    oldRating: null,
+    newRating: null,
   });
 
   const chapterWins =
@@ -397,12 +418,20 @@ function decideArsipProposal(arsip: ArsipCatalogComic, pfl: PflState | null): Pr
         draft.oldLinks = pfl.links;
         draft.newLinks = linksNewOrNull;
       }
+      if (ratingNew !== null) {
+        draft.oldRating = pfl.rating;
+        draft.newRating = ratingNew;
+      }
     }
     return draft;
   }
   if (
     !timeLoses &&
-    (statusNew || descriptionNew !== null || genresNew !== null || linksNewOrNull !== null)
+    (statusNew ||
+      descriptionNew !== null ||
+      genresNew !== null ||
+      linksNewOrNull !== null ||
+      ratingNew !== null)
   ) {
     const draft = fullDraft('update');
     draft.newChapter = null;
@@ -456,6 +485,8 @@ function toProposalItem(row: ArsipSyncProposal): Record<string, unknown> {
     newGenres: parseJsonStringList(row.newGenres),
     oldLinks: parseJsonLinks(row.oldLinks),
     newLinks: parseJsonLinks(row.newLinks),
+    oldRating: row.oldRating,
+    newRating: row.newRating,
     arsipUpdatedAt: row.arsipUpdatedAt,
     pflUpdatedAt: row.pflUpdatedAt,
     status: row.status,
@@ -829,6 +860,7 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
               description: workRow.description,
               genres: genresByWork.get(workRow.id) ?? [],
               links: refsByWork.get(workRow.id) ?? [],
+              rating: workRow.rating,
             };
       const draft = decideArsipProposal(comic, pfl);
       if (draft === null) continue;
@@ -850,6 +882,8 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
         newGenres: draft.newGenres === null ? null : JSON.stringify(draft.newGenres),
         oldLinks: draft.oldLinks === null ? null : JSON.stringify(draft.oldLinks),
         newLinks: draft.newLinks === null ? null : JSON.stringify(draft.newLinks),
+        oldRating: draft.oldRating,
+        newRating: draft.newRating,
         arsipUpdatedAt: draft.arsipUpdatedAt,
         pflUpdatedAt: draft.pflUpdatedAt,
         status: 'pending',
@@ -1056,7 +1090,7 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
         artist: '',
         studio: '',
         publisher: '',
-        rating: null,
+        rating: proposal.newRating,
         coverPath,
         createdAt: now,
         updatedAt: now,
@@ -1172,7 +1206,7 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
     let newCoverPath: string | null = null;
     let usedStorageFallback = false;
     const workRow = await db
-      .select({ coverPath: works.coverPath, description: works.description })
+      .select({ coverPath: works.coverPath, description: works.description, rating: works.rating })
       .from(works)
       .where(eq(works.id, work.id))
       .limit(1);
@@ -1200,6 +1234,11 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
       proposal.newDescription !== (workRow[0]?.description ?? '')
     ) {
       workPatch.description = proposal.newDescription;
+    }
+    // v1.7.0 rating: proposal hanya membawa rating kalau Arsip punya
+    // sinyal DAN berbeda — terapkan apa adanya (tidak pernah 0).
+    if (proposal.newRating !== null && proposal.newRating !== (workRow[0]?.rating ?? null)) {
+      workPatch.rating = proposal.newRating;
     }
     await db.update(works).set(workPatch).where(eq(works.id, work.id));
 
@@ -1303,6 +1342,8 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
       newChapter: proposal.newChapter,
       oldStatus: proposal.oldStatus,
       newStatus: proposal.newStatus,
+      oldRating: proposal.oldRating,
+      newRating: proposal.newRating,
       ...(usedStorageFallback ? { coverFromStorageFallback: true } : {}),
     });
     return {
