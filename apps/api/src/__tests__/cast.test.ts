@@ -1,6 +1,9 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
+import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { setupTestServer } from './test-server.js';
@@ -181,10 +184,12 @@ async function getCast(workId: string) {
   expect(res.statusCode).toBe(200);
   return res.json() as {
     items: {
+      id: string;
       personId: string;
       name: string;
       profilePath: string | null;
       characterName: string;
+      role: string;
       orderIndex: number;
     }[];
   };
@@ -437,6 +442,341 @@ describe('POST /api/works/:id/cast/confirm', () => {
   });
 });
 
+// Manual cast entry (v1.7.1) — POST /api/works/:id/cast/manual
+// (data diketik, TANPA fetch sumber) + DELETE satu baris cast.
+// Pakai 'the-first-frost' (seed, belum ada cast) supaya terisolasi
+// dari baris confirm di atas.
+const MANUAL_WORK_ID = 'the-first-frost';
+
+describe('POST /api/works/:id/cast/manual', () => {
+  it('saves a person + cast row + manual credits and downloads the photo', async () => {
+    // Aktor baru (bukan Yang Chaoyue — dia sudah tersimpan lewat
+    // confirm di atas beserta 2 kredit MDL-nya).
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/works/${MANUAL_WORK_ID}/cast/manual`,
+      payload: {
+        name: 'Zhang Ruonan',
+        characterName: 'Wen Yifan',
+        role: 'main',
+        photoUrl: 'https://i.mydramalist.com/manual-zhang_5c.jpg',
+        mdlUrl: 'https://mydramalist.com/people/88888-zhang-ruonan',
+        credits: [
+          { title: 'Sunshine through the Rain', character: 'Zheng Yu', year: 2026 },
+          { title: 'The First Frost', character: 'Wen Yifan', year: 2025 },
+        ],
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      personId: string;
+      castId: string;
+      name: string;
+      characterName: string;
+      role: string;
+      profilePath: string | null;
+      photoFailed: boolean;
+      creditsAdded: number;
+      creditsSkipped: number;
+      notes: string[];
+    };
+    expect(body.name).toBe('Zhang Ruonan');
+    expect(body.characterName).toBe('Wen Yifan');
+    expect(body.role).toBe('main');
+    expect(body.photoFailed).toBe(false);
+    expect(body.profilePath).toMatch(/^portraits\//);
+    expect(body.creditsAdded).toBe(2);
+    expect(body.creditsSkipped).toBe(0);
+
+    const cast = await getCast(MANUAL_WORK_ID);
+    expect(cast.items).toHaveLength(1);
+    expect(cast.items[0]).toMatchObject({
+      id: body.castId,
+      personId: body.personId,
+      name: 'Zhang Ruonan',
+      characterName: 'Wen Yifan',
+      role: 'main',
+      orderIndex: 0,
+    });
+
+    const personRes = await app.inject({
+      method: 'GET',
+      url: `/api/persons/${body.personId}`,
+    });
+    expect(personRes.statusCode).toBe(200);
+    const person = personRes.json() as {
+      credits: {
+        source: string;
+        title: string;
+        character: string | null;
+        year: number | null;
+        workId: string | null;
+      }[];
+    };
+    expect(person.credits).toHaveLength(2);
+    expect(person.credits[0]).toMatchObject({
+      source: 'manual',
+      title: 'Sunshine through the Rain',
+      character: 'Zheng Yu',
+      year: 2026,
+      workId: 'sunshine-through-the-rain',
+    });
+    expect(person.credits[1]).toMatchObject({
+      source: 'manual',
+      title: 'The First Frost',
+      character: 'Wen Yifan',
+      year: 2025,
+      workId: 'the-first-frost',
+    });
+  });
+
+  it('same person, different character reuses the person row', async () => {
+    const before = (await getCast(MANUAL_WORK_ID)).items[0];
+    expect(before).toBeDefined();
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/works/${MANUAL_WORK_ID}/cast/manual`,
+      payload: {
+        name: 'zhang ruonan',
+        characterName: 'Wen Yifan (versi lain)',
+        role: 'guest',
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { personId: string; photoFailed: boolean; creditsAdded: number };
+    // Nama beda kapitalisasi tetap orang yang sama (upsert by nama
+    // ternormalisasi); tanpa foto tetap tersimpan.
+    expect(body.personId).toBe(before?.personId);
+    expect(body.photoFailed).toBe(false);
+    expect(body.creditsAdded).toBe(0);
+    expect((await getCast(MANUAL_WORK_ID)).items).toHaveLength(2);
+  });
+
+  it('duplicate (work, person, character) -> 409', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/works/${MANUAL_WORK_ID}/cast/manual`,
+      payload: {
+        name: 'Zhang Ruonan',
+        characterName: 'Wen Yifan',
+        role: 'main',
+        mdlUrl: 'https://mydramalist.com/people/88888-zhang-ruonan',
+      },
+    });
+    expect(res.statusCode).toBe(409);
+    const body = res.json() as { error: { code: string; message: string } };
+    expect(body.error.code).toBe('CONFLICT');
+    expect(body.error.message).toContain('Wen Yifan');
+    expect((await getCast(MANUAL_WORK_ID)).items).toHaveLength(2);
+  });
+
+  it('no mdlUrl and no photo: person without source ids is saved (CHECK relaxed in 0017)', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/works/${MANUAL_WORK_ID}/cast/manual`,
+      payload: { name: 'Aktor Tanpa Link', characterName: 'Figuran' },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      personId: string;
+      profilePath: string | null;
+      photoFailed: boolean;
+    };
+    expect(body.profilePath).toBeNull();
+    expect(body.photoFailed).toBe(false);
+    // Direct DB check: both ids NULL — rejected by the 0016 CHECK.
+    const { db } = await import('../db/index.js');
+    const schema = await import('../db/schema.js');
+    const rows = await db.select().from(schema.persons).where(eq(schema.persons.id, body.personId));
+    expect(rows[0]?.tmdbId).toBeNull();
+    expect(rows[0]?.mdlId).toBeNull();
+  });
+
+  it('a failed photo download does not fail the manual add', async () => {
+    failPhotoUrl = 'https://i.mydramalist.com/manual-broken_5c.jpg';
+    try {
+      const res = await app.inject({
+        method: 'POST',
+        url: `/api/works/${MANUAL_WORK_ID}/cast/manual`,
+        payload: {
+          name: 'Foto Rusak',
+          characterName: 'Hantu',
+          photoUrl: 'https://i.mydramalist.com/manual-broken_5c.jpg',
+        },
+      });
+      expect(res.statusCode).toBe(200);
+      const body = res.json() as {
+        profilePath: string | null;
+        photoFailed: boolean;
+        photoError: string | null;
+      };
+      expect(body.photoFailed).toBe(true);
+      expect(body.photoError).toContain('403');
+      expect(body.profilePath).toBeNull();
+    } finally {
+      failPhotoUrl = null;
+    }
+  });
+
+  it('invalid mdlUrl (drama link, not a person page) -> 400; invalid body -> 400; unknown work -> 404', async () => {
+    const badLink = await app.inject({
+      method: 'POST',
+      url: `/api/works/${MANUAL_WORK_ID}/cast/manual`,
+      payload: {
+        name: 'X',
+        characterName: 'Y',
+        mdlUrl: 'https://mydramalist.com/760711-solar-rain-today',
+      },
+    });
+    expect(badLink.statusCode).toBe(400);
+    const badBody = await app.inject({
+      method: 'POST',
+      url: `/api/works/${MANUAL_WORK_ID}/cast/manual`,
+      payload: { characterName: 'Y' },
+    });
+    expect(badBody.statusCode).toBe(400);
+    const badRole = await app.inject({
+      method: 'POST',
+      url: `/api/works/${MANUAL_WORK_ID}/cast/manual`,
+      payload: { name: 'X', characterName: 'Y', role: 'lead' },
+    });
+    expect(badRole.statusCode).toBe(400);
+    const missing = await app.inject({
+      method: 'POST',
+      url: '/api/works/no-such-work/cast/manual',
+      payload: { name: 'X', characterName: 'Y' },
+    });
+    expect(missing.statusCode).toBe(404);
+  });
+});
+
+describe('DELETE /api/works/:id/cast/:castId', () => {
+  it('removes only the cast row — person + credits stay', async () => {
+    const cast = await getCast(MANUAL_WORK_ID);
+    const target = cast.items.find((item) => item.name === 'Aktor Tanpa Link');
+    expect(target).toBeDefined();
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/api/works/${MANUAL_WORK_ID}/cast/${String(target?.id)}`,
+    });
+    expect(res.statusCode).toBe(200);
+    expect((res.json() as { deleted: boolean }).deleted).toBe(true);
+    const after = await getCast(MANUAL_WORK_ID);
+    expect(after.items.some((item) => item.id === target?.id)).toBe(false);
+    // Person + credits untouched.
+    const personRes = await app.inject({
+      method: 'GET',
+      url: `/api/persons/${String(target?.personId)}`,
+    });
+    expect(personRes.statusCode).toBe(200);
+
+    // Delete again -> 404.
+    const again = await app.inject({
+      method: 'DELETE',
+      url: `/api/works/${MANUAL_WORK_ID}/cast/${String(target?.id)}`,
+    });
+    expect(again.statusCode).toBe(404);
+    // Same cast id under a different work -> 404.
+    const other = await getCast(MANUAL_WORK_ID);
+    const wrongWork = await app.inject({
+      method: 'DELETE',
+      url: `/api/works/${WORK_ID}/cast/${String(other.items[0]?.id)}`,
+    });
+    expect(wrongWork.statusCode).toBe(404);
+    // Unknown work -> 404.
+    const missing = await app.inject({
+      method: 'DELETE',
+      url: `/api/works/no-such-work/cast/${String(other.items[0]?.id)}`,
+    });
+    expect(missing.statusCode).toBe(404);
+  });
+});
+
+// Migrasi 0017 (v1.7.1): recreate `persons` tanpa CHECK harus
+// mempertahankan data — baris persons + work_cast + person_credits
+// utuh, CHECK hilang, FK + UNIQUE tetap ditegakkan. Dijalankan
+// langsung dari file SQL migrasi, di dalam transaksi seperti
+// migrator (BEGIN/COMMIT di migrate.ts).
+describe('migration 0017 preserves cast data', () => {
+  it('recreates persons without the CHECK and keeps all rows', async () => {
+    const sqlPath = join(
+      fileURLToPath(new URL('.', import.meta.url)),
+      '..',
+      '..',
+      'drizzle',
+      '0017_manual_cast.sql',
+    );
+    const migrationSql = readFileSync(sqlPath, 'utf8');
+    const db = new DatabaseSync(':memory:');
+    db.exec('PRAGMA foreign_keys = ON');
+    db.exec(`CREATE TABLE persons (
+      id TEXT PRIMARY KEY, tmdb_id INTEGER UNIQUE, mdl_id INTEGER UNIQUE,
+      name TEXT NOT NULL, profile_path TEXT, biography TEXT,
+      created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+      CHECK (tmdb_id IS NOT NULL OR mdl_id IS NOT NULL)
+    )`);
+    db.exec(`CREATE INDEX persons_tmdb_id_idx ON persons(tmdb_id)`);
+    db.exec(`CREATE INDEX persons_mdl_id_idx ON persons(mdl_id)`);
+    db.exec(`CREATE TABLE work_cast (
+      id TEXT PRIMARY KEY, work_id TEXT NOT NULL,
+      person_id TEXT NOT NULL REFERENCES persons(id) ON DELETE CASCADE,
+      character_name TEXT NOT NULL, order_index INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+      UNIQUE(work_id, person_id, character_name)
+    )`);
+    db.exec(`CREATE TABLE person_credits (
+      id TEXT PRIMARY KEY,
+      person_id TEXT NOT NULL REFERENCES persons(id) ON DELETE CASCADE,
+      source TEXT NOT NULL, external_show_id INTEGER NOT NULL,
+      media_type TEXT NOT NULL, title TEXT NOT NULL, character TEXT,
+      year INTEGER, poster_path TEXT, created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      UNIQUE(person_id, source, external_show_id)
+    )`);
+    db.exec(
+      `INSERT INTO persons VALUES ('p1', NULL, 123, 'Yang Chaoyue', 'portraits/a.jpg', 'bio', 1, 1)`,
+    );
+    db.exec(`INSERT INTO work_cast VALUES ('c1', 'w1', 'p1', 'Zheng Yu', 0, 1, 1)`);
+    db.exec(
+      `INSERT INTO person_credits VALUES ('cr1', 'p1', 'mydramalist', 999, 'drama', 'Sunshine', 'Zheng Yu', 2026, NULL, 1, 1)`,
+    );
+
+    db.exec('BEGIN');
+    try {
+      db.exec(migrationSql);
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+
+    expect(db.prepare('SELECT COUNT(*) AS n FROM persons').get()).toEqual({ n: 1 });
+    expect(db.prepare('SELECT COUNT(*) AS n FROM work_cast').get()).toEqual({ n: 1 });
+    expect(db.prepare('SELECT COUNT(*) AS n FROM person_credits').get()).toEqual({ n: 1 });
+    expect(db.prepare('SELECT role FROM work_cast WHERE id = ?').get('c1')).toEqual({
+      role: 'support',
+    });
+    expect(
+      (db.prepare(`SELECT sql FROM sqlite_master WHERE name = 'persons'`).get() as { sql: string })
+        .sql,
+    ).not.toContain('CHECK');
+    // Manual person (both ids NULL) now inserts fine.
+    db.exec(`INSERT INTO persons VALUES ('p2', NULL, NULL, 'Manual Actor', NULL, NULL, 1, 1)`);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM persons').get()).toEqual({ n: 2 });
+    // FK + UNIQUE still enforced (kolom eksplisit — setelah migrasi
+    // work_cast punya 8 kolom karena role).
+    expect(() =>
+      db.exec(
+        `INSERT INTO work_cast (id, work_id, person_id, character_name, role, order_index, created_at, updated_at) VALUES ('c2', 'w1', 'nope', 'X', 'support', 0, 1, 1)`,
+      ),
+    ).toThrow(/FOREIGN KEY/);
+    expect(() =>
+      db.exec(`INSERT INTO persons VALUES ('p3', NULL, 123, 'Dup', NULL, NULL, 1, 1)`),
+    ).toThrow(/UNIQUE/);
+    db.close();
+  });
+});
+
 // Public mode (PFL_MODE=public): the cast/person GETs are public
 // (read-only wiki), the fetch/confirm POSTs 404 like every private
 // endpoint.
@@ -519,5 +859,23 @@ describe('public mode (PFL_MODE=public)', () => {
       payload: { source: 'mydramalist', members: [] },
     });
     expect(confirmRes.statusCode).toBe(404);
+    // Manual add + delete are private-only too (v1.7.1).
+    const manualRes = await publicApp.inject({
+      method: 'POST',
+      url: `/api/works/${WORK_ID}/cast/manual`,
+      payload: { name: 'X', characterName: 'Y' },
+    });
+    expect(manualRes.statusCode).toBe(404);
+    const deleteRes = await publicApp.inject({
+      method: 'DELETE',
+      url: `/api/works/${WORK_ID}/cast/cast-public-1`,
+    });
+    expect(deleteRes.statusCode).toBe(404);
+    // ...and the public GET still serves the row (nothing was deleted).
+    const castAgain = await publicApp.inject({
+      method: 'GET',
+      url: `/api/works/${WORK_ID}/cast`,
+    });
+    expect((castAgain.json() as { items: unknown[] }).items).toHaveLength(1);
   });
 });
