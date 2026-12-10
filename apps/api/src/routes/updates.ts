@@ -13,8 +13,18 @@ import {
 } from '../db/schema.js';
 import { logActivity } from '../lib/activity.js';
 import { formatZodError, isUniqueConstraintError, sendError } from '../lib/errors.js';
-import { matchWork, parseSourceUrl } from '../lib/resolve.js';
-import { fetchSourceSnapshot, SourceError, type SourceSnapshot, type UpdateSource } from '../lib/sources.js';
+import {
+  matchWork,
+  parseSourceUrl,
+  type ParsedSourceUrl,
+  type TitleMatch,
+} from '../lib/resolve.js';
+import {
+  fetchSourceSnapshot,
+  SourceError,
+  type SourceSnapshot,
+  type UpdateSource,
+} from '../lib/sources.js';
 import { downloadCoverToStorage } from '../lib/storage.js';
 import { slugifyName } from './works.js';
 
@@ -55,7 +65,10 @@ const checkBodySchema = z.object({
 });
 
 const proposalsQuerySchema = z.object({
-  status: z.enum([...PROPOSAL_STATUSES, 'all']).optional().default('pending'),
+  status: z
+    .enum([...PROPOSAL_STATUSES, 'all'])
+    .optional()
+    .default('pending'),
 });
 
 const proposalIdsBodySchema = z.object({
@@ -98,7 +111,10 @@ const createFromLinkBodySchema = z.object({
   mediaType: z.enum(MEDIA_TYPE_VALUES).optional(),
 });
 
-function toWatchlistItem(row: typeof watchlist.$inferSelect, workTitle: string): {
+function toWatchlistItem(
+  row: typeof watchlist.$inferSelect,
+  workTitle: string,
+): {
   id: string;
   workId: string;
   workTitle: string;
@@ -165,6 +181,16 @@ function numOrNull(value: number | null | undefined): string | null {
 // the SourceError message (per-source, never a crash); an
 // unrecognized link is a 400; a snapshot without a title is a 502 —
 // the title is never guessed or left empty.
+//
+// ONE exception: when the snapshot fetch fails but the link itself
+// already identifies a work in the library (a stored external
+// reference pointing at the same source+id, or the title slug in a
+// MangaDex link matching a work title), resolve still answers 200
+// with that match plus `snapshotError` — the client pre-selects the
+// work and shows the fetch failure as a warning instead of losing
+// the match entirely (live 10 Des 2026: api.mangadex.org
+// unreachable from the homelab, dropdown stayed empty even though
+// the pasted link was Damn Reincarnation).
 // ---------------------------------------------------------------------------
 
 interface ResolvedLink {
@@ -177,8 +203,47 @@ interface ResolvedLink {
 }
 
 type ResolveLinkResult =
-  | { ok: true; resolved: ResolvedLink }
+  | { ok: true; resolved: ResolvedLink; snapshotError?: string }
   | { ok: false; status: number; code: string; message: string };
+
+/**
+ * Identify a work from a pasted link WITHOUT fetching the source
+ * snapshot — used only when the snapshot fetch failed. Two signals,
+ * in order:
+ * (a) a stored external reference (entityType 'work') whose URL
+ * parses to the same source + external id;
+ * (b) the title slug carried by the link (MangaDex /title/<uuid>/<slug>,
+ * Komiku's slug is already its external id) matched against work
+ * titles with the same >= 60 scoring as matchWork.
+ * A slug hit only ever pre-selects the work in the UI (the user can
+ * still change it and must click "Tambah pantauan"); it never
+ * creates or updates anything by itself.
+ */
+async function matchWorkWithoutSnapshot(parsed: ParsedSourceUrl): Promise<TitleMatch | null> {
+  const allWorks = await db.select({ id: works.id, title: works.title }).from(works);
+  const refs = await db
+    .select({ entityId: externalReferences.entityId, url: externalReferences.url })
+    .from(externalReferences)
+    .where(eq(externalReferences.entityType, 'work'));
+  const wantedId = parsed.externalId.toLowerCase();
+  for (const ref of refs) {
+    const refParsed = parseSourceUrl(ref.url);
+    if (
+      refParsed !== null &&
+      refParsed.source === parsed.source &&
+      refParsed.externalId.toLowerCase() === wantedId
+    ) {
+      const work = allWorks.find((item) => item.id === ref.entityId);
+      if (work !== undefined) {
+        return { workId: work.id, title: work.title, score: 100 };
+      }
+    }
+  }
+  if (parsed.slug !== undefined && parsed.slug !== '') {
+    return matchWork(parsed.slug.replace(/-/g, ' '), allWorks);
+  }
+  return null;
+}
 
 async function resolveLink(sourceUrl: string): Promise<ResolveLinkResult> {
   const parsed = parseSourceUrl(sourceUrl);
@@ -205,16 +270,35 @@ async function resolveLink(sourceUrl: string): Promise<ResolveLinkResult> {
   try {
     snapshot = await fetchSourceSnapshot(parsed.source, parsed.externalId, fetchMediaType);
   } catch (err) {
+    const message =
+      err instanceof SourceError
+        ? err.message
+        : err instanceof Error
+          ? `${parsed.source}: ${err.message}`
+          : `${parsed.source}: unknown error`;
+    // Snapshot unreachable — but the link itself may already identify
+    // a work in the library. Return that match (plus the fetch error)
+    // instead of a bare 502, so the client can pre-select the work.
+    const fallback = await matchWorkWithoutSnapshot(parsed);
+    if (fallback !== null) {
+      return {
+        ok: true,
+        resolved: {
+          source: parsed.source,
+          externalId: parsed.externalId,
+          sourceUrl,
+          title: fallback.title,
+          mediaType: fetchMediaType,
+          snapshot: {},
+        },
+        snapshotError: message,
+      };
+    }
     return {
       ok: false,
       status: 502,
       code: 'UPSTREAM_ERROR',
-      message:
-        err instanceof SourceError
-          ? err.message
-          : err instanceof Error
-            ? `${parsed.source}: ${err.message}`
-            : `${parsed.source}: unknown error`,
+      message,
     };
   }
   const title = snapshot.title?.trim();
@@ -279,20 +363,14 @@ function diffCandidates(
   snapshot: SourceSnapshot,
 ): { field: ProposalField; oldValue: string | null; newValue: string }[] {
   const out: { field: ProposalField; oldValue: string | null; newValue: string }[] = [];
-  if (
-    snapshot.latestChapter !== undefined &&
-    snapshot.latestChapter !== work.latestChapter
-  ) {
+  if (snapshot.latestChapter !== undefined && snapshot.latestChapter !== work.latestChapter) {
     out.push({
       field: 'latest_chapter',
       oldValue: numOrNull(work.latestChapter),
       newValue: String(snapshot.latestChapter),
     });
   }
-  if (
-    snapshot.latestEpisode !== undefined &&
-    snapshot.latestEpisode !== work.latestEpisode
-  ) {
+  if (snapshot.latestEpisode !== undefined && snapshot.latestEpisode !== work.latestEpisode) {
     out.push({
       field: 'latest_episode',
       oldValue: numOrNull(work.latestEpisode),
@@ -302,20 +380,14 @@ function diffCandidates(
   if (snapshot.status !== undefined && snapshot.status !== work.status) {
     out.push({ field: 'status', oldValue: work.status, newValue: snapshot.status });
   }
-  if (
-    snapshot.totalChapter !== undefined &&
-    snapshot.totalChapter !== work.totalChapter
-  ) {
+  if (snapshot.totalChapter !== undefined && snapshot.totalChapter !== work.totalChapter) {
     out.push({
       field: 'total_chapter',
       oldValue: numOrNull(work.totalChapter),
       newValue: String(snapshot.totalChapter),
     });
   }
-  if (
-    snapshot.totalEpisode !== undefined &&
-    snapshot.totalEpisode !== work.totalEpisode
-  ) {
+  if (snapshot.totalEpisode !== undefined && snapshot.totalEpisode !== work.totalEpisode) {
     out.push({
       field: 'total_episode',
       oldValue: numOrNull(work.totalEpisode),
@@ -356,12 +428,7 @@ export function updatesRoutes(app: FastifyInstance): void {
       .where(and(eq(watchlist.workId, workId), eq(watchlist.source, source)))
       .limit(1);
     if (existing.length > 0) {
-      sendError(
-        reply,
-        409,
-        'CONFLICT',
-        `work ${workId} is already watched on ${source}`,
-      );
+      sendError(reply, 409, 'CONFLICT', `work ${workId} is already watched on ${source}`);
       return;
     }
     const now = Date.now();
@@ -380,19 +447,12 @@ export function updatesRoutes(app: FastifyInstance): void {
         .run();
     } catch (err) {
       if (isUniqueConstraintError(err)) {
-        sendError(
-          reply,
-          409,
-          'CONFLICT',
-          `work ${workId} is already watched on ${source}`,
-        );
+        sendError(reply, 409, 'CONFLICT', `work ${workId} is already watched on ${source}`);
         return;
       }
       throw err;
     }
-    const created = (
-      await db.select().from(watchlist).where(eq(watchlist.id, id)).limit(1)
-    )[0];
+    const created = (await db.select().from(watchlist).where(eq(watchlist.id, id)).limit(1))[0];
     if (created === undefined) {
       sendError(reply, 500, 'INTERNAL_ERROR', 'watchlist entry was not created');
       return;
@@ -402,7 +462,11 @@ export function updatesRoutes(app: FastifyInstance): void {
 
   app.delete('/api/updates/watchlist/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
-    const rows = await db.select({ id: watchlist.id }).from(watchlist).where(eq(watchlist.id, id)).limit(1);
+    const rows = await db
+      .select({ id: watchlist.id })
+      .from(watchlist)
+      .where(eq(watchlist.id, id))
+      .limit(1);
     if (rows.length === 0) {
       sendError(reply, 404, 'NOT_FOUND', `watchlist entry ${id} not found`);
       return;
@@ -491,8 +555,7 @@ export function updatesRoutes(app: FastifyInstance): void {
             source: entry.source,
             sourceUrl: entry.sourceUrl,
             status: 'pending',
-            isEnding:
-              candidate.field === 'status' && candidate.newValue === 'completed' ? 1 : 0,
+            isEnding: candidate.field === 'status' && candidate.newValue === 'completed' ? 1 : 0,
             detectedAt: now,
             decidedAt: null,
             createdAt: now,
@@ -517,9 +580,7 @@ export function updatesRoutes(app: FastifyInstance): void {
       .select({ proposal: updateProposals, title: works.title })
       .from(updateProposals)
       .innerJoin(works, eq(updateProposals.workId, works.id))
-      .where(
-        status === 'all' ? undefined : eq(updateProposals.status, status),
-      )
+      .where(status === 'all' ? undefined : eq(updateProposals.status, status))
       .orderBy(desc(updateProposals.detectedAt));
     return { items: rows.map((row) => toProposalItem(row.proposal, row.title)) };
   });
@@ -671,9 +732,7 @@ export function updatesRoutes(app: FastifyInstance): void {
       source: resolved.source,
       externalId: resolved.externalId,
       title: resolved.title,
-      ...(resolved.snapshot.status !== undefined
-        ? { status: resolved.snapshot.status }
-        : {}),
+      ...(resolved.snapshot.status !== undefined ? { status: resolved.snapshot.status } : {}),
       ...(resolved.snapshot.latestChapter !== undefined
         ? { latestChapter: resolved.snapshot.latestChapter }
         : {}),
@@ -686,14 +745,14 @@ export function updatesRoutes(app: FastifyInstance): void {
       ...(resolved.snapshot.totalEpisode !== undefined
         ? { totalEpisode: resolved.snapshot.totalEpisode }
         : {}),
-      ...(resolved.snapshot.coverUrl !== undefined
-        ? { coverUrl: resolved.snapshot.coverUrl }
-        : {}),
+      ...(resolved.snapshot.coverUrl !== undefined ? { coverUrl: resolved.snapshot.coverUrl } : {}),
       mediaType: resolved.mediaType,
       match:
-        match === null
-          ? null
-          : { workId: match.workId, title: match.title, score: match.score },
+        match === null ? null : { workId: match.workId, title: match.title, score: match.score },
+      // Partial resolve (snapshot fetch failed but the link matched a
+      // work): the client pre-selects the match and shows this as a
+      // warning, not a failed resolve.
+      ...(result.snapshotError !== undefined ? { snapshotError: result.snapshotError } : {}),
     };
   });
 
