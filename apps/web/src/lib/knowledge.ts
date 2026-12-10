@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
-import type { CharacterRole, TheoryStatus } from "@pfl/shared";
-import { listWorks, request, type Work } from "./works";
+import { useQuery } from '@tanstack/react-query';
+import type { CharacterRole, TheoryStatus } from '@pfl/shared';
+import { listWorks, request, type Work } from './works';
 
 /**
  * Tipe + API client Fase 3 (Wiki/Characters) dan Fase 4
@@ -30,9 +30,9 @@ function normalizePage<T>(data: unknown): ListPage<T> {
   const page = data as ListPage<T>;
   return {
     items: Array.isArray(page.items) ? page.items : [],
-    total: typeof page.total === "number" ? page.total : page.items?.length ?? 0,
-    page: typeof page.page === "number" ? page.page : 1,
-    limit: typeof page.limit === "number" ? page.limit : 20,
+    total: typeof page.total === 'number' ? page.total : (page.items?.length ?? 0),
+    page: typeof page.page === 'number' ? page.page : 1,
+    limit: typeof page.limit === 'number' ? page.limit : 20,
     totalPages: page.totalPages,
   };
 }
@@ -45,12 +45,12 @@ async function list<T>(path: string): Promise<ListPage<T>> {
 function buildQuery(params: Record<string, string | number | undefined>): string {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== "") {
+    if (value !== undefined && value !== '') {
       search.set(key, String(value));
     }
   }
   const query = search.toString();
-  return query ? `?${query}` : "";
+  return query ? `?${query}` : '';
 }
 
 export interface LinkedWork {
@@ -92,7 +92,7 @@ export interface WikiInput {
 export function listWikiPages(params: {
   q?: string;
   workId?: string;
-  sort?: "newest" | "oldest" | "title";
+  sort?: 'newest' | 'oldest' | 'title';
   page?: number;
   limit?: number;
 }): Promise<ListPage<WikiPage>> {
@@ -104,23 +104,23 @@ export function getWikiPage(id: string): Promise<WikiPage> {
 }
 
 export function createWikiPage(input: WikiInput): Promise<WikiPage> {
-  return request<WikiPage>("/wiki", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+  return request<WikiPage>('/wiki', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
 }
 
 export function updateWikiPage(id: string, input: WikiInput): Promise<WikiPage> {
   return request<WikiPage>(`/wiki/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
 }
 
 export async function deleteWikiPage(id: string): Promise<void> {
-  await request<void>(`/wiki/${encodeURIComponent(id)}`, { method: "DELETE" });
+  await request<void>(`/wiki/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 /* ------------------------------------------------------------------ */
@@ -136,7 +136,7 @@ export interface CharacterRelationship {
    * dikembalikan sekaligus, dengan `direction` relatif terhadap karakter
    * yang sedang dibuka dan kedua ujungnya ter-embed.
    */
-  direction?: "outgoing" | "incoming";
+  direction?: 'outgoing' | 'incoming';
   fromCharacter?: LinkedWork | null;
   toCharacter?: LinkedWork | null;
   /** Id karakter lawan relasi (bila API mengembalikannya datar). */
@@ -158,11 +158,9 @@ export interface CharacterAppearance {
 }
 
 /** Normalisasi role appearance: nilai di luar kosakata → 'supporting'. */
-export function normalizeCharacterRole(
-  role: string | null | undefined,
-): CharacterRole {
-  if (role === "main" || role === "supporting" || role === "npc") return role;
-  return "supporting";
+export function normalizeCharacterRole(role: string | null | undefined): CharacterRole {
+  if (role === 'main' || role === 'supporting' || role === 'npc') return role;
+  return 'supporting';
 }
 
 export interface Character {
@@ -209,23 +207,55 @@ export function getCharacter(id: string): Promise<Character> {
 }
 
 export function createCharacter(input: CharacterInput): Promise<Character> {
-  return request<Character>("/characters", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+  return request<Character>('/characters', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
 }
 
 export function updateCharacter(id: string, input: CharacterInput): Promise<Character> {
   return request<Character>(`/characters/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
 }
 
 export async function deleteCharacter(id: string): Promise<void> {
-  await request<void>(`/characters/${encodeURIComponent(id)}`, { method: "DELETE" });
+  await request<void>(`/characters/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+/**
+ * Pasang foto karakter dari URL (v1.7.3): server mengunduh gambar ke
+ * storage/portraits/ lalu set portraitPath. Host harus di allowlist
+ * portrait (lihat API); gagal unduh = error, foto lama tidak berubah.
+ */
+export function setCharacterPortraitFromUrl(id: string, url: string): Promise<Character> {
+  return request<Character>(`/characters/${encodeURIComponent(id)}/portrait`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }),
+  });
+}
+
+/** Pasang foto karakter dari file (v1.7.3) — pola yang sama seperti upload cover karya. */
+export function uploadCharacterPortrait(id: string, file: File): Promise<Character> {
+  const form = new FormData();
+  form.append('portrait', file);
+  return request<Character>(`/characters/${encodeURIComponent(id)}/portrait`, {
+    method: 'POST',
+    body: form,
+  });
+}
+
+/** Hapus foto karakter (v1.7.3): PATCH portraitPath null, kembali ke inisial. */
+export function removeCharacterPortrait(id: string): Promise<Character> {
+  return request<Character>(`/characters/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ portraitPath: null }),
+  });
 }
 
 /**
@@ -234,10 +264,7 @@ export async function deleteCharacter(id: string): Promise<void> {
  * adalah ujung yang id-nya bukan selfId. Bentuk datar/embed lain tetap
  * didukung sebagai fallback.
  */
-export function relationshipTarget(
-  rel: CharacterRelationship,
-  selfId?: string,
-): LinkedWork | null {
+export function relationshipTarget(rel: CharacterRelationship, selfId?: string): LinkedWork | null {
   if (rel.fromCharacter && rel.toCharacter) {
     if (selfId) {
       if (rel.fromCharacter.id === selfId) return rel.toCharacter;
@@ -319,23 +346,23 @@ export function getUniverse(id: string): Promise<Universe> {
 }
 
 export function createUniverse(input: UniverseInput): Promise<Universe> {
-  return request<Universe>("/universes", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+  return request<Universe>('/universes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
 }
 
 export function updateUniverse(id: string, input: UniverseInput): Promise<Universe> {
   return request<Universe>(`/universes/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
 }
 
 export async function deleteUniverse(id: string): Promise<void> {
-  await request<void>(`/universes/${encodeURIComponent(id)}`, { method: "DELETE" });
+  await request<void>(`/universes/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 export function listLocations(params: {
@@ -419,27 +446,23 @@ export function getEvent(id: string): Promise<StoryEvent> {
 
 /** Nama karakter peserta event, apa pun bentuk embed API. */
 export function participantName(participant: EventParticipant): string {
-  return (
-    participant.character?.title ??
-    participant.characterName ??
-    participant.characterId
-  );
+  return participant.character?.title ?? participant.characterName ?? participant.characterId;
 }
 
 /** Label importance yang aman untuk string maupun angka. */
 export function importanceLabel(importance: string | number | null | undefined): string {
-  if (importance === null || importance === undefined || importance === "") {
-    return "—";
+  if (importance === null || importance === undefined || importance === '') {
+    return '—';
   }
-  if (typeof importance === "number") {
-    if (importance >= 3) return "Tinggi";
-    if (importance === 2) return "Sedang";
-    return "Rendah";
+  if (typeof importance === 'number') {
+    if (importance >= 3) return 'Tinggi';
+    if (importance === 2) return 'Sedang';
+    return 'Rendah';
   }
   const normalized = importance.toLowerCase();
-  if (normalized === "high") return "Tinggi";
-  if (normalized === "medium") return "Sedang";
-  if (normalized === "low") return "Rendah";
+  if (normalized === 'high') return 'Tinggi';
+  if (normalized === 'medium') return 'Sedang';
+  if (normalized === 'low') return 'Rendah';
   return importance;
 }
 
@@ -495,23 +518,23 @@ export function getTheory(id: string): Promise<Theory> {
 }
 
 export function createTheory(input: TheoryInput): Promise<Theory> {
-  return request<Theory>("/theories", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+  return request<Theory>('/theories', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
 }
 
 export function updateTheory(id: string, input: TheoryInput): Promise<Theory> {
   return request<Theory>(`/theories/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
 }
 
 export async function deleteTheory(id: string): Promise<void> {
-  await request<void>(`/theories/${encodeURIComponent(id)}`, { method: "DELETE" });
+  await request<void>(`/theories/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 /* ------------------------------------------------------------------ */
@@ -521,7 +544,7 @@ export async function deleteTheory(id: string): Promise<void> {
 /** Daftar works untuk dropdown filter/form (maks 100, di-cache 5 menit). */
 export function useWorkOptions() {
   return useQuery({
-    queryKey: ["works", "options"],
+    queryKey: ['works', 'options'],
     queryFn: () => listWorks({ limit: 100 }),
     staleTime: 5 * 60 * 1000,
   });
@@ -546,29 +569,26 @@ export function theoryStatusMeta(status: TheoryStatus): {
   badgeClass: string;
 } {
   switch (status) {
-    case "confirmed":
+    case 'confirmed':
       return {
-        label: "TERKONFIRMASI",
-        badgeClass:
-          "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300",
+        label: 'TERKONFIRMASI',
+        badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300',
       };
-    case "unconfirmed":
+    case 'unconfirmed':
       return {
-        label: "SPEKULASI",
-        badgeClass:
-          "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300",
+        label: 'SPEKULASI',
+        badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300',
       };
-    case "refuted":
+    case 'refuted':
       return {
-        label: "TERBANTAH",
-        badgeClass: "bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300",
+        label: 'TERBANTAH',
+        badgeClass: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
       };
-    case "open":
+    case 'open':
     default:
       return {
-        label: "TERBUKA",
-        badgeClass:
-          "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+        label: 'TERBUKA',
+        badgeClass: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
       };
   }
 }
