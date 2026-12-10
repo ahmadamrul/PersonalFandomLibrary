@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolvePortraitSrc } from '../lib/covers';
+import { parseManualCredits } from '../lib/cast-admin';
 import type { CastPreview } from '../lib/cast';
 
 /**
@@ -62,5 +63,49 @@ describe('CastPreview (kontrak preview)', () => {
     // Foto preview masih URL sumber — file lokal baru ada setelah confirm.
     expect(preview.members[0]?.photoUrl).toContain('i.mydramalist.com');
     expect(preview.members[1]?.photoUrl).toBeNull();
+  });
+});
+
+describe('parseManualCredits (v1.7.1)', () => {
+  it('parses em dash, hyphen, title-only, and title+year lines', () => {
+    const { credits, skipped } = parseManualCredits(
+      [
+        'Sunshine through the Rain — Zheng Yu (2026)',
+        'The First Frost - Wen Yifan (2025)',
+        'Never Ending Summer',
+        'Love For You (2026)',
+        '',
+        '   ',
+      ].join('\n'),
+    );
+    expect(skipped).toEqual([]);
+    expect(credits).toEqual([
+      { title: 'Sunshine through the Rain', character: 'Zheng Yu', year: 2026 },
+      { title: 'The First Frost', character: 'Wen Yifan', year: 2025 },
+      { title: 'Never Ending Summer', character: null, year: null },
+      { title: 'Love For You', character: null, year: 2026 },
+    ]);
+  });
+
+  it('keeps hyphens inside titles; drops an out-of-range year; skips title-less lines', () => {
+    const { credits, skipped } = parseManualCredits(
+      [
+        'Spider-Man — Peter Parker (2021)',
+        'Drama Lama — Tokoh (1800)',
+        '— Tanpa Judul (2026)',
+        'Judul Tanpa Tahun — Karakter',
+      ].join('\n'),
+    );
+    expect(skipped).toEqual(['— Tanpa Judul (2026)']);
+    expect(credits).toEqual([
+      { title: 'Spider-Man', character: 'Peter Parker', year: 2021 },
+      { title: 'Drama Lama', character: 'Tokoh', year: null },
+      { title: 'Judul Tanpa Tahun', character: 'Karakter', year: null },
+    ]);
+  });
+
+  it('empty text -> no credits, no skipped lines', () => {
+    expect(parseManualCredits('')).toEqual({ credits: [], skipped: [] });
+    expect(parseManualCredits('\n  \n')).toEqual({ credits: [], skipped: [] });
   });
 });
