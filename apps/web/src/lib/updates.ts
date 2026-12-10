@@ -20,12 +20,18 @@ import { request, type Work } from './works';
  *
  * CATATAN KONTRAK (terverifikasi 9 Des 2026, agen verifikasi):
  * nilai literal `source` API dan UI SAMA — huruf kecil
- * ("mangadex" | "jikan" | "anilist" | "shinigami" | "komiku"); `createdAt`/`detectedAt`
+ * ("mangadex" | "jikan" | "anilist" | "shinigami" | "komiku" | "mydramalist"); `createdAt`/`detectedAt`
  * API berupa epoch-ms (number), bukan string ISO.
  */
 
 /** Sumber eksternal yang bisa dipantau. */
-export type UpdateSource = 'mangadex' | 'jikan' | 'anilist' | 'shinigami' | 'komiku';
+export type UpdateSource =
+  | 'mangadex'
+  | 'jikan'
+  | 'anilist'
+  | 'shinigami'
+  | 'komiku'
+  | 'mydramalist';
 
 export const UPDATE_SOURCES: { value: UpdateSource; label: string }[] = [
   { value: 'mangadex', label: 'MangaDex' },
@@ -33,6 +39,7 @@ export const UPDATE_SOURCES: { value: UpdateSource; label: string }[] = [
   { value: 'anilist', label: 'AniList' },
   { value: 'shinigami', label: 'Shinigami' },
   { value: 'komiku', label: 'Komiku' },
+  { value: 'mydramalist', label: 'MyDramaList' },
 ];
 
 export interface ParsedSourceUrl {
@@ -91,6 +98,21 @@ export function parseSourceUrl(raw: string): ParsedSourceUrl | null {
     const chapterSlug = chapterMatch?.[1];
     if (chapterSlug) {
       return { source: 'komiku', externalId: chapterSlug };
+    }
+    return null;
+  }
+  if (host === 'mydramalist.com') {
+    // Halaman orang: /people/{id}-{slug} — dikenali (bukan "tidak
+    // dikenali"); server menolaknya dengan pesan jelas karena link
+    // orang bukan link judul.
+    if (parts[0] === 'people' && parts[1] && /^\d+-.+/.test(parts[1])) {
+      return { source: 'mydramalist', externalId: parts[1] };
+    }
+    // Halaman judul: /{id}-{slug} (subpath /cast, /episodes, dll
+    // diabaikan). externalId = segmen lengkap "{id}-{slug}" — URL
+    // numerik saja mengembalikan HTTP 500 (terverifikasi 10 Des 2026).
+    if (parts[0] && /^\d+-.+/.test(parts[0])) {
+      return { source: 'mydramalist', externalId: parts[0] };
     }
     return null;
   }
