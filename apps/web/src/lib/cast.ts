@@ -49,11 +49,35 @@ export interface CastConfirmResult {
 }
 
 export interface WorkCastItem {
+  /** Id baris work_cast (untuk hapus satu baris, privat). */
+  id: string;
   personId: string;
   name: string;
   profilePath: string | null;
   characterName: string;
+  role: CastRole;
   orderIndex: number;
+}
+
+/** Satu kredit filmografi untuk entri manual (v1.7.1). */
+export interface ManualCreditInput {
+  title: string;
+  character?: string | null;
+  year?: number | null;
+}
+
+export interface ManualCastResult {
+  personId: string;
+  castId: string;
+  name: string;
+  characterName: string;
+  role: CastRole;
+  profilePath: string | null;
+  photoFailed: boolean;
+  photoError: string | null;
+  creditsAdded: number;
+  creditsSkipped: number;
+  notes: string[];
 }
 
 export interface PersonCredit {
