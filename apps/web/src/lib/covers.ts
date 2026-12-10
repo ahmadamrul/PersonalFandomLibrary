@@ -6,7 +6,9 @@
  * GET /api/covers/:file. Cover eksternal (URL http(s)) dipakai langsung.
  * Semua pemakaian coverPath karya di web harus lewat sini supaya cover
  * lokal tidak rusak (sebelumnya coverPath dipakai mentah sebagai src).
- * Portrait karakter sengaja TIDAK lewat sini.
+ * Portrait karakter mengikuti pola yang sama lewat resolvePortraitSrc
+ * di bawah (sejak v1.7.3 — sebelumnya portraitPath dipakai mentah dan
+ * foto yang sudah tersimpan tidak tampil).
  */
 export function resolveCoverSrc(coverPath: string | null | undefined): string | null {
   if (!coverPath) return null;
