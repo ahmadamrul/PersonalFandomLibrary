@@ -67,6 +67,23 @@ export const COVER_DOWNLOAD_ALLOWED_HOSTS: readonly string[] = [
   'i.mydramalist.com',
 ] as const;
 
+// Host tambahan KHUSUS unduhan portrait (v1.7.3) — dipakai
+// downloadPortraitToStorage saja, bukan cover karya. Dua host ini
+// adalah CDN gambar dari wiki yang jadi sumber art resmi 23 portrait
+// karakter (terverifikasi 10 Des 2026):
+// - i.namu.wiki — CDN gambar Namu Wiki; ilustrasi resmi novel
+//   The Legendary Hero is an Academy Honors Student di-host di sini.
+// - static.wikia.nocookie.net — CDN gambar statis Fandom Wiki;
+//   art resmi infobox Overgeared + Damn Reincarnation di-host di sini.
+// Keduanya hanya menyajikan file gambar statis (bukan halaman web),
+// jadi risikonya sama seperti CDN cover lain di daftar ini. Host
+// halaman wikinya sendiri (namu.wiki / *.fandom.com) tetap ditolak.
+export const PORTRAIT_DOWNLOAD_ALLOWED_HOSTS: readonly string[] = [
+  ...COVER_DOWNLOAD_ALLOWED_HOSTS,
+  'i.namu.wiki',
+  'static.wikia.nocookie.net',
+] as const;
+
 export const COVER_DOWNLOAD_TIMEOUT_MS = 15_000;
 const COVER_DOWNLOAD_MAX_REDIRECTS = 5;
 
@@ -298,7 +315,12 @@ export async function downloadCoverToStorage(
 
     const originalName = parsed.pathname.split('/').pop() ?? 'cover';
     try {
-      const coverPath = saveImageBuffer(Buffer.concat(chunks, total), contentType, originalName, subdir);
+      const coverPath = saveImageBuffer(
+        Buffer.concat(chunks, total),
+        contentType,
+        originalName,
+        subdir,
+      );
       return { coverPath };
     } catch (err) {
       if (err instanceof CoverError) return { error: err.message };
@@ -310,14 +332,24 @@ export async function downloadCoverToStorage(
   return { error: `too many redirects while downloading cover: ${url}` };
 }
 
+export function isAllowedPortraitHost(hostname: string): boolean {
+  return isAllowedCoverHost(hostname, PORTRAIT_DOWNLOAD_ALLOWED_HOSTS);
+}
+
 export type PortraitDownloadResult = { portraitPath: string } | { error: string };
 
 // Download an actor profile photo (TMDB image.tmdb.org) into
 // STORAGE_ROOT/portraits/. Same rules as covers (allowlist, MIME,
 // 10 MB, 15 s timeout); failures are returned, never thrown, so one
 // failed photo never blocks the rest of a cast confirm.
+// v1.7.3: memakai PORTRAIT_DOWNLOAD_ALLOWED_HOSTS (cover + dua CDN
+// wiki untuk art karakter) — cover karya tetap memakai daftar yang
+// lebih sempit.
 export async function downloadPortraitToStorage(url: string): Promise<PortraitDownloadResult> {
-  const downloaded = await downloadCoverToStorage(url, { subdir: 'portraits' });
+  const downloaded = await downloadCoverToStorage(url, {
+    subdir: 'portraits',
+    allowedHosts: PORTRAIT_DOWNLOAD_ALLOWED_HOSTS,
+  });
   if ('coverPath' in downloaded) return { portraitPath: downloaded.coverPath };
   return { error: downloaded.error };
 }
