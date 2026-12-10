@@ -15,6 +15,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.7.3',
+    date: '2026-12-10',
+    changes: [
+      'Foto karakter kini bisa dipasang dari halaman detail karakter (mode privat) lewat tombol ganti foto: tempel URL gambar atau pilih file dari perangkat; foto disimpan lokal di server seperti foto pemeran, dan tampil di kartu Characters, halaman detail, beranda publik, dan tab wiki karya. Sebelumnya foto karakter yang sudah tersimpan tidak tampil karena path-nya dipakai mentah sebagai alamat gambar; sekarang semua tempat itu memakai resolver yang sama dengan foto pemeran. Hapus foto kembali ke inisial (konfirmasi dua langkah).',
+      'Unduhan foto karakter memakai daftar host yang lebih luas dari cover karya: ditambah CDN gambar Namu Wiki dan CDN gambar statis Fandom Wiki — keduanya hanya menyajikan file gambar statis dan jadi sumber art resmi 23 portrait karakter yang terverifikasi 10 Des 2026. Cover karya tetap memakai daftar host yang lama.',
+      'Bulk apply sekali-pakai: data 23 portrait resmi + script yang mencocokkan karakter by nama persis, mengunduh tiap foto lewat helper yang sama, dan mengisi foto karakter; boleh dijalankan ulang — yang sudah berfoto dilewati, yang gagal dilaporkan tanpa mengubah foto yang sudah ada. Dijalankan di homelab setelah deploy, di dalam container API.',
+      'Batasan: deploy homelab + jalankan script bulk apply + cek visual 23 foto karakter di halaman Characters belum dilakukan. Tujuh karakter tanpa art resmi terverifikasi tetap tanpa foto. Dua gambar Damn Reincarnation (Anise Slywood, Kristina Rogeris) berasal dari infobox Fandom Wiki — art resmi, tapi mediumnya (panel manhwa vs ilustrasi novel) tidak terdokumentasi eksplisit di halaman file wiki.',
+    ],
+  },
+  {
     version: '1.7.2',
     date: '2026-12-10',
     changes: [
