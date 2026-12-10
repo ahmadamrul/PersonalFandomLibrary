@@ -46,6 +46,9 @@ export interface ArsipSyncProposal {
   /** null = tidak berubah. (v1.6.2) */
   oldLinks: ArsipSyncLink[] | null;
   newLinks: ArsipSyncLink[] | null;
+  /** Rating 0–100; null = proposal ini tidak membawa perubahan rating. (v1.7.0) */
+  oldRating: number | null;
+  newRating: number | null;
   arsipUpdatedAt: number | null;
   pflUpdatedAt: number | null;
   status: string;
