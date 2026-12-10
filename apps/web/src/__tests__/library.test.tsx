@@ -135,7 +135,7 @@ describe('Library', () => {
 
     expect(await screen.findByText('Overgeared')).toBeInTheDocument();
     expect(screen.getByText('Solo Leveling')).toBeInTheDocument();
-    expect(screen.getByText('Halaman 1 dari 1 · 2 karya')).toBeInTheDocument();
+    expect(screen.getByText('Menampilkan 2 dari 2 karya')).toBeInTheDocument();
   });
 
   it('menampilkan EmptyState saat list kosong', async () => {
@@ -298,7 +298,7 @@ describe('Library — tab kategori media', () => {
     // loading, daftar kosong sesaat, jadi jangan assert dari ketiadaan saja).
     expect(await screen.findByText('Solo Leveling')).toBeInTheDocument();
     expect(screen.queryByText('Overgeared')).not.toBeInTheDocument();
-    expect(screen.getByText('Halaman 1 dari 1 · 1 karya')).toBeInTheDocument();
+    expect(screen.getByText('Menampilkan 1 dari 1 karya')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Manga/ })).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -529,5 +529,103 @@ describe('Library — kepadatan tampilan (v1.6.1)', () => {
     await screen.findByText('Overgeared');
     expect(screen.getByRole('slider', { name: 'Kepadatan tampilan' })).toHaveValue('3');
     expect(document.querySelector("div[style*='minmax(205px']")).not.toBeNull();
+  });
+});
+
+describe('Library — infinite scroll (v1.7.2)', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // 25 karya: 20 novel (Karya 1–20) + 5 manhwa (Karya 21–25), limit 12
+  // berarti 3 halaman server (12 + 12 + 1).
+  function makeManyWorks(): WorksPage {
+    const items: WorksPage['items'] = Array.from({ length: 25 }, (_, i) => {
+      const n = i + 1;
+      return {
+        id: `work-${n}`,
+        title: `Karya ${n}`,
+        description: `Deskripsi karya ${n}.`,
+        mediaType: n <= 20 ? 'novel' : 'manhwa',
+        status: 'reading',
+        releaseYear: 2020,
+        author: 'Author',
+        artist: '',
+        studio: '',
+        publisher: '',
+        rating: 80,
+        genres: ['Fantasy'],
+        tags: [],
+      };
+    });
+    return { items, total: 25, page: 1, limit: 12, totalPages: 3 };
+  }
+
+  function renderLibrary() {
+    renderWithProviders(
+      <Routes>
+        <Route path="/library" element={<Library />} />
+      </Routes>,
+      ['/library'],
+    );
+  }
+
+  it('Muat lagi memuat halaman berikutnya dan menambahkan item tanpa duplikat', async () => {
+    vi.stubGlobal('fetch', mockFetchForWorks(makeManyWorks()));
+    renderLibrary();
+
+    expect(await screen.findByText('Karya 1')).toBeInTheDocument();
+    expect(screen.getByText('Menampilkan 12 dari 25 karya')).toBeInTheDocument();
+    expect(screen.queryByText('Karya 13')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Muat lagi' }));
+    await waitFor(() => {
+      expect(screen.getByText('Menampilkan 24 dari 25 karya')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Karya 13')).toBeInTheDocument();
+    expect(screen.getByText('Karya 24')).toBeInTheDocument();
+    // Item halaman pertama tidak dobel setelah halaman kedua ditambahkan.
+    expect(screen.getAllByText('Karya 1')).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Muat lagi' }));
+    await waitFor(() => {
+      expect(screen.getByText('Menampilkan 25 dari 25 karya')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Karya 25')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Muat lagi' })).not.toBeInTheDocument();
+    expect(screen.getByText('Semua karya sudah ditampilkan.')).toBeInTheDocument();
+  });
+
+  it('filter berubah me-reset ke halaman pertama', async () => {
+    vi.stubGlobal('fetch', mockFetchForWorks(makeManyWorks()));
+    renderLibrary();
+
+    expect(await screen.findByText('Karya 1')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Muat lagi' }));
+    await waitFor(() => {
+      expect(screen.getByText('Menampilkan 24 dari 25 karya')).toBeInTheDocument();
+    });
+
+    // Pindah ke tab Manga: hanya 5 manhwa yang cocok, satu halaman.
+    fireEvent.click(screen.getByRole('tab', { name: /Manga/ }));
+    await waitFor(() => {
+      expect(screen.getByText('Menampilkan 5 dari 5 karya')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Karya 21')).toBeInTheDocument();
+    expect(screen.queryByText('Karya 1')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Karya 21')).toHaveLength(1);
+  });
+
+  it('tidak ada request halaman berikutnya saat sudah di halaman terakhir', async () => {
+    const fetchMock = mockFetchForWorks(samplePage);
+    vi.stubGlobal('fetch', fetchMock);
+    renderLibrary();
+
+    expect(await screen.findByText('Overgeared')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Muat lagi' })).not.toBeInTheDocument();
+    expect(screen.getByText('Semua karya sudah ditampilkan.')).toBeInTheDocument();
+
+    const calls = fetchMock.mock.calls.map((call) => String(call[0]));
+    expect(calls.some((url) => url.includes('page=2'))).toBe(false);
   });
 });
