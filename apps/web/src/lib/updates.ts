@@ -1,5 +1,5 @@
-import type { MediaType, WorkStatus } from "@pfl/shared";
-import { request, type Work } from "./works";
+import type { MediaType, WorkStatus } from '@pfl/shared';
+import { request, type Work } from './works';
 
 /**
  * Client Pembaruan / auto-update dengan diff-review (v1, UI saja).
@@ -25,14 +25,14 @@ import { request, type Work } from "./works";
  */
 
 /** Sumber eksternal yang bisa dipantau. */
-export type UpdateSource = "mangadex" | "jikan" | "anilist" | "shinigami" | "komiku";
+export type UpdateSource = 'mangadex' | 'jikan' | 'anilist' | 'shinigami' | 'komiku';
 
 export const UPDATE_SOURCES: { value: UpdateSource; label: string }[] = [
-  { value: "mangadex", label: "MangaDex" },
-  { value: "jikan", label: "Jikan" },
-  { value: "anilist", label: "AniList" },
-  { value: "shinigami", label: "Shinigami" },
-  { value: "komiku", label: "Komiku" },
+  { value: 'mangadex', label: 'MangaDex' },
+  { value: 'jikan', label: 'Jikan' },
+  { value: 'anilist', label: 'AniList' },
+  { value: 'shinigami', label: 'Shinigami' },
+  { value: 'komiku', label: 'Komiku' },
 ];
 
 export interface ParsedSourceUrl {
@@ -40,8 +40,7 @@ export interface ParsedSourceUrl {
   externalId: string;
 }
 
-const MANGADEX_UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MANGADEX_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Ambil sumber + External ID dari link judul (atau link chapter Komiku)
@@ -57,49 +56,41 @@ export function parseSourceUrl(raw: string): ParsedSourceUrl | null {
   } catch {
     return null;
   }
-  const host = url.hostname.replace(/^www\./, "");
-  const parts = url.pathname.split("/").filter(Boolean);
+  const host = url.hostname.replace(/^www\./, '');
+  const parts = url.pathname.split('/').filter(Boolean);
 
-  if (host === "mangadex.org" || host === "mangadex.com") {
-    if (parts[0] === "title" && parts[1] && MANGADEX_UUID_RE.test(parts[1])) {
-      return { source: "mangadex", externalId: parts[1] };
+  if (host === 'mangadex.org' || host === 'mangadex.com') {
+    if (parts[0] === 'title' && parts[1] && MANGADEX_UUID_RE.test(parts[1])) {
+      return { source: 'mangadex', externalId: parts[1] };
     }
     return null;
   }
-  if (host === "myanimelist.net") {
-    if (
-      (parts[0] === "manga" || parts[0] === "anime") &&
-      parts[1] &&
-      /^\d+$/.test(parts[1])
-    ) {
-      return { source: "jikan", externalId: parts[1] };
+  if (host === 'myanimelist.net') {
+    if ((parts[0] === 'manga' || parts[0] === 'anime') && parts[1] && /^\d+$/.test(parts[1])) {
+      return { source: 'jikan', externalId: parts[1] };
     }
     return null;
   }
-  if (host === "anilist.co") {
-    if (
-      (parts[0] === "manga" || parts[0] === "anime") &&
-      parts[1] &&
-      /^\d+$/.test(parts[1])
-    ) {
-      return { source: "anilist", externalId: parts[1] };
+  if (host === 'anilist.co') {
+    if ((parts[0] === 'manga' || parts[0] === 'anime') && parts[1] && /^\d+$/.test(parts[1])) {
+      return { source: 'anilist', externalId: parts[1] };
     }
     return null;
   }
-  if (host === "s1.shinigami.mx" || host === "shinigami.mx") {
-    if (parts[0] === "series" && parts[1] && MANGADEX_UUID_RE.test(parts[1])) {
-      return { source: "shinigami", externalId: parts[1] };
+  if (host === 's1.shinigami.mx' || host === 'shinigami.mx') {
+    if (parts[0] === 'series' && parts[1] && MANGADEX_UUID_RE.test(parts[1])) {
+      return { source: 'shinigami', externalId: parts[1] };
     }
     return null;
   }
-  if (host === "komiku.org") {
-    if (parts[0] === "manga" && parts[1]) {
-      return { source: "komiku", externalId: parts[1] };
+  if (host === 'komiku.org') {
+    if (parts[0] === 'manga' && parts[1]) {
+      return { source: 'komiku', externalId: parts[1] };
     }
     const chapterMatch = parts[0]?.match(/^(.+)-chapter-\d+(\.\d+)?$/);
     const chapterSlug = chapterMatch?.[1];
     if (chapterSlug) {
-      return { source: "komiku", externalId: chapterSlug };
+      return { source: 'komiku', externalId: chapterSlug };
     }
     return null;
   }
@@ -107,14 +98,9 @@ export function parseSourceUrl(raw: string): ParsedSourceUrl | null {
 }
 
 export type UpdateProposalField =
-  | "latest_chapter"
-  | "latest_episode"
-  | "status"
-  | "total_chapter"
-  | "total_episode"
-  | "cover";
+  'latest_chapter' | 'latest_episode' | 'status' | 'total_chapter' | 'total_episode' | 'cover';
 
-export type UpdateProposalStatus = "pending" | "applied" | "rejected";
+export type UpdateProposalStatus = 'pending' | 'applied' | 'rejected';
 
 /** Satu karya yang dipantau update-nya. */
 export interface WatchlistItem {
@@ -196,6 +182,10 @@ export interface ResolveMatch {
 /**
  * Hasil kenali link (POST /api/updates/resolve): snapshot judul di
  * sumber + karya lokal yang cocok (kalau ada).
+ * `snapshotError` terisi kalau fetch metadata sumber gagal TAPI link
+ * tetap mengenali sebuah karya (resolve parsial): judul/metadata
+ * kosong, tapi `match` terisi — UI tetap memilih karya itu dan
+ * menampilkan error ini sebagai peringatan, bukan kegagalan resolve.
  */
 export interface ResolveResult {
   source: UpdateSource;
@@ -209,6 +199,7 @@ export interface ResolveResult {
   coverUrl?: string | null;
   mediaType: MediaType;
   match: ResolveMatch | null;
+  snapshotError?: string | null;
 }
 
 export interface CreateFromLinkResult {
@@ -221,9 +212,9 @@ export interface CreateFromLinkResult {
  * gagal — pesan asli API dilempar sebagai Error lewat `request`).
  */
 export function resolveLink(sourceUrl: string): Promise<ResolveResult> {
-  return request<ResolveResult>("/updates/resolve", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+  return request<ResolveResult>('/updates/resolve', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ sourceUrl }),
   });
 }
@@ -237,9 +228,9 @@ export function createFromLink(
   sourceUrl: string,
   mediaType?: MediaType,
 ): Promise<CreateFromLinkResult> {
-  return request<CreateFromLinkResult>("/updates/create-from-link", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+  return request<CreateFromLinkResult>('/updates/create-from-link', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       sourceUrl,
       ...(mediaType ? { mediaType } : {}),
@@ -248,15 +239,13 @@ export function createFromLink(
 }
 
 export function listWatchlist(): Promise<{ items: WatchlistItem[] }> {
-  return request<{ items: WatchlistItem[] }>("/updates/watchlist");
+  return request<{ items: WatchlistItem[] }>('/updates/watchlist');
 }
 
-export function addWatchlist(
-  input: WatchlistInput,
-): Promise<WatchlistItem> {
-  return request<WatchlistItem>("/updates/watchlist", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+export function addWatchlist(input: WatchlistInput): Promise<WatchlistItem> {
+  return request<WatchlistItem>('/updates/watchlist', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       workId: input.workId,
       source: input.source,
@@ -268,7 +257,7 @@ export function addWatchlist(
 
 export async function deleteWatchlist(id: string): Promise<void> {
   await request<void>(`/updates/watchlist/${encodeURIComponent(id)}`, {
-    method: "DELETE",
+    method: 'DELETE',
   });
 }
 
@@ -276,41 +265,37 @@ export async function deleteWatchlist(id: string): Promise<void> {
  * Cek update ke sumber. Tanpa workId = cek semua karya di watchlist.
  */
 export function checkUpdates(workId?: string): Promise<CheckResult> {
-  return request<CheckResult>("/updates/check", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+  return request<CheckResult>('/updates/check', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(workId ? { workId } : {}),
   });
 }
 
 export function listProposals(
-  status: UpdateProposalStatus | "all" = "pending",
+  status: UpdateProposalStatus | 'all' = 'pending',
 ): Promise<{ items: UpdateProposal[] }> {
-  return request<{ items: UpdateProposal[] }>(
-    `/updates/proposals?status=${status}`,
-  );
+  return request<{ items: UpdateProposal[] }>(`/updates/proposals?status=${status}`);
 }
 
 export function applyProposals(proposalIds: string[]): Promise<ApplyResult> {
-  return request<ApplyResult>("/updates/apply", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+  return request<ApplyResult>('/updates/apply', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ proposalIds }),
   });
 }
 
-export function rejectProposals(
-  proposalIds: string[],
-): Promise<RejectResult> {
-  return request<RejectResult>("/updates/reject", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+export function rejectProposals(proposalIds: string[]): Promise<RejectResult> {
+  return request<RejectResult>('/updates/reject', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ proposalIds }),
   });
 }
 
 export function getPendingCount(): Promise<{ count: number }> {
-  return request<{ count: number }>("/updates/pending-count");
+  return request<{ count: number }>('/updates/pending-count');
 }
 
 /**
@@ -318,10 +303,10 @@ export function getPendingCount(): Promise<{ count: number }> {
  * pending berubah (cek / terapkan / tolak), supaya badge di sidebar
  * (Layout) bisa refresh tanpa reload halaman.
  */
-export const UPDATES_CHANGED_EVENT = "pfl:updates-changed";
+export const UPDATES_CHANGED_EVENT = 'pfl:updates-changed';
 
 export function notifyUpdatesChanged(): void {
-  if (typeof window !== "undefined") {
+  if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(UPDATES_CHANGED_EVENT));
   }
 }
