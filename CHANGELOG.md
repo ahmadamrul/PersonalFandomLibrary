@@ -4,6 +4,11 @@ Riwayat perubahan aplikasi. Data yang sama juga tampil di halaman
 **Log Update** (`/changelog`) di aplikasi — kedua sumber ini harus
 dijaga sinkron.
 
+## v1.6.5 — 10 Des 2026
+
+- Fallback cover dari penyimpanan Arsip saat apply: kalau tautan cover di proposal gagal diunduh (misalnya 404 atau host tidak terjangkau dari server), apply kini mencoba sekali lagi dengan file cover yang tersimpan di bucket "covers" Arsip — dicari lewat daftar isi bucket berdasarkan id komik — sebelum menyerah. Kalau fallback berhasil, cover terpasang seperti biasa dan pemakaiannya tercatat di log aktivitas; kalau keduanya gagal, error gabungan menyebut kedua percobaan supaya jelas apa yang sudah dicoba. Berlaku untuk proposal Baru maupun Update; kegagalan satu proposal tidak menggagalkan yang lain. Tanpa konfigurasi Supabase di server, fallback dilewati diam-diam dan error aslinya yang dikembalikan.
+- Batasan: retry live dua proposal sisa (Komik Please Don't Die! dan Teacher's Efforts) + deploy homelab belum dilakukan.
+
 ## v1.6.4 — 10 Des 2026
 
 - Cover dari penyimpanan Arsip: refresh kini menemukan cover yang tautannya kosong di katalog — file cover di bucket "covers" (jalur `<id-user>/<id-komik>/<nama-file>`) dicari lewat daftar isi bucket, dan tautan cover berupa path relatif dibangun jadi URL publik. Ringkasan refresh menampilkan statistik cover: berapa dari tautan, berapa dari path, berapa dari daftar bucket, berapa yang masih tanpa cover. Karya yang sudah masuk library tapi cover-nya kosong kini muncul sebagai proposal Update cover-only begitu cover-nya ketemu — terapkan seperti biasa, tidak ada backfill khusus.
