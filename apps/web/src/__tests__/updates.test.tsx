@@ -287,13 +287,13 @@ describe('Halaman Pembaruan — proposal pending', () => {
   });
 });
 
-describe('Sidebar — badge pending-count Pembaruan', () => {
+describe('Sidebar — badge pending-count di Pengaturan (v1.8.0)', () => {
   beforeEach(() => {
     window.localStorage.clear();
     vi.unstubAllGlobals();
   });
 
-  it('badge angka tampil di nav Pembaruan saat pending-count > 0', async () => {
+  it('badge angka tampil di nav Pengaturan saat pending-count > 0', async () => {
     vi.stubGlobal('fetch', mockFetch());
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -313,8 +313,10 @@ describe('Sidebar — badge pending-count Pembaruan', () => {
     const badge = await screen.findByLabelText('3 proposal pending');
     expect(badge).toBeInTheDocument();
     expect(badge.textContent).toBe('3');
-    const navLink = screen.getByRole('link', { name: /Pembaruan/ });
-    expect(navLink.getAttribute('href')).toBe('/updates');
+    const navLink = screen.getByRole('link', { name: /Pengaturan/ });
+    expect(navLink.getAttribute('href')).toBe('/settings');
+    // Pembaruan sudah jadi tab Pengaturan, bukan menu sidebar.
+    expect(screen.queryByRole('link', { name: /^Pembaruan/ })).toBeNull();
   });
 
   it('badge disembunyikan saat endpoint pending-count gagal', async () => {
@@ -353,7 +355,7 @@ describe('Sidebar — badge pending-count Pembaruan', () => {
     await screen.findByText('PFL');
     await waitFor(() => expect(screen.queryByLabelText(/proposal pending/)).toBeNull());
     // Nav tetap ada, halaman tidak crash.
-    expect(screen.getByRole('link', { name: /Pembaruan/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Pengaturan/ })).toBeInTheDocument();
   });
 });
 
