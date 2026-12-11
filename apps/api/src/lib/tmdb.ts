@@ -195,11 +195,7 @@ export async function fetchTmdbCredits(
   kind: TmdbMediaKind,
   fetchImpl: FetchImpl = globalThis.fetch,
 ): Promise<TmdbCastMember[]> {
-  const data = await fetchTmdbJson(
-    `/${kind}/${tmdbId}/credits`,
-    {},
-    fetchImpl,
-  );
+  const data = await fetchTmdbJson(`/${kind}/${tmdbId}/credits`, {}, fetchImpl);
   const record = asRecord(data);
   const cast = record === null || !Array.isArray(record.cast) ? [] : record.cast;
   const members: TmdbCastMember[] = [];
@@ -311,10 +307,7 @@ export async function fetchTmdbPersonCredits(
     fetchTmdbJson(`/person/${tmdbPersonId}/tv_credits`, {}, fetchImpl).catch(() => null),
     fetchTmdbJson(`/person/${tmdbPersonId}/movie_credits`, {}, fetchImpl).catch(() => null),
   ]);
-  const merged = [
-    ...parseCreditList(tv, 'tv', 'cast'),
-    ...parseCreditList(movie, 'movie', 'cast'),
-  ];
+  const merged = [...parseCreditList(tv, 'tv', 'cast'), ...parseCreditList(movie, 'movie', 'cast')];
   const seen = new Set<string>();
   const deduped = merged.filter((credit) => {
     const key = `${credit.mediaKind}:${credit.tmdbShowId}`;
@@ -334,4 +327,28 @@ export function tmdbProfileImageUrl(profilePath: string): string {
 /** URL poster ukuran w185 (ditampilkan langsung, tidak diunduh). */
 export function tmdbPosterImageUrl(posterPath: string): string {
   return `https://image.tmdb.org/t/p/w185${posterPath}`;
+}
+
+/**
+ * Rating publik TMDB (vote_average, skala 0–10) untuk satu judul
+ * (v1.7.6, multi-sumber rating). Tanpa TMDB_API_KEY melempar
+ * TmdbError('NOT_CONFIGURED') seperti fungsi TMDB lain — caller
+ * (refresh rating) menerjemahkannya jadi "tidak tersedia", bukan
+ * error ke user. Mengembalikan null kalau vote_average kosong/0
+ * (belum ada yang memberi rating — tidak dikarang).
+ */
+export async function fetchTmdbRating(
+  tmdbId: number,
+  kind: TmdbMediaKind,
+  fetchImpl: FetchImpl = globalThis.fetch,
+): Promise<{ value: number; scale: number; url: string } | null> {
+  const data = await fetchTmdbJson(`/${kind}/${tmdbId}`, {}, fetchImpl);
+  const record = asRecord(data);
+  const voteAverage = record === null ? undefined : numField(record, 'vote_average');
+  if (voteAverage === undefined || voteAverage <= 0) return null;
+  return {
+    value: voteAverage,
+    scale: 10,
+    url: `https://www.themoviedb.org/${kind}/${tmdbId}`,
+  };
 }
