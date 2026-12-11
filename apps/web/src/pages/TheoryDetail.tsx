@@ -69,7 +69,7 @@ export default function TheoryDetail() {
   const workTitle = linkedWorkTitle(theory, works);
 
   return (
-    <div>
+    <div className="mx-auto w-full min-w-0 max-w-5xl">
       <PageHeader
         title={theory.title}
         actions={
@@ -136,18 +136,18 @@ export default function TheoryDetail() {
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <h2 className="mb-3 text-base font-semibold">Teori</h2>
-            <p className="whitespace-pre-wrap text-sm leading-relaxed">{theory.body}</p>
+            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{theory.body}</p>
           </Card>
           <div className="space-y-4">
             <Card>
               <h2 className="mb-3 text-base font-semibold">Bukti pendukung</h2>
-              <p className="whitespace-pre-wrap text-sm leading-relaxed">
+              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
                 {theory.evidence || 'Belum ada bukti tercatat.'}
               </p>
             </Card>
             <Card>
               <h2 className="mb-3 text-base font-semibold">Argumen penentang</h2>
-              <p className="whitespace-pre-wrap text-sm leading-relaxed">
+              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
                 {theory.counterarguments || 'Belum ada argumen penentang tercatat.'}
               </p>
             </Card>
