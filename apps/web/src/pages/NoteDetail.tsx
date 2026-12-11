@@ -1,27 +1,28 @@
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { NotebookPen, Pencil, Trash2 } from "lucide-react";
-import {
-  deleteNote,
-  getNote,
-  noteBody,
-  noteEntityLabel,
-  noteWorkId,
-} from "../lib/tracking";
-import { useWorkOptions } from "../lib/knowledge";
-import Markdown from "../components/Markdown";
-import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { NotebookPen, Pencil, Trash2 } from 'lucide-react';
+import { deleteNote, getNote, noteBody, noteEntityLabel, noteWorkId } from '../lib/tracking';
+import { useWorkOptions } from '../lib/knowledge';
+import Markdown from '../components/Markdown';
+import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 
 export default function NoteDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // Mode Edit (v1.7.8): Hapus hanya muncul setelah klik Edit.
+  const [editMode, setEditMode] = useState(false);
 
-  const { data: note, isPending, isError, error } = useQuery({
-    queryKey: ["note", id],
-    queryFn: () => getNote(id ?? ""),
+  const {
+    data: note,
+    isPending,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ['note', id],
+    queryFn: () => getNote(id ?? ''),
     enabled: Boolean(id),
   });
 
@@ -29,10 +30,10 @@ export default function NoteDetail() {
   const works = worksQuery.data?.items ?? [];
 
   const deleteMutation = useMutation({
-    mutationFn: () => deleteNote(id ?? ""),
+    mutationFn: () => deleteNote(id ?? ''),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["notes"] });
-      navigate("/notes");
+      void queryClient.invalidateQueries({ queryKey: ['notes'] });
+      navigate('/notes');
     },
   });
 
@@ -71,12 +72,29 @@ export default function NoteDetail() {
         title={note.title}
         actions={
           <>
-            <Link to={`/notes/${note.id}/edit`}>
-              <Button variant="ghost">
+            {!editMode ? (
+              <Button variant="ghost" onClick={() => setEditMode(true)}>
                 <Pencil className="h-4 w-4" /> Edit
               </Button>
-            </Link>
-            {confirmingDelete ? (
+            ) : (
+              <>
+                <Link to={`/notes/${note.id}/edit`}>
+                  <Button variant="ghost">
+                    <Pencil className="h-4 w-4" /> Edit data
+                  </Button>
+                </Link>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setEditMode(false);
+                    setConfirmingDelete(false);
+                  }}
+                >
+                  Selesai
+                </Button>
+              </>
+            )}
+            {editMode && (confirmingDelete ? (
               <>
                 <Button
                   variant="danger"
@@ -93,7 +111,7 @@ export default function NoteDetail() {
               <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
                 <Trash2 className="h-4 w-4" /> Hapus
               </Button>
-            )}
+            ))}
           </>
         }
       />
@@ -109,7 +127,9 @@ export default function NoteDetail() {
             <Badge>{linkedWorkTitle}</Badge>
           </Link>
         ) : null}
-        {note.tags?.map((tag) => <Badge key={tag}>{tag}</Badge>)}
+        {note.tags?.map((tag) => (
+          <Badge key={tag}>{tag}</Badge>
+        ))}
       </div>
 
       <Card>
