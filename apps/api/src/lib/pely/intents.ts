@@ -21,6 +21,7 @@ export type PelyIntent =
   | 'SEARCH_FALLBACK'
   | 'GET_PROGRESS'
   | 'GET_RELATIONSHIPS'
+  | 'GET_PERSON_DETAIL'
   | 'GET_LIBRARY_STATS'
   | 'FIND_INCOMPLETE_DATA'
   | 'FIND_DUPLICATES'
@@ -74,18 +75,102 @@ export interface NamedRow {
 }
 
 const FILLER_WORDS = new Set([
-  'tolong', 'dong', 'ya', 'kak', 'pely', 'hai', 'halo', 'yang', 'tentang',
-  'buat', 'untuk', 'dari', 'di', 'ke', 'dan', 'atau', 'apa', 'aja', 'saja',
-  'sih', 'nih', 'tuh', 'gue', 'gua', 'aku', 'saya', 'ku', 'kamu', 'cari',
-  'carikan', 'tampilin', 'tampilkan', 'tunjukin', 'tunjukkan', 'ada', 'judul',
-  'karya', 'buku', 'komik', 'novel', 'manhwa', 'manhua', 'drama', 'anime',
-  'film', 'karakter', 'tokoh', 'teori', 'diskusi', 'catatan', 'note', 'event',
-  'universe', 'semesta', 'dunia', 'kejadian', 'peristiwa', 'timeline',
-  'kronologi', 'siapa', 'berapa', 'banyak', 'koleksi', 'library', 'tambah',
-  'tambahin', 'masukin', 'masukkan', 'bikin', 'tulis', 'baru', 'list', 'semua',
-  'lagi', 'udah', 'sudah', 'belum', 'tanpa',
+  'tolong',
+  'dong',
+  'ya',
+  'kak',
+  'pely',
+  'hai',
+  'halo',
+  'yang',
+  'tentang',
+  'buat',
+  'untuk',
+  'dari',
+  'di',
+  'ke',
+  'dan',
+  'atau',
+  'apa',
+  'aja',
+  'saja',
+  'sih',
+  'nih',
+  'tuh',
+  'gue',
+  'gua',
+  'aku',
+  'saya',
+  'ku',
+  'kamu',
+  'cari',
+  'carikan',
+  'tampilin',
+  'tampilkan',
+  'tunjukin',
+  'tunjukkan',
+  'ada',
+  'judul',
+  'karya',
+  'buku',
+  'komik',
+  'novel',
+  'manhwa',
+  'manhua',
+  'drama',
+  'anime',
+  'film',
+  'karakter',
+  'tokoh',
+  'teori',
+  'diskusi',
+  'catatan',
+  'note',
+  'event',
+  'universe',
+  'semesta',
+  'dunia',
+  'kejadian',
+  'peristiwa',
+  'timeline',
+  'kronologi',
+  'siapa',
+  'berapa',
+  'banyak',
+  'koleksi',
+  'library',
+  'tambah',
+  'tambahin',
+  'masukin',
+  'masukkan',
+  'bikin',
+  'tulis',
+  'baru',
+  'list',
+  'semua',
+  'lagi',
+  'udah',
+  'sudah',
+  'belum',
+  'tanpa',
   // Kata hubungan — intent-nya sendiri, bukan nama entity.
-  'istri', 'suami', 'pacar', 'pasangan', 'menikah', 'nikah', 'kekasih', 'jodoh',
+  'istri',
+  'suami',
+  'pacar',
+  'pasangan',
+  'menikah',
+  'nikah',
+  'kekasih',
+  'jodoh',
+  'selir',
+  'tunangan',
+  'mantan',
+  'naksir',
+  'tanggal',
+  'lahir',
+  'umur',
+  'bio',
+  'biografi',
 ]);
 
 // Each rule is tried in order; the first match wins. Patterns run against
@@ -100,9 +185,16 @@ const EARLY_RULES: { intent: PelyIntent; patterns: RegExp[] }[] = [
   {
     intent: 'HELP',
     patterns: [
-      /\bbantu\b/, /\bhelp\b/, /bisa apa/, /apa (aja|saja) yang bisa/,
-      /apa yang bisa kamu/, /\bperintah\b/, /cara pakai/, /cara pake/,
-      /gimana cara/, /bagaimana cara/,
+      /\bbantu\b/,
+      /\bhelp\b/,
+      /bisa apa/,
+      /apa (aja|saja) yang bisa/,
+      /apa yang bisa kamu/,
+      /\bperintah\b/,
+      /cara pakai/,
+      /cara pake/,
+      /gimana cara/,
+      /bagaimana cara/,
     ],
   },
   {
@@ -111,74 +203,144 @@ const EARLY_RULES: { intent: PelyIntent; patterns: RegExp[] }[] = [
     // pencarian karya ("istri" bukan kata kunci karya).
     intent: 'GET_RELATIONSHIPS',
     patterns: [
-      /\bistri\b/, /\bsuami\b/, /\bpacar\b/, /\bpasangan\b/,
-      /\bmenikah\b/, /\bnikah\b/, /\bkekasih\b/, /\bjodoh\b/,
+      /\bistri\b/,
+      /\bsuami\b/,
+      /\bpacar\b/,
+      /\bpasangan\b/,
+      /\bmenikah\b/,
+      /\bnikah\b/,
+      /\bkekasih\b/,
+      /\bjodoh\b/,
+      /\bselir\b/,
+      /\btunangan\b/,
+      /\bmantan\b/,
+      /\bnaksir\b/,
+    ],
+  },
+  {
+    // Bio / tanggal lahir aktor & karakter (v1.7.8) — dicek setelah
+    // relationship supaya "istri Grid berapa" tetap relationship.
+    intent: 'GET_PERSON_DETAIL',
+    patterns: [
+      /tanggal lahir/,
+      /tempat lahir/,
+      /lahir kapan/,
+      /kapan lahir/,
+      /umur.*berapa/,
+      /berapa umur/,
+      /\bbiografi\b/,
+      /\bbio\b/,
     ],
   },
   {
     intent: 'FIND_DUPLICATES',
     patterns: [
-      /\bduplikat\b/, /\bdobel\b/, /\bganda\b/, /\brangkap\b/,
-      /ada yang sama/, /sama persis/,
+      /\bduplikat\b/,
+      /\bdobel\b/,
+      /\bganda\b/,
+      /\brangkap\b/,
+      /ada yang sama/,
+      /sama persis/,
     ],
   },
   {
     intent: 'FIND_INCOMPLETE_DATA',
     patterns: [
-      /tanpa cover/, /tidak ada cover/, /tanpa deskripsi/,
-      /tidak ada deskripsi/, /belum lengkap/, /data kosong/,
-      /data yang kurang/, /yang belum ada/, /tanpa rating/, /tanpa gambar/,
-      /tidak ada gambar/, /belum diisi/,
-      /periksa (library|koleksi|pustaka)/, /cek (library|koleksi|pustaka)/,
-      /kesehatan (library|data)/, /ada yang kurang/,
+      /tanpa cover/,
+      /tidak ada cover/,
+      /tanpa deskripsi/,
+      /tidak ada deskripsi/,
+      /belum lengkap/,
+      /data kosong/,
+      /data yang kurang/,
+      /yang belum ada/,
+      /tanpa rating/,
+      /tanpa gambar/,
+      /tidak ada gambar/,
+      /belum diisi/,
+      /periksa (library|koleksi|pustaka)/,
+      /cek (library|koleksi|pustaka)/,
+      /kesehatan (library|data)/,
+      /ada yang kurang/,
       /library.*(kurang|lengkap|berantakan)/,
-      /teori.*belum (terjawab|terpecahkan|tuntas)/, /belum terjawab/,
-      /belum terpecahkan/, /teori.*(unresolved|terbuka)/,
+      /teori.*belum (terjawab|terpecahkan|tuntas)/,
+      /belum terjawab/,
+      /belum terpecahkan/,
+      /teori.*(unresolved|terbuka)/,
     ],
   },
   {
     intent: 'CREATE_NOTE',
     patterns: [
-      /tambah catatan/, /tambahin catatan/, /buat catatan/,
-      /bikin catatan/, /catatan baru/, /tulis catatan/,
+      /tambah catatan/,
+      /tambahin catatan/,
+      /buat catatan/,
+      /bikin catatan/,
+      /catatan baru/,
+      /tulis catatan/,
     ],
   },
   {
     intent: 'UPDATE_PROGRESS',
     patterns: [
-      /update progress/, /ubah progress/, /update chapter/, /update episode/,
-      /lanjut chapter/, /lanjut episode/,
-      /sampai chapter \d+/, /sampai episode \d+/,
-      /chapter \d+/, /episode \d+/, /volume \d+/, /season \d+/,
+      /update progress/,
+      /ubah progress/,
+      /update chapter/,
+      /update episode/,
+      /lanjut chapter/,
+      /lanjut episode/,
+      /sampai chapter \d+/,
+      /sampai episode \d+/,
+      /chapter \d+/,
+      /episode \d+/,
+      /volume \d+/,
+      /season \d+/,
     ],
   },
   {
     intent: 'UPDATE_WORK_STATUS',
     patterns: [
-      /ubah status/, /ganti status/, /tandai selesai/, /tandai tamat/,
-      /tandai (selesai|tamat|drop|pause)/, /selesai baca/, /selesai nonton/,
+      /ubah status/,
+      /ganti status/,
+      /tandai selesai/,
+      /tandai tamat/,
+      /tandai (selesai|tamat|drop|pause)/,
+      /selesai baca/,
+      /selesai nonton/,
       /status.*(jadi|ke) (selesai|tamat|reading|completed|planned|paused|dropped)/,
     ],
   },
   {
     intent: 'CREATE_THEORY',
     patterns: [
-      /tambah teori/, /tambahin teori/, /buat teori/, /bikin teori/,
-      /teori baru/, /punya teori/,
+      /tambah teori/,
+      /tambahin teori/,
+      /buat teori/,
+      /bikin teori/,
+      /teori baru/,
+      /punya teori/,
     ],
   },
   {
     intent: 'CREATE_DISCUSSION',
     patterns: [
-      /tambah diskusi/, /tambahin diskusi/, /buat diskusi/,
-      /bikin diskusi/, /diskusi baru/, /mulai diskusi/,
+      /tambah diskusi/,
+      /tambahin diskusi/,
+      /buat diskusi/,
+      /bikin diskusi/,
+      /diskusi baru/,
+      /mulai diskusi/,
     ],
   },
   {
     intent: 'ADD_TO_COLLECTION',
     patterns: [
-      /tambah ke koleksi/, /tambahin ke koleksi/, /masukin koleksi/,
-      /masukkan koleksi/, /tambah .*ke koleksi/, /ke koleksi/,
+      /tambah ke koleksi/,
+      /tambahin ke koleksi/,
+      /masukin koleksi/,
+      /masukkan koleksi/,
+      /tambah .*ke koleksi/,
+      /ke koleksi/,
     ],
   },
 ];
@@ -187,19 +349,39 @@ const LATE_RULES: { intent: PelyIntent; patterns: RegExp[] }[] = [
   {
     intent: 'GET_PROGRESS',
     patterns: [
-      /lagi baca/, /lagi (nonton|tonton)/, /sedang baca/, /sedang (nonton|tonton)/,
-      /udah sampai/, /sudah sampai/, /chapter berapa/, /episode berapa/,
-      /\bprogress\b/, /status baca/, /lagi .*apa/, /udah baca/, /udah (nonton|tonton)/,
-      /lagi\b.*\bbaca\b/, /lagi\b.*\b(nonton|tonton)\b/, /apa yang lagi/,
-      /sudah\b.*\b(nonton|tonton|baca)\b/, /terakhir (baca|nonton|tonton)/,
-      /total (episode|chapter|volume)\b/, /sampai (chapter|episode)/,
+      /lagi baca/,
+      /lagi (nonton|tonton)/,
+      /sedang baca/,
+      /sedang (nonton|tonton)/,
+      /udah sampai/,
+      /sudah sampai/,
+      /chapter berapa/,
+      /episode berapa/,
+      /\bprogress\b/,
+      /status baca/,
+      /lagi .*apa/,
+      /udah baca/,
+      /udah (nonton|tonton)/,
+      /lagi\b.*\bbaca\b/,
+      /lagi\b.*\b(nonton|tonton)\b/,
+      /apa yang lagi/,
+      /sudah\b.*\b(nonton|tonton|baca)\b/,
+      /terakhir (baca|nonton|tonton)/,
+      /total (episode|chapter|volume)\b/,
+      /sampai (chapter|episode)/,
     ],
   },
   {
     intent: 'GET_LIBRARY_STATS',
     patterns: [
-      /\bstatistik\b/, /berapa banyak/, /berapa judul/, /jumlah (karya|novel|karakter|koleksi|teori|catatan|diskusi|universe|event)/,
-      /\btotal\b/, /ringkasan library/, /seberapa banyak/, /ada berapa/,
+      /\bstatistik\b/,
+      /berapa banyak/,
+      /berapa judul/,
+      /jumlah (karya|novel|karakter|koleksi|teori|catatan|diskusi|universe|event)/,
+      /\btotal\b/,
+      /ringkasan library/,
+      /seberapa banyak/,
+      /ada berapa/,
     ],
   },
   {
@@ -216,10 +398,7 @@ const LATE_RULES: { intent: PelyIntent; patterns: RegExp[] }[] = [
   },
   {
     intent: 'SEARCH_EVENT',
-    patterns: [
-      /\bevent\b/, /\bkejadian\b/, /\bperistiwa\b/, /\btimeline\b/,
-      /\bkronologi\b/,
-    ],
+    patterns: [/\bevent\b/, /\bkejadian\b/, /\bperistiwa\b/, /\btimeline\b/, /\bkronologi\b/],
   },
   {
     intent: 'SEARCH_UNIVERSE',
@@ -232,10 +411,23 @@ const LATE_RULES: { intent: PelyIntent; patterns: RegExp[] }[] = [
   {
     intent: 'SEARCH_WORK',
     patterns: [
-      /\bcari\b/, /\bcarikan\b/, /\btampilin\b/, /\btampilkan\b/,
-      /\btunjukin\b/, /\btunjukkan\b/, /\bjudul\b/, /\bkarya\b/,
-      /\bbuku\b/, /\bkomik\b/, /\bnovel\b/, /\bmanhwa\b/, /\bmanhua\b/,
-      /\bdrama\b/, /\banime\b/, /\bfilm\b/, /\bada\b/,
+      /\bcari\b/,
+      /\bcarikan\b/,
+      /\btampilin\b/,
+      /\btampilkan\b/,
+      /\btunjukin\b/,
+      /\btunjukkan\b/,
+      /\bjudul\b/,
+      /\bkarya\b/,
+      /\bbuku\b/,
+      /\bkomik\b/,
+      /\bnovel\b/,
+      /\bmanhwa\b/,
+      /\bmanhua\b/,
+      /\bdrama\b/,
+      /\banime\b/,
+      /\bfilm\b/,
+      /\bada\b/,
     ],
   },
 ];
@@ -331,11 +523,7 @@ export function levenshtein(a: string, b: string): number {
     const curr = [i];
     for (let j = 1; j <= b.length; j++) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      curr[j] = Math.min(
-        (curr[j - 1] ?? 0) + 1,
-        (prev[j] ?? 0) + 1,
-        (prev[j - 1] ?? 0) + cost,
-      );
+      curr[j] = Math.min((curr[j - 1] ?? 0) + 1, (prev[j] ?? 0) + 1, (prev[j - 1] ?? 0) + cost);
     }
     prev = curr;
   }
@@ -529,7 +717,12 @@ export function parseWorkFilters(normalized: string): {
   // Progress: currently reading/watching, or not finished yet.
   // (Slang turns "lagi gue baca" into "lagi aku baca", so the words are
   // not adjacent — consume the single words as well as the phrases.)
-  if (/\blagi baca\b/.test(rest) || /\bsedang baca\b/.test(rest) || /\breading\b/.test(rest) || /\blagi\b.*\bbaca\b/.test(rest)) {
+  if (
+    /\blagi baca\b/.test(rest) ||
+    /\bsedang baca\b/.test(rest) ||
+    /\breading\b/.test(rest) ||
+    /\blagi\b.*\bbaca\b/.test(rest)
+  ) {
     take('lagi baca');
     take('sedang baca');
     take('reading');
@@ -539,7 +732,12 @@ export function parseWorkFilters(normalized: string): {
     filters.progressStatuses = [...(filters.progressStatuses ?? []), 'reading'];
     signals += 1;
   }
-  if (/\blagi (nonton|tonton)\b/.test(rest) || /\bsedang (nonton|tonton)\b/.test(rest) || /\bwatching\b/.test(rest) || /\blagi\b.*\b(nonton|tonton)\b/.test(rest)) {
+  if (
+    /\blagi (nonton|tonton)\b/.test(rest) ||
+    /\bsedang (nonton|tonton)\b/.test(rest) ||
+    /\bwatching\b/.test(rest) ||
+    /\blagi\b.*\b(nonton|tonton)\b/.test(rest)
+  ) {
     take('lagi nonton');
     take('lagi tonton');
     take('sedang nonton');
@@ -683,8 +881,7 @@ export function findMentioned(rows: NamedRow[], text: string): NamedRow[] {
         score = bestRun + 50;
       } else {
         const distinctive = nameWords.filter(
-          (w, i) =>
-            w.length >= 5 || nameWords.length === 1 || (i === 0 && w.length >= 4),
+          (w, i) => w.length >= 5 || nameWords.length === 1 || (i === 0 && w.length >= 3),
         );
         const hit = distinctive.find((w) => normText.includes(` ${w} `));
         if (hit !== undefined) {
@@ -692,10 +889,8 @@ export function findMentioned(rows: NamedRow[], text: string): NamedRow[] {
         } else {
           // Fuzzy fallback: a typo'd distinctive word ("overgared") still
           // finds the row, at a lower score than an exact mention.
-          const textWords = wordsOf(normText);
-          const fuzzyHit = distinctive.find((w) =>
-            textWords.some((tw) => fuzzyWordMatch(tw, w)),
-          );
+          const textWords = wordsOf(normText).filter((tw) => !FILLER_WORDS.has(tw));
+          const fuzzyHit = distinctive.find((w) => textWords.some((tw) => fuzzyWordMatch(tw, w)));
           if (fuzzyHit !== undefined) score = Math.max(1, fuzzyHit.length - 2);
         }
       }
@@ -720,9 +915,7 @@ export function searchByName(rows: NamedRow[], query: string): NamedRow[] {
     const normName = normalizeText(row.name);
     if (normName.includes(normQuery)) return true;
     const nameWords = wordsOf(normName);
-    return queryWords.every((qw) =>
-      nameWords.some((nw) => fuzzyWordMatch(qw, nw)),
-    );
+    return queryWords.every((qw) => nameWords.some((nw) => fuzzyWordMatch(qw, nw)));
   });
 }
 
