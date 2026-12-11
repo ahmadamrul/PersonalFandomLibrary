@@ -202,13 +202,13 @@ profil aktor, relationship sentral, trivia, sumber).
 
 ## Verifikasi (VM, sebelum deploy)
 
-- API: typecheck bersih, **396 test lolos** (31 file), termasuk 14 test
+- API: typecheck bersih, **398 test lolos** (31 file), termasuk 16 test
   baru v1.7.8 (bulk-apply isi-kosong/idempoten/konflik label/not-found,
   backfill utama saja + pendukung ditolak + MDL 403 dilaporkan + parser
   MDL facts, relationship CRUD + label Indonesia, progress halaman
   create/patch/persen/riwayat, PELY istri/selir/naksir/bio/tanggal
   lahir).
-- Web: typecheck bersih; test v1.7.8 baru (infobox aktor/karakter,
+- Web: typecheck bersih, **231 test lolos** (29 file); test v1.7.8 baru (infobox aktor/karakter,
   label grup + nama polos, daftar karakter pendukung polos, tidak ada
   Hapus sebelum Edit, ProgressPanel drama episode/manhwa chapter/buku
   halaman +1 dan status per media, rating mode baca) + test lama yang
