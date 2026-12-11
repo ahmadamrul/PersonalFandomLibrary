@@ -79,6 +79,11 @@ export interface RatingRefreshSourceResult {
   scale?: number;
 }
 
+/** Semua rating eksternal (agregat ringan halaman Ranking, v1.8.0). */
+export function listExternalRatings(): Promise<{ items: ExternalRating[] }> {
+  return request<{ items: ExternalRating[] }>('/ratings/external');
+}
+
 export function getWorkRatings(workId: string): Promise<WorkRatings> {
   return request<WorkRatings>(`/works/${encodeURIComponent(workId)}/ratings`);
 }
