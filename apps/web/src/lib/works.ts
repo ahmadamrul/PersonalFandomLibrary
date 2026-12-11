@@ -75,12 +75,28 @@ export interface GenreCount {
   count: number;
 }
 
+/**
+ * Item koleksi (kontrak v1.8.0): `id` adalah id baris collection_items,
+ * BUKAN id karya — tautan memakai `entityType` + `entityId`. API
+ * me-resolve entity terkait jadi `title`/`mediaType`/`status`/
+ * `coverPath`/`portraitPath`; field yang tidak relevan untuk tipe
+ * entity-nya bernilai null (mis. karakter tidak punya mediaType).
+ * `missing: true` berarti entity-nya sudah dihapus — title berisi
+ * fallback jujur dan item tidak boleh ditautkan ke mana pun. Semua
+ * field tampilan opsional/null supaya respons lama/parsial tidak
+ * pernah membuat halaman crash.
+ */
 export interface CollectionItem {
   id: string;
-  title: string;
-  mediaType: MediaType;
-  status?: WorkStatus;
+  entityType?: string | null;
+  entityId?: string | null;
+  title?: string | null;
+  mediaType?: string | null;
+  status?: string | null;
   coverPath?: string | null;
+  portraitPath?: string | null;
+  missing?: boolean;
+  createdAt?: string | number;
 }
 
 /**
