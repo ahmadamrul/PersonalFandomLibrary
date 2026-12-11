@@ -34,11 +34,12 @@ import {
   characterRelationships,
   characters,
   persons,
+  readingProgress,
   wikiPages,
   works,
   type NewCharacterRelationship,
 } from '../db/schema.js';
-import { normalizePersonName } from './person-socials.js';
+import { normalizePersonName, personNameVariants } from './person-socials.js';
 import { isRelationshipLabel, typeForLabel } from './relationships.js';
 
 export interface PersonDetailEntry {
@@ -144,8 +145,16 @@ async function applyPersons(entries: PersonDetailEntry[]): Promise<DetailResult[
       results.push({ ...base, error: `birthDate bukan ISO YYYY-MM-DD: ${entry.birthDate}` });
       continue;
     }
-    const wanted = [entry.person, ...(entry.aliases ?? [])].map(normalizePersonName);
-    const matches = all.filter((row) => wanted.includes(normalizePersonName(row.name)));
+    // Nama DB bisa berkurung ("Winwin (Dong Si Cheng)") sedangkan
+    // entri riset memakai nama asli/panggungnya saja — cocokkan per
+    // varian nama (lihat personNameVariants). Lebih dari satu orang
+    // cocok = ambigu, dilaporkan not-found, tidak ditebak.
+    const wanted = new Set(
+      [entry.person, ...(entry.aliases ?? [])].flatMap((n) => personNameVariants(n)),
+    );
+    const matches = all.filter((row) =>
+      personNameVariants(row.name).some((v) => wanted.has(v)),
+    );
     if (matches.length === 0) {
       results.push({ ...base, status: 'not-found', error: 'person not found' });
       continue;
@@ -535,6 +544,55 @@ async function applyWikiPages(entries: WikiPageDetailEntry[]): Promise<DetailRes
   return results;
 }
 
+/**
+ * Rekonsiliasi status lama yang tidak sinkron (v1.7.9): progress
+ * "planned" padahal posisi sudah mencapai total (episode/chapter/
+ * halaman >= total) DAN works.status = "completed" — kasus panel
+ * Progress lama yang default-nya Rencana lalu menimpa status Selesai
+ * (Sunshine Through the Rain Ep. 24/24). Hanya kasus sejelas itu
+ * yang diubah; planned yang posisinya belum mencapai total adalah
+ * keputusan user dan tidak disentuh. Idempoten.
+ */
+export async function reconcileProgressStatus(): Promise<DetailResult> {
+  const rows = await db
+    .select({ progress: readingProgress, work: works })
+    .from(readingProgress)
+    .innerJoin(works, eq(readingProgress.workId, works.id))
+    .where(and(eq(readingProgress.status, 'planned'), eq(works.status, 'completed')));
+  const reachedTotal = (r: (typeof rows)[number]): boolean => {
+    const pairs: [number | null, number | null][] = [
+      [r.progress.currentEpisode, r.work.totalEpisode],
+      [r.progress.currentChapter, r.work.totalChapter],
+      [r.progress.currentPage, r.work.totalPage],
+    ];
+    return pairs.some(
+      ([value, total]) => value !== null && total !== null && total > 0 && value >= total,
+    );
+  };
+  const targets = rows.filter(reachedTotal);
+  const now = Date.now();
+  for (const target of targets) {
+    await db
+      .update(readingProgress)
+      .set({
+        status: 'completed',
+        completedAt: target.progress.completedAt ?? now,
+        updatedAt: now,
+      })
+      .where(eq(readingProgress.id, target.progress.id));
+  }
+  return {
+    kind: 'work',
+    name: 'Rekonsiliasi status progress',
+    status: targets.length > 0 ? 'ok' : 'skipped',
+    filled: targets.map((t) => t.work.title),
+    error:
+      targets.length > 0
+        ? `${targets.length} baris progress planned -> completed (posisi mencapai total, karya completed)`
+        : null,
+  };
+}
+
 export async function bulkApplyDetailBackfill(
   data: DetailBackfillData,
 ): Promise<DetailResult[]> {
@@ -545,5 +603,6 @@ export async function bulkApplyDetailBackfill(
   results.push(...(await applyRelationships(data.relationships ?? [], lookup)));
   results.push(...(await applyWorks(data.works ?? [])));
   results.push(...(await applyWikiPages(data.wikiPages ?? [])));
+  results.push(await reconcileProgressStatus());
   return results;
 }
