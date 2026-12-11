@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import { Minus, Plus, Target, Trash2 } from "lucide-react";
-import { PROGRESS_STATUSES, type ProgressStatus } from "@pfl/shared";
+import { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { Minus, Plus, Target, Trash2 } from 'lucide-react';
+import { PROGRESS_STATUSES, type ProgressStatus } from '@pfl/shared';
 import {
   createGoal,
   deleteGoal,
@@ -19,15 +19,15 @@ import {
   type GoalKind,
   type Progress,
   type ProgressHistoryItem,
-} from "../lib/tracking";
-import { useWorkOptions } from "../lib/knowledge";
-import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
-import Pagination from "../components/Pagination";
+} from '../lib/tracking';
+import { useWorkOptions } from '../lib/knowledge';
+import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
+import Pagination from '../components/Pagination';
 
 const PAGE_LIMIT = 12;
 
 const selectClass =
-  "rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent";
+  'rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent';
 
 function formatPosition(progress: Progress): string {
   const parts: string[] = [];
@@ -43,7 +43,7 @@ function formatPosition(progress: Progress): string {
   if (progress.currentSeason !== null && progress.currentSeason !== undefined) {
     parts.push(`S${progress.currentSeason}`);
   }
-  return parts.length > 0 ? parts.join(" · ") : "Belum mulai";
+  return parts.length > 0 ? parts.join(' · ') : 'Belum mulai';
 }
 
 function startOfWeekMs(now: Date): number {
@@ -66,7 +66,7 @@ function startOfMonthMs(now: Date): number {
 function periodDelta(
   history: ProgressHistoryItem[],
   progresses: Progress[],
-  field: "chapter" | "episode",
+  field: 'chapter' | 'episode',
   since: number,
 ): number {
   const createdAtByProgress = new Map<string, number>();
@@ -81,9 +81,7 @@ function periodDelta(
   }
   let total = 0;
   for (const [progressId, entries] of byProgress) {
-    const sorted = [...entries].sort(
-      (a, b) => Number(a.createdAt ?? 0) - Number(b.createdAt ?? 0),
-    );
+    const sorted = [...entries].sort((a, b) => Number(a.createdAt ?? 0) - Number(b.createdAt ?? 0));
     const inWindow = sorted.filter((entry) => Number(entry.createdAt ?? 0) >= since);
     if (inWindow.length === 0) continue;
     const latest = inWindow[inWindow.length - 1];
@@ -105,21 +103,21 @@ function periodDelta(
 
 function goalCurrent(
   kind: GoalKind,
-  period: "week" | "month",
+  period: 'week' | 'month',
   history: ProgressHistoryItem[],
   progresses: Progress[],
   now: Date,
 ): number {
-  const since = period === "month" ? startOfMonthMs(now) : startOfWeekMs(now);
-  if (kind === "chapters_per_week") {
-    return periodDelta(history, progresses, "chapter", since);
+  const since = period === 'month' ? startOfMonthMs(now) : startOfWeekMs(now);
+  if (kind === 'chapters_per_week') {
+    return periodDelta(history, progresses, 'chapter', since);
   }
-  if (kind === "episodes_per_week") {
-    return periodDelta(history, progresses, "episode", since);
+  if (kind === 'episodes_per_week') {
+    return periodDelta(history, progresses, 'episode', since);
   }
-  if (kind === "works_per_month") {
+  if (kind === 'works_per_month') {
     return progresses.filter((progress) => {
-      if (progress.status !== "completed") return false;
+      if (progress.status !== 'completed') return false;
       const doneAt = Number(progress.completedAt ?? progress.updatedAt ?? 0);
       return doneAt >= since;
     }).length;
@@ -128,19 +126,21 @@ function goalCurrent(
 }
 
 export default function Tracker() {
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
-  const [newGoalKind, setNewGoalKind] = useState<GoalKind>("chapters_per_week");
-  const [newGoalTarget, setNewGoalTarget] = useState("");
+  const [newGoalKind, setNewGoalKind] = useState<GoalKind>('chapters_per_week');
+  const [newGoalTarget, setNewGoalTarget] = useState('');
   const [goalError, setGoalError] = useState<string | null>(null);
+  // Mode Edit (v1.7.8): hapus/tambah goal hanya setelah klik Edit.
+  const [editMode, setEditMode] = useState(false);
   const queryClient = useQueryClient();
 
   const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: ["progress", status, page],
+    queryKey: ['progress', status, page],
     queryFn: () =>
       listProgress({
         status: status || undefined,
-        sort: "newest",
+        sort: 'newest',
         page,
         limit: PAGE_LIMIT,
       }),
@@ -151,12 +151,12 @@ export default function Tracker() {
 
   // Goals: target mingguan/bulanan + progres periode berjalan dari riwayat.
   const goalsQuery = useQuery({
-    queryKey: ["goals"],
+    queryKey: ['goals'],
     queryFn: listGoals,
     retry: false,
   });
   const historyQuery = useQuery({
-    queryKey: ["progress-history", "goals"],
+    queryKey: ['progress-history', 'goals'],
     queryFn: () => listProgressHistory({ limit: 100 }),
     retry: false,
   });
@@ -164,8 +164,8 @@ export default function Tracker() {
   const allHistory = historyQuery.data?.items ?? [];
   // Semua progress (bukan cuma halaman 1) supaya hitung goal tidak kelewat.
   const goalsProgressQuery = useQuery({
-    queryKey: ["progress", "goals-all"],
-    queryFn: () => listProgress({ sort: "newest", page: 1, limit: 100 }),
+    queryKey: ['progress', 'goals-all'],
+    queryFn: () => listProgress({ sort: 'newest', page: 1, limit: 100 }),
     retry: false,
   });
   const allProgress = goalsProgressQuery.data?.items ?? [];
@@ -175,24 +175,22 @@ export default function Tracker() {
       createGoal({
         kind: newGoalKind,
         targetValue: Number(newGoalTarget),
-        period: GOAL_KINDS.find((entry) => entry.value === newGoalKind)?.period ?? "week",
+        period: GOAL_KINDS.find((entry) => entry.value === newGoalKind)?.period ?? 'week',
       }),
     onSuccess: () => {
       setGoalError(null);
-      setNewGoalTarget("");
-      void queryClient.invalidateQueries({ queryKey: ["goals"] });
+      setNewGoalTarget('');
+      void queryClient.invalidateQueries({ queryKey: ['goals'] });
     },
     onError: (mutationError) => {
-      setGoalError(
-        mutationError instanceof Error ? mutationError.message : "Gagal menambah goal.",
-      );
+      setGoalError(mutationError instanceof Error ? mutationError.message : 'Gagal menambah goal.');
     },
   });
 
   const deleteGoalMutation = useMutation({
     mutationFn: (goalId: string) => deleteGoal(goalId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["goals"] });
+      void queryClient.invalidateQueries({ queryKey: ['goals'] });
     },
   });
 
@@ -205,7 +203,7 @@ export default function Tracker() {
       patch: { currentChapter?: number; currentEpisode?: number };
     }) => updateProgress(id, patch),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["progress"] });
+      void queryClient.invalidateQueries({ queryKey: ['progress'] });
     },
   });
 
@@ -220,11 +218,16 @@ export default function Tracker() {
         title="Tracker"
         description="Lacak progres baca dan tonton kamu — satu karya, satu progress."
         actions={
-          <Link to="/tracker/new">
-            <Button>
-              <Plus className="h-4 w-4" /> Tambah Progress
+          <>
+            <Link to="/tracker/new">
+              <Button>
+                <Plus className="h-4 w-4" /> Tambah Progress
+              </Button>
+            </Link>
+            <Button variant="ghost" onClick={() => setEditMode((prev) => !prev)}>
+              {editMode ? 'Selesai' : 'Edit'}
             </Button>
-          </Link>
+          </>
         }
       />
 
@@ -236,18 +239,18 @@ export default function Tracker() {
           </div>
         ) : goals.length === 0 ? (
           <p className="text-sm text-[rgb(var(--color-text-muted))]">
-            Belum ada goal. Target mingguan/bulanan di bawah ini cuma pengingat
-            santai — bukan keharusan.
+            Belum ada goal. Target mingguan/bulanan di bawah ini cuma pengingat santai — bukan
+            keharusan.
           </p>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {goals.map((goal) => {
               const current =
-                goal.kind === "custom"
+                goal.kind === 'custom'
                   ? 0
                   : goalCurrent(goal.kind, goal.period, allHistory, allProgress, new Date());
               const percent =
-                goal.kind === "custom" || goal.targetValue <= 0
+                goal.kind === 'custom' || goal.targetValue <= 0
                   ? 0
                   : Math.min(100, Math.round((current / goal.targetValue) * 100));
               const workTitle = goal.workId
@@ -257,6 +260,7 @@ export default function Tracker() {
                 <Card key={goal.id}>
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-medium">{goalKindLabel(goal.kind)}</p>
+                    {editMode && (
                     <button
                       type="button"
                       aria-label={`Hapus goal ${goalKindLabel(goal.kind)}`}
@@ -266,18 +270,22 @@ export default function Tracker() {
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
+                    )}
                   </div>
                   {workTitle ? (
                     <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">{workTitle}</p>
                   ) : null}
-                  {goal.kind === "custom" ? (
+                  {goal.kind === 'custom' ? (
                     <p className="mt-2 text-sm text-[rgb(var(--color-text-muted))]">
-                      Target custom {goal.targetValue} per {goal.period === "month" ? "bulan" : "minggu"} — progres tidak dihitung otomatis.
+                      Target custom {goal.targetValue} per{' '}
+                      {goal.period === 'month' ? 'bulan' : 'minggu'} — progres tidak dihitung
+                      otomatis.
                     </p>
                   ) : (
                     <>
                       <p className="mt-2 text-sm tabular-nums">
-                        {current} / {goal.targetValue} · {goal.period === "month" ? "bulan ini" : "minggu ini"}
+                        {current} / {goal.targetValue} ·{' '}
+                        {goal.period === 'month' ? 'bulan ini' : 'minggu ini'}
                       </p>
                       <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
                         <div
@@ -295,13 +303,14 @@ export default function Tracker() {
             })}
           </div>
         )}
+        {editMode && (
         <form
           className="mt-4 flex flex-wrap items-end gap-3"
           onSubmit={(event) => {
             event.preventDefault();
             const target = Number(newGoalTarget);
             if (!Number.isInteger(target) || target <= 0) {
-              setGoalError("Target harus bilangan bulat lebih dari 0.");
+              setGoalError('Target harus bilangan bulat lebih dari 0.');
               return;
             }
             createGoalMutation.mutate();
@@ -341,10 +350,11 @@ export default function Tracker() {
             />
           </div>
           <Button type="submit" disabled={createGoalMutation.isPending}>
-            {createGoalMutation.isPending ? "Menambah…" : "Tambah Goal"}
+            {createGoalMutation.isPending ? 'Menambah…' : 'Tambah Goal'}
           </Button>
           {goalError ? <p className="text-sm text-red-600">{goalError}</p> : null}
         </form>
+        )}
       </div>
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
@@ -373,7 +383,7 @@ export default function Tracker() {
       ) : isError ? (
         <EmptyState
           title="Gagal memuat tracker"
-          description={error instanceof Error ? error.message : "Terjadi kesalahan."}
+          description={error instanceof Error ? error.message : 'Terjadi kesalahan.'}
           action={<Button onClick={() => void refetch()}>Coba lagi</Button>}
         />
       ) : data.items.length === 0 ? (
@@ -382,8 +392,8 @@ export default function Tracker() {
           title="Belum ada progress"
           description={
             status
-              ? "Tidak ada progress dengan status ini."
-              : "Tambahkan progress pertama kamu — pilih karya, lalu catat chapter/episode terakhir."
+              ? 'Tidak ada progress dengan status ini.'
+              : 'Tambahkan progress pertama kamu — pilih karya, lalu catat chapter/episode terakhir.'
           }
           action={
             <Link to="/tracker/new">
@@ -401,9 +411,7 @@ export default function Tracker() {
               const chapter = progress.currentChapter ?? 0;
               const episode = progress.currentEpisode ?? 0;
               const work = works.find((item) => item.id === progress.workId);
-              const percent = work
-                ? workProgressPercent(progress, work)
-                : null;
+              const percent = work ? workProgressPercent(progress, work) : null;
               return (
                 <Card key={progress.id} className="flex flex-col">
                   <div className="flex flex-wrap gap-1.5">
@@ -420,7 +428,7 @@ export default function Tracker() {
                   </Link>
                   <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">
                     {formatPosition(progress)}
-                    {percent !== null ? ` · ${percent}%` : ""}
+                    {percent !== null ? ` · ${percent}%` : ''}
                   </p>
                   {percent !== null ? (
                     <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
