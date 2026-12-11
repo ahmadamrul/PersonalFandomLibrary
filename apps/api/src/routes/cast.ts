@@ -10,6 +10,9 @@
 //   GET  /api/works/:id/cast         — daftar pemeran karya (read-only)
 //   GET  /api/persons/:id            — detail orang + filmografi (read-only)
 //   GET  /api/persons/:id/socials    — daftar media sosial orang (read-only)
+//   PATCH /api/persons/:id           — edit infobox/bio orang (v1.7.8)
+//   POST /api/persons/backfill       — lengkapi bio & tanggal lahir
+//                                      pemeran utama/penting (v1.7.8)
 //   POST /api/persons/:id/socials    — tambah satu tautan sosmed (manual)
 //   DELETE /api/persons/:id/socials/:socialId — hapus satu tautan sosmed
 //
@@ -142,6 +145,13 @@ const manualCreditSchema = z.object({
   year: z.number().int().min(1900).max(2100).nullable().optional(),
 });
 
+const birthDateSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'tanggal lahir harus YYYY-MM-DD')
+  .nullable()
+  .optional();
+
 const manualBodySchema = z.object({
   name: z.string().trim().min(1).max(300),
   characterName: z.string().trim().min(1).max(300),
@@ -149,7 +159,102 @@ const manualBodySchema = z.object({
   photoUrl: z.string().url().nullable().optional(),
   mdlUrl: z.string().url().nullable().optional(),
   credits: z.array(manualCreditSchema).max(20).optional(),
+  // Infobox opsional (v1.7.8) — hanya mengisi field yang masih kosong.
+  biography: z.string().trim().max(10000).nullable().optional(),
+  birthDate: birthDateSchema,
+  birthPlace: z.string().trim().max(300).nullable().optional(),
+  nationality: z.string().trim().max(200).nullable().optional(),
+  occupation: z.string().trim().max(200).nullable().optional(),
+  detailImportant: z.boolean().optional(),
 });
+
+// Edit infobox orang (v1.7.8) — semua field opsional; string kosong
+// berarti dikosongkan (null). detailImportant menandai pemeran
+// pendukung yang perannya besar (tetap detail + bisa diklik).
+const personPatchSchema = z.object({
+  biography: z.string().trim().max(10000).nullable().optional(),
+  birthDate: birthDateSchema,
+  birthPlace: z.string().trim().max(300).nullable().optional(),
+  nationality: z.string().trim().max(200).nullable().optional(),
+  occupation: z.string().trim().max(200).nullable().optional(),
+  altNames: z.array(z.string().trim().min(1).max(200)).max(20).nullable().optional(),
+  detailImportant: z.boolean().optional(),
+});
+
+const backfillBodySchema = z.object({
+  personId: z.string().min(1).optional(),
+});
+
+/** Kewarganegaraan MDL (Inggris) -> Bahasa Indonesia untuk infobox. */
+const NATIONALITY_ID: Record<string, string> = {
+  chinese: 'Tiongkok',
+  'south korean': 'Korea Selatan',
+  korean: 'Korea Selatan',
+  japanese: 'Jepang',
+  thai: 'Thailand',
+  taiwanese: 'Taiwan',
+  'hong kong': 'Hong Kong',
+  american: 'Amerika Serikat',
+  british: 'Inggris',
+};
+
+export function nationalityId(value: string | null): string | null {
+  if (value === null) return null;
+  return NATIONALITY_ID[value.trim().toLowerCase()] ?? value;
+}
+
+interface PersonFacts {
+  biography: string | null;
+  birthDate: string | null;
+  birthPlace: string | null;
+  nationality: string | null;
+  occupation: string | null;
+  altNames: string[];
+}
+
+const EMPTY_FACTS: PersonFacts = {
+  biography: null,
+  birthDate: null,
+  birthPlace: null,
+  nationality: null,
+  occupation: null,
+  altNames: [],
+};
+
+function isBlank(value: string | null | undefined): boolean {
+  return value === null || value === undefined || value.trim() === '';
+}
+
+/** Patch hanya field kosong dari fakta sumber; kembalikan nama field terisi. */
+function fillEmptyPersonFields(
+  existing: typeof persons.$inferSelect,
+  facts: PersonFacts,
+  patch: Partial<NewPerson>,
+): string[] {
+  const filled: string[] = [];
+  const pairs: [keyof PersonFacts, string | null][] = [
+    ['biography', existing.biography],
+    ['birthDate', existing.birthDate],
+    ['birthPlace', existing.birthPlace],
+    ['nationality', existing.nationality],
+    ['occupation', existing.occupation],
+  ];
+  for (const [field, current] of pairs) {
+    const value = facts[field];
+    if (typeof value === 'string' && value.trim() !== '' && isBlank(current)) {
+      (patch as Record<string, unknown>)[field] = value.trim();
+      filled.push(field);
+    }
+  }
+  if (
+    facts.altNames.length > 0 &&
+    (existing.altNames === null || existing.altNames.length === 0)
+  ) {
+    patch.altNames = facts.altNames;
+    filled.push('altNames');
+  }
+  return filled;
+}
 
 // ---------------------------------------------------------------------------
 // Media sosial orang (v1.7.4)
@@ -382,6 +487,8 @@ const confirmMemberSchema = z.object({
   character: z.string().min(1),
   order: z.number().int().min(0),
   photoUrl: z.string().url().nullable().optional(),
+  // Peran billing (v1.7.8): pemeran utama ditandai detail_important.
+  role: castRoleSchema.optional(),
 });
 
 const confirmBodySchema = z.object({
@@ -410,6 +517,7 @@ export function castRoutes(app: FastifyInstance): void {
         characterName: workCast.characterName,
         role: workCast.role,
         orderIndex: workCast.orderIndex,
+        detailImportant: persons.detailImportant,
       })
       .from(workCast)
       .innerJoin(persons, eq(workCast.personId, persons.id))
@@ -449,11 +557,22 @@ export function castRoutes(app: FastifyInstance): void {
       posterPath: credit.posterPath,
       workId: matchWork(credit.title, allWorks)?.workId ?? null,
     }));
+    const castRows = await db
+      .select({ role: workCast.role })
+      .from(workCast)
+      .where(eq(workCast.personId, id));
     return {
       id: person.id,
       name: person.name,
       biography: person.biography,
       profilePath: person.profilePath,
+      birthDate: person.birthDate,
+      birthPlace: person.birthPlace,
+      nationality: person.nationality,
+      occupation: person.occupation,
+      altNames: person.altNames,
+      detailImportant: person.detailImportant === 1,
+      isMainCast: castRows.some((row) => row.role === 'main'),
       credits,
     };
   });
@@ -478,6 +597,236 @@ export function castRoutes(app: FastifyInstance): void {
       .where(eq(personSocialLinks.personId, id))
       .orderBy(asc(personSocialLinks.platform), asc(personSocialLinks.createdAt));
     return { items: rows.map(toSocialJson) };
+  });
+
+
+  // PATCH /api/persons/:id — edit infobox/bio orang (v1.7.8).
+  // Private-only (guard global). String kosong = dikosongkan.
+  app.patch('/api/persons/:id', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const parsed = personPatchSchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
+      return;
+    }
+    const personRows = await db.select().from(persons).where(eq(persons.id, id)).limit(1);
+    const person = personRows[0];
+    if (person === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `person ${id} not found`);
+      return;
+    }
+    const data = parsed.data;
+    const patch: Partial<NewPerson> = { updatedAt: Date.now() };
+    const textFields = ['biography', 'birthDate', 'birthPlace', 'nationality', 'occupation'] as const;
+    for (const field of textFields) {
+      const value = data[field];
+      if (value !== undefined) {
+        patch[field] = value === null || value.trim() === '' ? null : value.trim();
+      }
+    }
+    if (data.altNames !== undefined) patch.altNames = data.altNames;
+    if (data.detailImportant !== undefined) {
+      patch.detailImportant = data.detailImportant ? 1 : 0;
+    }
+    await db.update(persons).set(patch).where(eq(persons.id, id));
+    await logActivity('person_detail_update', 'persons', id, {
+      fields: Object.keys(patch).filter((key) => key !== 'updatedAt'),
+    });
+    const updated = (await db.select().from(persons).where(eq(persons.id, id)).limit(1))[0];
+    return {
+      id,
+      name: updated?.name ?? person.name,
+      biography: updated?.biography ?? null,
+      birthDate: updated?.birthDate ?? null,
+      birthPlace: updated?.birthPlace ?? null,
+      nationality: updated?.nationality ?? null,
+      occupation: updated?.occupation ?? null,
+      altNames: updated?.altNames ?? null,
+      detailImportant: updated?.detailImportant === 1,
+    };
+  });
+
+  // POST /api/persons/backfill — lengkapi bio & tanggal lahir (v1.7.8).
+  // HANYA pemeran utama (work_cast.role='main') atau yang ditandai
+  // detail_important — pendukung yang tidak terlalu penting tidak
+  // di-backfill (keputusan user). Body { personId } membatasi ke
+  // satu orang (tetap harus utama/penting). Sumber: MDL dulu
+  // (halaman orang by mdl_id), TMDB cadangan bila key ada dan field
+  // masih kosong. Hanya field kosong yang diisi. Jeda sopan antar
+  // orang supaya tidak membebani MDL. Laporan per orang:
+  // filled / no-data / failed (+alasan, mis. MDL 403 Cloudflare) —
+  // tidak pernah gagal diam-diam. Private-only.
+  app.post('/api/persons/backfill', async (request, reply) => {
+    const parsed = backfillBodySchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
+      return;
+    }
+    const mainRows = await db
+      .select({ personId: workCast.personId })
+      .from(workCast)
+      .where(eq(workCast.role, 'main'));
+    const mainIds = new Set(mainRows.map((row) => row.personId));
+    let targets = (await db.select().from(persons)).filter(
+      (person) => mainIds.has(person.id) || person.detailImportant === 1,
+    );
+    if (parsed.data.personId !== undefined) {
+      targets = targets.filter((person) => person.id === parsed.data.personId);
+      if (targets.length === 0) {
+        sendError(
+          reply,
+          400,
+          'VALIDATION_ERROR',
+          'orang ini bukan pemeran utama/penting — backfill hanya untuk pemeran utama',
+        );
+        return;
+      }
+    }
+    targets.sort((a, b) => a.name.localeCompare(b.name));
+
+    const results: {
+      personId: string;
+      name: string;
+      status: 'filled' | 'no-data' | 'failed' | 'skipped';
+      filled: string[];
+      source: string | null;
+      error: string | null;
+    }[] = [];
+
+    for (const [index, person] of targets.entries()) {
+      if (index > 0) {
+        // Jeda sopan antar request ke sumber luar.
+        await new Promise((resolve) => setTimeout(resolve, 700));
+      }
+      const needsFill =
+        isBlank(person.biography) ||
+        isBlank(person.birthDate) ||
+        isBlank(person.birthPlace) ||
+        isBlank(person.nationality) ||
+        isBlank(person.occupation);
+      if (!needsFill) {
+        results.push({
+          personId: person.id,
+          name: person.name,
+          status: 'skipped',
+          filled: [],
+          source: null,
+          error: null,
+        });
+        continue;
+      }
+      if (person.mdlId === null && person.tmdbId === null) {
+        results.push({
+          personId: person.id,
+          name: person.name,
+          status: 'no-data',
+          filled: [],
+          source: null,
+          error: 'tidak punya mdl_id/tmdb_id — isi manual lewat form edit',
+        });
+        continue;
+      }
+      const patch: Partial<NewPerson> = { updatedAt: Date.now() };
+      const filled: string[] = [];
+      const sources: string[] = [];
+      const errors: string[] = [];
+      let current: typeof persons.$inferSelect = person;
+
+      if (person.mdlId !== null) {
+        try {
+          const detail = await fetchMdlPerson(mdlPersonUrl(person.mdlId));
+          const facts: PersonFacts = {
+            biography: detail.biography,
+            birthDate: detail.birthDate,
+            birthPlace: detail.birthPlace,
+            nationality: nationalityId(detail.nationality),
+            occupation: null,
+            altNames: detail.altNames,
+          };
+          const got = fillEmptyPersonFields(current, facts, patch);
+          if (got.length > 0) sources.push('MyDramaList');
+          filled.push(...got);
+          current = { ...current, ...patch } as typeof persons.$inferSelect;
+        } catch (error) {
+          errors.push(
+            error instanceof MdlError
+              ? `MyDramaList: ${error.message}`
+              : `MyDramaList: ${error instanceof Error ? error.message : 'gagal'}`,
+          );
+        }
+      }
+      const stillMissing =
+        isBlank(current.biography) ||
+        isBlank(current.birthDate) ||
+        isBlank(current.birthPlace) ||
+        isBlank(current.occupation);
+      if (stillMissing && person.tmdbId !== null && config.tmdbApiKey !== '') {
+        try {
+          const detail = await fetchTmdbPerson(person.tmdbId);
+          const facts: PersonFacts = {
+            biography: detail.biography,
+            birthDate: detail.birthDate,
+            birthPlace: detail.birthPlace,
+            nationality: null,
+            occupation: detail.occupation,
+            altNames: detail.altNames,
+          };
+          const got = fillEmptyPersonFields(current, facts, patch);
+          if (got.length > 0) sources.push('TMDB');
+          filled.push(...got);
+        } catch (error) {
+          errors.push(
+            error instanceof TmdbError
+              ? `TMDB: ${error.message}`
+              : `TMDB: ${error instanceof Error ? error.message : 'gagal'}`,
+          );
+        }
+      } else if (stillMissing && person.tmdbId !== null && config.tmdbApiKey === '') {
+        errors.push('TMDB: TMDB_API_KEY belum diatur, cadangan tidak tersedia');
+      }
+
+      if (filled.length > 0) {
+        await db.update(persons).set(patch).where(eq(persons.id, person.id));
+        results.push({
+          personId: person.id,
+          name: person.name,
+          status: 'filled',
+          filled,
+          source: sources.join(' + '),
+          error: errors.length > 0 ? errors.join('; ') : null,
+        });
+      } else if (errors.length > 0) {
+        results.push({
+          personId: person.id,
+          name: person.name,
+          status: 'failed',
+          filled: [],
+          source: null,
+          error: errors.join('; '),
+        });
+      } else {
+        results.push({
+          personId: person.id,
+          name: person.name,
+          status: 'no-data',
+          filled: [],
+          source: null,
+          error: 'sumber tidak punya data bio/tanggal lahir untuk orang ini',
+        });
+      }
+    }
+
+    const summary = {
+      total: results.length,
+      filled: results.filter((r) => r.status === 'filled').length,
+      skipped: results.filter((r) => r.status === 'skipped').length,
+      noData: results.filter((r) => r.status === 'no-data').length,
+      failed: results.filter((r) => r.status === 'failed').length,
+    };
+    await logActivity('person_backfill', 'persons', parsed.data.personId ?? null, {
+      ...summary,
+    });
+    return { summary, results };
   });
 
   // POST /api/persons/:id/socials — tambah SATU tautan sosmed manual
@@ -666,6 +1015,7 @@ export function castRoutes(app: FastifyInstance): void {
     for (const member of parsed.data.members) {
       let displayName = member.name;
       let biography: string | null = null;
+      let facts: PersonFacts = { ...EMPTY_FACTS };
       let photoCandidates: (string | null)[] = [member.photoUrl ?? null];
       let credits: NewPersonCredit[] = [];
       let mdlId: number | null = null;
@@ -684,6 +1034,14 @@ export function castRoutes(app: FastifyInstance): void {
         if (detail !== null) {
           displayName = detail.name;
           biography = detail.biography;
+          facts = {
+            biography: detail.biography,
+            birthDate: detail.birthDate,
+            birthPlace: detail.birthPlace,
+            nationality: nationalityId(detail.nationality),
+            occupation: null,
+            altNames: detail.altNames,
+          };
           photoCandidates = [detail.photoUrl, member.photoUrl ?? null];
           credits = detail.credits.slice(0, MAX_CREDITS_PER_PERSON).map((credit) => ({
             id: randomUUID(),
@@ -705,6 +1063,14 @@ export function castRoutes(app: FastifyInstance): void {
         if (detail !== null) {
           displayName = detail.name;
           biography = detail.biography;
+          facts = {
+            biography: detail.biography,
+            birthDate: detail.birthDate,
+            birthPlace: detail.birthPlace,
+            nationality: null,
+            occupation: detail.occupation,
+            altNames: detail.altNames,
+          };
           photoCandidates = [
             detail.profilePath !== null ? tmdbProfileImageUrl(detail.profilePath) : null,
             member.photoUrl ?? null,
@@ -763,6 +1129,12 @@ export function castRoutes(app: FastifyInstance): void {
           name: displayName,
           profilePath: portraitPath,
           biography,
+          birthDate: facts.birthDate,
+          birthPlace: facts.birthPlace,
+          nationality: facts.nationality,
+          occupation: facts.occupation,
+          altNames: facts.altNames.length > 0 ? facts.altNames : null,
+          detailImportant: member.role === 'main' ? 1 : 0,
           createdAt: now,
           updatedAt: now,
         };
@@ -772,7 +1144,10 @@ export function castRoutes(app: FastifyInstance): void {
         const patch: Partial<NewPerson> = { updatedAt: now };
         if (mdlId !== null && existing.mdlId === null) patch.mdlId = mdlId;
         if (tmdbId !== null && existing.tmdbId === null) patch.tmdbId = tmdbId;
-        if (existing.biography === null && biography !== null) patch.biography = biography;
+        fillEmptyPersonFields(existing, facts, patch);
+        if (member.role === 'main' && existing.detailImportant !== 1) {
+          patch.detailImportant = 1;
+        }
         if (existing.profilePath === null && portraitPath !== null) {
           patch.profilePath = portraitPath;
         }
@@ -928,7 +1303,13 @@ export function castRoutes(app: FastifyInstance): void {
         mdlId,
         name,
         profilePath: portraitPath,
-        biography: null,
+        biography: parsed.data.biography ?? null,
+        birthDate: parsed.data.birthDate ?? null,
+        birthPlace: parsed.data.birthPlace ?? null,
+        nationality: parsed.data.nationality ?? null,
+        occupation: parsed.data.occupation ?? null,
+        detailImportant:
+          parsed.data.detailImportant === true || role === 'main' ? 1 : 0,
         createdAt: now,
         updatedAt: now,
       };
@@ -937,6 +1318,24 @@ export function castRoutes(app: FastifyInstance): void {
       personId = existing.id;
       const patch: Partial<NewPerson> = { updatedAt: now };
       if (mdlId !== null && existing.mdlId === null) patch.mdlId = mdlId;
+      fillEmptyPersonFields(
+        existing,
+        {
+          biography: parsed.data.biography ?? null,
+          birthDate: parsed.data.birthDate ?? null,
+          birthPlace: parsed.data.birthPlace ?? null,
+          nationality: parsed.data.nationality ?? null,
+          occupation: parsed.data.occupation ?? null,
+          altNames: [],
+        },
+        patch,
+      );
+      if (
+        (parsed.data.detailImportant === true || role === 'main') &&
+        existing.detailImportant !== 1
+      ) {
+        patch.detailImportant = 1;
+      }
       if (existing.profilePath === null && portraitPath !== null) {
         patch.profilePath = portraitPath;
       }
