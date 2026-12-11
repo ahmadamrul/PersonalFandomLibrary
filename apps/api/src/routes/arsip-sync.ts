@@ -30,6 +30,8 @@ import {
   type ArsipCatalogLink,
 } from '../lib/arsip-supabase.js';
 import { formatZodError, isUniqueConstraintError, sendError } from '../lib/errors.js';
+import { checkLinksHealth } from '../lib/link-health.js';
+import { logRatingChange } from '../lib/ratings.js';
 import { downloadCoverToStorage } from '../lib/storage.js';
 import { normalizeImportTitle } from './imports.js';
 import { replaceWorkGenres, slugifyName } from './works.js';
@@ -232,6 +234,35 @@ function parseJsonLinks(value: string | null): ArsipCatalogLink[] | null {
       }
     }
     return links;
+  } catch {
+    return null;
+  }
+}
+
+// v1.7.6: kesehatan link per URL ({ url: { status, reason } }),
+// dihitung saat Refresh dan disimpan di kolom link_health.
+function parseJsonLinkHealth(
+  value: string | null,
+): Record<string, { status: string; reason: string }> | null {
+  if (value === null) return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+    const health: Record<string, { status: string; reason: string }> = {};
+    for (const [url, entry] of Object.entries(parsed as Record<string, unknown>)) {
+      if (
+        typeof entry === 'object' &&
+        entry !== null &&
+        typeof (entry as { status?: unknown }).status === 'string' &&
+        typeof (entry as { reason?: unknown }).reason === 'string'
+      ) {
+        health[url] = {
+          status: (entry as { status: string }).status,
+          reason: (entry as { reason: string }).reason,
+        };
+      }
+    }
+    return health;
   } catch {
     return null;
   }
@@ -485,6 +516,9 @@ function toProposalItem(row: ArsipSyncProposal): Record<string, unknown> {
     newGenres: parseJsonStringList(row.newGenres),
     oldLinks: parseJsonLinks(row.oldLinks),
     newLinks: parseJsonLinks(row.newLinks),
+    // v1.7.6: kesehatan link yang dihitung saat Refresh
+    // ({ url: { status, reason } } | null = belum dicek).
+    linkHealth: parseJsonLinkHealth(row.linkHealth),
     oldRating: row.oldRating,
     newRating: row.newRating,
     arsipUpdatedAt: row.arsipUpdatedAt,
@@ -893,6 +927,46 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
       });
     }
 
+    // Kesehatan link (v1.7.6): cek link baca yang dibawa proposal
+    // (HEAD/GET, timeout pendek) supaya kartu proposal bisa menandai
+    // "Link mati" / "Tidak bisa dicek" + alasannya. 403/bot-check =
+    // 'unknown', BUKAN mati (lib/link-health.ts). Best-effort dan
+    // dibatasi: maks 60 URL per refresh, konkurensi 6, timeout 4
+    // detik per link — link di luar batas dibiarkan belum dicek
+    // (link_health NULL), refresh tidak pernah gagal karenanya.
+    const healthUrls: string[] = [];
+    for (const draft of drafts) {
+      const links = parseJsonLinks(draft.newLinks ?? null);
+      if (links === null) continue;
+      for (const link of links) {
+        if (healthUrls.length < 60 && !healthUrls.includes(link.url)) {
+          healthUrls.push(link.url);
+        }
+      }
+    }
+    if (healthUrls.length > 0) {
+      try {
+        const health = await checkLinksHealth(healthUrls, globalThis.fetch, {
+          concurrency: 6,
+          timeoutMs: 4_000,
+        });
+        for (const draft of drafts) {
+          const links = parseJsonLinks(draft.newLinks ?? null);
+          if (links === null) continue;
+          const perUrl: Record<string, { status: string; reason: string }> = {};
+          for (const link of links) {
+            const entry = health.get(link.url);
+            if (entry !== undefined) perUrl[link.url] = entry;
+          }
+          if (Object.keys(perUrl).length > 0) {
+            draft.linkHealth = JSON.stringify(perUrl);
+          }
+        }
+      } catch (err) {
+        console.warn('link health check during refresh failed', err);
+      }
+    }
+
     // Dedupe: drop the still-pending proposals for the comics this
     // refresh saw, then insert the fresh ones — one pending proposal
     // per comic, never a double.
@@ -1177,6 +1251,19 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
         ...(coverError !== undefined ? { coverError } : {}),
         ...(usedStorageFallback ? { coverFromStorageFallback: true } : {}),
       });
+      // Log rating (v1.7.6): karya baru dari Arsip yang membawa
+      // rating tercatat riwayatnya (aktor Arsip Refresh).
+      if (proposal.newRating !== null) {
+        await logRatingChange({
+          workId,
+          kind: 'personal',
+          source: null,
+          oldValue: null,
+          newValue: proposal.newRating,
+          scale: 100,
+          actor: 'Arsip Refresh',
+        });
+      }
       return {
         applied: true,
         proposalId: proposal.id,
@@ -1241,6 +1328,19 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
       workPatch.rating = proposal.newRating;
     }
     await db.update(works).set(workPatch).where(eq(works.id, work.id));
+    // Log rating (v1.7.6): perubahan rating dari Arsip tercatat
+    // riwayatnya; nilai sama tidak menulis log.
+    if (workPatch.rating !== undefined) {
+      await logRatingChange({
+        workId: work.id,
+        kind: 'personal',
+        source: null,
+        oldValue: workRow[0]?.rating ?? null,
+        newValue: workPatch.rating,
+        scale: 100,
+        actor: 'Arsip Refresh',
+      });
+    }
 
     let chapterChanged = false;
     if (
