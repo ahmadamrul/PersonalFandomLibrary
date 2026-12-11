@@ -95,7 +95,7 @@ describe('Dashboard sections', () => {
     vi.unstubAllGlobals();
   });
 
-  it('menampilkan Lanjutkan, Baru diperbarui, dan PELY Insights dari API', async () => {
+  it('menampilkan Lanjutkan, Baru diperbarui, dan Wawasan PELY dari API', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) => {
@@ -159,8 +159,8 @@ describe('Dashboard sections', () => {
     expect(screen.getByText('Wiki Leo')).toBeInTheDocument();
     expect(screen.getByText('Leo Plove')).toBeInTheDocument();
 
-    // PELY Insights: temuan + contoh.
-    expect(screen.getByText('PELY Insights')).toBeInTheDocument();
+    // Wawasan PELY: temuan + contoh.
+    expect(screen.getByText('Wawasan PELY')).toBeInTheDocument();
     expect(screen.getByText('Karya tanpa cover')).toBeInTheDocument();
     expect(screen.getByText('contoh: Overgeared')).toBeInTheDocument();
   });
@@ -190,7 +190,7 @@ describe('Dashboard sections', () => {
       ['/'],
     );
 
-    expect(await screen.findByText('PELY Insights')).toBeInTheDocument();
+    expect(await screen.findByText('Wawasan PELY')).toBeInTheDocument();
     expect(screen.getByText('Data bersih — tidak ada temuan kualitas data.')).toBeInTheDocument();
   });
 });
