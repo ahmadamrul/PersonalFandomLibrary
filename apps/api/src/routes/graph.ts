@@ -75,13 +75,7 @@ import { formatZodError, sendError } from '../lib/errors.js';
 //   it is exactly one hop by definition.
 
 export type GraphNodeType =
-  | 'work'
-  | 'character'
-  | 'universe'
-  | 'location'
-  | 'organization'
-  | 'event'
-  | 'theory';
+  'work' | 'character' | 'universe' | 'location' | 'organization' | 'event' | 'theory';
 
 export interface GraphNode {
   id: string;
@@ -174,9 +168,7 @@ async function loadGraphData(): Promise<GraphData> {
     db
       .select({ id: characters.id, name: characters.name, workId: characters.workId })
       .from(characters),
-    db
-      .select({ id: universes.id, name: universes.name, workId: universes.workId })
-      .from(universes),
+    db.select({ id: universes.id, name: universes.name, workId: universes.workId }).from(universes),
     db
       .select({
         id: locations.id,
@@ -203,15 +195,14 @@ async function loadGraphData(): Promise<GraphData> {
         workId: events.workId,
       })
       .from(events),
-    db
-      .select({ id: theories.id, title: theories.title, workId: theories.workId })
-      .from(theories),
+    db.select({ id: theories.id, title: theories.title, workId: theories.workId }).from(theories),
     db
       .select({
         id: characterRelationships.id,
         fromId: characterRelationships.fromId,
         toId: characterRelationships.toId,
         type: characterRelationships.type,
+        label: characterRelationships.label,
         description: characterRelationships.description,
       })
       .from(characterRelationships),
@@ -300,9 +291,7 @@ function neighboursOf(data: GraphData, node: GraphNode): { node: GraphNode; edge
         type: 'appears_in',
       });
     }
-    for (const rel of data.relationships.filter(
-      (r) => r.fromId === rawId || r.toId === rawId,
-    )) {
+    for (const rel of data.relationships.filter((r) => r.fromId === rawId || r.toId === rawId)) {
       const otherId = rel.fromId === rawId ? rel.toId : rel.fromId;
       const other = characterById.get(otherId);
       if (other !== undefined) {
@@ -478,8 +467,7 @@ function neighboursOf(data: GraphData, node: GraphNode): { node: GraphNode; edge
       });
     }
   } else if (type === 'location' || type === 'organization') {
-    const row =
-      type === 'location' ? locationById.get(rawId) : organizationById.get(rawId);
+    const row = type === 'location' ? locationById.get(rawId) : organizationById.get(rawId);
     if (row === undefined) return out;
     const siblings = type === 'location' ? data.locations : data.organizations;
     if (row.parentId !== null) {
@@ -704,11 +692,7 @@ export function graphRoutes(app: FastifyInstance): void {
 
   app.get('/api/graph/character/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
-    const characterRows = await db
-      .select()
-      .from(characters)
-      .where(eq(characters.id, id))
-      .limit(1);
+    const characterRows = await db.select().from(characters).where(eq(characters.id, id)).limit(1);
     const character = characterRows[0];
     if (character === undefined) {
       sendError(reply, 404, 'NOT_FOUND', `character ${id} not found`);
@@ -729,9 +713,7 @@ export function graphRoutes(app: FastifyInstance): void {
     // too, and are kept — they are direct neighbours, not a second hop.
     const neighbours = neighboursOf(data, seed);
     const nodes = [seed, ...neighbours.map((n) => n.node)];
-    const edges = neighbours
-      .map((n) => n.edge)
-      .sort((a, b) => a.id.localeCompare(b.id));
+    const edges = neighbours.map((n) => n.edge).sort((a, b) => a.id.localeCompare(b.id));
     // Deduplicate neighbours that share an id (a counterpart reached
     // through two relationships stays one node).
     const uniqueNodes = [...new Map(nodes.map((n) => [n.id, n])).values()];
