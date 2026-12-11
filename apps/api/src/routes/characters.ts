@@ -23,6 +23,13 @@ import {
   saveImageBuffer,
 } from '../lib/storage.js';
 import { config } from '../config.js';
+import {
+  RELATIONSHIP_LABELS,
+  inverseLabel,
+  isRelationshipLabel,
+  relationshipLabelId,
+  typeForLabel,
+} from '../lib/relationships.js';
 
 // ---------------------------------------------------------------------------
 // Characters API (Phase 3)
@@ -62,6 +69,25 @@ const characterInputSchema = z.object({
   abilities: z.array(z.string()).optional(),
   affiliations: z.array(z.string()).optional(),
   firstAppearance: z.string().nullable().optional(),
+  // Infobox ala Fandom (v1.7.8). String kosong dari form = dikosongkan.
+  birthDateText: z.string().max(200).nullable().optional(),
+  gender: z.string().max(100).nullable().optional(),
+  ageText: z.string().max(200).nullable().optional(),
+  status: z.string().max(100).nullable().optional(),
+  species: z.string().max(200).nullable().optional(),
+  occupationTitle: z.string().max(300).nullable().optional(),
+  detailImportant: z.boolean().optional(),
+});
+
+const relationshipInputSchema = z.object({
+  toCharacterId: z.string().min(1),
+  label: z.enum(RELATIONSHIP_LABELS),
+  description: z.string().max(2000).nullable().optional(),
+});
+
+const relationshipPatchSchema = z.object({
+  label: z.enum(RELATIONSHIP_LABELS).optional(),
+  description: z.string().max(2000).nullable().optional(),
 });
 
 const characterPatchSchema = characterInputSchema.partial();
@@ -94,10 +120,15 @@ async function findWorkTitle(workId: string | null): Promise<{ id: string; title
 interface RelationshipView {
   id: string;
   type: string;
+  /** Label terstruktur tersimpan (peran to terhadap from), v1.7.8. */
+  label: string | null;
+  /** Label dari sudut pandang karakter yang dibuka (incoming dibalik). */
+  displayLabel: string | null;
+  displayLabelId: string | null;
   description: string | null;
   direction: 'outgoing' | 'incoming';
-  fromCharacter: { id: string; name: string };
-  toCharacter: { id: string; name: string };
+  fromCharacter: { id: string; name: string; detailImportant: boolean };
+  toCharacter: { id: string; name: string; detailImportant: boolean };
 }
 
 // Relationships for one character, both directions, with both endpoint
@@ -118,25 +149,41 @@ async function findRelationships(characterId: string): Promise<RelationshipView[
 
   const ids = [...new Set(rows.flatMap((row) => [row.fromId, row.toId]))];
   const people = await db
-    .select({ id: characters.id, name: characters.name })
+    .select({
+      id: characters.id,
+      name: characters.name,
+      detailImportant: characters.detailImportant,
+    })
     .from(characters)
     .where(inArray(characters.id, ids));
-  const nameById = new Map(people.map((p) => [p.id, p.name]));
+  const byId = new Map(people.map((p) => [p.id, p]));
+  const endpoint = (id: string) => ({
+    id,
+    name: byId.get(id)?.name ?? id,
+    detailImportant: byId.get(id)?.detailImportant === 1,
+  });
 
-  return rows.map((row) => ({
-    id: row.id,
-    type: row.type,
-    description: row.description,
-    direction: row.fromId === characterId ? 'outgoing' : 'incoming',
-    fromCharacter: {
-      id: row.fromId,
-      name: nameById.get(row.fromId) ?? row.fromId,
-    },
-    toCharacter: {
-      id: row.toId,
-      name: nameById.get(row.toId) ?? row.toId,
-    },
-  }));
+  return rows.map((row) => {
+    const direction = row.fromId === characterId ? 'outgoing' : 'incoming';
+    const storedLabel = isRelationshipLabel(row.label) ? row.label : null;
+    const displayLabel =
+      storedLabel === null
+        ? null
+        : direction === 'outgoing'
+          ? storedLabel
+          : inverseLabel(storedLabel);
+    return {
+      id: row.id,
+      type: row.type,
+      label: row.label,
+      displayLabel,
+      displayLabelId: relationshipLabelId(displayLabel),
+      description: row.description,
+      direction: direction as 'outgoing' | 'incoming',
+      fromCharacter: endpoint(row.fromId),
+      toCharacter: endpoint(row.toId),
+    };
+  });
 }
 
 interface AppearanceView {
@@ -205,7 +252,37 @@ export function charactersRoutes(app: FastifyInstance): void {
         .offset((page - 1) * limit),
     ]);
 
-    return paginatedResponse(rows, totalRows[0]?.value ?? 0, page, limit);
+    // Role terkuat per karakter dari appearances (v1.7.8): UI memakai
+    // role + detailImportant untuk memutuskan nama bisa diklik atau
+    // cukup teks biasa (pendukung tidak terlalu penting).
+    const appearanceRows =
+      rows.length === 0
+        ? []
+        : await db
+            .select({
+              characterId: characterAppearances.characterId,
+              role: characterAppearances.role,
+            })
+            .from(characterAppearances)
+            .where(
+              inArray(
+                characterAppearances.characterId,
+                rows.map((row) => row.id),
+              ),
+            );
+    const rank = (role: string | null) => (role === 'main' ? 3 : role === 'npc' ? 1 : 2);
+    const roleById = new Map<string, string>();
+    for (const appearance of appearanceRows) {
+      const current = roleById.get(appearance.characterId);
+      if (current === undefined || rank(appearance.role) > rank(current)) {
+        roleById.set(appearance.characterId, appearance.role ?? 'supporting');
+      }
+    }
+    const items = rows.map((row) => ({
+      ...row,
+      role: roleById.get(row.id) ?? 'supporting',
+    }));
+    return paginatedResponse(items, totalRows[0]?.value ?? 0, page, limit);
   });
 
   // Detail: the character row + its primary work + relationships (both
@@ -257,6 +334,15 @@ export function charactersRoutes(app: FastifyInstance): void {
       abilities: data.abilities ?? null,
       affiliations: data.affiliations ?? null,
       firstAppearance: data.firstAppearance ?? null,
+      birthDateText: data.birthDateText?.trim() ? data.birthDateText.trim() : null,
+      gender: data.gender?.trim() ? data.gender.trim() : null,
+      ageText: data.ageText?.trim() ? data.ageText.trim() : null,
+      status: data.status?.trim() ? data.status.trim() : null,
+      species: data.species?.trim() ? data.species.trim() : null,
+      occupationTitle: data.occupationTitle?.trim() ? data.occupationTitle.trim() : null,
+      // Karakter yang ditambah manual default penting (bisa diklik);
+      // form bisa menandai pendukung tidak terlalu penting.
+      detailImportant: data.detailImportant === false ? 0 : 1,
       createdAt: now,
       updatedAt: now,
     };
@@ -308,6 +394,23 @@ export function charactersRoutes(app: FastifyInstance): void {
     }
     if (data.firstAppearance !== undefined) {
       patch.firstAppearance = data.firstAppearance;
+    }
+    const infoboxFields = [
+      'birthDateText',
+      'gender',
+      'ageText',
+      'status',
+      'species',
+      'occupationTitle',
+    ] as const;
+    for (const field of infoboxFields) {
+      const value = data[field];
+      if (value !== undefined) {
+        patch[field] = value === null || value.trim() === '' ? null : value.trim();
+      }
+    }
+    if (data.detailImportant !== undefined) {
+      patch.detailImportant = data.detailImportant ? 1 : 0;
     }
 
     await db.update(characters).set(patch).where(eq(characters.id, id));
@@ -482,6 +585,127 @@ export function charactersRoutes(app: FastifyInstance): void {
       before: { ...existing },
       after: null,
     });
+    return reply.status(204).send();
+  });
+
+  // --- Relationships CRUD (v1.7.8) -------------------------------------
+  // Tambah/edit/hapus relasi berlabel dari halaman karakter (privat).
+  // Label menentukan type lama lewat typeForLabel — naksir sepihak
+  // tidak pernah jadi partner. Duplikat pasangan (arah sama) 409.
+  app.post('/api/characters/:id/relationships', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const parsed = relationshipInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
+      return;
+    }
+    const character = await findCharacter(id);
+    if (character === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `character ${id} not found`);
+      return;
+    }
+    if (parsed.data.toCharacterId === id) {
+      sendError(reply, 400, 'VALIDATION_ERROR', 'karakter tidak bisa berelasi dengan dirinya');
+      return;
+    }
+    const target = await findCharacter(parsed.data.toCharacterId);
+    if (target === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `character ${parsed.data.toCharacterId} not found`);
+      return;
+    }
+    const dup = await db
+      .select({ id: characterRelationships.id })
+      .from(characterRelationships)
+      .where(
+        and(
+          eq(characterRelationships.fromId, id),
+          eq(characterRelationships.toId, parsed.data.toCharacterId),
+        ),
+      )
+      .limit(1);
+    if (dup[0] !== undefined) {
+      sendError(reply, 409, 'CONFLICT', 'relasi ke karakter ini sudah ada — edit labelnya saja');
+      return;
+    }
+    const now = Date.now();
+    const relId = randomUUID();
+    await db.insert(characterRelationships).values({
+      id: relId,
+      fromId: id,
+      toId: parsed.data.toCharacterId,
+      type: typeForLabel(parsed.data.label),
+      label: parsed.data.label,
+      description: parsed.data.description?.trim() ? parsed.data.description.trim() : null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await logEntityChange({
+      action: 'create',
+      entityType: 'character',
+      entityId: id,
+      title: character.name,
+      before: null,
+      after: { relationship: `${parsed.data.label} -> ${target.name}` },
+    });
+    return reply.status(201).send({
+      id: relId,
+      type: typeForLabel(parsed.data.label),
+      label: parsed.data.label,
+    });
+  });
+
+  app.patch('/api/characters/:id/relationships/:relId', async (request, reply) => {
+    const { id, relId } = request.params as { id: string; relId: string };
+    const parsed = relationshipPatchSchema.safeParse(request.body);
+    if (!parsed.success) {
+      sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
+      return;
+    }
+    const rows = await db
+      .select()
+      .from(characterRelationships)
+      .where(eq(characterRelationships.id, relId))
+      .limit(1);
+    const row = rows[0];
+    if (row === undefined || (row.fromId !== id && row.toId !== id)) {
+      sendError(reply, 404, 'NOT_FOUND', `relationship ${relId} not found`);
+      return;
+    }
+    const patch: Record<string, unknown> = { updatedAt: Date.now() };
+    if (parsed.data.label !== undefined) {
+      // Label yang dikirim UI adalah dari sudut pandang karakter yang
+      // dibuka; baris incoming harus disimpan terbalik.
+      const stored =
+        row.fromId === id ? parsed.data.label : inverseLabel(parsed.data.label);
+      patch['label'] = stored;
+      patch['type'] = typeForLabel(stored);
+    }
+    if (parsed.data.description !== undefined) {
+      patch['description'] =
+        parsed.data.description === null || parsed.data.description.trim() === ''
+          ? null
+          : parsed.data.description.trim();
+    }
+    await db
+      .update(characterRelationships)
+      .set(patch)
+      .where(eq(characterRelationships.id, relId));
+    return { id: relId, updated: true };
+  });
+
+  app.delete('/api/characters/:id/relationships/:relId', async (request, reply) => {
+    const { id, relId } = request.params as { id: string; relId: string };
+    const rows = await db
+      .select()
+      .from(characterRelationships)
+      .where(eq(characterRelationships.id, relId))
+      .limit(1);
+    const row = rows[0];
+    if (row === undefined || (row.fromId !== id && row.toId !== id)) {
+      sendError(reply, 404, 'NOT_FOUND', `relationship ${relId} not found`);
+      return;
+    }
+    await db.delete(characterRelationships).where(eq(characterRelationships.id, relId));
     return reply.status(204).send();
   });
 
