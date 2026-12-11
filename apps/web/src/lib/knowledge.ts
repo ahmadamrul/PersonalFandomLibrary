@@ -264,6 +264,23 @@ export function updateCharacter(id: string, input: CharacterInput): Promise<Char
   });
 }
 
+/**
+ * Toggle penting/tidak karakter dari mode Edit daftar karakter
+ * (v1.7.9): pendukung sering muncul & penting = detail penuh +
+ * bisa diklik; tidak penting = nama teks biasa. Koreksi user ini
+ * tidak ditimpa backfill otomatis (migrasi sekali jalan).
+ */
+export function setCharacterImportance(
+  id: string,
+  detailImportant: boolean,
+): Promise<Character> {
+  return request<Character>(`/characters/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ detailImportant }),
+  });
+}
+
 export async function deleteCharacter(id: string): Promise<void> {
   await request<void>(`/characters/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
