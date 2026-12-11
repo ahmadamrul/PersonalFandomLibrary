@@ -1,0 +1,557 @@
+import { useRef, useState, type ReactNode } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { GitBranch, Pencil, Trash2, Users } from 'lucide-react';
+import AttachmentsSection from '../components/AttachmentsSection';
+import Gallery from '../components/Gallery';
+import type { GalleryEntityType } from '../lib/gallery';
+import {
+  appearanceWorkTitle,
+  deleteCharacter,
+  getCharacter,
+  linkedWorkTitle,
+  relationshipTarget,
+  removeCharacterPortrait,
+  setCharacterPortraitFromUrl,
+  uploadCharacterPortrait,
+  useWorkOptions,
+  type CharacterRelationship,
+} from '../lib/knowledge';
+import { relationshipGroup, relationshipLabelId } from '../lib/relationships';
+import { resolvePortraitSrc } from '../lib/covers';
+import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
+import { IS_PUBLIC_BUILD } from '../lib/appMode';
+import { formatLabel } from '../lib/labels';
+
+function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  return words
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase() ?? '')
+    .join('');
+}
+
+export default function CharacterDetail({
+  renderRelationshipAdmin,
+  renderGalleryAdmin,
+}: {
+  /** Panel privat kelola relasi berlabel (v1.7.8), hanya router privat. */
+  renderRelationshipAdmin?: (
+    characterId: string,
+    relationships: CharacterRelationship[],
+  ) => ReactNode;
+  /** Kontrol unggah/hapus galeri (v1.8.0), hanya router privat. */
+  renderGalleryAdmin?: (props: {
+    entityType: GalleryEntityType;
+    entityId: string;
+    editMode: boolean;
+  }) => ReactNode;
+} = {}) {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // Mode Edit (v1.7.8): normal = baca saja; ubah/hapus/ganti foto
+  // hanya setelah klik Edit.
+  const [editMode, setEditMode] = useState(false);
+  // Ganti Foto (v1.7.3) — panel tempel URL + upload file, pola Ganti Cover.
+  const [portraitPanelOpen, setPortraitPanelOpen] = useState(false);
+  const [portraitUrl, setPortraitUrl] = useState('');
+  const [portraitError, setPortraitError] = useState<string | null>(null);
+  const [portraitSuccess, setPortraitSuccess] = useState<string | null>(null);
+  const [confirmingRemovePortrait, setConfirmingRemovePortrait] = useState(false);
+  const portraitFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const {
+    data: character,
+    isPending,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ['character', id],
+    queryFn: () => getCharacter(id ?? ''),
+    enabled: Boolean(id),
+  });
+
+  const worksQuery = useWorkOptions();
+  const works = worksQuery.data?.items ?? [];
+
+  const deleteMutation = useMutation({
+    mutationFn: () => deleteCharacter(id ?? ''),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['characters'] });
+      navigate('/characters');
+    },
+  });
+
+  const invalidatePortrait = () => {
+    void queryClient.invalidateQueries({ queryKey: ['character', id] });
+    void queryClient.invalidateQueries({ queryKey: ['characters'] });
+  };
+
+  const portraitUrlMutation = useMutation({
+    mutationFn: (url: string) => setCharacterPortraitFromUrl(id ?? '', url),
+    onSuccess: () => {
+      setPortraitError(null);
+      setPortraitSuccess('Foto karakter berhasil dipasang.');
+      setPortraitUrl('');
+      invalidatePortrait();
+    },
+    onError: (mutationError) => {
+      setPortraitSuccess(null);
+      setPortraitError(
+        mutationError instanceof Error ? mutationError.message : 'Gagal memasang foto.',
+      );
+    },
+  });
+
+  const portraitFileMutation = useMutation({
+    mutationFn: (file: File) => uploadCharacterPortrait(id ?? '', file),
+    onSuccess: () => {
+      setPortraitError(null);
+      setPortraitSuccess('Foto karakter berhasil dipasang.');
+      invalidatePortrait();
+    },
+    onError: (mutationError) => {
+      setPortraitSuccess(null);
+      setPortraitError(
+        mutationError instanceof Error ? mutationError.message : 'Gagal mengunggah foto.',
+      );
+    },
+  });
+
+  const removePortraitMutation = useMutation({
+    mutationFn: () => removeCharacterPortrait(id ?? ''),
+    onSuccess: () => {
+      setConfirmingRemovePortrait(false);
+      setPortraitError(null);
+      setPortraitSuccess('Foto karakter dihapus.');
+      invalidatePortrait();
+    },
+    onError: (mutationError) => {
+      setPortraitSuccess(null);
+      setPortraitError(
+        mutationError instanceof Error ? mutationError.message : 'Gagal menghapus foto.',
+      );
+    },
+  });
+
+  if (isPending) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <Spinner className="h-8 w-8" />
+      </div>
+    );
+  }
+
+  if (isError || !character) {
+    return (
+      <EmptyState
+        icon={<Users className="h-8 w-8" />}
+        title="Karakter tidak ditemukan"
+        description={error instanceof Error ? error.message : undefined}
+        action={
+          <Link to="/characters">
+            <Button>Kembali ke Karakter</Button>
+          </Link>
+        }
+      />
+    );
+  }
+
+  const workTitle = linkedWorkTitle(character, works);
+  const relationships = character.relationships ?? [];
+  const appearances = character.appearances ?? [];
+  // v1.7.3: portraitPath di DB tersimpan relatif ("portraits/<file>")
+  // dan disajikan lewat GET /api/portraits/:file — harus lewat
+  // resolvePortraitSrc, bukan dipakai mentah sebagai src (sebelumnya
+  // foto yang sudah tersimpan tidak akan tampil).
+  const portraitSrc = resolvePortraitSrc(character.portraitPath);
+  const portraitBusy = portraitUrlMutation.isPending || portraitFileMutation.isPending;
+  const infobox: [string, string][] = [
+    ...(character.gender ? [['Jenis kelamin', character.gender] as [string, string]] : []),
+    ...(character.birthDateText
+      ? [['Tanggal lahir', character.birthDateText] as [string, string]]
+      : []),
+    ...(character.ageText ? [['Umur', character.ageText] as [string, string]] : []),
+    ...(character.status ? [['Status', character.status] as [string, string]] : []),
+    ...(character.species ? [['Ras', character.species] as [string, string]] : []),
+    ...(character.occupationTitle
+      ? [['Pekerjaan/Gelar', character.occupationTitle] as [string, string]]
+      : []),
+    ...(character.affiliations && character.affiliations.length > 0
+      ? [['Afiliasi', character.affiliations.join(', ')] as [string, string]]
+      : []),
+    ...(character.abilities && character.abilities.length > 0
+      ? [['Kemampuan', character.abilities.join(', ')] as [string, string]]
+      : []),
+    ...(character.firstAppearance
+      ? [['Pertama muncul', character.firstAppearance] as [string, string]]
+      : []),
+  ];
+  const relationshipGroups: { label: string; items: CharacterRelationship[] }[] = [
+    {
+      label: 'Pasangan',
+      items: relationships.filter(
+        (rel) => relationshipGroup(rel.type, rel.displayLabel ?? rel.label) === 'partner',
+      ),
+    },
+    {
+      label: 'Keluarga',
+      items: relationships.filter(
+        (rel) => relationshipGroup(rel.type, rel.displayLabel ?? rel.label) === 'family',
+      ),
+    },
+    {
+      label: 'Lainnya',
+      items: relationships.filter(
+        (rel) => relationshipGroup(rel.type, rel.displayLabel ?? rel.label) === 'other',
+      ),
+    },
+  ].filter((group) => group.items.length > 0);
+
+  return (
+    <div className="mx-auto w-full min-w-0 max-w-5xl">
+      <PageHeader
+        title={character.name}
+        description={character.altNames?.join(' · ') || undefined}
+        actions={
+          <>
+            <Link to={`/graph?character=${character.id}`}>
+              <Button variant="ghost">
+                <GitBranch className="h-4 w-4" /> Lihat Grafik
+              </Button>
+            </Link>
+            {/* Mode publik: tidak ada tombol Edit/Hapus. */}
+            {!IS_PUBLIC_BUILD && !editMode && (
+              <Button variant="ghost" onClick={() => setEditMode(true)}>
+                <Pencil className="h-4 w-4" /> Edit
+              </Button>
+            )}
+            {!IS_PUBLIC_BUILD && editMode && (
+              <>
+                <Link to={`/characters/${character.id}/edit`}>
+                  <Button variant="ghost">
+                    <Pencil className="h-4 w-4" /> Edit data
+                  </Button>
+                </Link>
+                {confirmingDelete ? (
+                  <>
+                    <Button
+                      variant="danger"
+                      disabled={deleteMutation.isPending}
+                      onClick={() => deleteMutation.mutate()}
+                    >
+                      Ya, hapus
+                    </Button>
+                    <Button variant="ghost" onClick={() => setConfirmingDelete(false)}>
+                      Batal
+                    </Button>
+                  </>
+                ) : (
+                  <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
+                    <Trash2 className="h-4 w-4" /> Hapus
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setEditMode(false);
+                    setConfirmingDelete(false);
+                    setPortraitPanelOpen(false);
+                  }}
+                >
+                  Selesai
+                </Button>
+              </>
+            )}
+          </>
+        }
+      />
+
+      {!IS_PUBLIC_BUILD && deleteMutation.isError ? (
+        <p className="mb-4 text-sm text-red-600">Gagal menghapus karakter. Coba lagi.</p>
+      ) : null}
+
+      <div className="mb-6 flex flex-wrap items-start gap-5">
+        <div className="flex w-36 shrink-0 flex-col items-center gap-2 sm:w-40">
+          {portraitSrc ? (
+            <img
+              src={portraitSrc}
+              alt={`Potret ${character.name}`}
+              className="aspect-[3/4] w-full rounded-xl border border-[rgb(var(--color-border))] object-cover object-top"
+            />
+          ) : (
+            <div className="flex aspect-[3/4] w-full items-center justify-center rounded-xl border border-[rgb(var(--color-border))] bg-muted text-4xl font-bold text-[rgb(var(--color-text-muted))]">
+              {initials(character.name)}
+            </div>
+          )}
+          {/* Mode publik: foto karakter tidak bisa diganti/dihapus. */}
+          {!IS_PUBLIC_BUILD && editMode && (
+            <>
+              <Button
+                variant="ghost"
+                className="w-full px-2 py-1 text-xs"
+                disabled={portraitBusy}
+                onClick={() => setPortraitPanelOpen((open) => !open)}
+              >
+                {portraitBusy ? 'Memasang…' : 'Ganti Foto'}
+              </Button>
+              {portraitPanelOpen ? (
+                <div className="w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-[rgb(var(--color-border))] bg-surface p-3">
+                  <input
+                    type="url"
+                    value={portraitUrl}
+                    onChange={(event) => setPortraitUrl(event.target.value)}
+                    placeholder="Tempel URL gambar…"
+                    aria-label="URL foto karakter"
+                    className="w-full rounded-md border border-[rgb(var(--color-border))] bg-[rgb(var(--color-surface))] px-2 py-1.5 text-sm"
+                  />
+                  <Button
+                    className="mt-2 w-full"
+                    disabled={portraitBusy || portraitUrl.trim() === ''}
+                    onClick={() => {
+                      const url = portraitUrl.trim();
+                      if (url === '') {
+                        setPortraitError('Tempel URL gambar dulu.');
+                        return;
+                      }
+                      portraitUrlMutation.mutate(url);
+                    }}
+                  >
+                    Pasang Foto
+                  </Button>
+                  <input
+                    ref={portraitFileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    aria-label="Pilih file foto"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file) {
+                        portraitFileMutation.mutate(file);
+                      }
+                      // Reset supaya file yang sama bisa dipilih lagi.
+                      event.target.value = '';
+                    }}
+                  />
+                  <Button
+                    variant="ghost"
+                    className="mt-2 w-full"
+                    disabled={portraitBusy}
+                    onClick={() => portraitFileInputRef.current?.click()}
+                  >
+                    Pilih file…
+                  </Button>
+                  {character.portraitPath ? (
+                    confirmingRemovePortrait ? (
+                      <div className="mt-2 flex gap-2">
+                        <Button
+                          variant="danger"
+                          className="flex-1"
+                          disabled={removePortraitMutation.isPending}
+                          onClick={() => removePortraitMutation.mutate()}
+                        >
+                          Ya, hapus foto
+                        </Button>
+                        <Button variant="ghost" onClick={() => setConfirmingRemovePortrait(false)}>
+                          Batal
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        className="mt-2 w-full"
+                        onClick={() => setConfirmingRemovePortrait(true)}
+                      >
+                        Hapus Foto
+                      </Button>
+                    )
+                  ) : null}
+                  {portraitError && <p className="mt-2 text-sm text-red-600">{portraitError}</p>}
+                  {portraitSuccess && (
+                    <p className="mt-2 text-sm text-green-700">{portraitSuccess}</p>
+                  )}
+                </div>
+              ) : null}
+            </>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          {workTitle && character.workId ? (
+            <div className="mb-2">
+              <Link to={`/library/${character.workId}`}>
+                <Badge>{workTitle}</Badge>
+              </Link>
+            </div>
+          ) : null}
+          <p className="whitespace-pre-line break-words text-[15px] leading-relaxed">
+            {character.description || 'Belum ada deskripsi.'}
+          </p>
+          {infobox.length > 0 && (
+            <Card className="mt-3">
+              <dl className="space-y-1.5 text-sm">
+                {infobox.map(([label, value]) => (
+                  <div key={label} className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
+                    <dt className="shrink-0 font-medium text-[rgb(var(--color-text-muted))] sm:w-36">
+                      {label}
+                    </dt>
+                    <dd className="min-w-0 break-words">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Card>
+          )}
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <h2 className="mb-3 text-base font-semibold">Kepribadian</h2>
+          <p className="whitespace-pre-line break-words text-sm leading-relaxed">
+            {character.personality || 'Belum ada catatan kepribadian.'}
+          </p>
+          <h2 className="mb-3 mt-6 text-base font-semibold">Kemampuan</h2>
+          {character.abilities && character.abilities.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {character.abilities.map((ability) => (
+                <Badge key={ability}>{ability}</Badge>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-[rgb(var(--color-text-muted))]">
+              Belum ada kemampuan tercatat.
+            </p>
+          )}
+          <h2 className="mb-3 mt-6 text-base font-semibold">Afiliasi</h2>
+          {character.affiliations && character.affiliations.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {character.affiliations.map((affiliation) => (
+                <Badge key={affiliation}>{affiliation}</Badge>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-[rgb(var(--color-text-muted))]">
+              Belum ada afiliasi tercatat.
+            </p>
+          )}
+        </Card>
+
+        <Card>
+          <h2 className="mb-3 text-base font-semibold">Relasi</h2>
+          {relationships.length === 0 ? (
+            <p className="text-sm text-[rgb(var(--color-text-muted))]">
+              Belum ada relasi tercatat.
+            </p>
+          ) : (
+            relationshipGroups.map((group) => (
+              <div key={group.label} className="mb-4 last:mb-0">
+                <h3 className="mb-2 text-sm font-semibold text-[rgb(var(--color-text-muted))]">
+                  {group.label}
+                </h3>
+                <ul className="space-y-3">
+                  {group.items.map((rel) => {
+                    const target = relationshipTarget(rel, character.id);
+                    const labelText =
+                      rel.displayLabelId ??
+                      relationshipLabelId(rel.displayLabel ?? rel.label) ??
+                      formatLabel(rel.type);
+                    const targetPortrait = resolvePortraitSrc(target?.portraitPath);
+                    return (
+                      <li key={rel.id} className="flex items-start gap-3 text-sm">
+                        {targetPortrait ? (
+                          <img
+                            src={targetPortrait}
+                            alt={`Potret ${target?.title ?? ''}`}
+                            className="aspect-[3/4] w-11 shrink-0 rounded-lg border border-[rgb(var(--color-border))] object-cover object-top"
+                          />
+                        ) : (
+                          <span className="flex aspect-[3/4] w-11 shrink-0 items-center justify-center rounded-lg border border-[rgb(var(--color-border))] bg-muted text-sm font-bold text-[rgb(var(--color-text-muted))]">
+                            {initials(target?.title ?? '?')}
+                          </span>
+                        )}
+                        <div className="min-w-0 break-words">
+                          <Badge className="mr-2">{labelText}</Badge>
+                          {target && target.detailImportant !== false ? (
+                            <Link
+                              to={`/characters/${target.id}`}
+                              className="font-medium text-accent underline underline-offset-2"
+                            >
+                              {target.title}
+                            </Link>
+                          ) : (
+                            <span className="font-medium">
+                              {target ? target.title : 'Karakter tidak diketahui'}
+                            </span>
+                          )}
+                          {rel.description ? (
+                            <p className="mt-1 whitespace-pre-line text-[rgb(var(--color-text-muted))]">
+                              {rel.description}
+                            </p>
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))
+          )}
+          {editMode && renderRelationshipAdmin?.(character.id, relationships)}
+
+          <h2 className="mb-3 mt-6 text-base font-semibold">Kemunculan</h2>
+          {appearances.length === 0 ? (
+            <p className="text-sm text-[rgb(var(--color-text-muted))]">
+              Belum ada kemunculan tercatat.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {appearances.map((appearance) => (
+                <li key={appearance.id} className="text-sm">
+                  <Link
+                    to={`/library/${appearance.workId}`}
+                    className="font-medium text-accent underline underline-offset-2"
+                  >
+                    {appearanceWorkTitle(appearance)}
+                  </Link>
+                  {appearance.role ? (
+                    <span className="text-[rgb(var(--color-text-muted))]">
+                      {' '}
+                      · {appearance.role}
+                    </span>
+                  ) : null}
+                  {appearance.firstAppearance ? (
+                    <span className="text-[rgb(var(--color-text-muted))]">
+                      {' '}
+                      · {appearance.firstAppearance}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      {/* Galeri foto karakter ala Fandom (v1.8.0): portrait utama +
+          foto lampiran; unggah/hapus hanya mode Edit (admin privat). */}
+      <div className="mt-4">
+        <Gallery
+          entityType="character"
+          entityId={character.id}
+          primaryImage={{ path: character.portraitPath, caption: character.name }}
+          editMode={editMode}
+          renderAdmin={renderGalleryAdmin}
+        />
+      </div>
+
+      {/* Mode publik: lampiran (upload/hapus file) tidak ditampilkan. */}
+      {!IS_PUBLIC_BUILD && (
+        <div className="mt-4">
+          <AttachmentsSection entityType="character" entityId={character.id} editable={editMode} />
+        </div>
+      )}
+    </div>
+  );
+}

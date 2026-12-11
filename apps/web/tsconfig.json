@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "jsx": "react-jsx",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "outDir": "dist",
+    "types": [
+      "vitest/globals"
+    ],
+    "declaration": false,
+    "declarationMap": false
+  },
+  "extends": "../../tsconfig.base.json",
+  "include": [
+    "src",
+    "vite.config.ts"
+  ]
+}
