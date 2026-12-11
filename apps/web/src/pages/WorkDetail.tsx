@@ -30,10 +30,7 @@ import { isCastClickable, listWorkCast } from '../lib/cast';
 import type { CastRole, WorkCastItem } from '../lib/cast';
 import { resolveCoverSrc, resolvePortraitSrc } from '../lib/covers';
 import { CoverImage } from '../components/CoverImage';
-
-function formatLabel(value: string): string {
-  return value.replaceAll('_', ' ');
-}
+import { formatMediaTypeLabel } from '../lib/labels';
 
 /** Label peran pemeran (v1.7.1) — data publik, tampil di kedua mode. */
 const CAST_ROLE_LABEL: Record<CastRole, string> = {
@@ -232,7 +229,7 @@ export default function WorkDetail({
           }
           action={
             <Link to="/library">
-              <Button>Kembali ke Library</Button>
+              <Button>Kembali ke Perpustakaan</Button>
             </Link>
           }
         />
@@ -241,7 +238,7 @@ export default function WorkDetail({
   }
 
   const metadata: Array<[string, string]> = [
-    ['Tipe', formatLabel(work.mediaType)],
+    ['Tipe', formatMediaTypeLabel(work.mediaType)],
     // Label status sama persis dengan panel Progress (v1.7.9):
     // Bahasa Indonesia, bukan nilai mentah "completed".
     ['Status', progressStatusMeta(work.status as ProgressStatus).label],
@@ -283,7 +280,7 @@ export default function WorkDetail({
       })),
     },
     {
-      label: 'Event',
+      label: 'Peristiwa',
       items: (relatedEventsQuery.data?.items ?? []).map((item) => ({
         id: item.id,
         label: item.title,
@@ -302,7 +299,7 @@ export default function WorkDetail({
             })),
           },
           {
-            label: 'Note',
+            label: 'Catatan',
             items: (relatedNotesQuery.data?.items ?? []).map((item) => ({
               id: item.id,
               label: item.title,
@@ -337,7 +334,7 @@ export default function WorkDetail({
   ];
 
   return (
-    <div>
+    <div className="mx-auto w-full min-w-0 max-w-6xl">
       <PageHeader
         title={work.title}
         description={work.originalTitle ? `Judul asli: ${work.originalTitle}` : undefined}
@@ -424,7 +421,7 @@ export default function WorkDetail({
               : 'border-transparent text-[rgb(var(--color-text-muted))] hover:text-[rgb(var(--color-text))]'
           }`}
         >
-          Overview
+          Ringkasan
         </button>
         <button
           type="button"
@@ -443,7 +440,7 @@ export default function WorkDetail({
 
       {activeTab === 'overview' ? (
         <>
-          <div className="grid gap-6 md:grid-cols-[240px_1fr]">
+          <div className="grid min-w-0 gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
             <div>
               <CoverImage
                 src={resolveCoverSrc(work.coverPath)}
@@ -516,7 +513,7 @@ export default function WorkDetail({
               )}
 
               {work.description && (
-                <p className="mt-4 whitespace-pre-line leading-relaxed">{work.description}</p>
+                <p className="mt-4 whitespace-pre-line break-words leading-relaxed">{work.description}</p>
               )}
 
               <div className="mt-6 grid gap-x-8 gap-y-3 sm:grid-cols-2">
@@ -528,7 +525,7 @@ export default function WorkDetail({
                     <span className="text-xs uppercase tracking-wide text-[rgb(var(--color-text-muted))]">
                       {label}
                     </span>
-                    <span className="text-sm font-medium">{value}</span>
+                    <span className="min-w-0 break-words text-sm font-medium">{value}</span>
                   </div>
                 ))}
               </div>
@@ -569,7 +566,7 @@ export default function WorkDetail({
               />
 
               <Card>
-                <h2 className="mb-3 text-base font-semibold">Personal</h2>
+                <h2 className="mb-3 text-base font-semibold">Pribadi</h2>
                 <p className="text-sm">
                   Rating karya:{' '}
                   <span className="font-medium">
@@ -666,15 +663,17 @@ export default function WorkDetail({
                             <img
                               src={photoSrc}
                               alt={member.name}
-                              className="aspect-[3/4] w-full rounded-md border border-[rgb(var(--color-border))] object-cover"
+                              loading="lazy"
+                              decoding="async"
+                              className="aspect-[3/4] w-full rounded-xl border border-[rgb(var(--color-border))] object-cover object-top"
                             />
                           ) : (
-                            <div className="flex aspect-[3/4] w-full items-center justify-center rounded-md border border-[rgb(var(--color-border))] bg-muted text-2xl font-bold text-[rgb(var(--color-text-muted))]">
+                            <div className="flex aspect-[3/4] w-full items-center justify-center rounded-xl border border-[rgb(var(--color-border))] bg-muted text-2xl font-bold text-[rgb(var(--color-text-muted))]">
                               {member.name.charAt(0).toUpperCase()}
                             </div>
                           )}
                         </Link>
-                        <p className="mt-1.5 text-xs font-medium leading-tight">
+                        <p className="mt-1.5 break-words text-xs font-medium leading-tight">
                           <Link
                             to={`/persons/${member.personId}`}
                             className="text-accent hover:underline"
@@ -682,7 +681,7 @@ export default function WorkDetail({
                             {member.name}
                           </Link>
                         </p>
-                        <p className="text-xs leading-tight text-[rgb(var(--color-text-muted))]">
+                        <p className="break-words text-xs leading-tight text-[rgb(var(--color-text-muted))]">
                           sebagai {member.characterName} ·{' '}
                           {CAST_ROLE_LABEL[member.role] ?? member.role}
                         </p>
