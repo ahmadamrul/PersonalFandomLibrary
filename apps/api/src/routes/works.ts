@@ -21,6 +21,7 @@ import { formatZodError, sendError } from '../lib/errors.js';
 import { paginatedResponse, parsePagination } from '../lib/pagination.js';
 import { logRatingChange } from '../lib/ratings.js';
 import { ALLOWED_COVER_MIME_TYPES, CoverError, saveCoverBuffer } from '../lib/storage.js';
+import { syncProgressStatusFromWork } from '../lib/work-status.js';
 
 // ---------------------------------------------------------------------------
 // Works CRUD + tags/genres + cover upload
@@ -479,6 +480,10 @@ export function worksRoutes(app: FastifyInstance): void {
     if (updated === undefined) {
       sendError(reply, 500, 'INTERNAL_ERROR', 'work was not updated');
       return;
+    }
+    // Satu sumber kebenaran status (v1.7.9): progress ikut edit karya.
+    if (data.status !== undefined) {
+      await syncProgressStatusFromWork(id, data.status);
     }
     // Menu Log (v1.7.6): catat edit dengan detail field lama -> baru.
     await logEntityChange({
