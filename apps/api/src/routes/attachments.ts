@@ -50,6 +50,9 @@ const ALLOWED_MIME_TYPES: Record<string, string> = {
 const ENTITY_TYPES = [
   'work',
   'character',
+  // Galeri foto aktor (v1.8.0): foto tambahan persons selain
+  // profilePath utama, disimpan sebagai lampiran gambar biasa.
+  'person',
   'universe',
   'location',
   'organization',
@@ -103,11 +106,7 @@ function toResponse(row: Attachment): Attachment & { downloadPath: string } {
 }
 
 async function findAttachment(id: string): Promise<Attachment | undefined> {
-  const rows = await db
-    .select()
-    .from(attachments)
-    .where(eq(attachments.id, id))
-    .limit(1);
+  const rows = await db.select().from(attachments).where(eq(attachments.id, id)).limit(1);
   const row = rows[0];
   return row === undefined ? undefined : row;
 }
@@ -120,10 +119,7 @@ export function attachmentsRoutes(app: FastifyInstance): void {
       return;
     }
     const { entityType, entityId } = parsed.data;
-    if (
-      entityType !== undefined &&
-      !(ENTITY_TYPES as readonly string[]).includes(entityType)
-    ) {
+    if (entityType !== undefined && !(ENTITY_TYPES as readonly string[]).includes(entityType)) {
       sendError(
         reply,
         400,
@@ -151,12 +147,7 @@ export function attachmentsRoutes(app: FastifyInstance): void {
         .limit(limit)
         .offset((page - 1) * limit),
     ]);
-    return paginatedResponse(
-      rows.map(toResponse),
-      totalRows[0]?.value ?? 0,
-      page,
-      limit,
-    );
+    return paginatedResponse(rows.map(toResponse), totalRows[0]?.value ?? 0, page, limit);
   });
 
   app.get('/api/attachments/:id', async (request, reply) => {
@@ -175,8 +166,7 @@ export function attachmentsRoutes(app: FastifyInstance): void {
     // MUST be consumed inside the loop (toBuffer): the parts iterator
     // stalls until the current file stream is drained, so buffering
     // after the loop would hang forever.
-    let uploaded: { filename: string; mimetype: string; buffer: Buffer } | null =
-      null;
+    let uploaded: { filename: string; mimetype: string; buffer: Buffer } | null = null;
     const fields: Record<string, string> = {};
     try {
       for await (const part of request.parts()) {
@@ -338,20 +328,20 @@ export function attachmentsRoutes(app: FastifyInstance): void {
     }
     const resolved = resolveInsideRoot(row.storedPath);
     if (resolved === null || !existsSync(resolved)) {
-      sendError(
-        reply,
-        404,
-        'NOT_FOUND',
-        `attachment file for ${id} not found on disk`,
-      );
+      sendError(reply, 404, 'NOT_FOUND', `attachment file for ${id} not found on disk`);
       return;
     }
     const safeName = row.fileName.replace(/["\r\n]/g, '');
+    // ?inline=1 (v1.8.0, galeri): sajikan gambar untuk <img> tanpa
+    // memaksa unduh. Hanya untuk gambar — file lain tetap attachment
+    // supaya tidak ada konten aktif yang dirender inline.
+    const inline =
+      (request.query as { inline?: string }).inline === '1' && row.mimeType.startsWith('image/');
     return reply
       .type(row.mimeType === '' ? 'application/octet-stream' : row.mimeType)
       .header(
         'Content-Disposition',
-        `attachment; filename="${safeName === '' ? 'file' : safeName}"`,
+        `${inline ? 'inline' : 'attachment'}; filename="${safeName === '' ? 'file' : safeName}"`,
       )
       .send(createReadStream(resolved));
   });
