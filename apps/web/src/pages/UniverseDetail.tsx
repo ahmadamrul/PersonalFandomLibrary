@@ -76,11 +76,11 @@ export default function UniverseDetail() {
     return (
       <EmptyState
         icon={<Globe className="h-8 w-8" />}
-        title="Universe tidak ditemukan"
+        title="Semesta tidak ditemukan"
         description={error instanceof Error ? error.message : undefined}
         action={
           <Link to="/universes">
-            <Button>Kembali ke Universes</Button>
+            <Button>Kembali ke Semesta</Button>
           </Link>
         }
       />
@@ -96,7 +96,7 @@ export default function UniverseDetail() {
   );
 
   return (
-    <div>
+    <div className="mx-auto w-full min-w-0 max-w-5xl">
       <PageHeader
         title={universe.name}
         description={workTitle ? `Terkait: ${workTitle}` : undefined}
@@ -149,7 +149,7 @@ export default function UniverseDetail() {
       />
 
       {!IS_PUBLIC_BUILD && deleteMutation.isError ? (
-        <p className="mb-4 text-sm text-red-600">Gagal menghapus universe. Coba lagi.</p>
+        <p className="mb-4 text-sm text-red-600">Gagal menghapus semesta. Coba lagi.</p>
       ) : null}
 
       {workTitle && universe.workId ? (
@@ -161,12 +161,14 @@ export default function UniverseDetail() {
       ) : null}
 
       <Card className="mb-4">
-        <p className="text-sm leading-relaxed">{universe.description || 'Belum ada deskripsi.'}</p>
+        <p className="whitespace-pre-line break-words text-[15px] leading-relaxed">
+          {universe.description || 'Belum ada deskripsi.'}
+        </p>
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <h2 className="mb-3 text-base font-semibold">Locations</h2>
+          <h2 className="mb-3 text-base font-semibold">Lokasi ({locations.length})</h2>
           {locations.length === 0 ? (
             <p className="text-sm text-[rgb(var(--color-text-muted))]">
               Belum ada lokasi tercatat.
@@ -189,7 +191,7 @@ export default function UniverseDetail() {
             </ul>
           )}
 
-          <h2 className="mb-3 mt-6 text-base font-semibold">Organizations</h2>
+          <h2 className="mb-3 mt-6 text-base font-semibold">Organisasi ({organizations.length})</h2>
           {organizations.length === 0 ? (
             <p className="text-sm text-[rgb(var(--color-text-muted))]">
               Belum ada organisasi tercatat.
@@ -214,12 +216,12 @@ export default function UniverseDetail() {
         </Card>
 
         <Card>
-          <h2 className="mb-3 text-base font-semibold">Events</h2>
+          <h2 className="mb-3 text-base font-semibold">Peristiwa ({events.length})</h2>
           {events.length === 0 ? (
             <p className="text-sm text-[rgb(var(--color-text-muted))]">
-              Belum ada event tercatat. Lihat{' '}
+              Belum ada peristiwa tercatat. Lihat{' '}
               <Link to="/timeline" className="text-accent underline underline-offset-2">
-                Timeline
+                Linimasa
               </Link>{' '}
               untuk kronologi lengkap.
             </p>
