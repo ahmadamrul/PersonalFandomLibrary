@@ -4,6 +4,12 @@ Riwayat perubahan aplikasi. Data yang sama juga tampil di halaman
 **Log Update** (`/changelog`) di aplikasi — kedua sumber ini harus
 dijaga sinkron.
 
+## v1.7.7 — 12 Des 2026
+
+- Perbaikan pagination menu Log (privat): filter jenis (Penambahan/Edit/Penghapusan) kini diterapkan di server, jadi total halaman mengikuti hasil terfilter. Sebelumnya filter hanya diterapkan di client pada item halaman saat ini sedangkan total halaman dihitung tanpa filter — label "Halaman 1 dari 17" tetap tampil walau hasil filter kosong, dan entri jenis terpilih di halaman lain tidak pernah kelihatan. Ganti filter kembali ke halaman 1; hasil kosong tidak lagi menampilkan pagination.
+- Entri Log lama (sebelum v1.7.6) kini menampilkan judul entitasnya — mis. nama karya pada entri penambahan cast manual — yang di-resolve server dari entitas terkait bila masih ada, bukan hanya label generik "Karya". Detail diff entri lama tetap tidak tercatat karena memang tidak pernah disimpan; tidak ada yang dikarang.
+- Batasan: tanpa migrasi dan tanpa perubahan data. Deploy homelab + cek visual menu Log (filter Edit/Penghapusan dan label pagination-nya) belum dilakukan.
+
 ## v1.7.6 — 11 Des 2026
 
 - Rating multi-sumber di halaman karya (privat): rating personal kini bisa diedit langsung sebagai bintang 1–5 (disimpan sebagai nilai 0–100 yang sama seperti rating dari Arsip, bintang dikali 20); rating eksternal otomatis dari TMDB (opsional, butuh `TMDB_API_KEY` — tanpa key tampil tidak tersedia, bukan error), AniList, MyAnimeList, dan MangaDex diambil lewat tombol refresh dari sumber yang tertaut (watchlist/link baca; TMDB dicari dari judul) dan bersifat read-only; rating Netflix, WeTV, MyDramaList, dan Webtoon ditambah manual (nilai, skala, URL sumber wajib) dan boleh diedit/dihapus — Netflix tidak terhubung API apa pun, ratingnya dicari lalu diketik manual. Di bawahnya ada Log rating: riwayat tiap perubahan nilai (personal maupun eksternal, termasuk dari Arsip Refresh), dan fetch yang nilainya tidak berubah tidak menulis log.
