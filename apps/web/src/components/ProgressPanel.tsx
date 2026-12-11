@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ProgressStatus } from '@pfl/shared';
 import {
@@ -69,6 +69,28 @@ export default function ProgressPanel({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // Bug v1.7.8: state di atas diinisialisasi saat progress belum
+  // ter-load (default Rencana/kosong) dan tidak pernah sinkron saat
+  // data datang — Simpan lalu menimpa status Selesai jadi Rencana.
+  // Sinkronkan ulang setiap baris progress ter-load/berubah di
+  // server (id + updatedAt); ketikan user tidak ditimpa selama
+  // updatedAt tidak berubah.
+  const progressSyncKey = progress ? `${progress.id}:${progress.updatedAt ?? ''}` : 'none';
+  useEffect(() => {
+    setStatus(progress?.status ?? 'planned');
+    setUnitValue(
+      progress?.[unitField] !== null && progress?.[unitField] !== undefined
+        ? String(progress[unitField])
+        : '',
+    );
+    setSecondaryValue(
+      progress?.[secondaryField] !== null && progress?.[secondaryField] !== undefined
+        ? String(progress[secondaryField])
+        : '',
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progressSyncKey]);
+
   const mutation = useMutation({
     mutationFn: async (input: Partial<ProgressInput>) => {
       if (progress) return updateProgress(progress.id, input);
@@ -94,6 +116,8 @@ export default function ProgressPanel({
       setError(null);
       setNotice('Progress tersimpan.');
       void queryClient.invalidateQueries({ queryKey: ['progress', 'work', work.id] });
+      void queryClient.invalidateQueries({ queryKey: ['work', work.id] });
+      void queryClient.invalidateQueries({ queryKey: ['works'] });
       void queryClient.invalidateQueries({ queryKey: ['progress-history'] });
       void queryClient.invalidateQueries({ queryKey: ['progress'] });
     },
@@ -104,7 +128,11 @@ export default function ProgressPanel({
   });
 
   function buildInput(nextUnit?: number): Partial<ProgressInput> | null {
-    const input: Partial<ProgressInput> = { status };
+    // Status hanya dikirim bila dropdown benar-benar diubah user —
+    // menyimpan episode/chapter/halaman saja tidak boleh mengubah
+    // (apalagi menurunkan) status yang sudah ada.
+    const input: Partial<ProgressInput> =
+      !progress || status !== progress.status ? { status } : {};
     const unitNumber =
       nextUnit ?? (unitValue.trim() === '' ? undefined : Number.parseInt(unitValue, 10));
     if (unitNumber !== undefined) {
@@ -228,13 +256,13 @@ export default function ProgressPanel({
             </label>
             <Button
               variant="ghost"
-              disabled={mutation.isPending}
+              disabled={mutation.isPending || isPending}
               onClick={handlePlusOne}
               aria-label={`Tambah 1 ${unitLabel.toLowerCase()}`}
             >
               +1 {unitLabel}
             </Button>
-            <Button disabled={mutation.isPending} onClick={handleSave}>
+            <Button disabled={mutation.isPending || isPending} onClick={handleSave}>
               {mutation.isPending ? 'Menyimpan…' : progress ? 'Simpan' : 'Mulai track'}
             </Button>
           </div>
