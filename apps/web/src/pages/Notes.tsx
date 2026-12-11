@@ -1,28 +1,28 @@
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import { NotebookPen, Plus } from "lucide-react";
+import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { NotebookPen, Plus } from 'lucide-react';
 import {
   listNotes,
   noteBody,
   noteEntityLabel,
   noteWorkId,
   NOTE_ENTITY_TYPES,
-} from "../lib/tracking";
-import { useWorkOptions } from "../lib/knowledge";
-import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
-import Pagination from "../components/Pagination";
+} from '../lib/tracking';
+import { useWorkOptions } from '../lib/knowledge';
+import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
+import Pagination from '../components/Pagination';
 
 const PAGE_LIMIT = 12;
 
 const selectClass =
-  "rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent";
+  'rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent';
 
 export default function Notes() {
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [entityType, setEntityType] = useState("");
-  const [workId, setWorkId] = useState("");
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [entityType, setEntityType] = useState('');
+  const [workId, setWorkId] = useState('');
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -34,7 +34,7 @@ export default function Notes() {
   }, [search]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: ["notes", debouncedSearch, entityType, workId, page],
+    queryKey: ['notes', debouncedSearch, entityType, workId, page],
     queryFn: () =>
       listNotes({
         q: debouncedSearch || undefined,
@@ -52,7 +52,7 @@ export default function Notes() {
   return (
     <div>
       <PageHeader
-        title="Notes"
+        title="Catatan"
         description="Catatan pribadi tentang judul, karakter, dan lore — ditulis dalam markdown."
         actions={
           <Link to="/notes/new">
@@ -114,7 +114,7 @@ export default function Notes() {
       ) : isError ? (
         <EmptyState
           title="Gagal memuat catatan"
-          description={error instanceof Error ? error.message : "Terjadi kesalahan."}
+          description={error instanceof Error ? error.message : 'Terjadi kesalahan.'}
           action={<Button onClick={() => void refetch()}>Coba lagi</Button>}
         />
       ) : data.items.length === 0 ? (
@@ -123,8 +123,8 @@ export default function Notes() {
           title="Belum ada catatan"
           description={
             debouncedSearch || entityType || workId
-              ? "Tidak ada catatan yang cocok dengan filter ini."
-              : "Tambahkan catatan pertama kamu dari tombol Tambah Catatan."
+              ? 'Tidak ada catatan yang cocok dengan filter ini.'
+              : 'Tambahkan catatan pertama kamu dari tombol Tambah Catatan.'
           }
           action={
             <Link to="/notes/new">
