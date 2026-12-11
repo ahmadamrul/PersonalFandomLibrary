@@ -108,6 +108,10 @@ describe('CharacterDetail — portrait (v1.7.3)', () => {
     });
     renderCharacterDetail(['/characters/leo-plove']);
     await screen.findByAltText('Potret Leo Plove');
+    // v1.7.8: ganti foto + hapus hanya setelah klik Edit.
+    expect(screen.queryByRole('button', { name: 'Ganti Foto' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Hapus' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Ganti Foto' }));
     const input = screen.getByLabelText('URL foto karakter');
@@ -137,6 +141,10 @@ describe('CharacterDetail — portrait (v1.7.3)', () => {
     });
     renderCharacterDetail(['/characters/leo-plove']);
     await screen.findByAltText('Potret Leo Plove');
+    // v1.7.8: ganti foto + hapus hanya setelah klik Edit.
+    expect(screen.queryByRole('button', { name: 'Ganti Foto' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Hapus' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Ganti Foto' }));
     fireEvent.change(screen.getByLabelText('URL foto karakter'), {
