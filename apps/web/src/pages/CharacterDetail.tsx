@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { GitBranch, Pencil, Trash2, Users } from 'lucide-react';
@@ -13,7 +13,9 @@ import {
   setCharacterPortraitFromUrl,
   uploadCharacterPortrait,
   useWorkOptions,
+  type CharacterRelationship,
 } from '../lib/knowledge';
+import { relationshipGroup, relationshipLabelId } from '../lib/relationships';
 import { resolvePortraitSrc } from '../lib/covers';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
@@ -30,11 +32,22 @@ function initials(name: string): string {
     .join('');
 }
 
-export default function CharacterDetail() {
+export default function CharacterDetail({
+  renderRelationshipAdmin,
+}: {
+  /** Panel privat kelola relasi berlabel (v1.7.8), hanya router privat. */
+  renderRelationshipAdmin?: (
+    characterId: string,
+    relationships: CharacterRelationship[],
+  ) => ReactNode;
+} = {}) {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // Mode Edit (v1.7.8): normal = baca saja; ubah/hapus/ganti foto
+  // hanya setelah klik Edit.
+  const [editMode, setEditMode] = useState(false);
   // Ganti Foto (v1.7.3) — panel tempel URL + upload file, pola Ganti Cover.
   const [portraitPanelOpen, setPortraitPanelOpen] = useState(false);
   const [portraitUrl, setPortraitUrl] = useState('');
@@ -149,6 +162,47 @@ export default function CharacterDetail() {
   // foto yang sudah tersimpan tidak akan tampil).
   const portraitSrc = resolvePortraitSrc(character.portraitPath);
   const portraitBusy = portraitUrlMutation.isPending || portraitFileMutation.isPending;
+  const infobox: [string, string][] = [
+    ...(character.gender ? [['Gender', character.gender] as [string, string]] : []),
+    ...(character.birthDateText
+      ? [['Tanggal lahir', character.birthDateText] as [string, string]]
+      : []),
+    ...(character.ageText ? [['Umur', character.ageText] as [string, string]] : []),
+    ...(character.status ? [['Status', character.status] as [string, string]] : []),
+    ...(character.species ? [['Ras', character.species] as [string, string]] : []),
+    ...(character.occupationTitle
+      ? [['Pekerjaan/Gelar', character.occupationTitle] as [string, string]]
+      : []),
+    ...(character.affiliations && character.affiliations.length > 0
+      ? [['Afiliasi', character.affiliations.join(', ')] as [string, string]]
+      : []),
+    ...(character.abilities && character.abilities.length > 0
+      ? [['Kemampuan', character.abilities.join(', ')] as [string, string]]
+      : []),
+    ...(character.firstAppearance
+      ? [['Pertama muncul', character.firstAppearance] as [string, string]]
+      : []),
+  ];
+  const relationshipGroups: { label: string; items: CharacterRelationship[] }[] = [
+    {
+      label: 'Pasangan',
+      items: relationships.filter(
+        (rel) => relationshipGroup(rel.type, rel.displayLabel ?? rel.label) === 'partner',
+      ),
+    },
+    {
+      label: 'Keluarga',
+      items: relationships.filter(
+        (rel) => relationshipGroup(rel.type, rel.displayLabel ?? rel.label) === 'family',
+      ),
+    },
+    {
+      label: 'Lainnya',
+      items: relationships.filter(
+        (rel) => relationshipGroup(rel.type, rel.displayLabel ?? rel.label) === 'other',
+      ),
+    },
+  ].filter((group) => group.items.length > 0);
 
   return (
     <div>
@@ -163,11 +217,16 @@ export default function CharacterDetail() {
               </Button>
             </Link>
             {/* Mode publik: tidak ada tombol Edit/Hapus. */}
-            {!IS_PUBLIC_BUILD && (
+            {!IS_PUBLIC_BUILD && !editMode && (
+              <Button variant="ghost" onClick={() => setEditMode(true)}>
+                <Pencil className="h-4 w-4" /> Edit
+              </Button>
+            )}
+            {!IS_PUBLIC_BUILD && editMode && (
               <>
                 <Link to={`/characters/${character.id}/edit`}>
                   <Button variant="ghost">
-                    <Pencil className="h-4 w-4" /> Edit
+                    <Pencil className="h-4 w-4" /> Edit data
                   </Button>
                 </Link>
                 {confirmingDelete ? (
@@ -188,6 +247,16 @@ export default function CharacterDetail() {
                     <Trash2 className="h-4 w-4" /> Hapus
                   </Button>
                 )}
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setEditMode(false);
+                    setConfirmingDelete(false);
+                    setPortraitPanelOpen(false);
+                  }}
+                >
+                  Selesai
+                </Button>
               </>
             )}
           </>
@@ -212,7 +281,7 @@ export default function CharacterDetail() {
             </div>
           )}
           {/* Mode publik: foto karakter tidak bisa diganti/dihapus. */}
-          {!IS_PUBLIC_BUILD && (
+          {!IS_PUBLIC_BUILD && editMode && (
             <>
               <Button
                 variant="ghost"
@@ -314,11 +383,20 @@ export default function CharacterDetail() {
           <p className="text-sm leading-relaxed">
             {character.description || 'Belum ada deskripsi.'}
           </p>
-          {character.firstAppearance ? (
-            <p className="mt-2 text-sm text-[rgb(var(--color-text-muted))]">
-              Pertama muncul: {character.firstAppearance}
-            </p>
-          ) : null}
+          {infobox.length > 0 && (
+            <Card className="mt-3">
+              <dl className="space-y-1.5 text-sm">
+                {infobox.map(([label, value]) => (
+                  <div key={label} className="flex gap-3">
+                    <dt className="w-36 shrink-0 font-medium text-[rgb(var(--color-text-muted))]">
+                      {label}
+                    </dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Card>
+          )}
         </div>
       </div>
 
@@ -361,30 +439,46 @@ export default function CharacterDetail() {
               Belum ada relasi tercatat.
             </p>
           ) : (
-            <ul className="space-y-3">
-              {relationships.map((rel) => {
-                const target = relationshipTarget(rel, character.id);
-                return (
-                  <li key={rel.id} className="text-sm">
-                    <Badge className="mr-2 capitalize">{formatLabel(rel.type)}</Badge>
-                    {target ? (
-                      <Link
-                        to={`/characters/${target.id}`}
-                        className="font-medium text-accent underline underline-offset-2"
-                      >
-                        {target.title}
-                      </Link>
-                    ) : (
-                      <span className="font-medium">Karakter tidak diketahui</span>
-                    )}
-                    {rel.description ? (
-                      <p className="mt-1 text-[rgb(var(--color-text-muted))]">{rel.description}</p>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
+            relationshipGroups.map((group) => (
+              <div key={group.label} className="mb-4 last:mb-0">
+                <h3 className="mb-2 text-sm font-semibold text-[rgb(var(--color-text-muted))]">
+                  {group.label}
+                </h3>
+                <ul className="space-y-3">
+                  {group.items.map((rel) => {
+                    const target = relationshipTarget(rel, character.id);
+                    const labelText =
+                      rel.displayLabelId ??
+                      relationshipLabelId(rel.displayLabel ?? rel.label) ??
+                      formatLabel(rel.type);
+                    return (
+                      <li key={rel.id} className="text-sm">
+                        <Badge className="mr-2">{labelText}</Badge>
+                        {target && target.detailImportant !== false ? (
+                          <Link
+                            to={`/characters/${target.id}`}
+                            className="font-medium text-accent underline underline-offset-2"
+                          >
+                            {target.title}
+                          </Link>
+                        ) : (
+                          <span className="font-medium">
+                            {target ? target.title : 'Karakter tidak diketahui'}
+                          </span>
+                        )}
+                        {rel.description ? (
+                          <p className="mt-1 text-[rgb(var(--color-text-muted))]">
+                            {rel.description}
+                          </p>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))
           )}
+          {editMode && renderRelationshipAdmin?.(character.id, relationships)}
 
           <h2 className="mb-3 mt-6 text-base font-semibold">Appearances</h2>
           {appearances.length === 0 ? (
@@ -423,7 +517,7 @@ export default function CharacterDetail() {
       {/* Mode publik: lampiran (upload/hapus file) tidak ditampilkan. */}
       {!IS_PUBLIC_BUILD && (
         <div className="mt-4">
-          <AttachmentsSection entityType="character" entityId={character.id} />
+          <AttachmentsSection entityType="character" entityId={character.id} editable={editMode} />
         </div>
       )}
     </div>
