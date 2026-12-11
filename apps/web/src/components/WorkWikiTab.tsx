@@ -12,6 +12,7 @@ import { IS_PUBLIC_BUILD } from '../lib/appMode';
 import { createWikiDraftFromData } from '../lib/wiki-draft';
 import { resolveCoverSrc, resolvePortraitSrc } from '../lib/covers';
 import { CoverImage } from './CoverImage';
+import { formatMediaTypeLabel, formatWorkStatusLabel } from '../lib/labels';
 
 /**
  * Tab "Wiki" di WorkDetail — wiki per karya ala Fandom: infobox,
@@ -30,8 +31,8 @@ export function roleGroupLabel(role: CharacterRole, isDrama: boolean): string {
     if (role === 'supporting') return 'Pemeran Pendukung';
     return 'NPC';
   }
-  if (role === 'main') return 'Main Character';
-  if (role === 'supporting') return 'Supporting';
+  if (role === 'main') return 'Karakter Utama';
+  if (role === 'supporting') return 'Karakter Pendukung';
   return 'NPC';
 }
 
@@ -72,10 +73,12 @@ function CharacterCard({ character }: { character: WorkCharacter }) {
         <img
           src={portraitSrc}
           alt={character.name}
-          className="h-12 w-12 shrink-0 rounded-full object-cover"
+          loading="lazy"
+          decoding="async"
+          className="aspect-[3/4] w-14 shrink-0 rounded-xl border border-[rgb(var(--color-border))] object-cover object-top"
         />
       ) : (
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-muted text-base font-bold text-[rgb(var(--color-text-muted))]">
+        <span className="flex aspect-[3/4] w-14 shrink-0 items-center justify-center rounded-xl border border-[rgb(var(--color-border))] bg-muted text-base font-bold text-[rgb(var(--color-text-muted))]">
           {characterInitials(character.name)}
         </span>
       )}
@@ -84,7 +87,7 @@ function CharacterCard({ character }: { character: WorkCharacter }) {
           {character.name}
         </span>
         <span className="mt-0.5 block text-xs text-[rgb(var(--color-text-muted))]">
-          {character.role === 'main' ? 'Main' : character.role === 'npc' ? 'NPC' : 'Supporting'}
+          {character.role === 'main' ? 'Utama' : character.role === 'npc' ? 'NPC' : 'Pendukung'}
           {character.firstAppearance ? ` · ${character.firstAppearance}` : ''}
         </span>
       </span>
@@ -128,18 +131,18 @@ export default function WorkWikiTab({
   const groups = groupCharactersByRole(characters);
 
   const infobox: Array<[string, string]> = [
-    ['Tipe', work.mediaType.replaceAll('_', ' ')],
-    ['Status', work.status.replaceAll('_', ' ')],
+    ['Tipe', formatMediaTypeLabel(work.mediaType)],
+    ['Status', formatWorkStatusLabel(work.status)],
     ['Tahun', work.releaseYear ? String(work.releaseYear) : '—'],
-    ['Author', work.author || '—'],
-    ['Artist', work.artist || '—'],
+    ['Penulis', work.author || '—'],
+    ['Ilustrator', work.artist || '—'],
     ['Studio', work.studio || '—'],
-    ['Publisher', work.publisher || '—'],
+    ['Penerbit', work.publisher || '—'],
     ['Rating', work.rating !== undefined && work.rating !== null ? `${work.rating}/100` : '—'],
   ];
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
+    <div className="grid min-w-0 gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
       {/* Infobox ala Fandom: cover + data singkat karya. */}
       <aside>
         <Card className="overflow-hidden p-0">
@@ -151,7 +154,7 @@ export default function WorkWikiTab({
             placeholderClassName="flex aspect-[3/4] w-full items-center justify-center bg-muted text-5xl font-bold text-[rgb(var(--color-text-muted))]"
           />
           <div className="p-4">
-            <h2 className="text-base font-semibold">{work.title}</h2>
+            <h2 className="break-words text-base font-semibold">{work.title}</h2>
             {work.originalTitle ? (
               <p className="mt-0.5 text-xs text-[rgb(var(--color-text-muted))]">
                 {work.originalTitle}
@@ -164,7 +167,7 @@ export default function WorkWikiTab({
                   className="flex items-start justify-between gap-3 border-b border-[rgb(var(--color-border))] pb-2 text-sm last:border-0 last:pb-0"
                 >
                   <dt className="shrink-0 text-[rgb(var(--color-text-muted))]">{label}</dt>
-                  <dd className="text-right font-medium">{value}</dd>
+                  <dd className="min-w-0 break-words text-right font-medium">{value}</dd>
                 </div>
               ))}
             </dl>
@@ -189,7 +192,7 @@ export default function WorkWikiTab({
         <section>
           <h2 className="mb-2 text-lg font-semibold">Sinopsis</h2>
           {work.description ? (
-            <p className="whitespace-pre-line leading-relaxed">{work.description}</p>
+            <p className="whitespace-pre-line break-words leading-relaxed">{work.description}</p>
           ) : (
             <p className="text-sm text-[rgb(var(--color-text-muted))]">
               Belum ada sinopsis untuk karya ini.
@@ -241,7 +244,7 @@ export default function WorkWikiTab({
 
         {/* Grid karakter / cast, dikelompokkan per role. */}
         <section>
-          <h2 className="mb-3 text-lg font-semibold">{isDrama ? 'Cast' : 'Karakter'}</h2>
+          <h2 className="mb-3 text-lg font-semibold">{isDrama ? 'Pemeran' : 'Karakter'}</h2>
           {charactersQuery.isPending ? (
             <div className="flex items-center py-4">
               <Spinner className="h-6 w-6" />
