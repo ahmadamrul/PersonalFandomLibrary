@@ -1,31 +1,35 @@
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import { BookOpen, Plus } from "lucide-react";
-import {
-  listWikiPages,
-  linkedWorkTitle,
-  useWorkOptions,
-} from "../lib/knowledge";
-import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
-import Pagination from "../components/Pagination";
-import { IS_PUBLIC_BUILD } from "../lib/appMode";
+import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { BookOpen, Plus } from 'lucide-react';
+import { listWikiPages, linkedWorkTitle, useWorkOptions, type WikiPage } from '../lib/knowledge';
+import { resolveCoverSrc } from '../lib/covers';
+import { CoverImage } from '../components/CoverImage';
+import { Badge, Button, Card, EmptyState, Input, PageHeader } from '../components/ui';
+import Pagination from '../components/Pagination';
+import { IS_PUBLIC_BUILD } from '../lib/appMode';
 
 const PAGE_LIMIT = 12;
 
 const selectClass =
-  "rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent";
+  'rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent';
+
+/** Respons list/detail wiki sejak v1.8.0 ikut membawa cover karya. */
+type WikiListItem = WikiPage & { workCoverPath?: string | null };
 
 function excerpt(markdown: string, length = 160): string {
-  const plain = markdown.replace(/[#*`>\[\]()]/g, "").replace(/\s+/g, " ").trim();
+  const plain = markdown
+    .replace(/[#*`>\[\]()]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   return plain.length > length ? `${plain.slice(0, length)}…` : plain;
 }
 
 export default function Wiki() {
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [workId, setWorkId] = useState("");
-  const [sort, setSort] = useState<"newest" | "oldest" | "title">("newest");
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [workId, setWorkId] = useState('');
+  const [sort, setSort] = useState<'newest' | 'oldest' | 'title'>('newest');
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -37,7 +41,7 @@ export default function Wiki() {
   }, [search]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: ["wiki", debouncedSearch, workId, sort, page],
+    queryKey: ['wiki', debouncedSearch, workId, sort, page],
     queryFn: () =>
       listWikiPages({
         q: debouncedSearch || undefined,
@@ -98,7 +102,7 @@ export default function Wiki() {
           className={selectClass}
           value={sort}
           onChange={(event) => {
-            setSort(event.target.value as "newest" | "oldest" | "title");
+            setSort(event.target.value as 'newest' | 'oldest' | 'title');
             setPage(1);
           }}
         >
@@ -109,13 +113,27 @@ export default function Wiki() {
       </div>
 
       {isPending ? (
-        <div className="flex items-center justify-center py-16">
-          <Spinner className="h-8 w-8" />
+        <div
+          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          aria-label="Memuat halaman wiki"
+          aria-busy="true"
+        >
+          {Array.from({ length: 6 }, (_, index) => (
+            <Card key={index} className="flex gap-3">
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
+                <div className="h-3 w-1/3 animate-pulse rounded bg-muted" />
+                <div className="h-3 w-full animate-pulse rounded bg-muted" />
+                <div className="h-3 w-5/6 animate-pulse rounded bg-muted" />
+              </div>
+              <div className="h-24 w-16 shrink-0 animate-pulse rounded-lg bg-muted" />
+            </Card>
+          ))}
         </div>
       ) : isError ? (
         <EmptyState
           title="Gagal memuat wiki"
-          description={error instanceof Error ? error.message : "Terjadi kesalahan."}
+          description={error instanceof Error ? error.message : 'Terjadi kesalahan.'}
           action={<Button onClick={() => void refetch()}>Coba lagi</Button>}
         />
       ) : data.items.length === 0 ? (
@@ -124,10 +142,10 @@ export default function Wiki() {
           title="Belum ada halaman wiki"
           description={
             debouncedSearch || workId
-              ? "Tidak ada halaman yang cocok dengan filter ini."
+              ? 'Tidak ada halaman yang cocok dengan filter ini.'
               : IS_PUBLIC_BUILD
-                ? "Belum ada halaman wiki."
-                : "Tambahkan halaman wiki pertama kamu dari tombol Tambah Halaman."
+                ? 'Belum ada halaman wiki.'
+                : 'Tambahkan halaman wiki pertama kamu dari tombol Tambah Halaman.'
           }
           action={
             IS_PUBLIC_BUILD ? undefined : (
@@ -140,20 +158,39 @@ export default function Wiki() {
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {data.items.map((wikiPage) => {
+            {(data.items as WikiListItem[]).map((wikiPage) => {
               const workTitle = linkedWorkTitle(wikiPage, works);
+              // Cover dari respons API; fallback daftar works (data lama).
+              const coverPath =
+                wikiPage.workCoverPath ??
+                works.find((work) => work.id === wikiPage.workId)?.coverPath ??
+                null;
+              const thumbTitle = workTitle ?? wikiPage.title;
               return (
-                <Link key={wikiPage.id} to={`/wiki/${wikiPage.id}`}>
-                  <Card className="h-full transition-shadow hover:shadow-md">
-                    <p className="font-medium leading-snug">{wikiPage.title}</p>
-                    {workTitle ? (
-                      <div className="mt-2">
-                        <Badge>{workTitle}</Badge>
-                      </div>
-                    ) : null}
-                    <p className="mt-2 text-sm text-[rgb(var(--color-text-muted))]">
-                      {excerpt(wikiPage.contentMarkdown) || "Belum ada isi."}
-                    </p>
+                <Link
+                  key={wikiPage.id}
+                  to={`/wiki/${wikiPage.id}`}
+                  className="rounded-lg focus:outline-none focus:ring-2 focus:ring-accent"
+                >
+                  <Card className="flex h-full gap-3 transition-shadow hover:shadow-md">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium leading-snug">{wikiPage.title}</p>
+                      {workTitle ? (
+                        <div className="mt-2">
+                          <Badge>{workTitle}</Badge>
+                        </div>
+                      ) : null}
+                      <p className="mt-2 line-clamp-4 text-sm text-[rgb(var(--color-text-muted))]">
+                        {excerpt(wikiPage.contentMarkdown) || 'Belum ada isi.'}
+                      </p>
+                    </div>
+                    <CoverImage
+                      src={resolveCoverSrc(coverPath)}
+                      alt={workTitle ? `Cover ${workTitle}` : `Thumbnail ${wikiPage.title}`}
+                      title={thumbTitle}
+                      className="h-24 w-16 shrink-0 rounded-lg border border-[rgb(var(--color-border))] object-cover"
+                      placeholderClassName="flex h-24 w-16 shrink-0 items-center justify-center rounded-lg border border-[rgb(var(--color-border))] bg-muted text-lg font-semibold text-[rgb(var(--color-text-muted))]"
+                    />
                   </Card>
                 </Link>
               );
