@@ -21,8 +21,11 @@ import { listActivity, type ActivityEntry } from '../lib/settings';
  *   yang sudah ada, disisipkan kronologis di antara entri activity.
  *
  * Jenis entri: Penambahan / Edit / Penghapusan / Rilis. Filter jenis
- * + tipe entitas. Entri activity lama (sebelum detail old/new per
- * field dicatat) tetap tampil dengan ringkasan yang tersedia.
+ * + tipe entitas diterapkan di server (v1.7.7) supaya total halaman
+ * pagination mengikuti hasil terfilter. Entri activity lama (sebelum
+ * detail old/new per field dicatat) tetap tampil dengan ringkasan
+ * yang tersedia; judul entitasnya di-resolve server bila entitasnya
+ * masih ada.
  */
 type LogKind = 'penambahan' | 'edit' | 'penghapusan' | 'rilis';
 
@@ -89,6 +92,9 @@ interface FieldChange {
   new: unknown;
 }
 
+// Klasifikasi jenis dari action — WAJIB sama persis dengan kondisi
+// SQL filter ?kind= di apps/api/src/routes/activity.ts (v1.7.7),
+// supaya badge di UI selalu cocok dengan hasil filter server.
 function entryKind(entry: ActivityEntry): LogKind {
   const action = entry.action;
   if (
@@ -126,7 +132,12 @@ function entryActor(entry: ActivityEntry): string {
 
 function entryTitle(entry: ActivityEntry): string | null {
   const title = entry.detail?.title;
-  return typeof title === 'string' && title !== '' ? title : null;
+  if (typeof title === 'string' && title !== '') return title;
+  // Entri lama tanpa judul di detail: pakai judul hasil resolve
+  // server dari entity_type + entity_id (v1.7.7).
+  return typeof entry.entityTitle === 'string' && entry.entityTitle !== ''
+    ? entry.entityTitle
+    : null;
 }
 
 function entryChanges(entry: ActivityEntry): FieldChange[] {
@@ -173,8 +184,16 @@ export default function Log() {
   const [page, setPage] = useState(1);
 
   const activityQuery = useQuery({
-    queryKey: ['log-activity', entityType, page],
-    queryFn: () => listActivity({ entityType: entityType || undefined, page, limit: 20 }),
+    queryKey: ['log-activity', kind, entityType, page],
+    queryFn: () =>
+      listActivity({
+        entityType: entityType || undefined,
+        // Filter jenis di server (v1.7.7): total/totalPages yang
+        // kembali sudah terfilter, jadi label pagination benar.
+        kind: kind === '' || kind === 'rilis' ? undefined : kind,
+        page,
+        limit: 20,
+      }),
     enabled: kind !== 'rilis',
   });
 
@@ -192,9 +211,13 @@ export default function Log() {
     if (kind === 'rilis') return milestones;
 
     const items = activityQuery.data?.items ?? [];
-    const activityItems: FeedItem[] = items
-      .filter((entry) => kind === '' || entryKind(entry) === kind)
-      .map((entry) => ({ type: 'activity' as const, at: entryTime(entry), entry }));
+    // Item sudah terfilter jenis oleh server — tidak ada filter
+    // client lagi di sini (v1.7.7).
+    const activityItems: FeedItem[] = items.map((entry) => ({
+      type: 'activity' as const,
+      at: entryTime(entry),
+      entry,
+    }));
 
     // Milestone disisipkan hanya bila tanggalnya berada dalam rentang
     // waktu halaman activity saat ini (dan tidak sedang memfilter
