@@ -15,6 +15,7 @@ import {
   type ArsipRefreshResult,
   type ArsipSyncProposal,
 } from '../lib/arsip-sync';
+import { linkHealthLabel, type LinkHealth } from '../lib/references';
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -190,18 +191,29 @@ function ProposalCard({
         <div>
           <p className="text-xs font-medium text-[rgb(var(--color-text-muted))]">Link baca baru</p>
           <ul className="mt-1 list-disc pl-5 text-sm">
-            {linksToAdd.map((link) => (
-              <li key={link.url}>
-                <a
-                  href={link.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-indigo-600 hover:underline dark:text-indigo-400"
-                >
-                  {link.label}
-                </a>
-              </li>
-            ))}
+            {linksToAdd.map((link) => {
+              const health = proposal.linkHealth?.[link.url];
+              return (
+                <li key={link.url}>
+                  <a
+                    href={link.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-indigo-600 hover:underline dark:text-indigo-400"
+                  >
+                    {link.label}
+                  </a>
+                  {health ? (
+                    <>
+                      {' '}
+                      <Badge>
+                        {linkHealthLabel(health as LinkHealth)} — {health.reason}
+                      </Badge>
+                    </>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         </div>
       ) : null}
