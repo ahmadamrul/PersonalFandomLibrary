@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { GitBranch, Pencil, Trash2, Users } from 'lucide-react';
 import AttachmentsSection from '../components/AttachmentsSection';
+import Gallery from '../components/Gallery';
+import type { GalleryEntityType } from '../lib/gallery';
 import {
   appearanceWorkTitle,
   deleteCharacter,
@@ -19,10 +21,7 @@ import { relationshipGroup, relationshipLabelId } from '../lib/relationships';
 import { resolvePortraitSrc } from '../lib/covers';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
-
-function formatLabel(value: string): string {
-  return value.replaceAll('_', ' ');
-}
+import { formatLabel } from '../lib/labels';
 
 function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -34,12 +33,19 @@ function initials(name: string): string {
 
 export default function CharacterDetail({
   renderRelationshipAdmin,
+  renderGalleryAdmin,
 }: {
   /** Panel privat kelola relasi berlabel (v1.7.8), hanya router privat. */
   renderRelationshipAdmin?: (
     characterId: string,
     relationships: CharacterRelationship[],
   ) => ReactNode;
+  /** Kontrol unggah/hapus galeri (v1.8.0), hanya router privat. */
+  renderGalleryAdmin?: (props: {
+    entityType: GalleryEntityType;
+    entityId: string;
+    editMode: boolean;
+  }) => ReactNode;
 } = {}) {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -146,7 +152,7 @@ export default function CharacterDetail({
         description={error instanceof Error ? error.message : undefined}
         action={
           <Link to="/characters">
-            <Button>Kembali ke Characters</Button>
+            <Button>Kembali ke Karakter</Button>
           </Link>
         }
       />
@@ -163,7 +169,7 @@ export default function CharacterDetail({
   const portraitSrc = resolvePortraitSrc(character.portraitPath);
   const portraitBusy = portraitUrlMutation.isPending || portraitFileMutation.isPending;
   const infobox: [string, string][] = [
-    ...(character.gender ? [['Gender', character.gender] as [string, string]] : []),
+    ...(character.gender ? [['Jenis kelamin', character.gender] as [string, string]] : []),
     ...(character.birthDateText
       ? [['Tanggal lahir', character.birthDateText] as [string, string]]
       : []),
@@ -205,7 +211,7 @@ export default function CharacterDetail({
   ].filter((group) => group.items.length > 0);
 
   return (
-    <div>
+    <div className="mx-auto w-full min-w-0 max-w-5xl">
       <PageHeader
         title={character.name}
         description={character.altNames?.join(' · ') || undefined}
@@ -213,7 +219,7 @@ export default function CharacterDetail({
           <>
             <Link to={`/graph?character=${character.id}`}>
               <Button variant="ghost">
-                <GitBranch className="h-4 w-4" /> Lihat di Graph
+                <GitBranch className="h-4 w-4" /> Lihat Grafik
               </Button>
             </Link>
             {/* Mode publik: tidak ada tombol Edit/Hapus. */}
@@ -267,16 +273,16 @@ export default function CharacterDetail({
         <p className="mb-4 text-sm text-red-600">Gagal menghapus karakter. Coba lagi.</p>
       ) : null}
 
-      <div className="mb-6 flex flex-wrap items-start gap-4">
-        <div className="flex flex-col items-center gap-2">
+      <div className="mb-6 flex flex-wrap items-start gap-5">
+        <div className="flex w-36 shrink-0 flex-col items-center gap-2 sm:w-40">
           {portraitSrc ? (
             <img
               src={portraitSrc}
               alt={`Potret ${character.name}`}
-              className="h-24 w-24 rounded-full object-cover"
+              className="aspect-[3/4] w-full rounded-xl border border-[rgb(var(--color-border))] object-cover object-top"
             />
           ) : (
-            <div className="flex h-24 w-24 items-center justify-center rounded-full bg-muted text-3xl font-bold text-[rgb(var(--color-text-muted))]">
+            <div className="flex aspect-[3/4] w-full items-center justify-center rounded-xl border border-[rgb(var(--color-border))] bg-muted text-4xl font-bold text-[rgb(var(--color-text-muted))]">
               {initials(character.name)}
             </div>
           )}
@@ -292,7 +298,7 @@ export default function CharacterDetail({
                 {portraitBusy ? 'Memasang…' : 'Ganti Foto'}
               </Button>
               {portraitPanelOpen ? (
-                <div className="w-64 rounded-lg border border-[rgb(var(--color-border))] bg-surface p-3">
+                <div className="w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-[rgb(var(--color-border))] bg-surface p-3">
                   <input
                     type="url"
                     value={portraitUrl}
@@ -380,18 +386,18 @@ export default function CharacterDetail({
               </Link>
             </div>
           ) : null}
-          <p className="text-sm leading-relaxed">
+          <p className="whitespace-pre-line break-words text-[15px] leading-relaxed">
             {character.description || 'Belum ada deskripsi.'}
           </p>
           {infobox.length > 0 && (
             <Card className="mt-3">
               <dl className="space-y-1.5 text-sm">
                 {infobox.map(([label, value]) => (
-                  <div key={label} className="flex gap-3">
-                    <dt className="w-36 shrink-0 font-medium text-[rgb(var(--color-text-muted))]">
+                  <div key={label} className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
+                    <dt className="shrink-0 font-medium text-[rgb(var(--color-text-muted))] sm:w-36">
                       {label}
                     </dt>
-                    <dd>{value}</dd>
+                    <dd className="min-w-0 break-words">{value}</dd>
                   </div>
                 ))}
               </dl>
@@ -403,10 +409,10 @@ export default function CharacterDetail({
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <h2 className="mb-3 text-base font-semibold">Kepribadian</h2>
-          <p className="text-sm leading-relaxed">
+          <p className="whitespace-pre-line break-words text-sm leading-relaxed">
             {character.personality || 'Belum ada catatan kepribadian.'}
           </p>
-          <h2 className="mb-3 mt-6 text-base font-semibold">Abilities</h2>
+          <h2 className="mb-3 mt-6 text-base font-semibold">Kemampuan</h2>
           {character.abilities && character.abilities.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
               {character.abilities.map((ability) => (
@@ -415,7 +421,7 @@ export default function CharacterDetail({
             </div>
           ) : (
             <p className="text-sm text-[rgb(var(--color-text-muted))]">
-              Belum ada abilities tercatat.
+              Belum ada kemampuan tercatat.
             </p>
           )}
           <h2 className="mb-3 mt-6 text-base font-semibold">Afiliasi</h2>
@@ -433,7 +439,7 @@ export default function CharacterDetail({
         </Card>
 
         <Card>
-          <h2 className="mb-3 text-base font-semibold">Relationships</h2>
+          <h2 className="mb-3 text-base font-semibold">Relasi</h2>
           {relationships.length === 0 ? (
             <p className="text-sm text-[rgb(var(--color-text-muted))]">
               Belum ada relasi tercatat.
@@ -451,26 +457,40 @@ export default function CharacterDetail({
                       rel.displayLabelId ??
                       relationshipLabelId(rel.displayLabel ?? rel.label) ??
                       formatLabel(rel.type);
+                    const targetPortrait = resolvePortraitSrc(target?.portraitPath);
                     return (
-                      <li key={rel.id} className="text-sm">
-                        <Badge className="mr-2">{labelText}</Badge>
-                        {target && target.detailImportant !== false ? (
-                          <Link
-                            to={`/characters/${target.id}`}
-                            className="font-medium text-accent underline underline-offset-2"
-                          >
-                            {target.title}
-                          </Link>
+                      <li key={rel.id} className="flex items-start gap-3 text-sm">
+                        {targetPortrait ? (
+                          <img
+                            src={targetPortrait}
+                            alt={`Potret ${target?.title ?? ''}`}
+                            className="aspect-[3/4] w-11 shrink-0 rounded-lg border border-[rgb(var(--color-border))] object-cover object-top"
+                          />
                         ) : (
-                          <span className="font-medium">
-                            {target ? target.title : 'Karakter tidak diketahui'}
+                          <span className="flex aspect-[3/4] w-11 shrink-0 items-center justify-center rounded-lg border border-[rgb(var(--color-border))] bg-muted text-sm font-bold text-[rgb(var(--color-text-muted))]">
+                            {initials(target?.title ?? '?')}
                           </span>
                         )}
-                        {rel.description ? (
-                          <p className="mt-1 text-[rgb(var(--color-text-muted))]">
-                            {rel.description}
-                          </p>
-                        ) : null}
+                        <div className="min-w-0 break-words">
+                          <Badge className="mr-2">{labelText}</Badge>
+                          {target && target.detailImportant !== false ? (
+                            <Link
+                              to={`/characters/${target.id}`}
+                              className="font-medium text-accent underline underline-offset-2"
+                            >
+                              {target.title}
+                            </Link>
+                          ) : (
+                            <span className="font-medium">
+                              {target ? target.title : 'Karakter tidak diketahui'}
+                            </span>
+                          )}
+                          {rel.description ? (
+                            <p className="mt-1 whitespace-pre-line text-[rgb(var(--color-text-muted))]">
+                              {rel.description}
+                            </p>
+                          ) : null}
+                        </div>
                       </li>
                     );
                   })}
@@ -480,7 +500,7 @@ export default function CharacterDetail({
           )}
           {editMode && renderRelationshipAdmin?.(character.id, relationships)}
 
-          <h2 className="mb-3 mt-6 text-base font-semibold">Appearances</h2>
+          <h2 className="mb-3 mt-6 text-base font-semibold">Kemunculan</h2>
           {appearances.length === 0 ? (
             <p className="text-sm text-[rgb(var(--color-text-muted))]">
               Belum ada kemunculan tercatat.
@@ -512,6 +532,18 @@ export default function CharacterDetail({
             </ul>
           )}
         </Card>
+      </div>
+
+      {/* Galeri foto karakter ala Fandom (v1.8.0): portrait utama +
+          foto lampiran; unggah/hapus hanya mode Edit (admin privat). */}
+      <div className="mt-4">
+        <Gallery
+          entityType="character"
+          entityId={character.id}
+          primaryImage={{ path: character.portraitPath, caption: character.name }}
+          editMode={editMode}
+          renderAdmin={renderGalleryAdmin}
+        />
       </div>
 
       {/* Mode publik: lampiran (upload/hapus file) tidak ditampilkan. */}
