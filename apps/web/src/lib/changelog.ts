@@ -15,6 +15,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.7.7',
+    date: '2026-12-12',
+    changes: [
+      'Perbaikan pagination menu Log (privat): filter jenis (Penambahan/Edit/Penghapusan) kini diterapkan di server, jadi total halaman mengikuti hasil terfilter. Sebelumnya filter hanya diterapkan di client pada item halaman saat ini sedangkan total halaman dihitung tanpa filter — label “Halaman 1 dari 17” tetap tampil walau hasil filter kosong, dan entri jenis terpilih di halaman lain tidak pernah kelihatan. Ganti filter kembali ke halaman 1; hasil kosong tidak lagi menampilkan pagination.',
+      'Entri Log lama (sebelum v1.7.6) kini menampilkan judul entitasnya — mis. nama karya pada entri penambahan cast manual — yang di-resolve server dari entitas terkait bila masih ada, bukan hanya label generik “Karya”. Detail diff entri lama tetap tidak tercatat karena memang tidak pernah disimpan; tidak ada yang dikarang.',
+      'Batasan: tanpa migrasi dan tanpa perubahan data. Deploy homelab + cek visual menu Log (filter Edit/Penghapusan dan label pagination-nya) belum dilakukan.',
+    ],
+  },
+  {
     version: '1.7.6',
     date: '2026-12-11',
     changes: [
