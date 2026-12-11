@@ -1,7 +1,7 @@
-import type { DashboardStats } from "@pfl/shared";
-import { getDashboard } from "./api";
-import { IS_PUBLIC_BUILD } from "./appMode";
-import { request } from "./works";
+import type { DashboardStats } from '@pfl/shared';
+import { getDashboard } from './api';
+import { IS_PUBLIC_BUILD } from './appMode';
+import { request } from './works';
 
 /**
  * Fase 8 — Settings & Data.
@@ -25,7 +25,7 @@ import { request } from "./works";
 
 export interface AppPreferences {
   /** "dark" | "light" — default "dark". */
-  theme: "dark" | "light";
+  theme: 'dark' | 'light';
   /** Jumlah item per halaman default — default 20. */
   pageSize: number;
   /** Tampilkan konten yang ditandai spoiler — default true. */
@@ -33,17 +33,17 @@ export interface AppPreferences {
 }
 
 export const DEFAULT_PREFERENCES: AppPreferences = {
-  theme: "dark",
+  theme: 'dark',
   pageSize: 20,
   showSpoilers: true,
 };
 
-export const PREFERENCES_STORAGE_KEY = "pfl-settings";
-export const THEME_STORAGE_KEY = "pfl-theme";
-export const THEME_CHANGE_EVENT = "pfl-theme-change";
+export const PREFERENCES_STORAGE_KEY = 'pfl-settings';
+export const THEME_STORAGE_KEY = 'pfl-theme';
+export const THEME_CHANGE_EVENT = 'pfl-theme-change';
 
 export function loadPreferences(): AppPreferences {
-  if (typeof window === "undefined") return DEFAULT_PREFERENCES;
+  if (typeof window === 'undefined') return DEFAULT_PREFERENCES;
   try {
     const raw = window.localStorage.getItem(PREFERENCES_STORAGE_KEY);
     if (!raw) {
@@ -51,20 +51,20 @@ export function loadPreferences(): AppPreferences {
       const theme = window.localStorage.getItem(THEME_STORAGE_KEY);
       return {
         ...DEFAULT_PREFERENCES,
-        theme: theme === "light" ? "light" : "dark",
+        theme: theme === 'light' ? 'light' : 'dark',
       };
     }
     const parsed: unknown = JSON.parse(raw);
-    if (parsed === null || typeof parsed !== "object") return DEFAULT_PREFERENCES;
+    if (parsed === null || typeof parsed !== 'object') return DEFAULT_PREFERENCES;
     const prefs = parsed as Partial<AppPreferences>;
     return {
-      theme: prefs.theme === "light" || prefs.theme === "dark" ? prefs.theme : "dark",
+      theme: prefs.theme === 'light' || prefs.theme === 'dark' ? prefs.theme : 'dark',
       pageSize:
-        typeof prefs.pageSize === "number" && prefs.pageSize > 0
+        typeof prefs.pageSize === 'number' && prefs.pageSize > 0
           ? prefs.pageSize
           : DEFAULT_PREFERENCES.pageSize,
       showSpoilers:
-        typeof prefs.showSpoilers === "boolean"
+        typeof prefs.showSpoilers === 'boolean'
           ? prefs.showSpoilers
           : DEFAULT_PREFERENCES.showSpoilers,
     };
@@ -79,8 +79,8 @@ export function savePreferences(prefs: AppPreferences): void {
 }
 
 /** Terapkan tema ke <html> + localStorage Layout + siarkan ke Layout. */
-export function applyTheme(theme: "dark" | "light"): void {
-  document.documentElement.classList.toggle("dark", theme === "dark");
+export function applyTheme(theme: 'dark' | 'light'): void {
+  document.documentElement.classList.toggle('dark', theme === 'dark');
   window.localStorage.setItem(THEME_STORAGE_KEY, theme);
   window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT, { detail: theme }));
 }
@@ -104,12 +104,12 @@ export function applyTheme(theme: "dark" | "light"): void {
  * Vite meng-inline flag itu sebagai literal, jadi cabang fetch bisa
  * dihapus dari bundle publik saat build.
  */
-export async function fetchServerTheme(): Promise<"dark" | "light" | null> {
+export async function fetchServerTheme(): Promise<'dark' | 'light' | null> {
   if (IS_PUBLIC_BUILD) return null;
   try {
-    const data = await request<{ theme?: unknown }>("/settings");
-    const theme = data === null || typeof data !== "object" ? undefined : data.theme;
-    return theme === "dark" || theme === "light" ? theme : null;
+    const data = await request<{ theme?: unknown }>('/settings');
+    const theme = data === null || typeof data !== 'object' ? undefined : data.theme;
+    return theme === 'dark' || theme === 'light' ? theme : null;
   } catch {
     return null;
   }
@@ -120,14 +120,12 @@ export async function fetchServerTheme(): Promise<"dark" | "light" | null> {
  * Fire-and-forget dari pemanggil: false kalau gagal (404/401/jaringan)
  * — toggle tema tetap jalan, localStorage tetap jadi sumber lokal.
  */
-export async function saveServerTheme(
-  theme: "dark" | "light",
-): Promise<boolean> {
+export async function saveServerTheme(theme: 'dark' | 'light'): Promise<boolean> {
   if (IS_PUBLIC_BUILD) return false;
   try {
-    await request("/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
+    await request('/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ theme }),
     });
     return true;
@@ -143,7 +141,7 @@ export async function saveServerTheme(
 /** Unduh blob sebagai file lewat anchor sementara. */
 export function downloadBlob(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
+  const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = fileName;
   document.body.appendChild(anchor);
@@ -153,21 +151,21 @@ export function downloadBlob(blob: Blob, fileName: string): void {
 }
 
 export async function exportData(): Promise<void> {
-  const res = await fetch("/api/export");
+  const res = await fetch('/api/export');
   if (!res.ok) {
     throw new Error(`Export gagal (status ${res.status}).`);
   }
   const blob = await res.blob();
-  downloadBlob(blob, "pfl-export.json");
+  downloadBlob(blob, 'pfl-export.json');
 }
 
 export async function backupDatabase(): Promise<void> {
-  const res = await fetch("/api/backup");
+  const res = await fetch('/api/backup');
   if (!res.ok) {
     throw new Error(`Backup gagal (status ${res.status}).`);
   }
   const blob = await res.blob();
-  downloadBlob(blob, "pfl-backup.db");
+  downloadBlob(blob, 'pfl-backup.db');
 }
 
 export interface ImportSummary {
@@ -178,17 +176,16 @@ export interface ImportSummary {
 }
 
 function normalizeImportSummary(data: unknown): ImportSummary {
-  if (data === null || typeof data !== "object") {
+  if (data === null || typeof data !== 'object') {
     return { imported: 0, skipped: 0 };
   }
   const record = data as Record<string, unknown>;
-  const imported =
-    typeof record.imported === "number" ? record.imported : 0;
-  const skipped = typeof record.skipped === "number" ? record.skipped : 0;
+  const imported = typeof record.imported === 'number' ? record.imported : 0;
+  const skipped = typeof record.skipped === 'number' ? record.skipped : 0;
   return {
     imported,
     skipped,
-    message: typeof record.message === "string" ? record.message : undefined,
+    message: typeof record.message === 'string' ? record.message : undefined,
   };
 }
 
@@ -201,11 +198,11 @@ function normalizeImportSummary(data: unknown): ImportSummary {
  * FileReader untuk environment lama (dan jsdom di test).
  */
 function readFileText(file: File): Promise<string> {
-  if (typeof file.text === "function") return file.text();
+  if (typeof file.text === 'function') return file.text();
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(new Error("Gagal membaca file."));
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(new Error('Gagal membaca file.'));
     reader.readAsText(file);
   });
 }
@@ -216,11 +213,11 @@ export async function importData(file: File): Promise<ImportSummary> {
   try {
     payload = JSON.parse(text) as unknown;
   } catch {
-    throw new Error("File bukan JSON yang valid.");
+    throw new Error('File bukan JSON yang valid.');
   }
-  const data = await request<unknown>("/api/import", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+  const data = await request<unknown>('/api/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
   return normalizeImportSummary(data);
@@ -236,7 +233,11 @@ export interface ActivityEntry {
   entityId?: string | null;
   action: string;
   description?: string | null;
-  createdAt?: string;
+  // Detail JSON dari server (v1.7.6 menu Log): { actor, title,
+  // changes: [{ field, old, new }] } untuk edit/penambahan/
+  // penghapusan; entri lama bisa berbentuk lain (mis. proposalId).
+  detail?: Record<string, unknown> | null;
+  createdAt?: number | string;
 }
 
 export interface ActivityPage {
@@ -261,11 +262,10 @@ function normalizeActivityPage(data: unknown): ActivityPage {
   const items = Array.isArray(page.items) ? page.items : [];
   return {
     items,
-    total: typeof page.total === "number" ? page.total : items.length,
-    page: typeof page.page === "number" ? page.page : 1,
-    limit: typeof page.limit === "number" ? page.limit : 20,
-    totalPages:
-      typeof page.totalPages === "number" ? page.totalPages : 1,
+    total: typeof page.total === 'number' ? page.total : items.length,
+    page: typeof page.page === 'number' ? page.page : 1,
+    limit: typeof page.limit === 'number' ? page.limit : 20,
+    totalPages: typeof page.totalPages === 'number' ? page.totalPages : 1,
   };
 }
 
@@ -275,11 +275,11 @@ export async function listActivity(params: {
   limit?: number;
 }): Promise<ActivityPage> {
   const search = new URLSearchParams();
-  if (params.entityType) search.set("entityType", params.entityType);
-  if (params.page !== undefined) search.set("page", String(params.page));
-  if (params.limit !== undefined) search.set("limit", String(params.limit));
+  if (params.entityType) search.set('entityType', params.entityType);
+  if (params.page !== undefined) search.set('page', String(params.page));
+  if (params.limit !== undefined) search.set('limit', String(params.limit));
   const query = search.toString();
-  const data = await request<unknown>(`/activity${query ? `?${query}` : ""}`);
+  const data = await request<unknown>(`/activity${query ? `?${query}` : ''}`);
   return normalizeActivityPage(data);
 }
 
