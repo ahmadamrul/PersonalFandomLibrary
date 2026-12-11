@@ -89,6 +89,11 @@ export interface SourceSnapshot {
   totalChapter?: number;
   totalEpisode?: number;
   coverUrl?: string;
+  // Rating publik sumber (v1.7.6, multi-sumber rating): nilai dalam
+  // skala sumbernya (Jikan 0–10, AniList 0–100). Hanya diisi adapter
+  // yang API-nya memang membawa rating; sumber lain membiarkannya
+  // kosong (tidak pernah dikarang).
+  rating?: { value: number; scale: number };
   // Komiku-only: the "Tipe:" value from the info table, mapped to a
   // PFL media type (manga | manhwa | manhua). Other sources leave it
   // unset; resolve decides the default media type per source.
@@ -123,9 +128,13 @@ function strField(record: Record<string, unknown>, key: string): string | undefi
 
 function intField(record: Record<string, unknown>, key: string): number | undefined {
   const value = record[key];
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0
-    ? value
-    : undefined;
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined;
+}
+
+// A finite non-negative number, integer or not (ratings: 8.61).
+function numField(record: Record<string, unknown>, key: string): number | undefined {
+  const value = record[key];
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
 // A chapter/episode number reported as a string ("250", "12.5", "Oneshot").
@@ -141,7 +150,9 @@ function parseCount(value: unknown): number | undefined {
   return undefined;
 }
 
-async function fetchJsonOrThrow(
+// Diekspor (v1.7.6) supaya lib/ratings.ts bisa mengambil statistik
+// rating MangaDex dengan timeout/error yang sama seperti adapter.
+export async function fetchJsonOrThrow(
   source: UpdateSource,
   url: string,
   fetchImpl: FetchImpl,
@@ -216,10 +227,7 @@ async function fetchTextOrThrow(
 // MangaDex
 // ---------------------------------------------------------------------------
 
-function fetchMangadexSnapshot(
-  externalId: string,
-  fetchImpl: FetchImpl,
-): Promise<SourceSnapshot> {
+function fetchMangadexSnapshot(externalId: string, fetchImpl: FetchImpl): Promise<SourceSnapshot> {
   const url = `https://api.mangadex.org/manga/${encodeURIComponent(externalId)}?includes[]=cover_art`;
   return fetchJsonOrThrow('mangadex', url, fetchImpl).then(({ data }) => {
     const record = asRecord(data);
@@ -316,10 +324,11 @@ async function fetchJikanSnapshot(
   const images = asRecord(item.images);
   const jpg = images === null ? null : asRecord(images.jpg);
   const coverUrl =
-    jpg === null
-      ? undefined
-      : (strField(jpg, 'large_image_url') ?? strField(jpg, 'image_url'));
+    jpg === null ? undefined : (strField(jpg, 'large_image_url') ?? strField(jpg, 'image_url'));
   if (coverUrl !== undefined) snapshot.coverUrl = coverUrl;
+  // Rating MAL (skala 0–10); null/0 = belum ada rating, tidak dibawa.
+  const score = numField(item, 'score');
+  if (score !== undefined && score > 0) snapshot.rating = { value: score, scale: 10 };
   return snapshot;
 }
 
@@ -334,6 +343,7 @@ const ANILIST_QUERY = `
       status
       chapters
       episodes
+      averageScore
       coverImage { large }
     }
   }
@@ -397,6 +407,11 @@ async function fetchAnilistSnapshot(
   const coverImage = asRecord(item.coverImage);
   const coverUrl = coverImage === null ? undefined : strField(coverImage, 'large');
   if (coverUrl !== undefined) snapshot.coverUrl = coverUrl;
+  // Rating AniList (skala 0–100); null/0 = belum ada rating.
+  const averageScore = numField(item, 'averageScore');
+  if (averageScore !== undefined && averageScore > 0) {
+    snapshot.rating = { value: averageScore, scale: 100 };
+  }
   return snapshot;
 }
 
@@ -434,10 +449,7 @@ function mapShinigamiStatus(raw: number | undefined): string | undefined {
   return undefined;
 }
 
-function shinigamiDataOrThrow(
-  data: unknown,
-  url: string,
-): Record<string, unknown> {
+function shinigamiDataOrThrow(data: unknown, url: string): Record<string, unknown> {
   const record = asRecord(data);
   if (record === null) {
     throw new SourceError('shinigami', `request to ${url} returned an unexpected body`);
@@ -643,8 +655,7 @@ function parseKomikuTitle(html: string): string | undefined {
 // the hint absent — the caller falls back to "manga", never a guess.
 function parseKomikuMediaTypeHint(html: string): string | undefined {
   const cellMatch = /<td[^>]*>\s*Tipe:\s*<\/td>\s*<td[^>]*>\s*([^<]+?)\s*<\/td>/i.exec(html);
-  const raw =
-    cellMatch?.[1] ?? /Tipe:\s*(?:<[^>]+>\s*)*([^<]+)/i.exec(html)?.[1];
+  const raw = cellMatch?.[1] ?? /Tipe:\s*(?:<[^>]+>\s*)*([^<]+)/i.exec(html)?.[1];
   if (raw === undefined) return undefined;
   const value = raw.trim().toLowerCase();
   if (value === 'manga') return 'manga';
@@ -662,10 +673,7 @@ async function fetchKomikuSnapshot(
     headers: { 'User-Agent': KOMIKU_USER_AGENT },
   });
   if (CLOUDFLARE_CHALLENGE_MARKERS.some((marker) => html.includes(marker))) {
-    throw new SourceError(
-      'komiku',
-      `request to ${url} was blocked by a Cloudflare challenge`,
-    );
+    throw new SourceError('komiku', `request to ${url} was blocked by a Cloudflare challenge`);
   }
   const latestChapter = parseKomikuLatestChapter(html);
   if (latestChapter === undefined) {
@@ -725,10 +733,7 @@ const MDL_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 function parseMdlMetaContent(html: string, property: string): string | undefined {
-  const re = new RegExp(
-    `<meta\\s+property="${property}"\\s+content="([^"]+)"`,
-    'i',
-  );
+  const re = new RegExp(`<meta\\s+property="${property}"\\s+content="([^"]+)"`, 'i');
   const match = re.exec(html);
   if (match?.[1] === undefined) return undefined;
   const value = decodeHtmlEntities(match[1]).trim();
