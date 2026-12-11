@@ -1,20 +1,20 @@
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import { MapPin } from "lucide-react";
-import { listLocations, linkedWorkTitle, useWorkOptions } from "../lib/knowledge";
-import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
-import Pagination from "../components/Pagination";
+import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { MapPin } from 'lucide-react';
+import { listLocations, linkedWorkTitle, useWorkOptions } from '../lib/knowledge';
+import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
+import Pagination from '../components/Pagination';
 
 const PAGE_LIMIT = 12;
 
 const selectClass =
-  "rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent";
+  'rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent';
 
 export default function Locations() {
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [workId, setWorkId] = useState("");
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [workId, setWorkId] = useState('');
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -26,7 +26,7 @@ export default function Locations() {
   }, [search]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: ["locations", debouncedSearch, workId, page],
+    queryKey: ['locations', debouncedSearch, workId, page],
     queryFn: () =>
       listLocations({
         q: debouncedSearch || undefined,
@@ -41,10 +41,7 @@ export default function Locations() {
 
   return (
     <div>
-      <PageHeader
-        title="Locations"
-        description="Tempat-tempat di dalam universe dan karya kamu."
-      />
+      <PageHeader title="Lokasi" description="Tempat-tempat di dalam semesta dan karya kamu." />
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <div className="min-w-52 flex-1">
@@ -81,7 +78,7 @@ export default function Locations() {
       ) : isError ? (
         <EmptyState
           title="Gagal memuat lokasi"
-          description={error instanceof Error ? error.message : "Terjadi kesalahan."}
+          description={error instanceof Error ? error.message : 'Terjadi kesalahan.'}
           action={<Button onClick={() => void refetch()}>Coba lagi</Button>}
         />
       ) : data.items.length === 0 ? (
@@ -90,29 +87,45 @@ export default function Locations() {
           title="Belum ada lokasi"
           description={
             debouncedSearch || workId
-              ? "Tidak ada lokasi yang cocok dengan filter ini."
-              : "Belum ada lokasi yang tercatat."
+              ? 'Tidak ada lokasi yang cocok dengan filter ini.'
+              : 'Belum ada lokasi yang tercatat.'
           }
         />
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {data.items.map((location) => {
-              const workTitle = linkedWorkTitle(location, works);
+              const workTitle = location.workTitle ?? linkedWorkTitle(location, works);
               return (
-                <Card key={location.id} className="h-full">
-                  <Link
-                    to={`/locations/${location.id}`}
-                    className="font-medium text-accent hover:underline"
-                  >
-                    {location.name}
-                  </Link>
-                  {location.description ? (
-                    <p className="mt-1 line-clamp-3 text-sm text-[rgb(var(--color-text-muted))]">
-                      {location.description}
-                    </p>
-                  ) : null}
-                  <div className="mt-2 flex flex-wrap gap-1.5">
+                <Card key={location.id} className="flex h-full flex-col transition-shadow hover:shadow-md">
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-muted text-[rgb(var(--color-text-muted))]">
+                      <MapPin className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <Link
+                        to={`/locations/${location.id}`}
+                        className="break-words font-semibold leading-snug text-accent hover:underline"
+                      >
+                        {location.name}
+                      </Link>
+                      {location.parentName && location.parentId ? (
+                        <p className="mt-0.5 break-words text-xs text-[rgb(var(--color-text-muted))]">
+                          Bagian dari{' '}
+                          <Link
+                            to={`/locations/${location.parentId}`}
+                            className="font-medium hover:underline"
+                          >
+                            {location.parentName}
+                          </Link>
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+                  <p className="mt-3 line-clamp-3 break-words text-sm leading-relaxed text-[rgb(var(--color-text-muted))]">
+                    {location.description || 'Belum ada deskripsi.'}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
                     {workTitle && location.workId ? (
                       <Link to={`/library/${location.workId}`}>
                         <Badge>{workTitle}</Badge>
@@ -120,9 +133,10 @@ export default function Locations() {
                     ) : null}
                     {location.universeId ? (
                       <Link to={`/universes/${location.universeId}`}>
-                        <Badge>Universe</Badge>
+                        <Badge>{location.universeName || 'Semesta'}</Badge>
                       </Link>
                     ) : null}
+                    {location.childCount ? <Badge>{location.childCount} sub-lokasi</Badge> : null}
                   </div>
                 </Card>
               );
