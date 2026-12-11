@@ -1,6 +1,7 @@
 # PFL v1.7.4 — Media Sosial Orang — Laporan
 
 **Versi:** 1.7.4 (dari 1.7.3) · **Head remote sebelum push:** `7c7c8e6fc4c4b82b548d817c39c4b92e57a1c6ab` (v1.7.3)
+**Head setelah push:** `6bd5bb29978933f12cfdd5d39e2fbe52a05cee2c` (16 file, terverifikasi byte-identik)
 **Tanggal:** 11 Des 2026 · **Repo:** `ahmadamrul/PersonalFandomLibrary` (publik, tetap publik)
 
 ## Ringkasan
@@ -189,7 +190,7 @@ Perintah exact (jalankan di homelab, di `~/apps/PersonalFandomLibrary`):
 ```bash
 cp -r ~/apps/pfl-data ~/apps/pfl-data-backup-20261211-v174
 git checkout -- docker/web.Dockerfile
-git pull --ff-only origin main   # head target: <HEAD BARU SETELAH PUSH, lihat laporan ke parent>
+git pull --ff-only origin main   # head target: 6bd5bb29978933f12cfdd5d39e2fbe52a05cee2c
 docker compose up --build -d
 docker compose ps
 ```
