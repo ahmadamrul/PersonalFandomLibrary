@@ -49,7 +49,14 @@ function historyLine(entry: RatingHistoryEntry): string {
   return `${when} — ${label}: ${formatValue(entry.oldValue, entry.scale)} → ${formatValue(entry.newValue, entry.scale)} (${entry.actor})`;
 }
 
-export default function RatingsPanel({ workId }: { workId: string }) {
+export default function RatingsPanel({
+  workId,
+  editable = true,
+}: {
+  workId: string;
+  /** false = mode baca: rating tampil saja, tanpa ubah/hapus (v1.7.8). */
+  editable?: boolean;
+}) {
   const queryClient = useQueryClient();
   const ratingsQuery = useQuery({
     queryKey: ['work-ratings', workId],
@@ -172,7 +179,7 @@ export default function RatingsPanel({ workId }: { workId: string }) {
               key={stars}
               type="button"
               aria-label={`Beri rating ${stars} bintang`}
-              disabled={personalMutation.isPending}
+              disabled={!editable || personalMutation.isPending}
               onClick={() => personalMutation.mutate(stars * 20)}
               className="rounded p-0.5 text-amber-400 hover:scale-110 disabled:opacity-50"
             >
@@ -186,7 +193,7 @@ export default function RatingsPanel({ workId }: { workId: string }) {
           <span className="ml-2 text-sm text-[rgb(var(--color-text-muted))]">
             {personal === null ? 'belum dinilai' : `${filledStars}/5 (${personal}/100)`}
           </span>
-          {personal !== null && (
+          {editable && personal !== null && (
             <button
               type="button"
               disabled={personalMutation.isPending}
@@ -201,6 +208,8 @@ export default function RatingsPanel({ workId }: { workId: string }) {
         {/* Rating eksternal. */}
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <p className="text-sm font-medium">Rating eksternal</p>
+          {editable && (
+          <>
           <Button
             variant="ghost"
             disabled={refreshMutation.isPending}
@@ -218,6 +227,8 @@ export default function RatingsPanel({ workId }: { workId: string }) {
           >
             Tambah rating manual
           </Button>
+          </>
+          )}
         </div>
         <p className="mt-1 text-xs text-[rgb(var(--color-text-muted))]">
           Otomatis: TMDB (butuh key), AniList, MyAnimeList, MangaDex — read-only, hanya berubah
@@ -267,7 +278,7 @@ export default function RatingsPanel({ workId }: { workId: string }) {
                 <span className="text-xs text-[rgb(var(--color-text-muted))]">
                   {new Date(rating.fetchedAt).toLocaleString('id-ID')}
                 </span>
-                {rating.manual === 1 && (
+                {editable && rating.manual === 1 && (
                   <>
                     <button
                       type="button"
@@ -310,7 +321,7 @@ export default function RatingsPanel({ workId }: { workId: string }) {
           </ul>
         )}
 
-        {formOpen && (
+        {editable && formOpen && (
           <div className="mt-4 space-y-2 rounded-md border border-[rgb(var(--color-border))] p-3">
             <p className="text-sm font-medium">
               {editingId !== null ? 'Edit rating manual' : 'Tambah rating manual'}
