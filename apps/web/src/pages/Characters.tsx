@@ -10,7 +10,15 @@ import {
   useWorkOptions,
   type Character,
 } from '../lib/knowledge';
-import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  CardGridSkeleton,
+  EmptyState,
+  Input,
+  PageHeader,
+} from '../components/ui';
 import Pagination from '../components/Pagination';
 import { resolvePortraitSrc } from '../lib/covers';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
@@ -97,7 +105,7 @@ export default function Characters() {
   return (
     <div>
       <PageHeader
-        title="Characters"
+        title="Karakter"
         description="Semua karakter dari judul yang kamu ikuti."
         actions={
           IS_PUBLIC_BUILD ? undefined : (
@@ -146,9 +154,7 @@ export default function Characters() {
       </div>
 
       {isPending ? (
-        <div className="flex items-center justify-center py-16">
-          <Spinner className="h-8 w-8" />
-        </div>
+        <CardGridSkeleton count={8} />
       ) : isError ? (
         <EmptyState
           title="Gagal memuat karakter"
@@ -187,7 +193,7 @@ export default function Characters() {
               if (!isCharacterClickable(character)) {
                 return (
                   <Card key={character.id} className="h-full">
-                    <p className="font-medium leading-snug">{character.name}</p>
+                    <p className="break-words font-medium leading-snug">{character.name}</p>
                     {workTitle ? (
                       <div className="mt-2">
                         <Badge>{workTitle}</Badge>
@@ -204,16 +210,18 @@ export default function Characters() {
                       {portraitSrc ? (
                         <img
                           src={portraitSrc}
-                          alt={`Potret ${character.name}`}
-                          className="h-14 w-14 shrink-0 rounded-full object-cover"
+                          alt={`Potret ${character.name}
+                          loading="lazy"
+                          decoding="async"`}
+                          className="aspect-[3/4] w-16 shrink-0 rounded-xl border border-[rgb(var(--color-border))] object-cover object-top"
                         />
                       ) : (
-                        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-muted text-lg font-bold text-[rgb(var(--color-text-muted))]">
+                        <div className="flex aspect-[3/4] w-16 shrink-0 items-center justify-center rounded-xl border border-[rgb(var(--color-border))] bg-muted text-xl font-bold text-[rgb(var(--color-text-muted))]">
                           {initials(character.name)}
                         </div>
                       )}
                       <div className="min-w-0">
-                        <p className="font-medium leading-snug">{character.name}</p>
+                        <p className="break-words font-medium leading-snug">{character.name}</p>
                         {character.altNames && character.altNames.length > 0 ? (
                           <p className="mt-0.5 truncate text-xs text-[rgb(var(--color-text-muted))]">
                             {character.altNames.join(', ')}
