@@ -278,7 +278,8 @@ describe('Halaman Pembaruan — proposal pending', () => {
     await screen.findByText('Chapter terbaru');
     // Watchlist: external ID MangaDex tampil.
     expect(screen.getByText('f9c33607-1111-2222-3333-444455556666')).toBeInTheDocument();
-    // Bantuan cara menemukan ID tampil.
+    // Bantuan cara menemukan ID tampil di mode manual (link-only).
+    fireEvent.click(screen.getByRole('button', { name: 'isi manual' }));
     expect(screen.getByText(/UUID di URL manga/)).toBeInTheDocument();
     // Riwayat: diterapkan dan ditolak terpisah.
     expect(screen.getByText(/Diterapkan \(1\)/)).toBeInTheDocument();
@@ -630,13 +631,12 @@ describe('Flow link-saja — kenali link', () => {
     expect(await screen.findByText(/Terdeteksi: MangaDex — Solo Leveling/)).toBeInTheDocument();
     expect(screen.getByText(/Chapter terbaru: 179/)).toBeInTheDocument();
     expect(screen.getByText(/Status: reading/)).toBeInTheDocument();
-    // Karya match otomatis terpilih di dropdown.
-    expect((screen.getByLabelText('Karya yang dipantau') as HTMLSelectElement).value).toBe(
-      'work-sl',
-    );
-    // Field manual disembunyikan setelah resolve berhasil.
+    // Karya match otomatis terpilih (tampil read-only, form link-only).
+    expect(screen.getByText(/Karya terpilih:/)).toBeInTheDocument();
+    // Field manual disembunyikan (di balik toggle "isi manual").
     expect(screen.queryByLabelText('External ID')).toBeNull();
     expect(screen.queryByLabelText('Sumber pantauan')).toBeNull();
+    expect(screen.queryByLabelText('Karya yang dipantau')).toBeNull();
     // Auto-resolve sekali saja untuk URL yang sama.
     expect(resolveCalls(fetchMock)).toHaveLength(1);
     const resolveCall = resolveCalls(fetchMock)[0];
@@ -683,10 +683,9 @@ describe('Flow link-saja — kenali link', () => {
     fireEvent.click(createButton);
 
     expect(await screen.findByText(/Karya baru "Overgeared" dibuat/)).toBeInTheDocument();
-    // Karya baru langsung terpilih di dropdown.
-    expect((screen.getByLabelText('Karya yang dipantau') as HTMLSelectElement).value).toBe(
-      'work-og',
-    );
+    // Karya baru langsung terpilih (tampil read-only).
+    expect(screen.getByText(/Karya terpilih:/)).toBeInTheDocument();
+    expect(screen.getByText('Overgeared', { selector: 'span' })).toBeInTheDocument();
     const createCall = fetchMock.mock.calls.find(
       ([url]) => String(url) === '/api/updates/create-from-link',
     );
@@ -714,7 +713,9 @@ describe('Flow link-saja — kenali link', () => {
     });
 
     expect(await screen.findByText('Sumber tidak merespons')).toBeInTheDocument();
-    // Fallback manual tampil lagi.
+    // Fallback manual tersedia lewat toggle "isi manual" (link-only).
+    expect(screen.queryByLabelText('External ID')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'isi manual' }));
     expect(screen.getByLabelText('External ID')).toBeInTheDocument();
     expect(screen.getByLabelText('Sumber pantauan')).toBeInTheDocument();
     expect(
@@ -743,10 +744,8 @@ describe('Flow link-saja — kenali link', () => {
     });
 
     expect(await screen.findByText(/Terdeteksi: MangaDex — Solo Leveling/)).toBeInTheDocument();
-    // Karya match otomatis terpilih di dropdown.
-    expect((screen.getByLabelText('Karya yang dipantau') as HTMLSelectElement).value).toBe(
-      'work-sl',
-    );
+    // Karya match otomatis terpilih (tampil read-only).
+    expect(screen.getByText(/Karya terpilih:/)).toBeInTheDocument();
     // Kegagalan fetch jadi peringatan, bukan error merah.
     expect(screen.getByText(/Metadata dari sumber tidak bisa diambil/)).toBeInTheDocument();
     expect(screen.queryByText('Sumber tidak merespons')).toBeNull();
@@ -758,7 +757,7 @@ describe('Flow link-saja — kenali link', () => {
     ).toBeNull();
   });
 
-  it('link tidak dikenali → resolve tidak dipanggil, fallback manual tampil', async () => {
+  it('link tidak dikenali → resolve tidak dipanggil, fallback manual di balik toggle', async () => {
     const fetchMock = mockFetchLink({});
     vi.stubGlobal('fetch', fetchMock);
     renderUpdates();
@@ -768,6 +767,9 @@ describe('Flow link-saja — kenali link', () => {
       target: { value: 'https://example.com/title/123' },
     });
 
+    // Form link-only: field manual tidak tampil sebelum toggle dibuka.
+    expect(screen.queryByLabelText('External ID')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'isi manual' }));
     await waitFor(() => expect(screen.getByLabelText('External ID')).toBeInTheDocument());
     expect(resolveCalls(fetchMock)).toHaveLength(0);
     expect(
@@ -775,5 +777,70 @@ describe('Flow link-saja — kenali link', () => {
         name: 'Buat karya baru dari link ini',
       }),
     ).toBeNull();
+  });
+
+  it('form link-only: awalnya hanya input link, field manual tersembunyi (v1.7.6)', async () => {
+    vi.stubGlobal('fetch', mockFetchLink({ resolveResponse: resolveMatchResponse }));
+    renderUpdates();
+
+    await screen.findByText('Chapter terbaru');
+    expect(screen.getByLabelText('Tempel link judul')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Karya yang dipantau')).toBeNull();
+    expect(screen.queryByLabelText('Sumber pantauan')).toBeNull();
+    expect(screen.queryByLabelText('External ID')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'isi manual' }));
+    expect(screen.getByLabelText('Karya yang dipantau')).toBeInTheDocument();
+    expect(screen.getByLabelText('Sumber pantauan')).toBeInTheDocument();
+    expect(screen.getByLabelText('External ID')).toBeInTheDocument();
+  });
+
+  it('resolve membawa link Arsip + kesehatan link; tombol tambah link Arsip jalan (v1.7.6)', async () => {
+    const base = mockFetchLink({
+      resolveResponse: {
+        ...resolveMatchResponse,
+        arsipLinks: [
+          { label: 'Komiku', url: 'https://komiku.org/manga/solo-leveling/' },
+          { label: 'Situs Mati', url: 'https://situs-mati.example/sl' },
+        ],
+        linkHealth: {
+          [MANGADEX_URL]: { status: 'alive', reason: 'HTTP 200' },
+          'https://komiku.org/manga/solo-leveling/': {
+            status: 'unknown',
+            reason: 'HTTP 403 (mungkin login/bot-check, tidak bisa dicek)',
+          },
+          'https://situs-mati.example/sl': { status: 'dead', reason: 'HTTP 404' },
+        },
+      },
+    });
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (String(url).includes('/references')) {
+        return Promise.resolve({
+          ok: true,
+          status: 201,
+          json: () => Promise.resolve({ id: 'ref-1' }),
+        });
+      }
+      return base(url, init);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderUpdates();
+
+    await screen.findByText('Chapter terbaru');
+    fireEvent.change(screen.getByLabelText('Tempel link judul'), {
+      target: { value: MANGADEX_URL },
+    });
+
+    expect(await screen.findByText('Link baca dari Arsip:')).toBeInTheDocument();
+    expect(screen.getByText(/Link hidup — HTTP 200/)).toBeInTheDocument();
+    expect(screen.getByText(/Tidak bisa dicek — HTTP 403/)).toBeInTheDocument();
+    expect(screen.getByText(/Link mati — HTTP 404/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah link Arsip ke karya' }));
+    expect(await screen.findByText(/2 link Arsip ditambahkan/)).toBeInTheDocument();
+    const referenceCalls = fetchMock.mock.calls.filter(([url]) =>
+      String(url).includes('/api/works/work-sl/references'),
+    );
+    expect(referenceCalls).toHaveLength(2);
   });
 });
