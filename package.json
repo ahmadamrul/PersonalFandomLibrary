@@ -26,7 +26,7 @@
     "test": "pnpm -r run test",
     "typecheck": "pnpm -r run typecheck"
   },
-  "version": "1.7.8",
+  "version": "1.7.9",
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
