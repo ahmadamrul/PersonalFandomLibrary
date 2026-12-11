@@ -157,3 +157,74 @@ describe('CharacterDetail — portrait (v1.7.3)', () => {
     });
   });
 });
+
+describe('CharacterDetail — foto kotak + anti-overflow (v1.8.0)', () => {
+  it('portrait utama kotak membulat besar, bukan lingkaran', async () => {
+    mockFetch({ ok: true, body: leoCharacter });
+    renderCharacterDetail(['/characters/leo-plove']);
+    const img = await screen.findByAltText('Potret Leo Plove');
+    expect(img.className).toContain('rounded-xl');
+    expect(img.className).toContain('aspect-[3/4]');
+    expect(img.className).toContain('object-top');
+    expect(img.className).not.toContain('rounded-full');
+  });
+
+  it('fallback inisial juga kotak membulat ukuran sama', async () => {
+    mockFetch({ ok: true, body: gridCharacter });
+    renderCharacterDetail(['/characters/grid']);
+    const fallback = await screen.findByText('G');
+    expect(fallback.className).toContain('rounded-xl');
+    expect(fallback.className).toContain('aspect-[3/4]');
+    expect(fallback.className).not.toContain('rounded-full');
+  });
+
+  it('relasi menampilkan foto kotak lawan + label Indonesia', async () => {
+    const withRelationship: Character = {
+      ...leoCharacter,
+      description:
+        'Deskripsi sangat panjang tanpa jeda yang wajar untuk menguji pembungkusan teks di tepi kanan layar sempit.',
+      relationships: [
+        {
+          id: 'rel-1',
+          type: 'partner',
+          direction: 'outgoing',
+          displayLabelId: 'Pasangan',
+          fromCharacter: { id: 'leo-plove', name: 'Leo Plove', detailImportant: true },
+          toCharacter: {
+            id: 'lysinas',
+            name: 'Lysinas',
+            detailImportant: true,
+            portraitPath: 'portraits/lysinas.jpg',
+          },
+        },
+      ],
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () =>
+            Promise.resolve(
+              url.includes('/api/works')
+                ? { items: [], total: 0, page: 1, limit: 100 }
+                : withRelationship,
+            ),
+        }),
+      ),
+    );
+    const { container } = renderCharacterDetail(['/characters/leo-plove']);
+    const relImg = await screen.findByAltText('Potret Lysinas');
+    expect(relImg.getAttribute('src')).toBe('/api/portraits/lysinas.jpg');
+    expect(relImg.className).toContain('rounded-lg');
+    expect(relImg.className).not.toContain('rounded-full');
+    expect(screen.getByText('Relasi')).toBeInTheDocument();
+    expect(screen.getAllByText('Kemampuan').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Relationships')).toBeNull();
+    expect(screen.queryByText('Abilities')).toBeNull();
+    // Guard overflow: wadah halaman dibatasi lebar + kolom teks min-w-0.
+    expect(container.querySelector('.max-w-5xl')).not.toBeNull();
+    expect(container.querySelector('.min-w-0.flex-1')).not.toBeNull();
+  });
+});
