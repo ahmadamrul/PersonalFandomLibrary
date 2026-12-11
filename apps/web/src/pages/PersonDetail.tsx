@@ -1,18 +1,33 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import type { ReactNode } from 'react';
 import { Users } from 'lucide-react';
-import { getPerson } from '../lib/cast';
+import { getPerson, listPersonSocials, socialPlatformLabel } from '../lib/cast';
+import type { PersonSocialLink } from '../lib/cast';
 import { resolvePortraitSrc } from '../lib/covers';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 
 /**
- * Halaman detail orang / pemeran (v1.7.0) — read-only di kedua mode.
+ * Halaman detail orang / pemeran (v1.7.0; media sosial v1.7.4) —
+ * read-only di kedua mode, kecuali form tambah/hapus sosmed.
  *
- * Foto, nama, biografi, dan filmografi (judul + karakter + tahun).
- * Judul yang ada di library menautkan ke karya itu; judul lain
- * hanya teks. Tidak ada tombol tambah/edit/hapus di halaman ini.
+ * Foto, nama, biografi, media sosial, dan filmografi (judul +
+ * karakter + tahun). Judul yang ada di library menautkan ke karya
+ * itu; judul lain hanya teks.
+ *
+ * `renderSocialsAdmin` (opsional, hanya diisi router privat): panel
+ * tambah media sosial. `renderSocialRowActions` (opsional, hanya
+ * diisi router privat): tombol hapus per tautan — modul panel
+ * privat tidak masuk bundle publik. Mode publik: media sosial
+ * tampil read-only.
  */
-export default function PersonDetail() {
+export default function PersonDetail({
+  renderSocialsAdmin,
+  renderSocialRowActions,
+}: {
+  renderSocialsAdmin?: (personId: string) => ReactNode;
+  renderSocialRowActions?: (personId: string, link: PersonSocialLink) => ReactNode;
+}) {
   const { id } = useParams<{ id: string }>();
 
   const {
@@ -25,6 +40,13 @@ export default function PersonDetail() {
     queryFn: () => getPerson(id ?? ''),
     enabled: Boolean(id),
   });
+
+  const { data: socialsData } = useQuery({
+    queryKey: ['person-socials', id],
+    queryFn: () => listPersonSocials(id ?? ''),
+    enabled: Boolean(id),
+  });
+  const socials = socialsData?.items ?? [];
 
   if (isPending) {
     return (
@@ -75,6 +97,39 @@ export default function PersonDetail() {
             <p className="text-sm text-[rgb(var(--color-text-muted))]">Belum ada biografi.</p>
           )}
         </div>
+      </div>
+
+      <div className="mt-6">
+        <h2 className="mb-3 text-lg font-semibold">Media Sosial ({socials.length})</h2>
+        {socials.length === 0 ? (
+          <p className="text-sm text-[rgb(var(--color-text-muted))]">Belum ada media sosial.</p>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {socials.map((link) => (
+              <Card key={link.id}>
+                <p className="text-sm font-medium">{socialPlatformLabel(link.platform)}</p>
+                {link.handle && (
+                  <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">{link.handle}</p>
+                )}
+                <p className="mt-1 break-all text-sm">
+                  <a
+                    href={link.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-accent hover:underline"
+                  >
+                    {link.url}
+                  </a>
+                </p>
+                <div className="mt-2 flex gap-1.5">
+                  {link.verified && <Badge>Terverifikasi</Badge>}
+                </div>
+                {id && renderSocialRowActions?.(id, link)}
+              </Card>
+            ))}
+          </div>
+        )}
+        {id && renderSocialsAdmin?.(id)}
       </div>
 
       <div className="mt-6">
