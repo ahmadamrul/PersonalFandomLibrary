@@ -736,10 +736,7 @@ export const persons = sqliteTable(
     biography: text('biography'),
     ...timestamps(),
   },
-  (t) => [
-    index('persons_tmdb_id_idx').on(t.tmdbId),
-    index('persons_mdl_id_idx').on(t.mdlId),
-  ],
+  (t) => [index('persons_tmdb_id_idx').on(t.tmdbId), index('persons_mdl_id_idx').on(t.mdlId)],
 );
 
 // work_cast: siapa memerankan siapa di karya mana. order_index
@@ -795,6 +792,32 @@ export const personCredits = sqliteTable(
   (t) => [
     unique('person_credits_person_source_show_unique').on(t.personId, t.source, t.externalShowId),
     index('person_credits_person_id_idx').on(t.personId),
+  ],
+);
+
+// person_social_links: tautan media sosial per orang (v1.7.4) —
+// Instagram, Weibo, Douyin, Xiaohongshu, X, TikTok, YouTube, atau
+// 'other'. Diisi manual lewat UI halaman orang (mode privat); TIDAK
+// ada fetch otomatis — user mengetik URL-nya dan mencentang
+// "terverifikasi" hanya untuk akun resmi yang sudah dicek (bukan akun
+// fans). platform divalidasi di app layer (Zod), bukan CHECK.
+// verified INTEGER 0/1. Unique (person, platform, url).
+export const personSocialLinks = sqliteTable(
+  'person_social_links',
+  {
+    id: text('id').primaryKey(),
+    personId: text('person_id')
+      .notNull()
+      .references(() => persons.id, { onDelete: 'cascade' }),
+    platform: text('platform').notNull(),
+    handle: text('handle'),
+    url: text('url').notNull(),
+    verified: integer('verified').notNull().default(0),
+    ...timestamps(),
+  },
+  (t) => [
+    unique('person_social_links_person_platform_url_unique').on(t.personId, t.platform, t.url),
+    index('person_social_links_person_id_idx').on(t.personId),
   ],
 );
 
@@ -872,6 +895,8 @@ export type ArsipSyncProposal = typeof arsipSyncProposals.$inferSelect;
 export type NewArsipSyncProposal = typeof arsipSyncProposals.$inferInsert;
 export type Person = typeof persons.$inferSelect;
 export type NewPerson = typeof persons.$inferInsert;
+export type PersonSocialLink = typeof personSocialLinks.$inferSelect;
+export type NewPersonSocialLink = typeof personSocialLinks.$inferInsert;
 export type WorkCast = typeof workCast.$inferSelect;
 export type NewWorkCast = typeof workCast.$inferInsert;
 export type PersonCredit = typeof personCredits.$inferSelect;
