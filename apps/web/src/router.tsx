@@ -1,7 +1,7 @@
-import { createBrowserRouter, type RouteObject } from 'react-router-dom';
+import { createBrowserRouter, Navigate, useLocation, type RouteObject } from 'react-router-dom';
 import Layout from './components/Layout';
+import PageShell from './components/PageShell';
 import AuthGuard from './components/AuthGuard';
-import Activity from './pages/Activity';
 import CharacterDetail from './pages/CharacterDetail';
 import CharacterForm from './pages/CharacterForm';
 import Characters from './pages/Characters';
@@ -13,8 +13,6 @@ import DiscussionForm from './pages/DiscussionForm';
 import Discussions from './pages/Discussions';
 import EventDetail from './pages/EventDetail';
 import Graph from './pages/Graph';
-import Health from './pages/Health';
-import Import from './pages/Import';
 import Library from './pages/Library';
 import LocationDetail from './pages/LocationDetail';
 import Locations from './pages/Locations';
@@ -30,16 +28,13 @@ import Pely from './pages/Pely';
 import ProgressForm from './pages/ProgressForm';
 import Search from './pages/Search';
 import Settings from './pages/Settings';
-import SyncArsip from './pages/SyncArsip';
 import Theories from './pages/Theories';
 import TheoryDetail from './pages/TheoryDetail';
 import TheoryForm from './pages/TheoryForm';
 import Timeline from './pages/Timeline';
-import Tracker from './pages/Tracker';
 import UniverseDetail from './pages/UniverseDetail';
 import UniverseForm from './pages/UniverseForm';
 import Universes from './pages/Universes';
-import Updates from './pages/Updates';
 import Wiki from './pages/Wiki';
 import WikiDetail from './pages/WikiDetail';
 import WikiForm from './pages/WikiForm';
@@ -55,9 +50,12 @@ import PersonSocialsPanel, { PersonSocialDeleteButton } from './components/Perso
 import PersonDetailAdmin from './components/PersonDetailAdmin';
 import CastBackfillPanel from './components/CastBackfillPanel';
 import CharacterRelationshipAdmin from './components/CharacterRelationshipAdmin';
+import GalleryAdmin from './components/GalleryAdmin';
 import RatingsPanel from './components/RatingsPanel';
 import WorkLinksSection from './components/WorkLinksSection';
-import Log from './pages/Log';
+import Ranking from './pages/Ranking';
+import ListSaya from './pages/ListSaya';
+import NotFound from './pages/NotFound';
 
 /**
  * Router varian PRIVATE (lengkap) — dipakai entry `main.tsx` saja.
@@ -68,6 +66,29 @@ import Log from './pages/Log';
  * Tanpa password di server, guard fail-open dan aplikasi terbuka
  * seperti sebelum ada login.
  */
+/**
+ * Redirect route lama yang diserap halaman baru (v1.8.0):
+ * /tracker -> /list; urusan sistem (/updates, /sync-arsip,
+ * /import, /activity, /log, /health) -> tab Pengaturan.
+ * Query string lama dipertahankan (mis. /updates?work=<id> dari
+ * tombol Pantau di halaman karya tetap sampai ke tab Pembaruan).
+ */
+export function LegacyRedirect({ to, tab }: { to: string; tab?: string }) {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  if (tab) params.set('tab', tab);
+  const query = params.toString();
+  return <Navigate to={query ? `${to}?${query}` : to} replace />;
+}
+
+/** Bungkus element tiap route dengan error boundary per halaman. */
+function withPageShell(routes: RouteObject[]): RouteObject[] {
+  return routes.map((route) => ({
+    ...route,
+    element: <PageShell>{route.element}</PageShell>,
+  }));
+}
+
 export const privateRoutes: RouteObject[] = [
   {
     path: '/',
@@ -76,7 +97,7 @@ export const privateRoutes: RouteObject[] = [
         <Layout />
       </AuthGuard>
     ),
-    children: [
+    children: withPageShell([
       { index: true, element: <Dashboard /> },
       { path: 'library', element: <Library /> },
       { path: 'library/new', element: <WorkForm /> },
@@ -111,6 +132,7 @@ export const privateRoutes: RouteObject[] = [
         path: 'persons/:id',
         element: (
           <PersonDetail
+            renderGalleryAdmin={(props) => <GalleryAdmin {...props} />}
             renderDetailAdmin={(person) => <PersonDetailAdmin person={person} />}
             renderSocialsAdmin={(personId) => <PersonSocialsPanel personId={personId} />}
             renderSocialRowActions={(personId, link) => (
@@ -133,11 +155,9 @@ export const privateRoutes: RouteObject[] = [
         path: 'characters/:id',
         element: (
           <CharacterDetail
+            renderGalleryAdmin={(props) => <GalleryAdmin {...props} />}
             renderRelationshipAdmin={(characterId, relationships) => (
-              <CharacterRelationshipAdmin
-                characterId={characterId}
-                relationships={relationships}
-              />
+              <CharacterRelationshipAdmin characterId={characterId} relationships={relationships} />
             )}
           />
         ),
@@ -153,7 +173,11 @@ export const privateRoutes: RouteObject[] = [
       { path: 'universes/:id/edit', element: <UniverseForm /> },
       { path: 'timeline', element: <Timeline /> },
       { path: 'events/:id', element: <EventDetail /> },
-      { path: 'tracker', element: <Tracker /> },
+      { path: 'list', element: <ListSaya /> },
+      { path: 'ranking', element: <Ranking /> },
+      // Tracker diserap List Saya (v1.8.0); form progress tetap di
+      // bawah /tracker/new + /tracker/:id/edit.
+      { path: 'tracker', element: <LegacyRedirect to="/list" /> },
       { path: 'tracker/new', element: <ProgressForm /> },
       { path: 'tracker/:id/edit', element: <ProgressForm /> },
       { path: 'notes', element: <Notes /> },
@@ -172,16 +196,18 @@ export const privateRoutes: RouteObject[] = [
       { path: 'collections/:id', element: <Collections /> },
       { path: 'search', element: <Search /> },
       { path: 'graph', element: <Graph /> },
-      { path: 'health', element: <Health /> },
-      { path: 'import', element: <Import /> },
-      { path: 'updates', element: <Updates /> },
-      { path: 'sync-arsip', element: <SyncArsip /> },
+      { path: 'health', element: <LegacyRedirect to="/settings" tab="kesehatan" /> },
+      { path: 'import', element: <LegacyRedirect to="/settings" tab="impor" /> },
+      // Pembaruan jadi tab Pengaturan (v1.8.0).
+      { path: 'updates', element: <LegacyRedirect to="/settings" tab="pembaruan" /> },
+      { path: 'sync-arsip', element: <LegacyRedirect to="/settings" tab="sync-arsip" /> },
       { path: 'pely', element: <Pely /> },
       { path: 'settings', element: <Settings /> },
-      { path: 'activity', element: <Activity /> },
-      { path: 'log', element: <Log /> },
+      { path: 'activity', element: <LegacyRedirect to="/settings" tab="aktivitas" /> },
+      { path: 'log', element: <LegacyRedirect to="/settings" tab="log" /> },
       { path: 'changelog', element: <Changelog /> },
-    ],
+      { path: '*', element: <NotFound /> },
+    ]),
   },
   { path: '/login', element: <Login /> },
 ];
