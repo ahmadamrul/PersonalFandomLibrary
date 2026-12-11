@@ -44,6 +44,7 @@ import {
   type Work,
 } from '../../db/schema.js';
 import { logActivity } from '../activity.js';
+import { syncWorkStatusFromProgress } from '../work-status.js';
 import {
   inverseLabel,
   isRelationshipLabel,
@@ -1914,6 +1915,9 @@ export async function executePendingAction(
           createdAt: now,
           updatedAt: now,
         });
+      }
+      if (payload.status !== undefined) {
+        await syncWorkStatusFromProgress(payload.workId, payload.status);
       }
       await logActivity('update', 'reading_progress', progressId, { via: 'pely' });
       const bits: string[] = [];
