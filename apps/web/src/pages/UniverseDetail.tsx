@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { Globe, Pencil, Trash2 } from "lucide-react";
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Globe, Pencil, Trash2 } from 'lucide-react';
 import {
   deleteUniverse,
   getUniverse,
@@ -11,19 +11,26 @@ import {
   listLocations,
   listOrganizations,
   useWorkOptions,
-} from "../lib/knowledge";
-import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
-import { IS_PUBLIC_BUILD } from "../lib/appMode";
+} from '../lib/knowledge';
+import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
+import { IS_PUBLIC_BUILD } from '../lib/appMode';
 
 export default function UniverseDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // Mode Edit (v1.7.8): Hapus hanya muncul setelah klik Edit.
+  const [editMode, setEditMode] = useState(false);
 
-  const { data: universe, isPending, isError, error } = useQuery({
-    queryKey: ["universe", id],
-    queryFn: () => getUniverse(id ?? ""),
+  const {
+    data: universe,
+    isPending,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ['universe', id],
+    queryFn: () => getUniverse(id ?? ''),
     enabled: Boolean(id),
   });
 
@@ -31,18 +38,18 @@ export default function UniverseDetail() {
   // { id, name } (tanpa deskripsi) — jadi selalu ambil juga lewat endpoint
   // list agar deskripsi tampil, dan utamakan data list itu.
   const locationsQuery = useQuery({
-    queryKey: ["locations", "universe", id],
-    queryFn: () => listLocations({ universeId: id ?? "", limit: 100 }),
+    queryKey: ['locations', 'universe', id],
+    queryFn: () => listLocations({ universeId: id ?? '', limit: 100 }),
     enabled: Boolean(id),
   });
   const organizationsQuery = useQuery({
-    queryKey: ["organizations", "universe", id],
-    queryFn: () => listOrganizations({ universeId: id ?? "", limit: 100 }),
+    queryKey: ['organizations', 'universe', id],
+    queryFn: () => listOrganizations({ universeId: id ?? '', limit: 100 }),
     enabled: Boolean(id),
   });
   const eventsQuery = useQuery({
-    queryKey: ["events", "universe", id],
-    queryFn: () => listEvents({ universeId: id ?? "", limit: 100 }),
+    queryKey: ['events', 'universe', id],
+    queryFn: () => listEvents({ universeId: id ?? '', limit: 100 }),
     enabled: Boolean(id),
   });
 
@@ -50,10 +57,10 @@ export default function UniverseDetail() {
   const works = worksQuery.data?.items ?? [];
 
   const deleteMutation = useMutation({
-    mutationFn: () => deleteUniverse(id ?? ""),
+    mutationFn: () => deleteUniverse(id ?? ''),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["universes"] });
-      navigate("/universes");
+      void queryClient.invalidateQueries({ queryKey: ['universes'] });
+      navigate('/universes');
     },
   });
 
@@ -83,8 +90,7 @@ export default function UniverseDetail() {
   const workTitle = linkedWorkTitle(universe, works);
   // Utamakan data list (lengkap dengan deskripsi); embed detail hanya fallback.
   const locations = locationsQuery.data?.items ?? universe.locations ?? [];
-  const organizations =
-    organizationsQuery.data?.items ?? universe.organizations ?? [];
+  const organizations = organizationsQuery.data?.items ?? universe.organizations ?? [];
   const events = [...(eventsQuery.data?.items ?? universe.events ?? [])].sort(
     (a, b) => a.sortOrder - b.sortOrder,
   );
@@ -97,12 +103,29 @@ export default function UniverseDetail() {
         actions={
           IS_PUBLIC_BUILD ? undefined : (
             <>
-              <Link to={`/universes/${universe.id}/edit`}>
-                <Button variant="ghost">
+              {!editMode ? (
+                <Button variant="ghost" onClick={() => setEditMode(true)}>
                   <Pencil className="h-4 w-4" /> Edit
                 </Button>
-              </Link>
-              {confirmingDelete ? (
+              ) : (
+                <>
+                  <Link to={`/universes/${universe.id}/edit`}>
+                    <Button variant="ghost">
+                      <Pencil className="h-4 w-4" /> Edit data
+                    </Button>
+                  </Link>
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setEditMode(false);
+                      setConfirmingDelete(false);
+                    }}
+                  >
+                    Selesai
+                  </Button>
+                </>
+              )}
+              {editMode && (confirmingDelete ? (
                 <>
                   <Button
                     variant="danger"
@@ -119,7 +142,7 @@ export default function UniverseDetail() {
                 <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
                   <Trash2 className="h-4 w-4" /> Hapus
                 </Button>
-              )}
+              ))}
             </>
           )
         }
@@ -138,9 +161,7 @@ export default function UniverseDetail() {
       ) : null}
 
       <Card className="mb-4">
-        <p className="text-sm leading-relaxed">
-          {universe.description || "Belum ada deskripsi."}
-        </p>
+        <p className="text-sm leading-relaxed">{universe.description || 'Belum ada deskripsi.'}</p>
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -161,7 +182,7 @@ export default function UniverseDetail() {
                     {location.name}
                   </Link>
                   <p className="text-[rgb(var(--color-text-muted))]">
-                    {location.description || "—"}
+                    {location.description || '—'}
                   </p>
                 </li>
               ))}
@@ -184,7 +205,7 @@ export default function UniverseDetail() {
                     {organization.name}
                   </Link>
                   <p className="text-[rgb(var(--color-text-muted))]">
-                    {organization.description || "—"}
+                    {organization.description || '—'}
                   </p>
                 </li>
               ))}
@@ -196,10 +217,10 @@ export default function UniverseDetail() {
           <h2 className="mb-3 text-base font-semibold">Events</h2>
           {events.length === 0 ? (
             <p className="text-sm text-[rgb(var(--color-text-muted))]">
-              Belum ada event tercatat. Lihat{" "}
+              Belum ada event tercatat. Lihat{' '}
               <Link to="/timeline" className="text-accent underline underline-offset-2">
                 Timeline
-              </Link>{" "}
+              </Link>{' '}
               untuk kronologi lengkap.
             </p>
           ) : (
@@ -208,7 +229,7 @@ export default function UniverseDetail() {
                 <li key={event.id} className="text-sm">
                   <p className="font-medium">{event.title}</p>
                   <p className="text-[rgb(var(--color-text-muted))]">
-                    {event.dateText ?? `Urutan #${event.sortOrder}`} ·{" "}
+                    {event.dateText ?? `Urutan #${event.sortOrder}`} ·{' '}
                     {importanceLabel(event.importance)}
                   </p>
                   <p className="mt-1 line-clamp-2 text-[rgb(var(--color-text-muted))]">
