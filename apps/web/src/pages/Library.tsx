@@ -18,6 +18,10 @@ import {
 } from '../lib/libraryDensity';
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
+import {
+  formatMediaTypeLabel,
+  formatWorkStatusLabel,
+} from '../lib/labels';
 
 /** Baris per halaman di tampilan grid — tetap 3 (keputusan user v1.7.5). */
 const GRID_ROWS_PER_PAGE = 3;
@@ -110,10 +114,6 @@ function parseMediaTab(value: string | null): MediaTabId {
 // Tipe tunggal sebuah tab (Anime/Game) — "" untuk tab Semua / multi-tipe.
 function singleTypeOf(tabDef: { types: MediaType[] }): string {
   return tabDef.types.length === 1 ? (tabDef.types[0] ?? '') : '';
-}
-
-function formatLabel(value: string): string {
-  return value.replaceAll('_', ' ');
 }
 
 export default function Library() {
@@ -349,7 +349,7 @@ export default function Library() {
   return (
     <div ref={contentRef}>
       <PageHeader
-        title="Library"
+        title="Perpustakaan"
         description="Semua judul yang kamu koleksi — novel, manga, anime, dan lainnya."
         actions={
           IS_PUBLIC_BUILD ? undefined : (
@@ -413,7 +413,7 @@ export default function Library() {
           <option value="">Semua tipe</option>
           {MEDIA_TYPES.map((mediaType) => (
             <option key={mediaType} value={mediaType}>
-              {formatLabel(mediaType)}
+              {formatMediaTypeLabel(mediaType)}
             </option>
           ))}
         </select>
@@ -428,7 +428,7 @@ export default function Library() {
           <option value="">Semua status</option>
           {WORK_STATUSES.map((workStatus) => (
             <option key={workStatus} value={workStatus}>
-              {formatLabel(workStatus)}
+              {formatWorkStatusLabel(workStatus)}
             </option>
           ))}
         </select>
@@ -582,14 +582,14 @@ export default function Library() {
         // dipertahankan (placeholderData) dan errornya tampil di footer
         // pagination dengan tombol coba lagi.
         <EmptyState
-          title="Gagal memuat library"
+          title="Gagal memuat perpustakaan"
           description={error instanceof Error ? error.message : 'Terjadi kesalahan.'}
           action={<Button onClick={() => void refetch()}>Coba lagi</Button>}
         />
       ) : displayItems.length === 0 ? (
         <EmptyState
           icon={<LibraryIcon className="h-8 w-8" />}
-          title="Belum ada judul di library"
+          title="Belum ada judul di perpustakaan"
           description={
             debouncedSearch || type || tab !== 'all' || status || tag || genre || minRating || year
               ? 'Tidak ada karya yang cocok dengan filter ini.'
@@ -642,8 +642,8 @@ export default function Library() {
                         {work.title}
                       </p>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        <Badge className="capitalize">{formatLabel(work.mediaType)}</Badge>
-                        <Badge className="capitalize">{formatLabel(work.status)}</Badge>
+                        <Badge>{formatMediaTypeLabel(work.mediaType)}</Badge>
+                        <Badge>{formatWorkStatusLabel(work.status)}</Badge>
                       </div>
                       <p
                         className="mt-1.5 text-[rgb(var(--color-text-muted))]"
@@ -693,8 +693,8 @@ export default function Library() {
                         {work.title}
                       </p>
                       <div className="mt-2 flex flex-wrap gap-1.5">
-                        <Badge className="capitalize">{formatLabel(work.mediaType)}</Badge>
-                        <Badge className="capitalize">{formatLabel(work.status)}</Badge>
+                        <Badge>{formatMediaTypeLabel(work.mediaType)}</Badge>
+                        <Badge>{formatWorkStatusLabel(work.status)}</Badge>
                       </div>
                       <p className="mt-2 text-sm text-[rgb(var(--color-text-muted))]">
                         {work.releaseYear ?? '—'}
