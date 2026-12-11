@@ -1,22 +1,29 @@
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { BookOpen, Pencil, Trash2 } from "lucide-react";
-import { deleteWikiPage, getWikiPage, linkedWorkTitle, useWorkOptions } from "../lib/knowledge";
-import { SourceInfo, SpoilerBadge, SpoilerContent } from "../components/Spoiler";
-import Markdown from "../components/Markdown";
-import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
-import { IS_PUBLIC_BUILD } from "../lib/appMode";
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { BookOpen, Pencil, Trash2 } from 'lucide-react';
+import { deleteWikiPage, getWikiPage, linkedWorkTitle, useWorkOptions } from '../lib/knowledge';
+import { SourceInfo, SpoilerBadge, SpoilerContent } from '../components/Spoiler';
+import Markdown from '../components/Markdown';
+import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
+import { IS_PUBLIC_BUILD } from '../lib/appMode';
 
 export default function WikiDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // Mode Edit (v1.7.8): Hapus hanya muncul setelah klik Edit.
+  const [editMode, setEditMode] = useState(false);
 
-  const { data: wikiPage, isPending, isError, error } = useQuery({
-    queryKey: ["wiki", id],
-    queryFn: () => getWikiPage(id ?? ""),
+  const {
+    data: wikiPage,
+    isPending,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ['wiki', id],
+    queryFn: () => getWikiPage(id ?? ''),
     enabled: Boolean(id),
   });
 
@@ -24,10 +31,10 @@ export default function WikiDetail() {
   const works = worksQuery.data?.items ?? [];
 
   const deleteMutation = useMutation({
-    mutationFn: () => deleteWikiPage(id ?? ""),
+    mutationFn: () => deleteWikiPage(id ?? ''),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["wiki"] });
-      navigate("/wiki");
+      void queryClient.invalidateQueries({ queryKey: ['wiki'] });
+      navigate('/wiki');
     },
   });
 
@@ -64,12 +71,29 @@ export default function WikiDetail() {
         actions={
           IS_PUBLIC_BUILD ? undefined : (
             <>
-              <Link to={`/wiki/${wikiPage.id}/edit`}>
-                <Button variant="ghost">
+              {!editMode ? (
+                <Button variant="ghost" onClick={() => setEditMode(true)}>
                   <Pencil className="h-4 w-4" /> Edit
                 </Button>
-              </Link>
-              {confirmingDelete ? (
+              ) : (
+                <>
+                  <Link to={`/wiki/${wikiPage.id}/edit`}>
+                    <Button variant="ghost">
+                      <Pencil className="h-4 w-4" /> Edit data
+                    </Button>
+                  </Link>
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setEditMode(false);
+                      setConfirmingDelete(false);
+                    }}
+                  >
+                    Selesai
+                  </Button>
+                </>
+              )}
+              {editMode && (confirmingDelete ? (
                 <>
                   <Button
                     variant="danger"
@@ -86,16 +110,14 @@ export default function WikiDetail() {
                 <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
                   <Trash2 className="h-4 w-4" /> Hapus
                 </Button>
-              )}
+              ))}
             </>
           )
         }
       />
 
       {!IS_PUBLIC_BUILD && deleteMutation.isError ? (
-        <p className="mb-4 text-sm text-red-600">
-          Gagal menghapus halaman wiki. Coba lagi.
-        </p>
+        <p className="mb-4 text-sm text-red-600">Gagal menghapus halaman wiki. Coba lagi.</p>
       ) : null}
 
       {workTitle && wikiPage.workId ? (
