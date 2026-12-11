@@ -26,12 +26,7 @@ import { request, type Work } from './works';
 
 /** Sumber eksternal yang bisa dipantau. */
 export type UpdateSource =
-  | 'mangadex'
-  | 'jikan'
-  | 'anilist'
-  | 'shinigami'
-  | 'komiku'
-  | 'mydramalist';
+  'mangadex' | 'jikan' | 'anilist' | 'shinigami' | 'komiku' | 'mydramalist';
 
 export const UPDATE_SOURCES: { value: UpdateSource; label: string }[] = [
   { value: 'mangadex', label: 'MangaDex' },
@@ -222,6 +217,11 @@ export interface ResolveResult {
   mediaType: MediaType;
   match: ResolveMatch | null;
   snapshotError?: string | null;
+  // v1.7.6: link baca Arsip karya yang cocok (null = karya belum
+  // tertaut Arsip / Supabase belum dikonfigurasi) + kesehatan link
+  // yang ditempel dan link Arsip itu ({ url: { status, reason } }).
+  arsipLinks?: { label: string; url: string }[] | null;
+  linkHealth?: Record<string, { status: string; reason: string }> | null;
 }
 
 export interface CreateFromLinkResult {
