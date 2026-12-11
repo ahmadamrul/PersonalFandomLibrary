@@ -1,26 +1,33 @@
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { Lightbulb, Pencil, Trash2 } from "lucide-react";
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Lightbulb, Pencil, Trash2 } from 'lucide-react';
 import {
   deleteTheory,
   getTheory,
   linkedWorkTitle,
   theoryStatusMeta,
   useWorkOptions,
-} from "../lib/knowledge";
-import { SourceInfo, SpoilerBadge, SpoilerContent } from "../components/Spoiler";
-import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
+} from '../lib/knowledge';
+import { SourceInfo, SpoilerBadge, SpoilerContent } from '../components/Spoiler';
+import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 
 export default function TheoryDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // Mode Edit (v1.7.8): Hapus hanya muncul setelah klik Edit.
+  const [editMode, setEditMode] = useState(false);
 
-  const { data: theory, isPending, isError, error } = useQuery({
-    queryKey: ["theory", id],
-    queryFn: () => getTheory(id ?? ""),
+  const {
+    data: theory,
+    isPending,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ['theory', id],
+    queryFn: () => getTheory(id ?? ''),
     enabled: Boolean(id),
   });
 
@@ -28,10 +35,10 @@ export default function TheoryDetail() {
   const works = worksQuery.data?.items ?? [];
 
   const deleteMutation = useMutation({
-    mutationFn: () => deleteTheory(id ?? ""),
+    mutationFn: () => deleteTheory(id ?? ''),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["theories"] });
-      navigate("/theories");
+      void queryClient.invalidateQueries({ queryKey: ['theories'] });
+      navigate('/theories');
     },
   });
 
@@ -67,12 +74,29 @@ export default function TheoryDetail() {
         title={theory.title}
         actions={
           <>
-            <Link to={`/theories/${theory.id}/edit`}>
-              <Button variant="ghost">
+            {!editMode ? (
+              <Button variant="ghost" onClick={() => setEditMode(true)}>
                 <Pencil className="h-4 w-4" /> Edit
               </Button>
-            </Link>
-            {confirmingDelete ? (
+            ) : (
+              <>
+                <Link to={`/theories/${theory.id}/edit`}>
+                  <Button variant="ghost">
+                    <Pencil className="h-4 w-4" /> Edit data
+                  </Button>
+                </Link>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setEditMode(false);
+                    setConfirmingDelete(false);
+                  }}
+                >
+                  Selesai
+                </Button>
+              </>
+            )}
+            {editMode && (confirmingDelete ? (
               <>
                 <Button
                   variant="danger"
@@ -89,7 +113,7 @@ export default function TheoryDetail() {
               <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
                 <Trash2 className="h-4 w-4" /> Hapus
               </Button>
-            )}
+            ))}
           </>
         }
       />
@@ -118,23 +142,23 @@ export default function TheoryDetail() {
             <Card>
               <h2 className="mb-3 text-base font-semibold">Bukti pendukung</h2>
               <p className="whitespace-pre-wrap text-sm leading-relaxed">
-                {theory.evidence || "Belum ada bukti tercatat."}
+                {theory.evidence || 'Belum ada bukti tercatat.'}
               </p>
             </Card>
             <Card>
               <h2 className="mb-3 text-base font-semibold">Argumen penentang</h2>
               <p className="whitespace-pre-wrap text-sm leading-relaxed">
-                {theory.counterarguments || "Belum ada argumen penentang tercatat."}
+                {theory.counterarguments || 'Belum ada argumen penentang tercatat.'}
               </p>
             </Card>
           </div>
         </div>
       </SpoilerContent>
 
-      {(theory.sourceChapter ||
-        theory.sourceEpisode ||
-        theory.sourceUrl ||
-        (theory.sourceVerification && theory.sourceVerification !== "unverified")) ? (
+      {theory.sourceChapter ||
+      theory.sourceEpisode ||
+      theory.sourceUrl ||
+      (theory.sourceVerification && theory.sourceVerification !== 'unverified') ? (
         <Card className="mt-4">
           <SourceInfo source={theory} />
         </Card>
