@@ -1,5 +1,6 @@
-import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom';
+import { createBrowserRouter, type RouteObject } from 'react-router-dom';
 import Layout from './components/Layout';
+import PageShell from './components/PageShell';
 import CharacterDetail from './pages/CharacterDetail';
 import Characters from './pages/Characters';
 import Changelog from './pages/Changelog';
@@ -19,14 +20,15 @@ import Universes from './pages/Universes';
 import Wiki from './pages/Wiki';
 import WikiDetail from './pages/WikiDetail';
 import WorkDetail from './pages/WorkDetail';
+import NotFound from './pages/NotFound';
 
 /**
  * Daftar path rute varian PUBLIK — satu-satunya rute yang ada di build
  * publik. Dipakai tes (buildModes.test.tsx) + docs/BUILD_MODES.md.
  * Sengaja TIDAK ada: /login, /tracker, /notes, /theories, /discussions,
- * /collections, /pely, /activity, /health, /settings, dan semua
- * /new + /:id/edit. Path tak dikenal (mis. link lama ke rute privat)
- * dialihkan ke "/" lewat catch-all di bawah.
+ * /collections, /pely, /activity, /health, /settings, /list,
+ * /ranking, /updates, dan semua /new + /:id/edit. Path tak dikenal
+ * (mis. link lama ke rute privat) menampilkan 404 ramah.
  */
 export const PUBLIC_ROUTE_PATHS = [
   '/',
@@ -50,11 +52,19 @@ export const PUBLIC_ROUTE_PATHS = [
   '/changelog',
 ] as const;
 
+/** Bungkus element tiap route dengan error boundary per halaman. */
+function withPageShell(routes: RouteObject[]): RouteObject[] {
+  return routes.map((route) => ({
+    ...route,
+    element: <PageShell>{route.element}</PageShell>,
+  }));
+}
+
 export const publicRoutes: RouteObject[] = [
   {
     path: '/',
     element: <Layout />,
-    children: [
+    children: withPageShell([
       { index: true, element: <PublicHome /> },
       { path: 'library', element: <Library /> },
       { path: 'library/:id', element: <WorkDetail /> },
@@ -74,11 +84,11 @@ export const publicRoutes: RouteObject[] = [
       { path: 'graph', element: <Graph /> },
       { path: 'search', element: <Search /> },
       { path: 'changelog', element: <Changelog /> },
-    ],
+      // Path apa pun di luar daftar publik (termasuk rute privat
+      // lama) = 404 ramah — tidak ada halaman privat yang bisa dibuka.
+      { path: '*', element: <NotFound /> },
+    ]),
   },
-  // Path apa pun di luar daftar publik (termasuk rute privat lama)
-  // kembali ke beranda — tidak ada halaman privat yang bisa dibuka.
-  { path: '*', element: <Navigate to="/" replace /> },
 ];
 
 export const publicRouter = createBrowserRouter(publicRoutes);
