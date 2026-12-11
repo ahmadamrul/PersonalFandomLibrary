@@ -20,7 +20,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       'Halaman orang kini punya bagian media sosial: daftar tautan (Instagram, Weibo, Douyin, Xiaohongshu, X, TikTok, YouTube, atau Lainnya) dengan handle bila ada dan penanda akun terverifikasi — tampil di mode privat maupun publik. Di mode privat, tautan bisa ditambahkan (platform, handle opsional, alamat web, dan centang terverifikasi hanya untuk akun resmi yang sudah dicek, bukan akun fans) dan dihapus per tautan dengan konfirmasi dua langkah. Semua tautan diketik manual; tidak ada pengambilan data dari platform mana pun, dan tautan yang sama tidak bisa disimpan dua kali untuk orang dan platform yang sama.',
       'Perubahan data: tabel baru person_social_links (migrasi 0018) — id, id orang, platform, handle, alamat web, penanda terverifikasi, dan waktu; tautan ikut terhapus kalau orangnya dihapus. Dua tautan Instagram terverifikasi yang sudah ada di data awal (Yang Chaoyue, Zhang Ruonan) tidak diubah — keduanya tetap sebagai tautan level karya.',
-      'Batasan: deploy homelab + pengisian tautan untuk 16 pemeran utama + cek visual bagian media sosial belum dilakukan.',
+      'Bulk apply sekali-pakai: data 141 tautan sosmed untuk 94 pemeran (dari riset 8 drama, 205 baris pemeran — 65 tautan terverifikasi, sisanya akun resmi yang sumbernya tercatat tapi centang verifikasinya tidak teramati langsung) + script yang mencocokkan orang by nama persis atau nama ternormalisasi; boleh dijalankan ulang — yang sudah ada dilewati, yang gagal/tidak ketemu dilaporkan tanpa mengubah yang sudah ada. Dijalankan di homelab setelah deploy, di dalam container API.',
+      'Batasan: deploy homelab + jalankan script bulk apply + cek visual bagian media sosial di halaman orang belum dilakukan.',
     ],
   },
   {
