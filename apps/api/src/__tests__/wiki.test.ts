@@ -13,12 +13,12 @@ afterAll(async () => {
 });
 
 describe('wiki', () => {
-  it('seed has no wiki pages yet (empty list)', async () => {
-    const res = await app.inject({ method: 'GET', url: '/api/wiki' });
+  it('seed has 11 encyclopedia wiki pages (v1.7.8)', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/wiki?limit=100' });
     expect(res.statusCode).toBe(200);
     const body = res.json() as { total: number; items: unknown[] };
-    expect(body.total).toBe(0);
-    expect(body.items).toEqual([]);
+    expect(body.total).toBe(11);
+    expect(body.items).toHaveLength(11);
   });
 
   it('POST /api/wiki creates a page (201 + id)', async () => {
@@ -26,9 +26,8 @@ describe('wiki', () => {
       method: 'POST',
       url: '/api/wiki',
       payload: {
-        title: 'Overgeared — Wiki',
-        contentMarkdown: '# Overgeared\nGrid adalah pemain legendaris.',
-        workId: 'overgeared',
+        title: 'Halaman Tes Unik Zebra — Wiki',
+        contentMarkdown: '# Tes\nKonten unik zebra legendaris.',
       },
     });
     expect(res.statusCode).toBe(201);
@@ -39,9 +38,9 @@ describe('wiki', () => {
       workId: string;
     };
     expect(typeof body.id).toBe('string');
-    expect(body.title).toBe('Overgeared — Wiki');
-    expect(body.contentMarkdown).toContain('# Overgeared');
-    expect(body.workId).toBe('overgeared');
+    expect(body.title).toBe('Halaman Tes Unik Zebra — Wiki');
+    expect(body.contentMarkdown).toContain('# Tes');
+    expect(body.workId).toBeNull();
   });
 
   it('POST a second page for the same work is 409 CONFLICT', async () => {
@@ -74,7 +73,7 @@ describe('wiki', () => {
 
     const byQuery = await app.inject({
       method: 'GET',
-      url: '/api/wiki?q=legendaris',
+      url: '/api/wiki?q=zebra',
     });
     expect(byQuery.statusCode).toBe(200);
     const byQueryBody = byQuery.json() as { total: number };
@@ -89,23 +88,21 @@ describe('wiki', () => {
   });
 
   it('GET /api/wiki/:id returns the page, unknown id is 404', async () => {
-    const list = await app.inject({ method: 'GET', url: '/api/wiki' });
+    const list = await app.inject({ method: 'GET', url: '/api/wiki?q=zebra' });
     const { items } = list.json() as { items: { id: string }[] };
     const id = items[0]?.id;
     expect(id).toBeDefined();
 
     const ok = await app.inject({ method: 'GET', url: `/api/wiki/${id}` });
     expect(ok.statusCode).toBe(200);
-    expect((ok.json() as { title: string }).title).toBe('Overgeared — Wiki');
+    expect((ok.json() as { title: string }).title).toBe('Halaman Tes Unik Zebra — Wiki');
 
     const missing = await app.inject({
       method: 'GET',
       url: '/api/wiki/does-not-exist',
     });
     expect(missing.statusCode).toBe(404);
-    expect((missing.json() as { error: { code: string } }).error.code).toBe(
-      'NOT_FOUND',
-    );
+    expect((missing.json() as { error: { code: string } }).error.code).toBe('NOT_FOUND');
   });
 
   it('POST without a title is 400 VALIDATION_ERROR', async () => {
@@ -115,24 +112,22 @@ describe('wiki', () => {
       payload: { contentMarkdown: 'tanpa judul' },
     });
     expect(res.statusCode).toBe(400);
-    expect((res.json() as { error: { code: string } }).error.code).toBe(
-      'VALIDATION_ERROR',
-    );
+    expect((res.json() as { error: { code: string } }).error.code).toBe('VALIDATION_ERROR');
   });
 
   it('PATCH /api/wiki/:id updates content and updated_at', async () => {
-    const list = await app.inject({ method: 'GET', url: '/api/wiki' });
+    const list = await app.inject({ method: 'GET', url: '/api/wiki?q=zebra' });
     const { items } = list.json() as { items: { id: string }[] };
     const id = items[0]?.id;
 
     const res = await app.inject({
       method: 'PATCH',
       url: `/api/wiki/${id}`,
-      payload: { contentMarkdown: '# Overgeared\nDiperbarui.' },
+      payload: { contentMarkdown: '# Tes\nDiperbarui.' },
     });
     expect(res.statusCode).toBe(200);
     expect((res.json() as { contentMarkdown: string }).contentMarkdown).toBe(
-      '# Overgeared\nDiperbarui.',
+      '# Tes\nDiperbarui.',
     );
 
     const missing = await app.inject({
