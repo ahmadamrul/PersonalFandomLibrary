@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BellRing, BookOpen, Pencil, Trash2 } from 'lucide-react';
 import { deleteWork, getWork, removeCover, uploadCover } from '../lib/works';
 import {
+  isCharacterClickable,
   listCharacters,
   listEvents,
   listLocations,
@@ -17,14 +18,13 @@ import {
   getProgressHistory,
   listDiscussions,
   listNotes,
-  progressStatusMeta,
-  workProgressPercent,
 } from '../lib/tracking';
 import AttachmentsSection from '../components/AttachmentsSection';
+import ProgressPanel from '../components/ProgressPanel';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 import WorkWikiTab from '../components/WorkWikiTab';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
-import { listWorkCast } from '../lib/cast';
+import { isCastClickable, listWorkCast } from '../lib/cast';
 import type { CastRole, WorkCastItem } from '../lib/cast';
 import { resolveCoverSrc, resolvePortraitSrc } from '../lib/covers';
 import { CoverImage } from '../components/CoverImage';
@@ -62,8 +62,8 @@ export default function WorkDetail({
   renderCastRowActions?: (workId: string, member: WorkCastItem) => ReactNode;
   // v1.7.6: bagian Rating + Link baca (privat, disuntik router
   // privat; di build publik kosong seperti panel pemeran).
-  renderRatingsSection?: (workId: string) => ReactNode;
-  renderLinksSection?: (workId: string) => ReactNode;
+  renderRatingsSection?: (workId: string, editable: boolean) => ReactNode;
+  renderLinksSection?: (workId: string, editable: boolean) => ReactNode;
 }) {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -73,6 +73,11 @@ export default function WorkDetail({
   const [confirmingRemoveCover, setConfirmingRemoveCover] = useState(false);
   const [coverError, setCoverError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'overview' | 'wiki'>('overview');
+  // Mode Edit (v1.7.8): tampilan normal bersih buat membaca; semua
+  // aksi ubah/hapus (cover, cast, rating, link, lampiran, hapus
+  // karya) hanya muncul setelah klik Edit. Progress dikecualikan
+  // (tracker harian, tetap ringkas).
+  const [editMode, setEditMode] = useState(false);
 
   const {
     data: work,
@@ -261,7 +266,8 @@ export default function WorkDetail({
       items: (relatedCharactersQuery.data?.items ?? []).map((item) => ({
         id: item.id,
         label: item.name,
-        href: `/characters/${item.id}`,
+        // Pendukung tidak terlalu penting: nama teks biasa (v1.7.8).
+        href: isCharacterClickable(item) ? `/characters/${item.id}` : null,
       })),
     },
     {
@@ -339,14 +345,32 @@ export default function WorkDetail({
                   <BellRing className="h-4 w-4" /> Pantau
                 </Button>
               </Link>
-              <Link to={`/library/${work.id}/edit`}>
-                <Button variant="ghost">
+              {!editMode ? (
+                <Button variant="ghost" onClick={() => setEditMode(true)}>
                   <Pencil className="h-4 w-4" /> Edit
                 </Button>
-              </Link>
-              <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
-                <Trash2 className="h-4 w-4" /> Hapus
-              </Button>
+              ) : (
+                <>
+                  <Link to={`/library/${work.id}/edit`}>
+                    <Button variant="ghost">
+                      <Pencil className="h-4 w-4" /> Edit data
+                    </Button>
+                  </Link>
+                  <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
+                    <Trash2 className="h-4 w-4" /> Hapus
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setEditMode(false);
+                      setConfirmingDelete(false);
+                      setConfirmingRemoveCover(false);
+                    }}
+                  >
+                    Selesai
+                  </Button>
+                </>
+              )}
             </>
           )
         }
@@ -440,7 +464,7 @@ export default function WorkDetail({
                 }}
               />
               {/* Mode publik: cover tidak bisa diganti/dihapus. */}
-              {!IS_PUBLIC_BUILD && (
+              {!IS_PUBLIC_BUILD && editMode && (
                 <>
                   <Button
                     variant="ghost"
@@ -532,107 +556,13 @@ export default function WorkDetail({
           {/* Mode publik: kartu Progress + Personal adalah data pribadi. */}
           {!IS_PUBLIC_BUILD && (
             <div className="mt-6 grid gap-6 lg:grid-cols-2">
-              <Card>
-                <h2 className="mb-3 text-base font-semibold">Progress</h2>
-                {progressQuery.isPending ? (
-                  <div className="flex items-center py-4">
-                    <Spinner className="h-6 w-6" />
-                  </div>
-                ) : !progress ? (
-                  <p className="text-sm text-[rgb(var(--color-text-muted))]">
-                    Belum di-track.{' '}
-                    <Link to="/tracker/new" className="font-medium text-accent hover:underline">
-                      Tambah progress →
-                    </Link>
-                  </p>
-                ) : (
-                  <>
-                    <div className="flex flex-wrap gap-1.5">
-                      <Badge className={progressStatusMeta(progress.status).badgeClass}>
-                        {progressStatusMeta(progress.status).label}
-                      </Badge>
-                      {progress.rating !== null && progress.rating !== undefined ? (
-                        <Badge>{progress.rating}/100</Badge>
-                      ) : null}
-                    </div>
-                    <p className="mt-3 text-sm">
-                      {[
-                        progress.currentChapter !== null && progress.currentChapter !== undefined
-                          ? `Chapter ${progress.currentChapter}`
-                          : null,
-                        progress.currentEpisode !== null && progress.currentEpisode !== undefined
-                          ? `Episode ${progress.currentEpisode}`
-                          : null,
-                        progress.currentVolume !== null && progress.currentVolume !== undefined
-                          ? `Volume ${progress.currentVolume}`
-                          : null,
-                        progress.currentSeason !== null && progress.currentSeason !== undefined
-                          ? `Season ${progress.currentSeason}`
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ') || 'Belum mulai'}
-                    </p>
-                    {(() => {
-                      const percent = workProgressPercent(progress, work);
-                      if (percent === null) return null;
-                      return (
-                        <>
-                          <p className="mt-2 text-sm tabular-nums">{percent}% selesai</p>
-                          <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
-                            <div
-                              className="h-full rounded-full bg-accent"
-                              style={{ width: `${percent}%` }}
-                            />
-                          </div>
-                        </>
-                      );
-                    })()}
-                    {progress.updatedAt ? (
-                      <p className="mt-1 text-xs text-[rgb(var(--color-text-muted))]">
-                        Terakhir update:{' '}
-                        {new Date(Number(progress.updatedAt)).toLocaleString('id-ID')}
-                      </p>
-                    ) : null}
-                    {historyQuery.data && historyQuery.data.items.length > 0 ? (
-                      <div className="mt-4">
-                        <h3 className="mb-2 text-sm font-semibold">Riwayat progress</h3>
-                        <ul className="space-y-1 text-sm text-[rgb(var(--color-text-muted))]">
-                          {historyQuery.data.items.map((entry) => (
-                            <li key={entry.id}>
-                              {new Date(Number(entry.createdAt)).toLocaleDateString('id-ID')}
-                              {' — '}
-                              {[
-                                entry.chapter !== null && entry.chapter !== undefined
-                                  ? `Ch. ${entry.chapter}`
-                                  : null,
-                                entry.episode !== null && entry.episode !== undefined
-                                  ? `Ep. ${entry.episode}`
-                                  : null,
-                                entry.volume !== null && entry.volume !== undefined
-                                  ? `Vol. ${entry.volume}`
-                                  : null,
-                                entry.season !== null && entry.season !== undefined
-                                  ? `S${entry.season}`
-                                  : null,
-                              ]
-                                .filter(Boolean)
-                                .join(' · ') || '—'}
-                              {` (${entry.status})`}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ) : null}
-                    <Link
-                      to={`/tracker/${progress.id}/edit`}
-                      className="mt-4 inline-block text-sm font-medium text-accent hover:underline"
-                    >
-                      Update progress →
-                    </Link>
-                  </>
-                )}
-              </Card>
+              <ProgressPanel
+                key={`${progress?.id ?? 'none'}-${progress?.updatedAt ?? ''}`}
+                work={work}
+                progress={progress}
+                isPending={progressQuery.isPending}
+                history={historyQuery.data?.items ?? []}
+              />
 
               <Card>
                 <h2 className="mb-3 text-base font-semibold">Personal</h2>
@@ -689,9 +619,13 @@ export default function WorkDetail({
                       <ul className="space-y-1">
                         {group.items.map((item) => (
                           <li key={item.id} className="text-sm">
-                            <Link to={item.href} className="text-accent hover:underline">
-                              {item.label}
-                            </Link>
+                            {item.href ? (
+                              <Link to={item.href} className="text-accent hover:underline">
+                                {item.label}
+                              </Link>
+                            ) : (
+                              <span>{item.label}</span>
+                            )}
                           </li>
                         ))}
                       </ul>
@@ -715,53 +649,78 @@ export default function WorkDetail({
                 Belum ada data pemeran untuk karya ini.
               </p>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
-                {castItems.map((member) => {
-                  const photoSrc = resolvePortraitSrc(member.profilePath);
-                  return (
-                    <Card key={`${member.personId}-${member.characterName}`}>
-                      <Link to={`/persons/${member.personId}`}>
-                        {photoSrc ? (
-                          <img
-                            src={photoSrc}
-                            alt={member.name}
-                            className="aspect-[3/4] w-full rounded-lg border border-[rgb(var(--color-border))] object-cover"
-                          />
-                        ) : (
-                          <div className="flex aspect-[3/4] w-full items-center justify-center rounded-lg border border-[rgb(var(--color-border))] bg-muted text-4xl font-bold text-[rgb(var(--color-text-muted))]">
-                            {member.name.charAt(0).toUpperCase()}
-                          </div>
-                        )}
-                      </Link>
-                      <p className="mt-2 text-sm font-medium">
-                        <Link
-                          to={`/persons/${member.personId}`}
-                          className="text-accent hover:underline"
-                        >
-                          {member.name}
+              <>
+                {/* Pemeran utama/penting: kartu foto kecil, grid rapat
+                    (v1.7.8 — sebelumnya foto raksasa 4 kolom). */}
+                <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
+                  {castItems.filter(isCastClickable).map((member) => {
+                    const photoSrc = resolvePortraitSrc(member.profilePath);
+                    return (
+                      <Card key={`${member.personId}-${member.characterName}`} className="p-2">
+                        <Link to={`/persons/${member.personId}`}>
+                          {photoSrc ? (
+                            <img
+                              src={photoSrc}
+                              alt={member.name}
+                              className="aspect-[3/4] w-full rounded-md border border-[rgb(var(--color-border))] object-cover"
+                            />
+                          ) : (
+                            <div className="flex aspect-[3/4] w-full items-center justify-center rounded-md border border-[rgb(var(--color-border))] bg-muted text-2xl font-bold text-[rgb(var(--color-text-muted))]">
+                              {member.name.charAt(0).toUpperCase()}
+                            </div>
+                          )}
                         </Link>
-                      </p>
-                      <p className="text-sm text-[rgb(var(--color-text-muted))]">
-                        sebagai {member.characterName} ·{' '}
-                        {CAST_ROLE_LABEL[member.role] ?? member.role}
-                      </p>
-                      {renderCastRowActions?.(work.id, member)}
-                    </Card>
-                  );
-                })}
-              </div>
+                        <p className="mt-1.5 text-xs font-medium leading-tight">
+                          <Link
+                            to={`/persons/${member.personId}`}
+                            className="text-accent hover:underline"
+                          >
+                            {member.name}
+                          </Link>
+                        </p>
+                        <p className="text-xs leading-tight text-[rgb(var(--color-text-muted))]">
+                          sebagai {member.characterName} ·{' '}
+                          {CAST_ROLE_LABEL[member.role] ?? member.role}
+                        </p>
+                        {editMode && renderCastRowActions?.(work.id, member)}
+                      </Card>
+                    );
+                  })}
+                </div>
+                {/* Pendukung tidak terlalu penting: baris nama polos,
+                    tidak bisa diklik, tanpa kartu foto. */}
+                {castItems.some((member) => !isCastClickable(member)) && (
+                  <ul className="mt-4 grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+                    {castItems
+                      .filter((member) => !isCastClickable(member))
+                      .map((member) => (
+                        <li
+                          key={`${member.personId}-${member.characterName}`}
+                          className="text-sm"
+                        >
+                          <span className="font-medium">{member.name}</span>{' '}
+                          <span className="text-[rgb(var(--color-text-muted))]">
+                            sebagai {member.characterName} ·{' '}
+                            {CAST_ROLE_LABEL[member.role] ?? member.role}
+                          </span>
+                          {editMode && renderCastRowActions?.(work.id, member)}
+                        </li>
+                      ))}
+                  </ul>
+                )}
+              </>
             )}
-            {renderCastAdmin?.(work.id)}
+            {editMode && renderCastAdmin?.(work.id)}
           </div>
 
           {/* Rating multi-sumber + Link baca (v1.7.6) — privat,
               disuntik router privat lewat prop. */}
-          {renderRatingsSection?.(work.id)}
-          {renderLinksSection?.(work.id)}
+          {renderRatingsSection?.(work.id, editMode)}
+          {renderLinksSection?.(work.id, editMode)}
 
           {!IS_PUBLIC_BUILD && (
             <div className="mt-6">
-              <AttachmentsSection entityType="work" entityId={work.id} />
+              <AttachmentsSection entityType="work" entityId={work.id} editable={editMode} />
             </div>
           )}
         </>
