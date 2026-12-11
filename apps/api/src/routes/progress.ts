@@ -16,6 +16,7 @@ import {
 } from '../db/schema.js';
 import { formatZodError, isUniqueConstraintError, sendError } from '../lib/errors.js';
 import { paginatedResponse, parsePagination } from '../lib/pagination.js';
+import { syncWorkStatusFromProgress } from '../lib/work-status.js';
 
 // ---------------------------------------------------------------------------
 // Reading Progress API (Phase 5)
@@ -424,6 +425,8 @@ export function progressRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'reading progress was not created');
       return;
     }
+    // Satu sumber kebenaran status (v1.7.9): works.status ikut.
+    await syncWorkStatusFromProgress(data.workId, created.status);
     // Initial history snapshot so goals can measure from day one.
     await writeHistoryRow(created);
     return reply.status(201).send(created);
@@ -477,6 +480,9 @@ export function progressRoutes(app: FastifyInstance): void {
     if (updated === undefined) {
       sendError(reply, 500, 'INTERNAL_ERROR', 'reading progress was not updated');
       return;
+    }
+    if (data.status !== undefined) {
+      await syncWorkStatusFromProgress(existing.workId, updated.status);
     }
     if (positionChanged) {
       await writeHistoryRow(updated);
