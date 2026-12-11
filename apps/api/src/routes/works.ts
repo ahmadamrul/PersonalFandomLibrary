@@ -82,6 +82,7 @@ const workInputSchema = z.object({
   totalEpisode: z.number().int().min(0).nullable().optional(),
   totalVolume: z.number().int().min(0).nullable().optional(),
   totalSeason: z.number().int().min(0).nullable().optional(),
+  totalPage: z.number().int().min(0).nullable().optional(),
   tags: z.array(z.string().min(1)).optional(),
   genres: z.array(z.string().min(1)).optional(),
 });
@@ -368,6 +369,7 @@ export function worksRoutes(app: FastifyInstance): void {
           totalEpisode: data.totalEpisode ?? null,
           totalVolume: data.totalVolume ?? null,
           totalSeason: data.totalSeason ?? null,
+          totalPage: data.totalPage ?? null,
           coverPath: null,
           createdAt: now,
           updatedAt: now,
@@ -457,6 +459,9 @@ export function worksRoutes(app: FastifyInstance): void {
     }
     if (data.totalSeason !== undefined) {
       patch.totalSeason = data.totalSeason;
+    }
+    if (data.totalPage !== undefined) {
+      patch.totalPage = data.totalPage;
     }
     if (data.coverPath !== undefined) patch.coverPath = data.coverPath;
 
