@@ -3,12 +3,8 @@ import { and, asc, count, desc, eq, like, or } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { db } from '../db/index.js';
-import {
-  discussions,
-  works,
-  type Discussion,
-  type NewDiscussion,
-} from '../db/schema.js';
+import { discussions, works, type Discussion, type NewDiscussion } from '../db/schema.js';
+import { logEntityChange } from '../lib/activity.js';
 import { formatZodError, sendError } from '../lib/errors.js';
 import { paginatedResponse, parsePagination } from '../lib/pagination.js';
 
@@ -49,11 +45,7 @@ const discussionPatchSchema = discussionInputSchema.partial();
 type DiscussionInput = z.infer<typeof discussionInputSchema>;
 
 async function findDiscussion(id: string): Promise<Discussion | undefined> {
-  const rows = await db
-    .select()
-    .from(discussions)
-    .where(eq(discussions.id, id))
-    .limit(1);
+  const rows = await db.select().from(discussions).where(eq(discussions.id, id)).limit(1);
   const row = rows[0];
   return row === undefined ? undefined : row;
 }
@@ -159,6 +151,14 @@ export function discussionsRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'discussion was not created');
       return;
     }
+    await logEntityChange({
+      action: 'create',
+      entityType: 'discussion',
+      entityId: id,
+      title: created.title,
+      before: null,
+      after: { ...created },
+    });
     return reply.status(201).send(created);
   });
 
@@ -195,15 +195,20 @@ export function discussionsRoutes(app: FastifyInstance): void {
     if (data.conclusions !== undefined) patch.conclusions = data.conclusions;
     if (data.unresolved !== undefined) patch.unresolved = data.unresolved;
     if (data.source !== undefined) patch.source = data.source;
-    await db
-      .update(discussions)
-      .set(patch)
-      .where(eq(discussions.id, id));
+    await db.update(discussions).set(patch).where(eq(discussions.id, id));
     const updated = await findDiscussion(id);
     if (updated === undefined) {
       sendError(reply, 500, 'INTERNAL_ERROR', 'discussion was not updated');
       return;
     }
+    await logEntityChange({
+      action: 'update',
+      entityType: 'discussion',
+      entityId: id,
+      title: updated.title,
+      before: { ...existing },
+      after: { ...updated },
+    });
     return updated;
   });
 
@@ -215,6 +220,14 @@ export function discussionsRoutes(app: FastifyInstance): void {
       return;
     }
     await db.delete(discussions).where(eq(discussions.id, id));
+    await logEntityChange({
+      action: 'delete',
+      entityType: 'discussion',
+      entityId: id,
+      title: existing.title,
+      before: { ...existing },
+      after: null,
+    });
     return reply.status(204).send();
   });
 }
