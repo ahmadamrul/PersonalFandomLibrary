@@ -55,9 +55,15 @@ const CAST_ROLE_LABEL: Record<CastRole, string> = {
 export default function WorkDetail({
   renderCastAdmin,
   renderCastRowActions,
+  renderRatingsSection,
+  renderLinksSection,
 }: {
   renderCastAdmin?: (workId: string) => ReactNode;
   renderCastRowActions?: (workId: string, member: WorkCastItem) => ReactNode;
+  // v1.7.6: bagian Rating + Link baca (privat, disuntik router
+  // privat; di build publik kosong seperti panel pemeran).
+  renderRatingsSection?: (workId: string) => ReactNode;
+  renderLinksSection?: (workId: string) => ReactNode;
 }) {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -747,6 +753,11 @@ export default function WorkDetail({
             )}
             {renderCastAdmin?.(work.id)}
           </div>
+
+          {/* Rating multi-sumber + Link baca (v1.7.6) — privat,
+              disuntik router privat lewat prop. */}
+          {renderRatingsSection?.(work.id)}
+          {renderLinksSection?.(work.id)}
 
           {!IS_PUBLIC_BUILD && (
             <div className="mt-6">
