@@ -27,18 +27,19 @@ import {
 import { PROGRESS_STATUSES } from '@pfl/shared';
 import { Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 import { MEDIA_TABS } from './Library';
+import { formatMediaTypeLabel } from '../lib/labels';
 
 const STAT_CARDS = [
-  { key: 'works', label: 'Works', icon: BookOpen },
-  { key: 'characters', label: 'Characters', icon: Users },
+  { key: 'works', label: 'Karya', icon: BookOpen },
+  { key: 'characters', label: 'Karakter', icon: Users },
   { key: 'wikiPages', label: 'Ensiklopedia (Wiki)', icon: BookOpen },
-  { key: 'universes', label: 'Universes', icon: Globe },
-  { key: 'events', label: 'Events', icon: History },
-  { key: 'notes', label: 'Notes', icon: NotebookPen },
-  { key: 'discussions', label: 'Discussions', icon: MessagesSquare },
-  { key: 'theories', label: 'Theories', icon: Lightbulb },
-  { key: 'inProgress', label: 'In Progress', icon: PlayCircle },
-  { key: 'completed', label: 'Completed', icon: CheckCircle2 },
+  { key: 'universes', label: 'Semesta', icon: Globe },
+  { key: 'events', label: 'Peristiwa', icon: History },
+  { key: 'notes', label: 'Catatan', icon: NotebookPen },
+  { key: 'discussions', label: 'Diskusi', icon: MessagesSquare },
+  { key: 'theories', label: 'Teori', icon: Lightbulb },
+  { key: 'inProgress', label: 'Sedang Berjalan', icon: PlayCircle },
+  { key: 'completed', label: 'Selesai', icon: CheckCircle2 },
 ] as const;
 
 export default function Dashboard() {
@@ -102,7 +103,7 @@ export default function Dashboard() {
     ...(recentNotesQuery.data?.items ?? []).map((item) => ({
       id: item.id,
       label: item.title,
-      kind: 'Note',
+      kind: 'Catatan',
       href: `/notes/${item.id}`,
       updatedAt: Number(item.updatedAt ?? item.createdAt ?? 0),
     })),
@@ -131,9 +132,9 @@ export default function Dashboard() {
   if (isError) {
     return (
       <div>
-        <PageHeader title="Dashboard" description="Ringkasan library kamu." />
+        <PageHeader title="Dasbor" description="Ringkasan perpustakaan kamu." />
         <EmptyState
-          title="Gagal memuat dashboard"
+          title="Gagal memuat dasbor"
           description={error instanceof Error ? error.message : 'Terjadi kesalahan.'}
           action={<Button onClick={() => void refetch()}>Coba lagi</Button>}
         />
@@ -143,7 +144,7 @@ export default function Dashboard() {
 
   return (
     <div>
-      <PageHeader title="Dashboard" description="Ringkasan library kamu." />
+      <PageHeader title="Dasbor" description="Ringkasan perpustakaan kamu." />
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-3">
         {STAT_CARDS.map(({ key, label, icon: Icon }) => (
@@ -158,7 +159,7 @@ export default function Dashboard() {
       </div>
 
       <div className="mt-8">
-        <h2 className="mb-3 text-lg font-semibold">Library berdasarkan media</h2>
+        <h2 className="mb-3 text-lg font-semibold">Perpustakaan berdasarkan media</h2>
         <div className="flex flex-wrap gap-2">
           {MEDIA_TABS.map((tabDef) => (
             <Link
@@ -173,14 +174,14 @@ export default function Dashboard() {
       </div>
 
       <div className="mt-8">
-        <h2 className="mb-3 text-lg font-semibold">Tracking</h2>
+        <h2 className="mb-3 text-lg font-semibold">Pelacakan</h2>
         {progressStats ? (
           <>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
               <Card>
                 <div className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-muted))]">
                   <Target className="h-4 w-4" />
-                  Di-track
+                  Dilacak
                 </div>
                 <p className="mt-2 text-3xl font-bold tabular-nums">{progressStats.totalTracked}</p>
               </Card>
@@ -227,8 +228,8 @@ export default function Dashboard() {
                   </span>
                 );
               })}
-              <Link to="/tracker" className="text-sm font-medium text-accent hover:underline">
-                Lihat Tracker →
+              <Link to="/list" className="text-sm font-medium text-accent hover:underline">
+                Lihat List Saya →
               </Link>
             </div>
           </>
@@ -238,7 +239,7 @@ export default function Dashboard() {
           </div>
         ) : (
           <p className="text-sm text-[rgb(var(--color-text-muted))]">
-            Statistik tracking belum tersedia.
+            Statistik pelacakan belum tersedia.
           </p>
         )}
       </div>
@@ -246,8 +247,8 @@ export default function Dashboard() {
       <div className="mt-8">
         <div className="mb-3 flex items-baseline justify-between gap-2">
           <h2 className="text-lg font-semibold">Lanjutkan</h2>
-          <Link to="/tracker" className="text-sm font-medium text-accent hover:underline">
-            Lihat Tracker →
+          <Link to="/list" className="text-sm font-medium text-accent hover:underline">
+            Lihat List Saya →
           </Link>
         </div>
         {continueQuery.isPending ? (
@@ -256,7 +257,7 @@ export default function Dashboard() {
           </div>
         ) : continuing.length === 0 ? (
           <p className="text-sm text-[rgb(var(--color-text-muted))]">
-            Tidak ada bacaan/tontonan aktif — mulai dari Tracker.
+            Tidak ada bacaan/tontonan aktif — mulai dari Pelacak.
           </p>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -275,7 +276,7 @@ export default function Dashboard() {
                 parts.push(`S${item.currentSeason}`);
               }
               return (
-                <Link key={item.id} to="/tracker">
+                <Link key={item.id} to="/list">
                   <Card className="h-full transition-shadow hover:shadow-md">
                     <p className="font-medium">{progressWorkTitle(item, works)}</p>
                     <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">
@@ -294,7 +295,7 @@ export default function Dashboard() {
         <h2 className="mb-3 text-lg font-semibold">Baru diperbarui</h2>
         {recentlyUpdated.length === 0 ? (
           <p className="text-sm text-[rgb(var(--color-text-muted))]">
-            Belum ada karakter, wiki, atau note terbaru.
+            Belum ada karakter, wiki, atau catatan terbaru.
           </p>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -315,9 +316,9 @@ export default function Dashboard() {
       {insightsQuery.isError ? null : (
         <div className="mt-8">
           <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h2 className="text-lg font-semibold">PELY Insights</h2>
-            <Link to="/health" className="text-sm font-medium text-accent hover:underline">
-              Lihat Data Quality →
+            <h2 className="text-lg font-semibold">Wawasan PELY</h2>
+            <Link to="/settings?tab=kesehatan" className="text-sm font-medium text-accent hover:underline">
+              Lihat Kualitas Data →
             </Link>
           </div>
           {insightsQuery.isPending || !insights ? (
@@ -335,7 +336,7 @@ export default function Dashboard() {
                 if (count === 0) return null;
                 const first = insights.items[key]?.[0];
                 return (
-                  <Link key={key} to="/health">
+                  <Link key={key} to="/settings?tab=kesehatan">
                     <Card className="h-full transition-shadow hover:shadow-md">
                       <p className="text-sm text-[rgb(var(--color-text-muted))]">{label}</p>
                       <p className="mt-1 text-3xl font-bold tabular-nums">{count}</p>
@@ -358,7 +359,7 @@ export default function Dashboard() {
         {data.recentlyAdded.length === 0 ? (
           <EmptyState
             icon={<Inbox className="h-8 w-8" />}
-            title="Belum ada judul — tambahkan dari Library"
+            title="Belum ada judul — tambahkan dari Perpustakaan"
             description="Judul yang baru kamu tambahkan akan muncul di sini."
           />
         ) : (
@@ -368,7 +369,7 @@ export default function Dashboard() {
                 <Card className="h-full transition-shadow hover:shadow-md">
                   <p className="font-medium">{item.title}</p>
                   <p className="mt-1 text-sm capitalize text-[rgb(var(--color-text-muted))]">
-                    {item.mediaType.replaceAll('_', ' ')}
+                    {formatMediaTypeLabel(item.mediaType)}
                   </p>
                 </Card>
               </Link>
