@@ -1236,6 +1236,7 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
           currentEpisode: null,
           currentVolume: null,
           currentSeason: null,
+          currentPage: null,
           startedAt: null,
           completedAt: null,
           rating: null,
