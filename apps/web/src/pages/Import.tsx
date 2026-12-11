@@ -1,8 +1,8 @@
-import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { MEDIA_TYPES, WORK_STATUSES } from "@pfl/shared";
-import { Download, Search, Upload } from "lucide-react";
-import { Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
+import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { MEDIA_TYPES, WORK_STATUSES } from '@pfl/shared';
+import { Download, Search, Upload } from 'lucide-react';
+import { Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 import {
   confirmArsip,
   confirmMetadata,
@@ -16,18 +16,14 @@ import {
   type MetadataCandidate,
   type MetadataConfirmResult,
   type MetadataProvider,
-} from "../lib/import";
+} from '../lib/import';
+import { formatLabel } from '../lib/labels';
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-const LOOKUP_TYPES = ["manga", "manhwa", "anime", "drama", "film"] as const;
-
-function formatLabel(value: string | null | undefined): string {
-  if (!value) return "—";
-  return value.replaceAll("_", " ");
-}
+const LOOKUP_TYPES = ['manga', 'manhwa', 'anime', 'drama', 'film'] as const;
 
 /* ------------------------------------------------------------------ */
 /* Kandidat metadata                                                   */
@@ -40,10 +36,8 @@ function CandidateCard({
   candidate: MetadataCandidate;
   provider: MetadataProvider;
 }) {
-  const [mediaType, setMediaType] = useState(
-    candidate.mediaType ?? "manga",
-  );
-  const [status, setStatus] = useState(candidate.status ?? "planned");
+  const [mediaType, setMediaType] = useState(candidate.mediaType ?? 'manga');
+  const [status, setStatus] = useState(candidate.status ?? 'planned');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<MetadataConfirmResult | null>(null);
@@ -63,7 +57,7 @@ function CandidateCard({
       );
       setResult(created);
     } catch (err) {
-      setError(errorMessage(err, "Gagal membuat karya dari metadata."));
+      setError(errorMessage(err, 'Gagal membuat karya dari metadata.'));
     } finally {
       setBusy(false);
     }
@@ -85,22 +79,18 @@ function CandidateCard({
       <div className="min-w-0 flex-1">
         <p className="font-medium leading-snug">{candidate.title}</p>
         {candidate.originalTitle && candidate.originalTitle !== candidate.title ? (
-          <p className="text-xs text-[rgb(var(--color-text-muted))]">
-            {candidate.originalTitle}
-          </p>
+          <p className="text-xs text-[rgb(var(--color-text-muted))]">{candidate.originalTitle}</p>
         ) : null}
         <p className="mt-1 text-xs text-[rgb(var(--color-text-muted))]">
           {formatLabel(candidate.mediaType)}
-          {candidate.year ? ` · ${candidate.year}` : ""}
-          {candidate.status ? ` · ${formatLabel(candidate.status)}` : ""}
-          {candidate.author ? ` · ${candidate.author}` : ""}
-          {typeof candidate.score === "number"
-            ? ` · skor ${candidate.score}`
-            : ""}
+          {candidate.year ? ` · ${candidate.year}` : ''}
+          {candidate.status ? ` · ${formatLabel(candidate.status)}` : ''}
+          {candidate.author ? ` · ${candidate.author}` : ''}
+          {typeof candidate.score === 'number' ? ` · skor ${candidate.score}` : ''}
         </p>
         {candidate.genres.length > 0 ? (
           <p className="mt-1 text-xs text-[rgb(var(--color-text-muted))]">
-            {candidate.genres.join(", ")}
+            {candidate.genres.join(', ')}
           </p>
         ) : null}
         {candidate.synopsis ? (
@@ -112,18 +102,15 @@ function CandidateCard({
             className="mt-3 rounded-md bg-emerald-100 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300"
             role="status"
           >
-            Karya dibuat:{" "}
-            <Link
-              to={`/library/${result.work.id}`}
-              className="font-medium underline"
-            >
+            Karya dibuat:{' '}
+            <Link to={`/library/${result.work.id}`} className="font-medium underline">
               {result.work.title}
             </Link>
             {result.coverDownloaded
-              ? " · cover berhasil di-download ke storage lokal."
+              ? ' · cover berhasil di-download ke storage lokal.'
               : result.coverError
                 ? ` · cover gagal di-download: ${result.coverError}`
-                : " · tanpa cover."}
+                : ' · tanpa cover.'}
           </p>
         ) : (
           <div className="mt-3 flex flex-wrap items-end gap-2">
@@ -158,7 +145,7 @@ function CandidateCard({
               </select>
             </label>
             <Button onClick={handleUse} disabled={busy}>
-              {busy ? "Membuat…" : "Pakai ini"}
+              {busy ? 'Membuat…' : 'Pakai ini'}
             </Button>
           </div>
         )}
@@ -176,10 +163,10 @@ function CandidateCard({
 /* Halaman Import (privat saja)                                        */
 /* ------------------------------------------------------------------ */
 
-export default function Import() {
+export default function Import({ embedded = false }: { embedded?: boolean }) {
   /* --- Import dari Arsip --- */
-  const [inputMode, setInputMode] = useState<"file" | "paste">("file");
-  const [pasteText, setPasteText] = useState("");
+  const [inputMode, setInputMode] = useState<'file' | 'paste'>('file');
+  const [pasteText, setPasteText] = useState('');
   const [fileName, setFileName] = useState<string | null>(null);
   const [items, setItems] = useState<ArsipItem[] | null>(null);
   const [preview, setPreview] = useState<ArsipPreviewResult | null>(null);
@@ -190,18 +177,14 @@ export default function Import() {
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [importBusy, setImportBusy] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
-  const [importResult, setImportResult] = useState<ArsipImportResult | null>(
-    null,
-  );
+  const [importResult, setImportResult] = useState<ArsipImportResult | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   /* --- Cari metadata otomatis --- */
-  const [query, setQuery] = useState("");
-  const [provider, setProvider] = useState<MetadataProvider>("jikan");
-  const [lookupType, setLookupType] = useState<string>("manga");
-  const [candidates, setCandidates] = useState<MetadataCandidate[] | null>(
-    null,
-  );
+  const [query, setQuery] = useState('');
+  const [provider, setProvider] = useState<MetadataProvider>('jikan');
+  const [lookupType, setLookupType] = useState<string>('manga');
+  const [candidates, setCandidates] = useState<MetadataCandidate[] | null>(null);
   const [lookupBusy, setLookupBusy] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [lookupDone, setLookupDone] = useState(false);
@@ -224,17 +207,15 @@ export default function Import() {
         ),
       );
     } catch (err) {
-      setPreviewError(errorMessage(err, "Pratinjau gagal."));
+      setPreviewError(errorMessage(err, 'Pratinjau gagal.'));
     } finally {
       setPreviewBusy(false);
     }
   };
 
-  const handleFileChange = async (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    event.target.value = "";
+    event.target.value = '';
     if (!file) return;
     setFileName(file.name);
     setPreviewError(null);
@@ -242,7 +223,7 @@ export default function Import() {
       const text = await readFileText(file);
       await runPreview(parseArsipJson(text));
     } catch (err) {
-      setPreviewError(errorMessage(err, "Gagal membaca file."));
+      setPreviewError(errorMessage(err, 'Gagal membaca file.'));
     }
   };
 
@@ -250,7 +231,7 @@ export default function Import() {
     try {
       await runPreview(parseArsipJson(pasteText));
     } catch (err) {
-      setPreviewError(errorMessage(err, "JSON tidak valid."));
+      setPreviewError(errorMessage(err, 'JSON tidak valid.'));
     }
   };
 
@@ -280,7 +261,7 @@ export default function Import() {
       });
       setImportResult(result);
     } catch (err) {
-      setImportError(errorMessage(err, "Import gagal."));
+      setImportError(errorMessage(err, 'Import gagal.'));
     } finally {
       setImportBusy(false);
     }
@@ -289,7 +270,7 @@ export default function Import() {
   const handleLookup = async () => {
     const q = query.trim();
     if (!q) {
-      setLookupError("Masukkan judul dulu.");
+      setLookupError('Masukkan judul dulu.');
       return;
     }
     setLookupBusy(true);
@@ -301,7 +282,7 @@ export default function Import() {
       setCandidates(result.results);
       setLookupDone(true);
     } catch (err) {
-      setLookupError(errorMessage(err, "Pencarian metadata gagal."));
+      setLookupError(errorMessage(err, 'Pencarian metadata gagal.'));
     } finally {
       setLookupBusy(false);
     }
@@ -309,10 +290,12 @@ export default function Import() {
 
   return (
     <div>
-      <PageHeader
-        title="Import"
-        description="Import karya dari Arsip Buku Gua, atau cari metadata otomatis dari Jikan / TMDB."
-      />
+      {!embedded && (
+        <PageHeader
+          title="Impor"
+          description="Impor karya dari Arsip Buku Gua, atau cari metadata otomatis dari Jikan / TMDB."
+        />
+      )}
 
       <div className="flex flex-col gap-6">
         {/* ---------------- Import dari Arsip ---------------- */}
@@ -321,26 +304,26 @@ export default function Import() {
             <Upload className="h-4 w-4" /> Import dari Arsip Buku Gua
           </h2>
           <p className="mb-4 text-sm text-[rgb(var(--color-text-muted))]">
-            Upload file JSON Arsip, atau paste isinya. Pratinjau dulu sebelum
-            diimpor — duplikat terdeteksi dan tidak dicentang otomatis.
+            Upload file JSON Arsip, atau paste isinya. Pratinjau dulu sebelum diimpor — duplikat
+            terdeteksi dan tidak dicentang otomatis.
           </p>
 
           <div className="mb-3 flex gap-2" role="tablist" aria-label="Sumber data Arsip">
             <Button
-              variant={inputMode === "file" ? "primary" : "ghost"}
-              onClick={() => setInputMode("file")}
+              variant={inputMode === 'file' ? 'primary' : 'ghost'}
+              onClick={() => setInputMode('file')}
             >
               File JSON
             </Button>
             <Button
-              variant={inputMode === "paste" ? "primary" : "ghost"}
-              onClick={() => setInputMode("paste")}
+              variant={inputMode === 'paste' ? 'primary' : 'ghost'}
+              onClick={() => setInputMode('paste')}
             >
               Paste JSON
             </Button>
           </div>
 
-          {inputMode === "file" ? (
+          {inputMode === 'file' ? (
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="ghost"
@@ -351,9 +334,7 @@ export default function Import() {
                 Pilih file JSON Arsip
               </Button>
               {fileName ? (
-                <span className="text-sm text-[rgb(var(--color-text-muted))]">
-                  {fileName}
-                </span>
+                <span className="text-sm text-[rgb(var(--color-text-muted))]">{fileName}</span>
               ) : null}
               <input
                 ref={fileInputRef}
@@ -382,7 +363,7 @@ export default function Import() {
                 onClick={handlePastePreview}
                 disabled={previewBusy || pasteText.trim().length === 0}
               >
-                {previewBusy ? "Memuat pratinjau…" : "Pratinjau"}
+                {previewBusy ? 'Memuat pratinjau…' : 'Pratinjau'}
               </Button>
             </div>
           )}
@@ -402,10 +383,8 @@ export default function Import() {
             <div className="mt-4">
               <p className="mb-2 text-sm" role="status">
                 Pratinjau: {preview.items.length} item
-                {preview.duplicates > 0
-                  ? ` · ${preview.duplicates} duplikat`
-                  : ""}
-                {preview.errors > 0 ? ` · ${preview.errors} error` : ""}.
+                {preview.duplicates > 0 ? ` · ${preview.duplicates} duplikat` : ''}
+                {preview.errors > 0 ? ` · ${preview.errors} error` : ''}.
               </p>
               {preview.items.length === 0 ? (
                 <EmptyState
@@ -424,15 +403,12 @@ export default function Import() {
                         <th className="py-2 pr-2">Chapter</th>
                         <th className="py-2 pr-2">Cover</th>
                         <th className="py-2 pr-2">Duplikat</th>
-                        <th className="py-2">Error</th>
+                        <th className="py-2">Galat</th>
                       </tr>
                     </thead>
                     <tbody>
                       {preview.items.map((item) => (
-                        <tr
-                          key={item.index}
-                          className="border-b border-[rgb(var(--color-border))]"
-                        >
+                        <tr key={item.index} className="border-b border-[rgb(var(--color-border))]">
                           <td className="py-2 pr-2">
                             <input
                               type="checkbox"
@@ -443,18 +419,10 @@ export default function Import() {
                             />
                           </td>
                           <td className="py-2 pr-2 font-medium">{item.title}</td>
-                          <td className="py-2 pr-2 capitalize">
-                            {formatLabel(item.mediaType)}
-                          </td>
-                          <td className="py-2 pr-2 capitalize">
-                            {formatLabel(item.status)}
-                          </td>
-                          <td className="py-2 pr-2">
-                            {item.currentChapter ?? "—"}
-                          </td>
-                          <td className="py-2 pr-2">
-                            {item.hasCover ? "Ya" : "Tidak"}
-                          </td>
+                          <td className="py-2 pr-2 capitalize">{formatLabel(item.mediaType)}</td>
+                          <td className="py-2 pr-2 capitalize">{formatLabel(item.status)}</td>
+                          <td className="py-2 pr-2">{item.currentChapter ?? '—'}</td>
+                          <td className="py-2 pr-2">{item.hasCover ? 'Ya' : 'Tidak'}</td>
                           <td className="py-2 pr-2">
                             {item.duplicate ? (
                               item.existingWorkId ? (
@@ -465,16 +433,14 @@ export default function Import() {
                                   Ya — lihat karya
                                 </Link>
                               ) : (
-                                "Ya"
+                                'Ya'
                               )
                             ) : (
-                              "Tidak"
+                              'Tidak'
                             )}
                           </td>
                           <td className="py-2 text-red-600">
-                            {item.errors.length > 0
-                              ? item.errors.join("; ")
-                              : "—"}
+                            {item.errors.length > 0 ? item.errors.join('; ') : '—'}
                           </td>
                         </tr>
                       ))}
@@ -502,14 +468,9 @@ export default function Import() {
                   />
                   Lewati duplikat
                 </label>
-                <Button
-                  onClick={handleImportSelected}
-                  disabled={importBusy || selected.size === 0}
-                >
+                <Button onClick={handleImportSelected} disabled={importBusy || selected.size === 0}>
                   <Download className="h-4 w-4" />
-                  {importBusy
-                    ? "Mengimpor…"
-                    : `Import yang dipilih (${selected.size})`}
+                  {importBusy ? 'Mengimpor…' : `Import yang dipilih (${selected.size})`}
                 </Button>
               </div>
 
@@ -524,11 +485,9 @@ export default function Import() {
                     Import selesai: {importResult.imported} berhasil
                     {importResult.skipped.length > 0
                       ? `, ${importResult.skipped.length} dilewati`
-                      : ""}
-                    {importResult.failed.length > 0
-                      ? `, ${importResult.failed.length} gagal`
-                      : ""}
-                    {` · cover ter-download: ${importResult.coverDownloaded}.`}{" "}
+                      : ''}
+                    {importResult.failed.length > 0 ? `, ${importResult.failed.length} gagal` : ''}
+                    {` · cover ter-download: ${importResult.coverDownloaded}.`}{' '}
                     <Link to="/library" className="font-medium underline">
                       Lihat di Library
                     </Link>
@@ -572,8 +531,8 @@ export default function Import() {
             <Search className="h-4 w-4" /> Cari metadata otomatis
           </h2>
           <p className="mb-4 text-sm text-[rgb(var(--color-text-muted))]">
-            Jikan: gratis, tanpa key, manga/manhwa/anime. TMDB: butuh
-            TMDB_API_KEY di server; bila belum diatur akan error 503.
+            Jikan: gratis, tanpa key, manga/manhwa/anime. TMDB: butuh TMDB_API_KEY di server; bila
+            belum diatur akan error 503.
           </p>
 
           <div className="flex flex-wrap items-end gap-2">
@@ -584,7 +543,7 @@ export default function Import() {
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter") void handleLookup();
+                  if (event.key === 'Enter') void handleLookup();
                 }}
                 placeholder="Contoh: Solo Leveling"
                 aria-label="Judul untuk pencarian metadata"
@@ -592,13 +551,11 @@ export default function Import() {
               />
             </label>
             <label className="flex flex-col gap-1 text-sm">
-              <span className="font-medium">Provider</span>
+              <span className="font-medium">Penyedia</span>
               <select
                 aria-label="Provider metadata"
                 value={provider}
-                onChange={(event) =>
-                  setProvider(event.target.value as MetadataProvider)
-                }
+                onChange={(event) => setProvider(event.target.value as MetadataProvider)}
                 className="rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent"
               >
                 <option value="jikan">Jikan</option>
@@ -622,7 +579,7 @@ export default function Import() {
             </label>
             <Button onClick={handleLookup} disabled={lookupBusy}>
               <Search className="h-4 w-4" />
-              {lookupBusy ? "Mencari…" : "Cari"}
+              {lookupBusy ? 'Mencari…' : 'Cari'}
             </Button>
           </div>
 
