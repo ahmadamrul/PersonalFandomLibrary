@@ -129,7 +129,7 @@ export default function ProgressForm() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['progress'] });
-      navigate('/tracker');
+      navigate('/list');
     },
   });
 
@@ -192,8 +192,8 @@ export default function ProgressForm() {
       <EmptyState
         title="Progress tidak ditemukan"
         action={
-          <Link to="/tracker">
-            <Button>Kembali ke Tracker</Button>
+          <Link to="/list">
+            <Button>Kembali ke List Saya</Button>
           </Link>
         }
       />
@@ -379,7 +379,7 @@ export default function ProgressForm() {
           <Button type="submit" disabled={mutation.isPending}>
             {mutation.isPending ? 'Menyimpan…' : 'Simpan'}
           </Button>
-          <Link to="/tracker">
+          <Link to="/list">
             <Button type="button" variant="ghost">
               Batal
             </Button>
