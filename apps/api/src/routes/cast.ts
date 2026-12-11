@@ -9,6 +9,9 @@
 //   DELETE /api/works/:id/cast/:castId — hapus satu baris pemeran
 //   GET  /api/works/:id/cast         — daftar pemeran karya (read-only)
 //   GET  /api/persons/:id            — detail orang + filmografi (read-only)
+//   GET  /api/persons/:id/socials    — daftar media sosial orang (read-only)
+//   POST /api/persons/:id/socials    — tambah satu tautan sosmed (manual)
+//   DELETE /api/persons/:id/socials/:socialId — hapus satu tautan sosmed
 //
 // Sumber UTAMA: MyDramaList (HTML publik, tanpa key/login). TMDB
 // hanya CADANGAN, dipakai hanya kalau TMDB_API_KEY sudah terpasang;
@@ -34,11 +37,13 @@ import { db } from '../db/index.js';
 import {
   externalReferences,
   personCredits,
+  personSocialLinks,
   persons,
   workCast,
   works,
   type NewPerson,
   type NewPersonCredit,
+  type NewPersonSocialLink,
   type NewWorkCast,
 } from '../db/schema.js';
 import { logActivity } from '../lib/activity.js';
@@ -147,6 +152,54 @@ const manualBodySchema = z.object({
 });
 
 // ---------------------------------------------------------------------------
+// Media sosial orang (v1.7.4)
+// ---------------------------------------------------------------------------
+// Platform yang dikenal — dipakai form tambah di UI. 'other' untuk
+// platform di luar daftar (mis. agensi / situs resmi). Daftar ini
+// harus sama dengan SOCIAL_PLATFORMS di apps/web/src/lib/cast.ts.
+const socialPlatformSchema = z.enum([
+  'instagram',
+  'weibo',
+  'douyin',
+  'xiaohongshu',
+  'x',
+  'tiktok',
+  'youtube',
+  'other',
+]);
+export type SocialPlatform = z.infer<typeof socialPlatformSchema>;
+
+const socialBodySchema = z.object({
+  platform: socialPlatformSchema,
+  handle: z.string().trim().max(200).nullable().optional(),
+  url: z
+    .string()
+    .trim()
+    .url()
+    .refine((value) => value.startsWith('http://') || value.startsWith('https://'), {
+      message: 'url harus memakai http:// atau https://',
+    }),
+  verified: z.boolean().optional(),
+});
+
+/** Bentuk satu tautan sosmed untuk API (verified sebagai boolean). */
+function toSocialJson(row: typeof personSocialLinks.$inferSelect): {
+  id: string;
+  platform: string;
+  handle: string | null;
+  url: string;
+  verified: boolean;
+} {
+  return {
+    id: row.id,
+    platform: row.platform,
+    handle: row.handle,
+    url: row.url,
+    verified: row.verified === 1,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Resolusi drama di sumber
 // ---------------------------------------------------------------------------
 
@@ -212,9 +265,7 @@ async function storedTmdbShowRef(workId: string): Promise<TmdbShowRef | null> {
  * throw MdlError kalau pencarian/fetch-nya sendiri gagal (mis.
  * diblokir Cloudflare).
  */
-async function resolveMdlDrama(
-  work: typeof works.$inferSelect,
-): Promise<{
+async function resolveMdlDrama(work: typeof works.$inferSelect): Promise<{
   externalId: string;
   url: string;
   title: string;
@@ -405,6 +456,124 @@ export function castRoutes(app: FastifyInstance): void {
       profilePath: person.profilePath,
       credits,
     };
+  });
+
+  // GET /api/persons/:id/socials — daftar media sosial orang.
+  // Read-only, publik ('/api/persons' sudah ada di
+  // PUBLIC_GET_PREFIXES). Urut: platform lalu waktu tambah.
+  app.get('/api/persons/:id/socials', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const personRows = await db
+      .select({ id: persons.id })
+      .from(persons)
+      .where(eq(persons.id, id))
+      .limit(1);
+    if (personRows[0] === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `person ${id} not found`);
+      return;
+    }
+    const rows = await db
+      .select()
+      .from(personSocialLinks)
+      .where(eq(personSocialLinks.personId, id))
+      .orderBy(asc(personSocialLinks.platform), asc(personSocialLinks.createdAt));
+    return { items: rows.map(toSocialJson) };
+  });
+
+  // POST /api/persons/:id/socials — tambah SATU tautan sosmed manual
+  // (v1.7.4). Data diketik user di UI halaman orang; TIDAK ada fetch
+  // ke platform mana pun. Private-only: mode publik menjawab 404
+  // (guard global, POST tidak pernah masuk PUBLIC_GET_PREFIXES) dan
+  // mode privat tanpa sesi menjawab 401. Duplikat (orang, platform,
+  // url) ditolak 409.
+  app.post('/api/persons/:id/socials', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const parsed = socialBodySchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
+      return;
+    }
+    const personRows = await db.select().from(persons).where(eq(persons.id, id)).limit(1);
+    const person = personRows[0];
+    if (person === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `person ${id} not found`);
+      return;
+    }
+    const { platform, url } = parsed.data;
+    const dup = await db
+      .select({ id: personSocialLinks.id })
+      .from(personSocialLinks)
+      .where(
+        and(
+          eq(personSocialLinks.personId, id),
+          eq(personSocialLinks.platform, platform),
+          eq(personSocialLinks.url, url),
+        ),
+      )
+      .limit(1);
+    if (dup[0] !== undefined) {
+      sendError(reply, 409, 'CONFLICT', `${person.name} sudah punya tautan ${platform} ini`);
+      return;
+    }
+    const now = Date.now();
+    const values: NewPersonSocialLink = {
+      id: randomUUID(),
+      personId: id,
+      platform,
+      handle: parsed.data.handle ?? null,
+      url,
+      verified: parsed.data.verified === true ? 1 : 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await db.insert(personSocialLinks).values(values);
+    await logActivity('person_social_add', 'persons', id, {
+      platform,
+      url,
+      verified: values.verified === 1,
+    });
+    // Balas dari nilai yang baru ditulis (bukan toSocialJson(values):
+    // tipe insert membuat handle/verified opsional, tipe select tidak).
+    return {
+      id: values.id,
+      platform,
+      handle: values.handle ?? null,
+      url,
+      verified: values.verified === 1,
+    };
+  });
+
+  // DELETE /api/persons/:id/socials/:socialId — hapus SATU tautan
+  // sosmed (v1.7.4, koreksi salah ketik / akun ternyata bukan resmi).
+  // Private-only. Tautan milik orang lain → 404 (jangan bocorkan
+  // keberadaannya lewat pesan yang berbeda).
+  app.delete('/api/persons/:id/socials/:socialId', async (request, reply) => {
+    const { id, socialId } = request.params as { id: string; socialId: string };
+    const personRows = await db
+      .select({ id: persons.id })
+      .from(persons)
+      .where(eq(persons.id, id))
+      .limit(1);
+    if (personRows[0] === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `person ${id} not found`);
+      return;
+    }
+    const rows = await db
+      .select()
+      .from(personSocialLinks)
+      .where(eq(personSocialLinks.id, socialId))
+      .limit(1);
+    const row = rows[0];
+    if (row === undefined || row.personId !== id) {
+      sendError(reply, 404, 'NOT_FOUND', `social link ${socialId} not found`);
+      return;
+    }
+    await db.delete(personSocialLinks).where(eq(personSocialLinks.id, socialId));
+    await logActivity('person_social_delete', 'persons', id, {
+      platform: row.platform,
+      url: row.url,
+    });
+    return { deleted: true };
   });
 
   // POST /api/works/:id/cast/fetch — preview pemeran, TANPA tulis DB.
@@ -803,8 +972,7 @@ export function castRoutes(app: FastifyInstance): void {
       .select({ orderIndex: workCast.orderIndex })
       .from(workCast)
       .where(eq(workCast.workId, work.id));
-    const orderIndex =
-      existingOrders.reduce((max, row) => Math.max(max, row.orderIndex), -1) + 1;
+    const orderIndex = existingOrders.reduce((max, row) => Math.max(max, row.orderIndex), -1) + 1;
 
     const castId = randomUUID();
     await db.insert(workCast).values({
@@ -831,9 +999,7 @@ export function castRoutes(app: FastifyInstance): void {
       const existingManual = await db
         .select({ externalShowId: personCredits.externalShowId })
         .from(personCredits)
-        .where(
-          and(eq(personCredits.personId, personId), eq(personCredits.source, 'manual')),
-        );
+        .where(and(eq(personCredits.personId, personId), eq(personCredits.source, 'manual')));
       const seen = new Set(existingManual.map((row) => row.externalShowId));
       const room = Math.max(0, MAX_CREDITS_PER_PERSON - seen.size);
       const fresh: NewPersonCredit[] = [];
