@@ -1,63 +1,58 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 /* ------------------------------------------------------------------ */
 /* Constants                                                           */
 /* ------------------------------------------------------------------ */
 
 export const MEDIA_TYPES = [
-  "novel",
-  "light_novel",
-  "manga",
-  "manhwa",
-  "manhua",
-  "anime",
-  "movie",
-  "series",
-  "drama",
-  "game",
-  "other",
+  'novel',
+  'light_novel',
+  'manga',
+  'manhwa',
+  'manhua',
+  'anime',
+  'movie',
+  'series',
+  'drama',
+  'game',
+  'other',
 ] as const;
 
 export const WORK_STATUSES = [
-  "planned",
-  "reading",
-  "watching",
-  "completed",
-  "paused",
-  "dropped",
-  "on_hold",
+  'planned',
+  'reading',
+  'watching',
+  'completed',
+  'paused',
+  'dropped',
+  'on_hold',
 ] as const;
 
 export const PROGRESS_STATUSES = [
-  "planned",
-  "reading",
-  "watching",
-  "completed",
-  "paused",
-  "dropped",
-  "on_hold",
+  'planned',
+  'reading',
+  'watching',
+  'completed',
+  'paused',
+  'dropped',
+  'on_hold',
 ] as const;
 
 export const RELATIONSHIP_TYPES = [
-  "family",
-  "friend",
-  "enemy",
-  "rival",
-  "mentor",
-  "student",
-  "partner",
-  "other",
+  'family',
+  'friend',
+  'enemy',
+  'rival',
+  'mentor',
+  'student',
+  'partner',
+  'other',
 ] as const;
 
-export const THEORY_STATUSES = [
-  "open",
-  "unconfirmed",
-  "confirmed",
-  "refuted",
-] as const;
+export const THEORY_STATUSES = ['open', 'unconfirmed', 'confirmed', 'refuted'] as const;
 
 /** Role of a character inside one work (character_appearances.role). */
-export const CHARACTER_ROLES = ["main", "supporting", "npc"] as const;
+export const CHARACTER_ROLES = ['main', 'supporting', 'npc'] as const;
 
 export type MediaType = (typeof MEDIA_TYPES)[number];
 export type WorkStatus = (typeof WORK_STATUSES)[number];
@@ -87,12 +82,12 @@ const theoryStatusSchema = z.enum(THEORY_STATUSES);
 export const characterRoleSchema = z.enum(CHARACTER_ROLES);
 
 export const WorkInput = z.object({
-  title: z.string().min(1, "title is required").max(500),
+  title: z.string().min(1, 'title is required').max(500),
   originalTitle: z.string().max(500).optional(),
   altTitles: z.array(z.string().max(500)).max(20).optional(),
   description: z.string().max(10000).optional(),
   mediaType: mediaTypeSchema,
-  status: workStatusSchema.default("planned"),
+  status: workStatusSchema.default('planned'),
   releaseYear: z.number().int().min(1800).max(2100).optional(),
   author: z.string().max(300).optional(),
   artist: z.string().max(300).optional(),
@@ -105,7 +100,7 @@ export const WorkInput = z.object({
 });
 
 export const CharacterInput = z.object({
-  name: z.string().min(1, "name is required").max(300),
+  name: z.string().min(1, 'name is required').max(300),
   workId: z.string().max(200).optional(),
   altNames: z.array(z.string().max(300)).max(20).optional(),
   portraitPath: z.string().max(500).optional(),
@@ -117,13 +112,13 @@ export const CharacterInput = z.object({
 });
 
 export const UniverseInput = z.object({
-  name: z.string().min(1, "name is required").max(300),
+  name: z.string().min(1, 'name is required').max(300),
   description: z.string().max(10000).optional(),
   workId: z.string().max(200).optional(),
 });
 
 export const EventInput = z.object({
-  title: z.string().min(1, "title is required").max(500),
+  title: z.string().min(1, 'title is required').max(500),
   workId: z.string().max(200).optional(),
   universeId: z.string().max(200).optional(),
   dateText: z.string().max(100).optional(),
@@ -133,35 +128,35 @@ export const EventInput = z.object({
 });
 
 export const NoteInput = z.object({
-  title: z.string().min(1, "title is required").max(500),
-  bodyMarkdown: z.string().min(1, "bodyMarkdown is required").max(50000),
+  title: z.string().min(1, 'title is required').max(500),
+  bodyMarkdown: z.string().min(1, 'bodyMarkdown is required').max(50000),
   entityType: z.string().max(100),
   entityId: z.string().max(200),
   tags: z.array(z.string().max(100)).max(50).optional(),
 });
 
 export const TheoryInput = z.object({
-  title: z.string().min(1, "title is required").max(500),
-  body: z.string().min(1, "body is required").max(50000),
-  status: theoryStatusSchema.default("open"),
+  title: z.string().min(1, 'title is required').max(500),
+  body: z.string().min(1, 'body is required').max(50000),
+  status: theoryStatusSchema.default('open'),
   workId: z.string().max(200).optional(),
   evidence: z.string().max(20000).optional(),
   counterarguments: z.string().max(20000).optional(),
 });
 
 export const DiscussionInput = z.object({
-  title: z.string().min(1, "title is required").max(500),
+  title: z.string().min(1, 'title is required').max(500),
   dateText: z.string().max(100).optional(),
   workId: z.string().max(200).optional(),
   topic: z.string().max(500).optional(),
-  content: z.string().min(1, "content is required").max(50000),
+  content: z.string().min(1, 'content is required').max(50000),
   conclusions: z.string().max(20000).optional(),
   unresolved: z.string().max(20000).optional(),
   source: z.string().max(300).optional(),
 });
 
 export const CollectionInput = z.object({
-  name: z.string().min(1, "name is required").max(300),
+  name: z.string().min(1, 'name is required').max(300),
   description: z.string().max(10000).optional(),
   workIds: z.array(z.string().max(200)).max(500).optional(),
 });
@@ -330,6 +325,8 @@ export interface CharacterAppearance {
 export interface DashboardStats {
   works: number;
   characters: number;
+  /** Halaman wiki ensiklopedia yang benar-benar ada (v1.7.8). */
+  wikiPages: number;
   universes: number;
   events: number;
   notes: number;
@@ -349,6 +346,7 @@ export interface DashboardStats {
 export interface PublicDashboardStats {
   works: number;
   characters: number;
+  wikiPages: number;
   universes: number;
   events: number;
   recentlyAdded: Array<{ id: string; title: string; mediaType: MediaType }>;
