@@ -1,9 +1,16 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { Users } from 'lucide-react';
-import { getPerson, listPersonSocials, socialPlatformLabel } from '../lib/cast';
-import type { PersonSocialLink } from '../lib/cast';
+import {
+  ageFromBirthDate,
+  formatBirthDateId,
+  getPerson,
+  listPersonSocials,
+  socialPlatformLabel,
+} from '../lib/cast';
+import type { PersonDetail as PersonDetailData, PersonSocialLink } from '../lib/cast';
 import { resolvePortraitSrc } from '../lib/covers';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 
@@ -24,11 +31,17 @@ import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../compone
 export default function PersonDetail({
   renderSocialsAdmin,
   renderSocialRowActions,
+  renderDetailAdmin,
 }: {
   renderSocialsAdmin?: (personId: string) => ReactNode;
   renderSocialRowActions?: (personId: string, link: PersonSocialLink) => ReactNode;
+  /** Panel privat edit infobox + backfill (v1.7.8), hanya router privat. */
+  renderDetailAdmin?: (person: PersonDetailData) => ReactNode;
 }) {
   const { id } = useParams<{ id: string }>();
+  // Mode Edit (v1.7.8): normal = baca saja; edit bio/sosmed hanya
+  // setelah klik Edit. Panel privat hanya ada di router privat.
+  const [editMode, setEditMode] = useState(false);
 
   const {
     data: person,
@@ -72,10 +85,44 @@ export default function PersonDetail({
   }
 
   const photoSrc = resolvePortraitSrc(person.profilePath);
+  const age = person.birthDate ? ageFromBirthDate(person.birthDate) : null;
+  const infobox: [string, string][] = [
+    ...(person.birthDate
+      ? [
+          [
+            'Tanggal lahir',
+            `${formatBirthDateId(person.birthDate)}${age !== null ? ` (umur ${age} tahun)` : ''}`,
+          ] as [string, string],
+        ]
+      : []),
+    ...(person.birthPlace ? [['Tempat lahir', person.birthPlace] as [string, string]] : []),
+    ...(person.nationality
+      ? [['Kewarganegaraan', person.nationality] as [string, string]]
+      : []),
+    ...(person.occupation ? [['Pekerjaan', person.occupation] as [string, string]] : []),
+    ...(person.altNames && person.altNames.length > 0
+      ? [['Nama lain', person.altNames.join(', ')] as [string, string]]
+      : []),
+  ];
 
   return (
     <div>
-      <PageHeader title={person.name} />
+      <PageHeader
+        title={person.name}
+        actions={
+          renderDetailAdmin || renderSocialsAdmin || renderSocialRowActions ? (
+            editMode ? (
+              <Button variant="ghost" onClick={() => setEditMode(false)}>
+                Selesai
+              </Button>
+            ) : (
+              <Button variant="ghost" onClick={() => setEditMode(true)}>
+                Edit
+              </Button>
+            )
+          ) : undefined
+        }
+      />
       <div className="grid gap-6 md:grid-cols-[240px_1fr]">
         <div>
           {photoSrc ? (
@@ -91,11 +138,26 @@ export default function PersonDetail({
           )}
         </div>
         <div>
+          {infobox.length > 0 && (
+            <Card className="mb-4">
+              <dl className="space-y-1.5 text-sm">
+                {infobox.map(([label, value]) => (
+                  <div key={label} className="flex gap-3">
+                    <dt className="w-36 shrink-0 font-medium text-[rgb(var(--color-text-muted))]">
+                      {label}
+                    </dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Card>
+          )}
           {person.biography ? (
             <p className="whitespace-pre-line leading-relaxed">{person.biography}</p>
           ) : (
             <p className="text-sm text-[rgb(var(--color-text-muted))]">Belum ada biografi.</p>
           )}
+          {editMode && renderDetailAdmin?.(person)}
         </div>
       </div>
 
@@ -124,12 +186,12 @@ export default function PersonDetail({
                 <div className="mt-2 flex gap-1.5">
                   {link.verified && <Badge>Terverifikasi</Badge>}
                 </div>
-                {id && renderSocialRowActions?.(id, link)}
+                {editMode && id && renderSocialRowActions?.(id, link)}
               </Card>
             ))}
           </div>
         )}
-        {id && renderSocialsAdmin?.(id)}
+        {editMode && id && renderSocialsAdmin?.(id)}
       </div>
 
       <div className="mt-6">
