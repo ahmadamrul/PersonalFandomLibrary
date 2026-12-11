@@ -1,7 +1,7 @@
-import type { ProgressStatus } from "@pfl/shared";
-import { PROGRESS_STATUSES } from "@pfl/shared";
-import type { ListPage } from "./knowledge";
-import { request, type Work } from "./works";
+import type { ProgressStatus } from '@pfl/shared';
+import { PROGRESS_STATUSES } from '@pfl/shared';
+import type { ListPage } from './knowledge';
+import { request, type Work } from './works';
 
 /**
  * Tipe + API client Fase 5 (Progress/Tracker) dan Fase 6
@@ -31,12 +31,12 @@ export type { ListPage };
 function buildQuery(params: Record<string, string | number | undefined>): string {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== "") {
+    if (value !== undefined && value !== '') {
       search.set(key, String(value));
     }
   }
   const query = search.toString();
-  return query ? `?${query}` : "";
+  return query ? `?${query}` : '';
 }
 
 /** Normalisasi respons list: terima envelope { items, ... } atau array polos. */
@@ -47,9 +47,9 @@ function normalizePage<T>(data: unknown): ListPage<T> {
   const page = data as ListPage<T>;
   return {
     items: Array.isArray(page.items) ? page.items : [],
-    total: typeof page.total === "number" ? page.total : (page.items?.length ?? 0),
-    page: typeof page.page === "number" ? page.page : 1,
-    limit: typeof page.limit === "number" ? page.limit : 20,
+    total: typeof page.total === 'number' ? page.total : (page.items?.length ?? 0),
+    page: typeof page.page === 'number' ? page.page : 1,
+    limit: typeof page.limit === 'number' ? page.limit : 20,
     totalPages: page.totalPages,
   };
 }
@@ -76,6 +76,7 @@ export interface Progress {
   currentEpisode?: number | null;
   currentVolume?: number | null;
   currentSeason?: number | null;
+  currentPage?: number | null;
   /** Rating skala 0-100 (kontrak Phase 5, sama seperti Work). */
   rating?: number | null;
   /** Catatan progress — kolom DB `notes`. */
@@ -97,6 +98,7 @@ export interface ProgressInput {
   currentEpisode?: number;
   currentVolume?: number;
   currentSeason?: number;
+  currentPage?: number;
   rating?: number;
   notes?: string;
 }
@@ -104,7 +106,7 @@ export interface ProgressInput {
 export function listProgress(params: {
   workId?: string;
   status?: string;
-  sort?: "newest" | "oldest";
+  sort?: 'newest' | 'oldest';
   page?: number;
   limit?: number;
 }): Promise<ListPage<Progress>> {
@@ -120,38 +122,32 @@ export function getProgressByWork(workId: string): Promise<Progress> {
 }
 
 export function createProgress(input: ProgressInput): Promise<Progress> {
-  return request<Progress>("/progress", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+  return request<Progress>('/progress', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
 }
 
-export function updateProgress(
-  id: string,
-  input: Partial<ProgressInput>,
-): Promise<Progress> {
+export function updateProgress(id: string, input: Partial<ProgressInput>): Promise<Progress> {
   return request<Progress>(`/progress/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
 }
 
 export async function deleteProgress(id: string): Promise<void> {
-  await request<void>(`/progress/${encodeURIComponent(id)}`, { method: "DELETE" });
+  await request<void>(`/progress/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 /** Catatan progress, apa pun bentuk field yang dikembalikan API. */
 export function progressNotes(progress: Progress): string {
-  return progress.notes ?? progress.note ?? "";
+  return progress.notes ?? progress.note ?? '';
 }
 
 /** Judul karya dari sebuah progress, apa pun bentuk embed API. */
-export function progressWorkTitle(
-  progress: Progress,
-  works?: Work[],
-): string {
+export function progressWorkTitle(progress: Progress, works?: Work[]): string {
   if (progress.work?.title) return progress.work.title;
   if (progress.workTitle) return progress.workTitle;
   if (works) {
@@ -173,12 +169,14 @@ export function workProgressPercent(
     currentEpisode?: number | null;
     currentVolume?: number | null;
     currentSeason?: number | null;
+    currentPage?: number | null;
   },
   totals: {
     totalChapter?: number | null;
     totalEpisode?: number | null;
     totalVolume?: number | null;
     totalSeason?: number | null;
+    totalPage?: number | null;
   },
 ): number | null {
   const pairs: Array<[number | null | undefined, number | null | undefined]> = [
@@ -186,6 +184,7 @@ export function workProgressPercent(
     [current.currentEpisode, totals.totalEpisode],
     [current.currentVolume, totals.totalVolume],
     [current.currentSeason, totals.totalSeason],
+    [current.currentPage, totals.totalPage],
   ];
   for (const [value, total] of pairs) {
     if (value === null || value === undefined) continue;
@@ -201,53 +200,71 @@ export function progressStatusMeta(status: ProgressStatus): {
   badgeClass: string;
 } {
   switch (status) {
-    case "reading":
+    case 'reading':
       return {
-        label: "SEDANG DIBACA",
-        badgeClass:
-          "bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300",
+        label: 'Lagi Dibaca',
+        badgeClass: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
       };
-    case "watching":
+    case 'watching':
       return {
-        label: "SEDANG DITONTON",
-        badgeClass:
-          "bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-300",
+        label: 'Lagi Ditonton',
+        badgeClass: 'bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-300',
       };
-    case "completed":
+    case 'completed':
       return {
-        label: "SELESAI",
-        badgeClass:
-          "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300",
+        label: 'Selesai',
+        badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300',
       };
-    case "paused":
+    case 'paused':
       return {
-        label: "JEDA",
-        badgeClass:
-          "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300",
+        label: 'Ditahan',
+        badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300',
       };
-    case "dropped":
+    case 'dropped':
       return {
-        label: "DIHENTIKAN",
-        badgeClass:
-          "bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300",
+        label: 'Di-drop',
+        badgeClass: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
       };
-    case "on_hold":
+    case 'on_hold':
       return {
-        label: "DITUNDA",
-        badgeClass:
-          "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+        label: 'Ditahan',
+        badgeClass: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
       };
-    case "planned":
+    case 'planned':
     default:
       return {
-        label: "DIRENCANAKAN",
-        badgeClass:
-          "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+        label: 'Rencana',
+        badgeClass: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
       };
   }
 }
 
 export { PROGRESS_STATUSES };
+
+/** Jenis posisi progress per media (v1.7.8). */
+export type ProgressUnit = 'episode' | 'chapter' | 'page';
+
+export function progressUnitForMedia(mediaType: string): ProgressUnit {
+  if (['drama', 'anime', 'series', 'movie'].includes(mediaType)) return 'episode';
+  if (['novel', 'light_novel'].includes(mediaType)) return 'page';
+  return 'chapter';
+}
+
+export const PROGRESS_UNIT_LABEL: Record<ProgressUnit, string> = {
+  episode: 'Episode',
+  chapter: 'Chapter',
+  page: 'Halaman',
+};
+
+/**
+ * Status yang ditawarkan per media: drama/anime/series/film =
+ * Watching (bukan Reading), sisanya Reading. Status lain sama.
+ */
+export function progressStatusesForMedia(mediaType: string): ProgressStatus[] {
+  const active: ProgressStatus =
+    progressUnitForMedia(mediaType) === 'episode' ? 'watching' : 'reading';
+  return ['planned', active, 'completed', 'on_hold', 'dropped'];
+}
 
 /* ------------------------------------------------------------------ */
 /* Progress history + Goals (migrasi 0006)                             */
@@ -261,6 +278,7 @@ export interface ProgressHistoryItem {
   episode?: number | null;
   volume?: number | null;
   season?: number | null;
+  page?: number | null;
   status: string;
   note?: string | null;
   createdAt?: number | string;
@@ -275,34 +293,32 @@ export function getProgressHistory(
   );
 }
 
-export function listProgressHistory(params: {
-  progressId?: string;
-  since?: number;
-  until?: number;
-  page?: number;
-  limit?: number;
-} = {}): Promise<ListPage<ProgressHistoryItem>> {
+export function listProgressHistory(
+  params: {
+    progressId?: string;
+    since?: number;
+    until?: number;
+    page?: number;
+    limit?: number;
+  } = {},
+): Promise<ListPage<ProgressHistoryItem>> {
   return list<ProgressHistoryItem>(`/progress/history${buildQuery(params)}`);
 }
 
-export type GoalKind =
-  | "chapters_per_week"
-  | "episodes_per_week"
-  | "works_per_month"
-  | "custom";
+export type GoalKind = 'chapters_per_week' | 'episodes_per_week' | 'works_per_month' | 'custom';
 
-export const GOAL_KINDS: { value: GoalKind; label: string; period: "week" | "month" }[] = [
-  { value: "chapters_per_week", label: "Chapter per minggu", period: "week" },
-  { value: "episodes_per_week", label: "Episode per minggu", period: "week" },
-  { value: "works_per_month", label: "Karya selesai per bulan", period: "month" },
-  { value: "custom", label: "Target custom", period: "week" },
+export const GOAL_KINDS: { value: GoalKind; label: string; period: 'week' | 'month' }[] = [
+  { value: 'chapters_per_week', label: 'Chapter per minggu', period: 'week' },
+  { value: 'episodes_per_week', label: 'Episode per minggu', period: 'week' },
+  { value: 'works_per_month', label: 'Karya selesai per bulan', period: 'month' },
+  { value: 'custom', label: 'Target custom', period: 'week' },
 ];
 
 export interface Goal {
   id: string;
   kind: GoalKind;
   targetValue: number;
-  period: "week" | "month";
+  period: 'week' | 'month';
   workId?: string | null;
   createdAt?: number | string;
   updatedAt?: number | string;
@@ -311,7 +327,7 @@ export interface Goal {
 export interface GoalInput {
   kind: GoalKind;
   targetValue: number;
-  period?: "week" | "month";
+  period?: 'week' | 'month';
   workId?: string;
 }
 
@@ -320,20 +336,20 @@ export function goalKindLabel(kind: GoalKind): string {
 }
 
 export async function listGoals(): Promise<Goal[]> {
-  const data = await request<unknown>("/goals");
+  const data = await request<unknown>('/goals');
   return Array.isArray(data) ? (data as Goal[]) : [];
 }
 
 export function createGoal(input: GoalInput): Promise<Goal> {
-  return request<Goal>("/goals", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+  return request<Goal>('/goals', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
 }
 
 export async function deleteGoal(id: string): Promise<void> {
-  await request<void>(`/goals/${encodeURIComponent(id)}`, { method: "DELETE" });
+  await request<void>(`/goals/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 /* ------------------------------------------------------------------ */
@@ -377,7 +393,7 @@ export function normalizeProgressStats(data: unknown): ProgressStats {
   const byStatusRaw = raw.byStatus ?? raw.perStatus ?? {};
   const byStatus: Partial<Record<ProgressStatus, number>> = {};
   for (const [key, value] of Object.entries(byStatusRaw)) {
-    if (typeof value === "number" && (PROGRESS_STATUSES as readonly string[]).includes(key)) {
+    if (typeof value === 'number' && (PROGRESS_STATUSES as readonly string[]).includes(key)) {
       byStatus[key as ProgressStatus] = value;
     }
   }
@@ -394,7 +410,7 @@ export function normalizeProgressStats(data: unknown): ProgressStats {
 }
 
 export async function getProgressStats(): Promise<ProgressStats> {
-  const data = await request<unknown>("/progress/stats");
+  const data = await request<unknown>('/progress/stats');
   return normalizeProgressStats(data);
 }
 
@@ -402,7 +418,7 @@ export async function getProgressStats(): Promise<ProgressStats> {
 /* Notes                                                               */
 /* ------------------------------------------------------------------ */
 
-export const NOTE_ENTITY_TYPES = ["work", "character", "universe"] as const;
+export const NOTE_ENTITY_TYPES = ['work', 'character', 'universe'] as const;
 export type NoteEntityType = (typeof NOTE_ENTITY_TYPES)[number];
 
 export interface Note {
@@ -447,31 +463,28 @@ export function getNote(id: string): Promise<Note> {
 }
 
 export function createNote(input: NoteInput): Promise<Note> {
-  return request<Note>("/notes", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+  return request<Note>('/notes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
 }
 
-export function updateNote(
-  id: string,
-  input: Partial<NoteInput>,
-): Promise<Note> {
+export function updateNote(id: string, input: Partial<NoteInput>): Promise<Note> {
   return request<Note>(`/notes/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
 }
 
 export async function deleteNote(id: string): Promise<void> {
-  await request<void>(`/notes/${encodeURIComponent(id)}`, { method: "DELETE" });
+  await request<void>(`/notes/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 /** Isi markdown catatan, apa pun bentuk field yang dikembalikan API. */
 export function noteBody(note: Note): string {
-  return note.bodyMarkdown ?? note.body ?? "";
+  return note.bodyMarkdown ?? note.body ?? '';
 }
 
 /**
@@ -480,19 +493,19 @@ export function noteBody(note: Note): string {
  */
 export function noteWorkId(note: Note): string | null {
   if (note.workId) return note.workId;
-  if (note.entityType === "work") return note.entityId;
+  if (note.entityType === 'work') return note.entityId;
   return null;
 }
 
 /** Label jenis entitas yang ditempeli catatan. */
 export function noteEntityLabel(entityType: string): string {
   switch (entityType) {
-    case "work":
-      return "Karya";
-    case "character":
-      return "Karakter";
-    case "universe":
-      return "Universe";
+    case 'work':
+      return 'Karya';
+    case 'character':
+      return 'Karakter';
+    case 'universe':
+      return 'Universe';
     default:
       return entityType;
   }
@@ -545,26 +558,23 @@ export function getDiscussion(id: string): Promise<Discussion> {
 }
 
 export function createDiscussion(input: DiscussionInput): Promise<Discussion> {
-  return request<Discussion>("/discussions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+  return request<Discussion>('/discussions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
 }
 
-export function updateDiscussion(
-  id: string,
-  input: Partial<DiscussionInput>,
-): Promise<Discussion> {
+export function updateDiscussion(id: string, input: Partial<DiscussionInput>): Promise<Discussion> {
   return request<Discussion>(`/discussions/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
 }
 
 export async function deleteDiscussion(id: string): Promise<void> {
-  await request<void>(`/discussions/${encodeURIComponent(id)}`, { method: "DELETE" });
+  await request<void>(`/discussions/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 /* ------------------------------------------------------------------ */
@@ -572,14 +582,7 @@ export async function deleteDiscussion(id: string): Promise<void> {
 /* ------------------------------------------------------------------ */
 
 export type SearchEntityType =
-  | "work"
-  | "character"
-  | "wiki"
-  | "note"
-  | "theory"
-  | "discussion"
-  | "universe"
-  | "event";
+  'work' | 'character' | 'wiki' | 'note' | 'theory' | 'discussion' | 'universe' | 'event';
 
 export interface SearchResult {
   entityType: string;
@@ -600,16 +603,16 @@ export interface SearchResponse {
  * dengan 400. Discussions dan universes tidak masuk indeks FTS.
  */
 export const SEARCH_TYPES: { value: string; label: string }[] = [
-  { value: "work", label: "Karya" },
-  { value: "character", label: "Karakter" },
-  { value: "wiki", label: "Wiki" },
-  { value: "note", label: "Notes" },
-  { value: "theory", label: "Teori" },
-  { value: "discussion", label: "Diskusi" },
-  { value: "universe", label: "Universe" },
-  { value: "location", label: "Lokasi" },
-  { value: "organization", label: "Organisasi" },
-  { value: "event", label: "Event" },
+  { value: 'work', label: 'Karya' },
+  { value: 'character', label: 'Karakter' },
+  { value: 'wiki', label: 'Wiki' },
+  { value: 'note', label: 'Notes' },
+  { value: 'theory', label: 'Teori' },
+  { value: 'discussion', label: 'Diskusi' },
+  { value: 'universe', label: 'Universe' },
+  { value: 'location', label: 'Lokasi' },
+  { value: 'organization', label: 'Organisasi' },
+  { value: 'event', label: 'Event' },
 ];
 
 /** Normalisasi respons search: terima array polos, { results } atau { items }.
@@ -626,16 +629,14 @@ export function normalizeSearch(data: unknown): SearchResponse {
       ? (obj.items as SearchResult[])
       : [];
   const results = cleanSnippets(raw);
-  return { results, total: typeof obj.total === "number" ? obj.total : results.length };
+  return { results, total: typeof obj.total === 'number' ? obj.total : results.length };
 }
 
 function cleanSnippets(results: SearchResult[]): SearchResult[] {
   return results.map((result) => ({
     ...result,
     snippet:
-      typeof result.snippet === "string"
-        ? result.snippet.replace(/<[^>]*>/g, "")
-        : result.snippet,
+      typeof result.snippet === 'string' ? result.snippet.replace(/<[^>]*>/g, '') : result.snippet,
   }));
 }
 
@@ -676,24 +677,24 @@ export function groupSearchResults(
  *  sendiri (/events/:id) sejak EventDetail ditambahkan. */
 export function searchResultLink(result: SearchResult): string {
   switch (result.entityType) {
-    case "work":
+    case 'work':
       return `/library/${result.id}`;
-    case "character":
+    case 'character':
       return `/characters/${result.id}`;
-    case "wiki":
+    case 'wiki':
       return `/wiki/${result.id}`;
-    case "note":
+    case 'note':
       return `/notes/${result.id}`;
-    case "theory":
+    case 'theory':
       return `/theories/${result.id}`;
-    case "discussion":
+    case 'discussion':
       return `/discussions/${result.id}`;
-    case "universe":
+    case 'universe':
       return `/universes/${result.id}`;
-    case "event":
+    case 'event':
       return `/events/${result.id}`;
     default:
-      return "/";
+      return '/';
   }
 }
 
