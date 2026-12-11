@@ -127,8 +127,18 @@ interface RelationshipView {
   displayLabelId: string | null;
   description: string | null;
   direction: 'outgoing' | 'incoming';
-  fromCharacter: { id: string; name: string; detailImportant: boolean };
-  toCharacter: { id: string; name: string; detailImportant: boolean };
+  fromCharacter: {
+    id: string;
+    name: string;
+    detailImportant: boolean;
+    portraitPath: string | null;
+  };
+  toCharacter: {
+    id: string;
+    name: string;
+    detailImportant: boolean;
+    portraitPath: string | null;
+  };
 }
 
 // Relationships for one character, both directions, with both endpoint
@@ -153,6 +163,7 @@ async function findRelationships(characterId: string): Promise<RelationshipView[
       id: characters.id,
       name: characters.name,
       detailImportant: characters.detailImportant,
+      portraitPath: characters.portraitPath,
     })
     .from(characters)
     .where(inArray(characters.id, ids));
@@ -161,6 +172,7 @@ async function findRelationships(characterId: string): Promise<RelationshipView[
     id,
     name: byId.get(id)?.name ?? id,
     detailImportant: byId.get(id)?.detailImportant === 1,
+    portraitPath: byId.get(id)?.portraitPath ?? null,
   });
 
   return rows.map((row) => {
