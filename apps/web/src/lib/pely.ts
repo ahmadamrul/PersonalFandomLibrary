@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost } from "./api";
+import { apiDelete, apiGet, apiPost } from './api';
 
 /* ------------------------------------------------------------------ */
 /* Tipe PELY                                                           */
@@ -11,7 +11,7 @@ export interface PelyLink {
 
 export interface PelyMessage {
   id: string;
-  role: "user" | "pely";
+  role: 'user' | 'pely';
   content: string;
   links?: PelyLink[];
   intent?: string;
@@ -51,7 +51,7 @@ export function sendChat(
   conversationId: string | null,
   message: string,
 ): Promise<PelyChatResponse> {
-  return apiPost<PelyChatResponse>("/pely/chat", { conversationId, message });
+  return apiPost<PelyChatResponse>('/pely/chat', { conversationId, message });
 }
 
 export function confirmAction(
@@ -59,7 +59,7 @@ export function confirmAction(
   actionId: string,
   confirmed: boolean,
 ): Promise<PelyConfirmResponse> {
-  return apiPost<PelyConfirmResponse>("/pely/chat/confirm", {
+  return apiPost<PelyConfirmResponse>('/pely/chat/confirm', {
     conversationId,
     actionId,
     confirmed,
@@ -67,7 +67,7 @@ export function confirmAction(
 }
 
 export async function listConversations(): Promise<PelyConversation[]> {
-  const data = await apiGet<{ items: PelyConversation[] }>("/pely/conversations");
+  const data = await apiGet<{ items: PelyConversation[] }>('/pely/conversations');
   return data.items;
 }
 
@@ -81,4 +81,10 @@ export function getConversation(
 
 export function deleteConversation(id: string): Promise<void> {
   return apiDelete<void>(`/pely/conversations/${encodeURIComponent(id)}`);
+}
+
+/** Status provider PELY (tab PELY di Pengaturan, v1.8.0).
+ *  Provider selalu 'local' — asisten lokal tanpa API AI luar. */
+export function getPelyProvider(): Promise<{ provider: string; available: boolean }> {
+  return apiGet<{ provider: string; available: boolean }>('/pely/provider');
 }
