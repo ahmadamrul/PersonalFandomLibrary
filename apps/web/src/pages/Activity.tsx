@@ -19,7 +19,7 @@ const ENTITY_TYPES = [
   'attachment',
 ] as const;
 
-export default function Activity() {
+export default function Activity({ embedded = false }: { embedded?: boolean }) {
   const [entityType, setEntityType] = useState('');
   const [page, setPage] = useState(1);
 
@@ -37,7 +37,9 @@ export default function Activity() {
 
   return (
     <div>
-      <PageHeader title="Activity Log" description="Riwayat perubahan data di library." />
+      {!embedded && (
+        <PageHeader title="Log Aktivitas" description="Riwayat perubahan data di perpustakaan." />
+      )}
 
       <div className="mb-6 flex flex-wrap items-end gap-3">
         <label className="flex min-w-52 flex-col gap-1 text-sm">
@@ -68,7 +70,7 @@ export default function Activity() {
       ) : isError || !data ? (
         <EmptyState
           icon={<History className="h-8 w-8" />}
-          title="Gagal memuat activity log"
+          title="Gagal memuat log aktivitas"
           description={error instanceof Error ? error.message : 'Terjadi kesalahan.'}
         />
       ) : items.length === 0 ? (
