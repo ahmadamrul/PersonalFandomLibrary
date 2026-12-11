@@ -13,6 +13,8 @@ import {
 import type { PersonDetail as PersonDetailData, PersonSocialLink } from '../lib/cast';
 import { resolvePortraitSrc } from '../lib/covers';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
+import Gallery from '../components/Gallery';
+import type { GalleryEntityType } from '../lib/gallery';
 
 /**
  * Halaman detail orang / pemeran (v1.7.0; media sosial v1.7.4) —
@@ -32,11 +34,18 @@ export default function PersonDetail({
   renderSocialsAdmin,
   renderSocialRowActions,
   renderDetailAdmin,
+  renderGalleryAdmin,
 }: {
   renderSocialsAdmin?: (personId: string) => ReactNode;
   renderSocialRowActions?: (personId: string, link: PersonSocialLink) => ReactNode;
   /** Panel privat edit infobox + backfill (v1.7.8), hanya router privat. */
   renderDetailAdmin?: (person: PersonDetailData) => ReactNode;
+  /** Kontrol unggah/hapus galeri (v1.8.0), hanya router privat. */
+  renderGalleryAdmin?: (props: {
+    entityType: GalleryEntityType;
+    entityId: string;
+    editMode: boolean;
+  }) => ReactNode;
 }) {
   const { id } = useParams<{ id: string }>();
   // Mode Edit (v1.7.8): normal = baca saja; edit bio/sosmed hanya
@@ -77,7 +86,7 @@ export default function PersonDetail({
         description={error instanceof Error ? error.message : undefined}
         action={
           <Link to="/library">
-            <Button>Kembali ke Library</Button>
+            <Button>Kembali ke Perpustakaan</Button>
           </Link>
         }
       />
@@ -106,7 +115,7 @@ export default function PersonDetail({
   ];
 
   return (
-    <div>
+    <div className="mx-auto w-full min-w-0 max-w-5xl">
       <PageHeader
         title={person.name}
         actions={
@@ -123,16 +132,16 @@ export default function PersonDetail({
           ) : undefined
         }
       />
-      <div className="grid gap-6 md:grid-cols-[240px_1fr]">
+      <div className="grid min-w-0 gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
         <div>
           {photoSrc ? (
             <img
               src={photoSrc}
               alt={person.name}
-              className="aspect-[3/4] w-full rounded-lg border border-[rgb(var(--color-border))] object-cover"
+              className="aspect-[3/4] w-full rounded-xl border border-[rgb(var(--color-border))] object-cover object-top"
             />
           ) : (
-            <div className="flex aspect-[3/4] w-full items-center justify-center rounded-lg border border-[rgb(var(--color-border))] bg-muted text-5xl font-bold text-[rgb(var(--color-text-muted))]">
+            <div className="flex aspect-[3/4] w-full items-center justify-center rounded-xl border border-[rgb(var(--color-border))] bg-muted text-5xl font-bold text-[rgb(var(--color-text-muted))]">
               {person.name.charAt(0).toUpperCase()}
             </div>
           )}
@@ -142,18 +151,18 @@ export default function PersonDetail({
             <Card className="mb-4">
               <dl className="space-y-1.5 text-sm">
                 {infobox.map(([label, value]) => (
-                  <div key={label} className="flex gap-3">
-                    <dt className="w-36 shrink-0 font-medium text-[rgb(var(--color-text-muted))]">
+                  <div key={label} className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
+                    <dt className="shrink-0 font-medium text-[rgb(var(--color-text-muted))] sm:w-40">
                       {label}
                     </dt>
-                    <dd>{value}</dd>
+                    <dd className="min-w-0 break-words">{value}</dd>
                   </div>
                 ))}
               </dl>
             </Card>
           )}
           {person.biography ? (
-            <p className="whitespace-pre-line leading-relaxed">{person.biography}</p>
+            <p className="whitespace-pre-line break-words leading-relaxed">{person.biography}</p>
           ) : (
             <p className="text-sm text-[rgb(var(--color-text-muted))]">Belum ada biografi.</p>
           )}
@@ -193,6 +202,19 @@ export default function PersonDetail({
         )}
         {editMode && id && renderSocialsAdmin?.(id)}
       </div>
+
+      {/* Galeri foto aktor ala Fandom (v1.8.0). */}
+      {id ? (
+        <div className="mt-6">
+          <Gallery
+            entityType="person"
+            entityId={id}
+            primaryImage={{ path: person.profilePath, caption: person.name }}
+            editMode={editMode}
+            renderAdmin={renderGalleryAdmin}
+          />
+        </div>
+      ) : null}
 
       <div className="mt-6">
         <h2 className="mb-3 text-lg font-semibold">Filmografi ({person.credits.length})</h2>
