@@ -222,6 +222,14 @@ export interface TmdbPersonDetail {
   name: string;
   biography: string | null;
   profilePath: string | null;
+  /** Tanggal lahir ISO YYYY-MM-DD dari birthday (v1.7.8). */
+  birthDate: string | null;
+  /** place_of_birth (v1.7.8). TMDB tidak punya kewarganegaraan. */
+  birthPlace: string | null;
+  /** also_known_as (v1.7.8). */
+  altNames: string[];
+  /** Pekerjaan dari known_for_department (v1.7.8), mis. 'Aktris'. */
+  occupation: string | null;
 }
 
 /** Detail satu orang (biografi + foto). */
@@ -238,11 +246,29 @@ export async function fetchTmdbPerson(
   if (name === undefined) {
     throw new TmdbError('NOT_FOUND', `person ${tmdbPersonId} not found on TMDB`);
   }
+  const birthday = strField(record, 'birthday');
+  const altRaw = record['also_known_as'];
+  const department = strField(record, 'known_for_department');
+  const gender = numField(record, 'gender');
   return {
     tmdbPersonId,
     name,
     biography: strField(record, 'biography') ?? null,
     profilePath: strField(record, 'profile_path') ?? null,
+    birthDate:
+      birthday !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(birthday) ? birthday : null,
+    birthPlace: strField(record, 'place_of_birth') ?? null,
+    altNames: Array.isArray(altRaw)
+      ? altRaw.filter((value): value is string => typeof value === 'string' && value !== '')
+      : [],
+    occupation:
+      department === 'Acting'
+        ? gender === 1
+          ? 'Aktris'
+          : gender === 2
+            ? 'Aktor'
+            : 'Aktor/Aktris'
+        : (department ?? null),
   };
 }
 
