@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { db } from '../db/index.js';
 import {
+  arsipSyncLinks,
   externalReferences,
   updateProposals,
   watchlist,
@@ -12,7 +13,9 @@ import {
   type Work,
 } from '../db/schema.js';
 import { logActivity } from '../lib/activity.js';
+import { fetchArsipComicLinks } from '../lib/arsip-supabase.js';
 import { formatZodError, isUniqueConstraintError, sendError } from '../lib/errors.js';
+import { checkLinksHealth } from '../lib/link-health.js';
 import {
   matchWork,
   parseSourceUrl,
@@ -40,7 +43,14 @@ import { slugifyName } from './works.js';
 // Private-only in every mode: /api/updates is not in
 // PUBLIC_GET_PREFIXES (lib/mode-guard.ts), so public mode 404s it.
 
-const SOURCE_VALUES = ['mangadex', 'jikan', 'anilist', 'shinigami', 'komiku', 'mydramalist'] as const;
+const SOURCE_VALUES = [
+  'mangadex',
+  'jikan',
+  'anilist',
+  'shinigami',
+  'komiku',
+  'mydramalist',
+] as const;
 const FIELD_VALUES = [
   'latest_chapter',
   'latest_episode',
@@ -744,6 +754,41 @@ export function updatesRoutes(app: FastifyInstance): void {
     const { resolved } = result;
     const allWorks = await db.select({ id: works.id, title: works.title }).from(works);
     const match = matchWork(resolved.title, allWorks);
+
+    // Link baca Arsip + kesehatan link (v1.7.6): kalau karya yang
+    // cocok sudah tertaut ke Arsip (arsip_sync_links), ambil link
+    // bacanya dari Arsip supaya ikut terisi otomatis di UI (user
+    // tinggal menekan "Tambah link Arsip" — link PFL yang sudah ada
+    // tidak pernah ditimpa/dihapus). Kesehatan link yang ditempel +
+    // link Arsip dicek sekalian (403/bot-check = 'unknown', bukan
+    // mati). Semuanya best-effort: kegagalan di sini tidak pernah
+    // menggagalkan resolve.
+    let arsipLinks: { label: string; url: string }[] | null = null;
+    if (match !== null) {
+      const linkRows = await db
+        .select()
+        .from(arsipSyncLinks)
+        .where(eq(arsipSyncLinks.workId, match.workId))
+        .limit(1);
+      if (linkRows[0] !== undefined) {
+        arsipLinks = await fetchArsipComicLinks(linkRows[0].arsipComicId);
+      }
+    }
+    let linkHealth: Record<string, { status: string; reason: string }> | null = null;
+    try {
+      const urlsToCheck = [
+        parsed.data.sourceUrl,
+        ...(arsipLinks ?? []).map((link) => link.url),
+      ].slice(0, 8);
+      const health = await checkLinksHealth(urlsToCheck, globalThis.fetch, {
+        concurrency: 4,
+        timeoutMs: 5_000,
+      });
+      linkHealth = Object.fromEntries(health);
+    } catch (err) {
+      console.warn('link health check during resolve failed', err);
+    }
+
     return {
       source: resolved.source,
       externalId: resolved.externalId,
@@ -765,6 +810,11 @@ export function updatesRoutes(app: FastifyInstance): void {
       mediaType: resolved.mediaType,
       match:
         match === null ? null : { workId: match.workId, title: match.title, score: match.score },
+      // v1.7.6: link baca Arsip karya yang cocok (null = karya belum
+      // tertaut Arsip / Supabase belum dikonfigurasi) + kesehatan
+      // link yang ditempel dan link Arsip itu.
+      arsipLinks,
+      linkHealth,
       // Partial resolve (snapshot fetch failed but the link matched a
       // work): the client pre-selects the match and shows this as a
       // warning, not a failed resolve.
