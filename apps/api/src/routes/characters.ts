@@ -12,6 +12,7 @@ import {
   type NewCharacter,
   type NewCharacterAppearance,
 } from '../db/schema.js';
+import { logEntityChange } from '../lib/activity.js';
 import { formatZodError, isUniqueConstraintError, sendError } from '../lib/errors.js';
 import { paginatedResponse, parsePagination } from '../lib/pagination.js';
 import {
@@ -266,6 +267,14 @@ export function charactersRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'character was not created');
       return;
     }
+    await logEntityChange({
+      action: 'create',
+      entityType: 'character',
+      entityId: id,
+      title: created.name,
+      before: null,
+      after: { ...created },
+    });
     return reply.status(201).send(created);
   });
 
@@ -308,6 +317,14 @@ export function charactersRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'character was not updated');
       return;
     }
+    await logEntityChange({
+      action: 'update',
+      entityType: 'character',
+      entityId: id,
+      title: updated.name,
+      before: { ...existing },
+      after: { ...updated },
+    });
     return updated;
   });
 
@@ -436,6 +453,14 @@ export function charactersRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'character was not updated');
       return;
     }
+    await logEntityChange({
+      action: 'update',
+      entityType: 'character',
+      entityId: id,
+      title: updated.name,
+      before: { ...character },
+      after: { ...updated },
+    });
     return updated;
   });
 
@@ -449,6 +474,14 @@ export function charactersRoutes(app: FastifyInstance): void {
     // Relationships and appearances reference characters ON DELETE CASCADE,
     // so deleting the character removes them too.
     await db.delete(characters).where(eq(characters.id, id));
+    await logEntityChange({
+      action: 'delete',
+      entityType: 'character',
+      entityId: id,
+      title: existing.name,
+      before: { ...existing },
+      after: null,
+    });
     return reply.status(204).send();
   });
 
