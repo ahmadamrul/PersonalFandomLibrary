@@ -147,7 +147,7 @@ describe('Library', () => {
       ['/library'],
     );
 
-    expect(await screen.findByText('Belum ada judul di library')).toBeInTheDocument();
+    expect(await screen.findByText('Belum ada judul di perpustakaan')).toBeInTheDocument();
   });
 
   it('toggle tampilan list mengubah aria-pressed dan tetap menampilkan karya', async () => {
