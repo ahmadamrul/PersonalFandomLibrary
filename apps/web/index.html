@@ -3,16 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="PFL — perpustakaan fandom pribadi: library, wiki, ranking, dan list bacaan/tontonan." />
+    <meta name="theme-color" content="#0f172a" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>PFL</title>
     <script>
       (function () {
         try {
-          var stored = localStorage.getItem("pfl-theme");
-          var theme = stored ? stored : "dark";
-          document.documentElement.classList.toggle("dark", theme === "dark");
+          var stored = localStorage.getItem('pfl-theme');
+          var theme = stored ? stored : 'dark';
+          document.documentElement.classList.toggle('dark', theme === 'dark');
         } catch (e) {
-          document.documentElement.classList.add("dark");
+          document.documentElement.classList.add('dark');
         }
       })();
     </script>
