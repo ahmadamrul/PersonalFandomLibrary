@@ -26,6 +26,7 @@ import {
 } from '../lib/updates';
 import { getWork, listWorks, type Work } from '../lib/works';
 import { addWorkReference, linkHealthLabel, type LinkHealth } from '../lib/references';
+import { formatLabel } from '../lib/labels';
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -49,8 +50,7 @@ const SOURCE_LABELS: Record<string, string> = {
 };
 
 function formatValue(value: string | null | undefined): string {
-  if (value === null || value === undefined || value === '') return '—';
-  return value.replaceAll('_', ' ');
+  return formatLabel(value);
 }
 
 function formatDate(value: string | number): string {
@@ -172,7 +172,13 @@ function ProposalCard({
 /* Halaman Pembaruan (privat saja)                                     */
 /* ------------------------------------------------------------------ */
 
-export default function Updates() {
+/**
+ * Isi Pembaruan. Sejak v1.8.0 dirender sebagai tab Pembaruan di
+ * Pengaturan (`embedded` — tanpa PageHeader sendiri, judul tab
+ * yang jadi kepala). Route lama /updates redirect ke
+ * /settings?tab=pembaruan (query ?work= ikut terbawa).
+ */
+export default function Updates({ embedded = false }: { embedded?: boolean }) {
   // Datang dari tombol "Pantau" di halaman karya (?work=<id>): karya
   // langsung terpilih di form tambah pantauan.
   const [searchParams] = useSearchParams();
@@ -542,16 +548,29 @@ export default function Updates() {
 
   return (
     <div>
-      <PageHeader
-        title="Pembaruan"
-        description="Cek update dari MangaDex / Jikan / AniList / Shinigami / Komiku, lalu setujui satu-satu sebelum diterapkan."
-        actions={
+      {embedded ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-[rgb(var(--color-text-muted))]">
+            Cek update dari MangaDex / Jikan / AniList / Shinigami / Komiku, lalu setujui satu-satu
+            sebelum diterapkan.
+          </p>
           <Button onClick={handleCheck} disabled={checkBusy || loading}>
             <RefreshCw className="h-4 w-4" />
             {checkBusy ? 'Mengecek…' : 'Cek update'}
           </Button>
-        }
-      />
+        </div>
+      ) : (
+        <PageHeader
+          title="Pembaruan"
+          description="Cek update dari MangaDex / Jikan / AniList / Shinigami / Komiku, lalu setujui satu-satu sebelum diterapkan."
+          actions={
+            <Button onClick={handleCheck} disabled={checkBusy || loading}>
+              <RefreshCw className="h-4 w-4" />
+              {checkBusy ? 'Mengecek…' : 'Cek update'}
+            </Button>
+          }
+        />
+      )}
       <p className="mb-6 text-sm text-[rgb(var(--color-text-muted))]">
         Tidak ada yang berubah otomatis — semua proposal harus kamu setujui dulu.
       </p>
@@ -909,15 +928,15 @@ export default function Updates() {
                           <td className="py-2 pr-2">{formatDate(item.createdAt)}</td>
                           <td className="py-2 text-right">
                             {editMode && (
-                            <Button
-                              variant="ghost"
-                              onClick={() => void handleDeleteWatchlist(item)}
-                              disabled={deleteBusyId === item.id}
-                              aria-label={`Hapus pantauan ${item.workTitle}`}
-                              className="px-2 py-1"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                              <Button
+                                variant="ghost"
+                                onClick={() => void handleDeleteWatchlist(item)}
+                                disabled={deleteBusyId === item.id}
+                                aria-label={`Hapus pantauan ${item.workTitle}`}
+                                className="px-2 py-1"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
                             )}
                           </td>
                         </tr>
