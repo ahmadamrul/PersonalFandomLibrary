@@ -134,6 +134,10 @@ describe('PersonDetail — media sosial (v1.7.4)', () => {
     const { calls } = mockFetch(yangSocials, created);
     renderPersonDetail(true);
     await screen.findByText('Media Sosial (2)');
+    // v1.7.8: tambah/hapus sosmed hanya setelah klik Edit.
+    expect(screen.queryByRole('button', { name: 'Tambah media sosial' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Hapus' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Tambah media sosial' }));
     fireEvent.change(screen.getByLabelText('Platform'), { target: { value: 'weibo' } });
@@ -165,6 +169,8 @@ describe('PersonDetail — media sosial (v1.7.4)', () => {
     const { calls } = mockFetch(yangSocials);
     renderPersonDetail(true);
     await screen.findByText('Media Sosial (2)');
+    expect(screen.queryByRole('button', { name: 'Hapus' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
     const deleteButtons = screen.getAllByRole('button', { name: 'Hapus' });
     expect(deleteButtons).toHaveLength(2);
