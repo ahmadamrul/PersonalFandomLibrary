@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Paperclip, Trash2, Upload } from "lucide-react";
+import { useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Download, Paperclip, Trash2, Upload } from 'lucide-react';
 import {
   attachmentDownloadUrl,
   deleteAttachment,
@@ -10,8 +10,8 @@ import {
   uploadAttachment,
   validateAttachmentFile,
   type AttachmentEntityType,
-} from "../lib/attachments";
-import { Button, Card, EmptyState, Spinner } from "./ui";
+} from '../lib/attachments';
+import { Button, Card, EmptyState, Spinner } from './ui';
 
 /**
  * Seksi Lampiran (Fase 8) — dipakai di WorkDetail dan CharacterDetail.
@@ -20,16 +20,19 @@ import { Button, Card, EmptyState, Spinner } from "./ui";
 export default function AttachmentsSection({
   entityType,
   entityId,
+  editable = true,
 }: {
   entityType: AttachmentEntityType;
   entityId: string;
+  /** false = mode baca: tanpa upload/hapus (v1.7.8). */
+  editable?: boolean;
 }) {
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
 
-  const queryKey = ["attachments", entityType, entityId];
+  const queryKey = ['attachments', entityType, entityId];
   const { data, isPending, isError, error } = useQuery({
     queryKey,
     queryFn: () => listAttachments(entityType, entityId),
@@ -43,9 +46,7 @@ export default function AttachmentsSection({
     },
     onError: (mutationError) => {
       setValidationError(
-        mutationError instanceof Error
-          ? mutationError.message
-          : "Gagal mengunggah file.",
+        mutationError instanceof Error ? mutationError.message : 'Gagal mengunggah file.',
       );
     },
   });
@@ -61,7 +62,7 @@ export default function AttachmentsSection({
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     // Reset supaya file yang sama bisa dipilih lagi.
-    event.target.value = "";
+    event.target.value = '';
     if (!file) return;
     const validation = validateAttachmentFile(file);
     if (validation) {
@@ -81,14 +82,16 @@ export default function AttachmentsSection({
           <Paperclip className="h-4 w-4" />
           Lampiran ({data?.total ?? attachments.length})
         </h2>
-        <Button
-          variant="ghost"
-          disabled={uploadMutation.isPending}
-          onClick={() => fileInputRef.current?.click()}
-        >
-          <Upload className="h-4 w-4" />
-          {uploadMutation.isPending ? "Mengunggah…" : "Upload File"}
-        </Button>
+        {editable && (
+          <Button
+            variant="ghost"
+            disabled={uploadMutation.isPending}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Upload className="h-4 w-4" />
+            {uploadMutation.isPending ? 'Mengunggah…' : 'Upload File'}
+          </Button>
+        )}
       </div>
 
       <input
@@ -100,8 +103,8 @@ export default function AttachmentsSection({
       />
 
       <p className="mb-3 text-xs text-[rgb(var(--color-text-muted))]">
-        Maks {formatFileSize(MAX_ATTACHMENT_BYTES)} per file. File executable
-        (.exe, .bat, .sh, .msi, dan sejenisnya) tidak boleh diunggah.
+        Maks {formatFileSize(MAX_ATTACHMENT_BYTES)} per file. File executable (.exe, .bat, .sh,
+        .msi, dan sejenisnya) tidak boleh diunggah.
       </p>
 
       {validationError && (
@@ -140,8 +143,8 @@ export default function AttachmentsSection({
                 <p className="text-xs text-[rgb(var(--color-text-muted))]">
                   {formatFileSize(attachment.sizeBytes)}
                   {attachment.createdAt
-                    ? ` · ${new Date(attachment.createdAt).toLocaleDateString("id-ID")}`
-                    : ""}
+                    ? ` · ${new Date(attachment.createdAt).toLocaleDateString('id-ID')}`
+                    : ''}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -150,7 +153,7 @@ export default function AttachmentsSection({
                     <Download className="h-4 w-4" /> Unduh
                   </Button>
                 </a>
-                {confirmingDeleteId === attachment.id ? (
+                {!editable ? null : confirmingDeleteId === attachment.id ? (
                   <>
                     <Button
                       variant="danger"
