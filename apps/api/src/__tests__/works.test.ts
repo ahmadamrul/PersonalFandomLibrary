@@ -322,11 +322,11 @@ describe('works', () => {
     expect(list.statusCode).toBe(200);
     const listBody = list.json() as {
       id: string;
-      itemsCount: number;
+      itemCount: number;
     }[];
     expect(listBody.length).toBe(4);
     const seeded = listBody.find((c) => c.id === 'istri-pasangan-grid');
-    expect(seeded?.itemsCount).toBe(6);
+    expect(seeded?.itemCount).toBe(6);
 
     const created = await app.inject({
       method: 'POST',
