@@ -178,7 +178,7 @@ type FeedItem =
   | { type: 'activity'; at: number; entry: ActivityEntry }
   | { type: 'milestone'; at: number; version: string; date: string; changes: string[] };
 
-export default function Log() {
+export default function Log({ embedded = false }: { embedded?: boolean }) {
   const [kind, setKind] = useState<'' | LogKind>('');
   const [entityType, setEntityType] = useState('');
   const [page, setPage] = useState(1);
@@ -241,10 +241,12 @@ export default function Log() {
 
   return (
     <div>
-      <PageHeader
-        title="Log"
-        description="Log perubahan sistem: history edit, penambahan, penghapusan, dan rilis (fitur/perbaikan/bug) — kronologis, dengan detail field lama → baru. Log rating ada di halaman karya masing-masing."
-      />
+      {!embedded && (
+        <PageHeader
+          title="Log"
+          description="Log perubahan sistem: history edit, penambahan, penghapusan, dan rilis (fitur/perbaikan/bug) — kronologis, dengan detail field lama → baru. Log rating ada di halaman karya masing-masing."
+        />
+      )}
 
       <div className="mb-6 flex flex-wrap items-end gap-3">
         <label className="flex min-w-52 flex-col gap-1 text-sm">
