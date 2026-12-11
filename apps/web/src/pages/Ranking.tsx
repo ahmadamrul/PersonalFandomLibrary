@@ -1,0 +1,278 @@
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { Trophy } from 'lucide-react';
+import {
+  filterWorksByMedia,
+  groupExternalByWork,
+  listAllProgress,
+  listAllWorks,
+  mediaFilterOptions,
+  mediaTypeLabel,
+  personalRating,
+  rankWorks,
+  type RankingSort,
+} from '../lib/personalList';
+import { progressStatusMeta } from '../lib/tracking';
+import { listExternalRatings, RATING_SOURCE_LABELS } from '../lib/ratings';
+import { resolveCoverSrc } from '../lib/covers';
+import type { Work } from '../lib/works';
+import { CoverImage } from '../components/CoverImage';
+import MediaFilter from '../components/MediaFilter';
+import StarRating from '../components/StarRating';
+import { Badge, Button, Card, EmptyState, PageHeader } from '../components/ui';
+import { cn } from '../lib/utils';
+
+/**
+ * Ranking (v1.8.0, privat) — peringkat karya dari rating personal
+ * (bintang 1–5), bisa diganti urutan rating eksternal (rata-rata
+ * semua sumber, ternormalisasi 0–100). Karya yang belum dinilai /
+ * belum punya rating eksternal tampil di bagian terpisah, bukan
+ * dicampur sebagai nilai 0.
+ */
+
+function WorkRow({
+  work,
+  rank,
+  statusLabel,
+  statusClass,
+  externalText,
+  sort,
+}: {
+  work: Work;
+  rank: number | null;
+  statusLabel: string | null;
+  statusClass: string | null;
+  externalText: string | null;
+  sort: RankingSort;
+}) {
+  const rating = personalRating(work);
+  return (
+    <li className="flex items-center gap-3 px-3 py-2.5">
+      <span
+        className={cn(
+          'w-8 shrink-0 text-center text-lg font-bold tabular-nums',
+          rank !== null && rank <= 3 ? 'text-amber-500' : 'text-[rgb(var(--color-text-muted))]',
+        )}
+        aria-label={rank !== null ? `Peringkat ${rank}` : undefined}
+      >
+        {rank ?? '—'}
+      </span>
+      <Link to={`/library/${work.id}`} className="shrink-0" aria-hidden="true" tabIndex={-1}>
+        <CoverImage
+          src={resolveCoverSrc(work.coverPath)}
+          alt={`Cover ${work.title}`}
+          title={work.title}
+          className="aspect-[2/3] w-11 rounded object-cover"
+          placeholderClassName="flex aspect-[2/3] w-11 items-center justify-center rounded bg-muted text-xs font-semibold text-[rgb(var(--color-text-muted))]"
+        />
+      </Link>
+      <div className="min-w-0 flex-1">
+        <Link
+          to={`/library/${work.id}`}
+          className="block truncate font-medium leading-snug hover:underline"
+        >
+          {work.title}
+        </Link>
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[rgb(var(--color-text-muted))]">
+          <span>{mediaTypeLabel(work.mediaType)}</span>
+          {work.releaseYear ? <span>{work.releaseYear}</span> : null}
+          {statusLabel ? <Badge className={statusClass ?? undefined}>{statusLabel}</Badge> : null}
+        </p>
+        {externalText ? (
+          <p className="mt-0.5 text-xs text-[rgb(var(--color-text-muted))]">{externalText}</p>
+        ) : null}
+      </div>
+      <div className="shrink-0 text-right">
+        <StarRating rating={rating} />
+        <p className="mt-0.5 text-xs tabular-nums text-[rgb(var(--color-text-muted))]">
+          {rating !== null
+            ? `${Math.round(rating / 20)}/5 · ${rating}/100`
+            : sort === 'personal'
+              ? 'belum dinilai'
+              : '—'}
+        </p>
+      </div>
+    </li>
+  );
+}
+
+export default function Ranking() {
+  const [media, setMedia] = useState('');
+  const [sort, setSort] = useState<RankingSort>('personal');
+
+  const worksQuery = useQuery({
+    queryKey: ['works', 'all'],
+    queryFn: listAllWorks,
+  });
+  const progressQuery = useQuery({
+    queryKey: ['progress', 'all'],
+    queryFn: listAllProgress,
+    retry: false,
+  });
+  const externalQuery = useQuery({
+    queryKey: ['ratings', 'external'],
+    queryFn: listExternalRatings,
+    retry: false,
+  });
+
+  const works = useMemo(() => worksQuery.data ?? [], [worksQuery.data]);
+  const externalByWork = useMemo(
+    () => groupExternalByWork(externalQuery.data?.items ?? []),
+    [externalQuery.data],
+  );
+  const statusByWork = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof progressStatusMeta>>();
+    for (const progress of progressQuery.data ?? []) {
+      map.set(progress.workId, progressStatusMeta(progress.status));
+    }
+    return map;
+  }, [progressQuery.data]);
+
+  const filtered = useMemo(() => filterWorksByMedia(works, media), [works, media]);
+  const { ranked, unranked } = useMemo(
+    () => rankWorks(filtered, externalByWork, sort),
+    [filtered, externalByWork, sort],
+  );
+
+  const externalTextFor = (work: Work): string | null => {
+    const ratings = externalByWork.get(work.id);
+    if (!ratings || ratings.length === 0) return null;
+    return ratings
+      .map(
+        (rating) =>
+          `${RATING_SOURCE_LABELS[rating.source] ?? rating.source} ${rating.value}/${rating.scale}`,
+      )
+      .join(' · ');
+  };
+
+  return (
+    <div>
+      <PageHeader
+        title="Ranking"
+        description="Peringkat karya menurut rating kamu — atau menurut rating eksternal."
+      />
+
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <MediaFilter options={mediaFilterOptions(works)} value={media} onChange={setMedia} />
+        <div className="ml-auto flex gap-2" role="group" aria-label="Urutan ranking">
+          {(
+            [
+              { value: 'personal', label: 'Rating Saya' },
+              { value: 'external', label: 'Rating Eksternal' },
+            ] as const
+          ).map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={sort === option.value}
+              onClick={() => setSort(option.value)}
+              className={cn(
+                'min-h-11 rounded-full border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                sort === option.value
+                  ? 'border-accent bg-accent text-white'
+                  : 'border-[rgb(var(--color-border))] text-[rgb(var(--color-text-muted))] hover:bg-muted hover:text-current',
+              )}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {sort === 'external' && externalQuery.isError ? (
+        <p className="mb-4 text-sm text-red-600" role="alert">
+          Rating eksternal gagal dimuat — urutan eksternal tidak tersedia saat ini.
+        </p>
+      ) : null}
+
+      {worksQuery.isPending ? (
+        <div aria-busy="true" aria-label="Memuat ranking">
+          <Card className="p-0">
+            <ul className="divide-y divide-[rgb(var(--color-border))]">
+              {[0, 1, 2, 3, 4].map((row) => (
+                <li key={row} className="flex animate-pulse items-center gap-3 px-3 py-2.5">
+                  <span className="h-5 w-8 rounded bg-muted" />
+                  <span className="aspect-[2/3] w-11 rounded bg-muted" />
+                  <span className="flex-1">
+                    <span className="block h-4 w-1/2 rounded bg-muted" />
+                    <span className="mt-2 block h-3 w-1/4 rounded bg-muted" />
+                  </span>
+                  <span className="h-4 w-20 rounded bg-muted" />
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </div>
+      ) : worksQuery.isError ? (
+        <EmptyState
+          title="Gagal memuat ranking"
+          description={
+            worksQuery.error instanceof Error ? worksQuery.error.message : 'Terjadi kesalahan.'
+          }
+          action={<Button onClick={() => void worksQuery.refetch()}>Coba lagi</Button>}
+        />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          icon={<Trophy className="h-8 w-8" />}
+          title="Tidak ada karya"
+          description="Tidak ada karya untuk filter media ini."
+        />
+      ) : (
+        <div className="flex flex-col gap-6">
+          <Card className="p-0">
+            {ranked.length === 0 ? (
+              <p className="px-4 py-6 text-sm text-[rgb(var(--color-text-muted))]">
+                {sort === 'personal'
+                  ? 'Belum ada karya yang dinilai. Beri bintang dari List Saya atau halaman karya.'
+                  : 'Belum ada rating eksternal tersimpan. Refresh rating dari halaman karya dulu.'}
+              </p>
+            ) : (
+              <ol className="divide-y divide-[rgb(var(--color-border))]">
+                {ranked.map(({ work, rank }) => (
+                  <WorkRow
+                    key={work.id}
+                    work={work}
+                    rank={rank}
+                    sort={sort}
+                    statusLabel={statusByWork.get(work.id)?.label ?? null}
+                    statusClass={statusByWork.get(work.id)?.badgeClass ?? null}
+                    externalText={externalTextFor(work)}
+                  />
+                ))}
+              </ol>
+            )}
+          </Card>
+
+          {unranked.length > 0 ? (
+            <section
+              aria-label={sort === 'personal' ? 'Belum dinilai' : 'Belum ada rating eksternal'}
+            >
+              <h2 className="mb-3 text-lg font-semibold">
+                {sort === 'personal' ? 'Belum dinilai' : 'Belum ada rating eksternal'}{' '}
+                <span className="text-sm font-normal text-[rgb(var(--color-text-muted))]">
+                  ({unranked.length})
+                </span>
+              </h2>
+              <Card className="p-0">
+                <ul className="divide-y divide-[rgb(var(--color-border))]">
+                  {unranked.map((work) => (
+                    <WorkRow
+                      key={work.id}
+                      work={work}
+                      rank={null}
+                      sort={sort}
+                      statusLabel={statusByWork.get(work.id)?.label ?? null}
+                      statusClass={statusByWork.get(work.id)?.badgeClass ?? null}
+                      externalText={externalTextFor(work)}
+                    />
+                  ))}
+                </ul>
+              </Card>
+            </section>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
