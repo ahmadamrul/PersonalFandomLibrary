@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
+import { index, integer, real, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 
 // ---------------------------------------------------------------------------
@@ -693,6 +693,10 @@ export const arsipSyncProposals = sqliteTable(
     // by refresh starts NULL again. Shown on the proposal card so
     // the reason survives a reload.
     lastError: text('last_error'),
+    // v1.7.6: hasil cek kesehatan link (JSON string: { url:
+    // { status, reason } } per URL di newLinks), dihitung saat
+    // Refresh; NULL = belum dicek. Ditampilkan di kartu proposal.
+    linkHealth: text('link_health'),
     // v1.7.0: rating (skala 0–100, sama seperti works.rating).
     // old_* is the PFL side, new_* is the Arsip side (0–5 dikali 20);
     // NULL means "proposal ini tidak membawa perubahan rating".
@@ -822,6 +826,73 @@ export const personSocialLinks = sqliteTable(
 );
 
 // ---------------------------------------------------------------------------
+// Multi-sumber rating (v1.7.6)
+// ---------------------------------------------------------------------------
+// work_external_ratings: rating dari sumber luar per karya.
+// - Otomatis (manual = 0): TMDB (opsional, butuh key), AniList,
+//   Jikan/MAL, MangaDex — di-fetch lewat POST
+//   /api/works/:id/ratings/refresh, READ-ONLY (tidak bisa diedit/
+//   dihapus manual; hanya berubah lewat fetch ulang).
+// - Manual (manual = 1): Netflix, WeTV, MyDramaList, Webtoon,
+//   lainnya — diketik user lewat form (sumber, nilai, skala, URL);
+//   BOLEH diedit/dihapus. Netflix TIDAK terhubung API apa pun: rating
+//   dicari user lalu diketik manual + URL sumbernya (keputusan user).
+// value REAL dalam skala `scale` (mis. 8.6 dari 10, 92 dari 100);
+// url wajib. Unique (work_id, source, url) membuat fetch otomatis
+// meng-upsert baris yang sama, bukan menumpuk duplikat. Rating
+// personal TIDAK ada di sini — tetap works.rating 0–100 (bintang
+// 1–5 dikali 20), satu sumber kebenaran dengan rating Arsip.
+export const workExternalRatings = sqliteTable(
+  'work_external_ratings',
+  {
+    id: text('id').primaryKey(),
+    workId: text('work_id')
+      .notNull()
+      .references(() => works.id, { onDelete: 'cascade' }),
+    source: text('source').notNull(),
+    value: real('value').notNull(),
+    scale: real('scale').notNull(),
+    url: text('url').notNull(),
+    manual: integer('manual').notNull().default(0),
+    fetchedAt: integer('fetched_at').notNull(),
+    ...timestamps(),
+  },
+  (t) => [
+    unique('work_external_ratings_work_source_url_unique').on(t.workId, t.source, t.url),
+    index('work_external_ratings_work_id_idx').on(t.workId),
+  ],
+);
+
+// rating_history: riwayat perubahan nilai rating per karya (log
+// rating di bawah bagian rating halaman karya). kind 'personal'
+// (source NULL, skala 100) | 'external' (source = nama sumber,
+// skala baris eksternalnya). old_value NULL = sebelumnya kosong,
+// new_value NULL = dihapus. actor: 'pengguna' (edit UI), 'Arsip
+// Refresh' (apply proposal), 'fetch' (fetch otomatis). Baris HANYA
+// ditulis saat nilai berubah — fetch yang nilainya sama tidak
+// menulis log. Append-only seperti activity_logs.
+export const ratingHistory = sqliteTable(
+  'rating_history',
+  {
+    id: text('id').primaryKey(),
+    workId: text('work_id')
+      .notNull()
+      .references(() => works.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    source: text('source'),
+    oldValue: real('old_value'),
+    newValue: real('new_value'),
+    scale: real('scale'),
+    actor: text('actor').notNull().default('pengguna'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('rating_history_work_id_idx').on(t.workId),
+    index('rating_history_created_at_idx').on(t.createdAt),
+  ],
+);
+
+// ---------------------------------------------------------------------------
 // Inferred row types (select / insert)
 // ---------------------------------------------------------------------------
 
@@ -901,3 +972,7 @@ export type WorkCast = typeof workCast.$inferSelect;
 export type NewWorkCast = typeof workCast.$inferInsert;
 export type PersonCredit = typeof personCredits.$inferSelect;
 export type NewPersonCredit = typeof personCredits.$inferInsert;
+export type WorkExternalRating = typeof workExternalRatings.$inferSelect;
+export type NewWorkExternalRating = typeof workExternalRatings.$inferInsert;
+export type RatingHistory = typeof ratingHistory.$inferSelect;
+export type NewRatingHistory = typeof ratingHistory.$inferInsert;
