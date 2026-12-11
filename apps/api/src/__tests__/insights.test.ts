@@ -41,8 +41,8 @@ describe('insights', () => {
     expect(body.counts.worksMissingDescription).toBe(0);
     expect(body.counts.worksMissingMetadata).toBe(0);
     expect(body.counts.worksWithoutProgress).toBe(0);
-    // Seed: 30 characters, 26 appear in a relationship, 4 do not.
-    expect(body.counts.charactersWithoutRelationships).toBe(4);
+    // Seed v1.7.8: 30 characters, all appear in a relationship.
+    expect(body.counts.charactersWithoutRelationships).toBe(0);
     // Seed: 4 theories, all open/unconfirmed.
     expect(body.counts.unresolvedTheories).toBe(4);
     // Seed titles are all distinct once normalized.
@@ -67,9 +67,6 @@ describe('insights', () => {
       }
     }
     expect(body.items.worksWithoutCover?.[0]?.href).toMatch(/^\/library\//);
-    expect(body.items.charactersWithoutRelationships?.[0]?.href).toMatch(
-      /^\/characters\//,
-    );
     expect(body.items.unresolvedTheories?.[0]?.href).toMatch(/^\/theories\//);
   });
 
@@ -88,20 +85,22 @@ describe('insights', () => {
     expect(item).toBeDefined();
     expect(item?.label).toBe('Overgeared');
     expect(item?.duplicateOf?.label).toBe('Overgeared!');
-    expect(item?.duplicateOf?.id).toBe(
-      (created.json() as { id: string }).id,
-    );
+    expect(item?.duplicateOf?.id).toBe((created.json() as { id: string }).id);
   });
 
   it('counts move when a work gains a progress row', async () => {
-    const baseline = (await insightsApp.inject({ method: 'GET', url: '/api/insights' })).json() as InsightsBody;
+    const baseline = (
+      await insightsApp.inject({ method: 'GET', url: '/api/insights' })
+    ).json() as InsightsBody;
     const work = await app.inject({
       method: 'POST',
       url: '/api/works',
       payload: { title: 'Work Baru Tanpa Progress', mediaType: 'novel', status: 'planned' },
     });
     const workId = (work.json() as { id: string }).id;
-    const before = (await insightsApp.inject({ method: 'GET', url: '/api/insights' })).json() as InsightsBody;
+    const before = (
+      await insightsApp.inject({ method: 'GET', url: '/api/insights' })
+    ).json() as InsightsBody;
     expect(before.counts.worksWithoutProgress).toBe(
       (baseline.counts.worksWithoutProgress ?? 0) + 1,
     );
@@ -112,9 +111,9 @@ describe('insights', () => {
       payload: { workId, status: 'reading', currentChapter: 1 },
     });
     expect(progress.statusCode).toBe(201);
-    const after = (await insightsApp.inject({ method: 'GET', url: '/api/insights' })).json() as InsightsBody;
-    expect(after.counts.worksWithoutProgress).toBe(
-      baseline.counts.worksWithoutProgress ?? 0,
-    );
+    const after = (
+      await insightsApp.inject({ method: 'GET', url: '/api/insights' })
+    ).json() as InsightsBody;
+    expect(after.counts.worksWithoutProgress).toBe(baseline.counts.worksWithoutProgress ?? 0);
   });
 });
