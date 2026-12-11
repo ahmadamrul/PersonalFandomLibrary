@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import {
   BookOpen,
   CheckCircle2,
@@ -13,47 +13,44 @@ import {
   Star,
   Target,
   Users,
-} from "lucide-react";
-import { getDashboard } from "../lib/api";
-import { getInsights, INSIGHT_CATEGORIES, totalInsights } from "../lib/insights";
-import {
-  listCharacters,
-  listWikiPages,
-  useWorkOptions,
-} from "../lib/knowledge";
+} from 'lucide-react';
+import { getDashboard } from '../lib/api';
+import { getInsights, INSIGHT_CATEGORIES, totalInsights } from '../lib/insights';
+import { listCharacters, listWikiPages, useWorkOptions } from '../lib/knowledge';
 import {
   getProgressStats,
   listNotes,
   listProgress,
   progressStatusMeta,
   progressWorkTitle,
-} from "../lib/tracking";
-import { PROGRESS_STATUSES } from "@pfl/shared";
-import { Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
-import { MEDIA_TABS } from "./Library";
+} from '../lib/tracking';
+import { PROGRESS_STATUSES } from '@pfl/shared';
+import { Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
+import { MEDIA_TABS } from './Library';
 
 const STAT_CARDS = [
-  { key: "works", label: "Works", icon: BookOpen },
-  { key: "characters", label: "Characters", icon: Users },
-  { key: "universes", label: "Universes", icon: Globe },
-  { key: "events", label: "Events", icon: History },
-  { key: "notes", label: "Notes", icon: NotebookPen },
-  { key: "discussions", label: "Discussions", icon: MessagesSquare },
-  { key: "theories", label: "Theories", icon: Lightbulb },
-  { key: "inProgress", label: "In Progress", icon: PlayCircle },
-  { key: "completed", label: "Completed", icon: CheckCircle2 },
+  { key: 'works', label: 'Works', icon: BookOpen },
+  { key: 'characters', label: 'Characters', icon: Users },
+  { key: 'wikiPages', label: 'Ensiklopedia (Wiki)', icon: BookOpen },
+  { key: 'universes', label: 'Universes', icon: Globe },
+  { key: 'events', label: 'Events', icon: History },
+  { key: 'notes', label: 'Notes', icon: NotebookPen },
+  { key: 'discussions', label: 'Discussions', icon: MessagesSquare },
+  { key: 'theories', label: 'Theories', icon: Lightbulb },
+  { key: 'inProgress', label: 'In Progress', icon: PlayCircle },
+  { key: 'completed', label: 'Completed', icon: CheckCircle2 },
 ] as const;
 
 export default function Dashboard() {
   const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: ["dashboard"],
+    queryKey: ['dashboard'],
     queryFn: getDashboard,
   });
 
   // Statistik tracking (Fase 5) — query terpisah supaya dashboard yang lama
   // tetap jalan walau statistik gagal dimuat (retry: false, fallback di bawah).
   const progressStatsQuery = useQuery({
-    queryKey: ["progress-stats"],
+    queryKey: ['progress-stats'],
     queryFn: getProgressStats,
     retry: false,
   });
@@ -61,29 +58,29 @@ export default function Dashboard() {
 
   // Lanjutkan: progress aktif terbaru (reading/watching) + judul karyanya.
   const continueQuery = useQuery({
-    queryKey: ["progress", "continue"],
-    queryFn: () => listProgress({ sort: "newest", page: 1, limit: 12 }),
+    queryKey: ['progress', 'continue'],
+    queryFn: () => listProgress({ sort: 'newest', page: 1, limit: 12 }),
     retry: false,
   });
   const worksQuery = useWorkOptions();
   const works = worksQuery.data?.items ?? [];
   const continuing = (continueQuery.data?.items ?? [])
-    .filter((item) => item.status === "reading" || item.status === "watching")
+    .filter((item) => item.status === 'reading' || item.status === 'watching')
     .slice(0, 5);
 
   // Baru diperbarui: gabung karakter + wiki + note terbaru, urut updatedAt.
   const recentCharactersQuery = useQuery({
-    queryKey: ["characters", "recent"],
+    queryKey: ['characters', 'recent'],
     queryFn: () => listCharacters({ page: 1, limit: 5 }),
     retry: false,
   });
   const recentWikiQuery = useQuery({
-    queryKey: ["wiki", "recent"],
-    queryFn: () => listWikiPages({ sort: "newest", page: 1, limit: 5 }),
+    queryKey: ['wiki', 'recent'],
+    queryFn: () => listWikiPages({ sort: 'newest', page: 1, limit: 5 }),
     retry: false,
   });
   const recentNotesQuery = useQuery({
-    queryKey: ["notes", "recent"],
+    queryKey: ['notes', 'recent'],
     queryFn: () => listNotes({ page: 1, limit: 5 }),
     retry: false,
   });
@@ -91,21 +88,21 @@ export default function Dashboard() {
     ...(recentCharactersQuery.data?.items ?? []).map((item) => ({
       id: item.id,
       label: item.name,
-      kind: "Karakter",
+      kind: 'Karakter',
       href: `/characters/${item.id}`,
       updatedAt: Number(item.updatedAt ?? item.createdAt ?? 0),
     })),
     ...(recentWikiQuery.data?.items ?? []).map((item) => ({
       id: item.id,
       label: item.title,
-      kind: "Wiki",
+      kind: 'Wiki',
       href: `/wiki/${item.id}`,
       updatedAt: Number(item.updatedAt ?? item.createdAt ?? 0),
     })),
     ...(recentNotesQuery.data?.items ?? []).map((item) => ({
       id: item.id,
       label: item.title,
-      kind: "Note",
+      kind: 'Note',
       href: `/notes/${item.id}`,
       updatedAt: Number(item.updatedAt ?? item.createdAt ?? 0),
     })),
@@ -116,7 +113,7 @@ export default function Dashboard() {
   // PELY Insights: temuan kualitas data dari API (disembunyikan bila
   // query gagal — retry: false, seksi tidak dirender saat error).
   const insightsQuery = useQuery({
-    queryKey: ["insights"],
+    queryKey: ['insights'],
     queryFn: getInsights,
     retry: false,
   });
@@ -137,7 +134,7 @@ export default function Dashboard() {
         <PageHeader title="Dashboard" description="Ringkasan library kamu." />
         <EmptyState
           title="Gagal memuat dashboard"
-          description={error instanceof Error ? error.message : "Terjadi kesalahan."}
+          description={error instanceof Error ? error.message : 'Terjadi kesalahan.'}
           action={<Button onClick={() => void refetch()}>Coba lagi</Button>}
         />
       </div>
@@ -146,10 +143,7 @@ export default function Dashboard() {
 
   return (
     <div>
-      <PageHeader
-        title="Dashboard"
-        description="Ringkasan library kamu."
-      />
+      <PageHeader title="Dashboard" description="Ringkasan library kamu." />
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-3">
         {STAT_CARDS.map(({ key, label, icon: Icon }) => (
@@ -169,11 +163,7 @@ export default function Dashboard() {
           {MEDIA_TABS.map((tabDef) => (
             <Link
               key={tabDef.id}
-              to={
-                tabDef.id === "all"
-                  ? "/library"
-                  : `/library?tab=${tabDef.id}`
-              }
+              to={tabDef.id === 'all' ? '/library' : `/library?tab=${tabDef.id}`}
               className="rounded-full border border-[rgb(var(--color-border))] bg-surface px-3 py-1.5 text-sm font-medium hover:bg-muted"
             >
               {tabDef.label}
@@ -192,9 +182,7 @@ export default function Dashboard() {
                   <Target className="h-4 w-4" />
                   Di-track
                 </div>
-                <p className="mt-2 text-3xl font-bold tabular-nums">
-                  {progressStats.totalTracked}
-                </p>
+                <p className="mt-2 text-3xl font-bold tabular-nums">{progressStats.totalTracked}</p>
               </Card>
               <Card>
                 <div className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-muted))]">
@@ -202,7 +190,7 @@ export default function Dashboard() {
                   Total chapter
                 </div>
                 <p className="mt-2 text-3xl font-bold tabular-nums">
-                  {progressStats.totalChapters.toLocaleString("id-ID")}
+                  {progressStats.totalChapters.toLocaleString('id-ID')}
                 </p>
               </Card>
               <Card>
@@ -211,7 +199,7 @@ export default function Dashboard() {
                   Total episode
                 </div>
                 <p className="mt-2 text-3xl font-bold tabular-nums">
-                  {progressStats.totalEpisodes.toLocaleString("id-ID")}
+                  {progressStats.totalEpisodes.toLocaleString('id-ID')}
                 </p>
               </Card>
               <Card>
@@ -222,7 +210,7 @@ export default function Dashboard() {
                 <p className="mt-2 text-3xl font-bold tabular-nums">
                   {progressStats.averageRating !== null
                     ? `${progressStats.averageRating}/100`
-                    : "—"}
+                    : '—'}
                 </p>
               </Card>
             </div>
@@ -291,7 +279,7 @@ export default function Dashboard() {
                   <Card className="h-full transition-shadow hover:shadow-md">
                     <p className="font-medium">{progressWorkTitle(item, works)}</p>
                     <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">
-                      {parts.length > 0 ? parts.join(" · ") : "Belum mulai"}
+                      {parts.length > 0 ? parts.join(' · ') : 'Belum mulai'}
                       {` · ${progressStatusMeta(item.status).label}`}
                     </p>
                   </Card>
@@ -380,7 +368,7 @@ export default function Dashboard() {
                 <Card className="h-full transition-shadow hover:shadow-md">
                   <p className="font-medium">{item.title}</p>
                   <p className="mt-1 text-sm capitalize text-[rgb(var(--color-text-muted))]">
-                    {item.mediaType.replaceAll("_", " ")}
+                    {item.mediaType.replaceAll('_', ' ')}
                   </p>
                 </Card>
               </Link>
