@@ -143,7 +143,7 @@ export default function CastFetchPanel({ workId }: { workId: string }) {
                     <img
                       src={member.photoUrl}
                       alt=""
-                      className="h-14 w-11 rounded border border-[rgb(var(--color-border))] object-cover"
+                      className="aspect-[3/4] w-14 rounded-xl border border-[rgb(var(--color-border))] object-cover object-top"
                     />
                   ) : (
                     <div className="flex h-14 w-11 items-center justify-center rounded border border-[rgb(var(--color-border))] bg-muted text-lg font-bold text-[rgb(var(--color-text-muted))]">
