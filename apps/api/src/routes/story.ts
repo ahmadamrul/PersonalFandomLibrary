@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, count, desc, eq, like, or } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, like, or } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { db } from '../db/index.js';
@@ -10,6 +10,7 @@ import {
   locations,
   organizations,
   universes,
+  works,
   type Event,
   type Location,
   type NewEvent,
@@ -166,6 +167,9 @@ interface ParticipantView {
   characterId: string;
   characterName: string;
   role: string | null;
+  /** v1.8.0: chip peserta — penting bisa diklik + foto kotak kecil. */
+  detailImportant: boolean;
+  portraitPath: string | null;
 }
 
 async function findParticipants(eventId: string): Promise<ParticipantView[]> {
@@ -175,12 +179,204 @@ async function findParticipants(eventId: string): Promise<ParticipantView[]> {
       characterId: eventParticipants.characterId,
       characterName: characters.name,
       role: eventParticipants.role,
+      detailImportant: characters.detailImportant,
+      portraitPath: characters.portraitPath,
     })
     .from(eventParticipants)
     .innerJoin(characters, eq(eventParticipants.characterId, characters.id))
     .where(eq(eventParticipants.eventId, eventId))
     .orderBy(asc(characters.name));
-  return rows;
+  return rows.map((row) => ({ ...row, detailImportant: row.detailImportant === 1 }));
+}
+
+/** Peserta untuk banyak event sekaligus (list timeline) — satu query. */
+async function findParticipantsForEvents(
+  eventIds: string[],
+): Promise<Map<string, ParticipantView[]>> {
+  const byEvent = new Map<string, ParticipantView[]>();
+  if (eventIds.length === 0) return byEvent;
+  const rows = await db
+    .select({
+      id: eventParticipants.id,
+      eventId: eventParticipants.eventId,
+      characterId: eventParticipants.characterId,
+      characterName: characters.name,
+      role: eventParticipants.role,
+      detailImportant: characters.detailImportant,
+      portraitPath: characters.portraitPath,
+    })
+    .from(eventParticipants)
+    .innerJoin(characters, eq(eventParticipants.characterId, characters.id))
+    .where(inArray(eventParticipants.eventId, eventIds))
+    .orderBy(asc(characters.name));
+  for (const row of rows) {
+    const { eventId, ...participant } = row;
+    const list = byEvent.get(eventId) ?? [];
+    list.push({ ...participant, detailImportant: row.detailImportant === 1 });
+    byEvent.set(eventId, list);
+  }
+  return byEvent;
+}
+
+// --- Agregat ringan untuk kartu organisasi/lokasi/semesta (v1.8.0) ---
+// Tanpa ubah skema: nama karya/semesta/induk di-resolve batch, anggota
+// organisasi diturunkan dari characters.affiliations (nama organisasi
+// yang tercatat di karakter), hitungan anak dari parent_id.
+
+async function titleMap(
+  table: typeof works | typeof universes,
+  ids: Array<string | null>,
+): Promise<Map<string, string>> {
+  const unique = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+  if (unique.length === 0) return new Map();
+  const rows =
+    table === works
+      ? await db
+          .select({ id: works.id, title: works.title })
+          .from(works)
+          .where(inArray(works.id, unique))
+      : await db
+          .select({ id: universes.id, title: universes.name })
+          .from(universes)
+          .where(inArray(universes.id, unique));
+  return new Map(rows.map((row) => [row.id, row.title]));
+}
+
+export interface OrganizationMember {
+  id: string;
+  name: string;
+  portraitPath: string | null;
+  detailImportant: boolean;
+}
+
+function normalizeAffiliation(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+/** Anggota per organisasi dari affiliations karakter (nama cocok persis,
+ *  tidak peka huruf; karya utama karakter harus cocok bila keduanya ada). */
+async function organizationMembers(
+  orgs: Organization[],
+): Promise<Map<string, OrganizationMember[]>> {
+  const byOrg = new Map<string, OrganizationMember[]>();
+  if (orgs.length === 0) return byOrg;
+  const rows = await db
+    .select({
+      id: characters.id,
+      name: characters.name,
+      workId: characters.workId,
+      portraitPath: characters.portraitPath,
+      detailImportant: characters.detailImportant,
+      affiliations: characters.affiliations,
+    })
+    .from(characters)
+    .orderBy(asc(characters.name));
+  for (const org of orgs) {
+    const target = normalizeAffiliation(org.name);
+    const members = rows
+      .filter(
+        (row) =>
+          (row.affiliations ?? []).some(
+            (affiliation) => normalizeAffiliation(affiliation) === target,
+          ) &&
+          (!org.workId || !row.workId || row.workId === org.workId),
+      )
+      .map((row) => ({
+        id: row.id,
+        name: row.name,
+        portraitPath: row.portraitPath,
+        detailImportant: row.detailImportant === 1,
+      }));
+    // Penting dulu, lalu nama — kartu menampilkan yang paling relevan.
+    members.sort(
+      (a, b) =>
+        Number(b.detailImportant) - Number(a.detailImportant) ||
+        a.name.localeCompare(b.name),
+    );
+    byOrg.set(org.id, members);
+  }
+  return byOrg;
+}
+
+async function enrichOrganizations(orgs: Organization[]) {
+  if (orgs.length === 0) return [];
+  const [workTitles, universeNames, membersByOrg, allOrgs] = await Promise.all([
+    titleMap(
+      works,
+      orgs.map((org) => org.workId),
+    ),
+    titleMap(
+      universes,
+      orgs.map((org) => org.universeId),
+    ),
+    organizationMembers(orgs),
+    db.select({ id: organizations.id, name: organizations.name, parentId: organizations.parentId }).from(organizations),
+  ]);
+  const nameById = new Map(allOrgs.map((org) => [org.id, org.name]));
+  const childCount = new Map<string, number>();
+  for (const org of allOrgs) {
+    if (org.parentId) childCount.set(org.parentId, (childCount.get(org.parentId) ?? 0) + 1);
+  }
+  return orgs.map((org) => {
+    const members = membersByOrg.get(org.id) ?? [];
+    return {
+      ...org,
+      workTitle: org.workId ? (workTitles.get(org.workId) ?? null) : null,
+      universeName: org.universeId ? (universeNames.get(org.universeId) ?? null) : null,
+      parentName: org.parentId ? (nameById.get(org.parentId) ?? null) : null,
+      childCount: childCount.get(org.id) ?? 0,
+      memberCount: members.length,
+      members: members.slice(0, 24),
+    };
+  });
+}
+
+async function enrichLocations(rows: Location[]) {
+  if (rows.length === 0) return [];
+  const [workTitles, universeNames, allLocations] = await Promise.all([
+    titleMap(
+      works,
+      rows.map((row) => row.workId),
+    ),
+    titleMap(
+      universes,
+      rows.map((row) => row.universeId),
+    ),
+    db.select({ id: locations.id, name: locations.name, parentId: locations.parentId }).from(locations),
+  ]);
+  const nameById = new Map(allLocations.map((row) => [row.id, row.name]));
+  const childCount = new Map<string, number>();
+  for (const row of allLocations) {
+    if (row.parentId) childCount.set(row.parentId, (childCount.get(row.parentId) ?? 0) + 1);
+  }
+  return rows.map((row) => ({
+    ...row,
+    workTitle: row.workId ? (workTitles.get(row.workId) ?? null) : null,
+    universeName: row.universeId ? (universeNames.get(row.universeId) ?? null) : null,
+    parentName: row.parentId ? (nameById.get(row.parentId) ?? null) : null,
+    childCount: childCount.get(row.id) ?? 0,
+  }));
+}
+
+async function enrichEvents(rows: Event[]) {
+  if (rows.length === 0) return [];
+  const [workTitles, universeNames, participantsByEvent] = await Promise.all([
+    titleMap(
+      works,
+      rows.map((row) => row.workId),
+    ),
+    titleMap(
+      universes,
+      rows.map((row) => row.universeId),
+    ),
+    findParticipantsForEvents(rows.map((row) => row.id)),
+  ]);
+  return rows.map((row) => ({
+    ...row,
+    workTitle: row.workId ? (workTitles.get(row.workId) ?? null) : null,
+    universeName: row.universeId ? (universeNames.get(row.universeId) ?? null) : null,
+    participants: participantsByEvent.get(row.id) ?? [],
+  }));
 }
 
 // Chronological timeline order: explicit sort_order first (the seed's
@@ -232,7 +428,35 @@ export function storyRoutes(app: FastifyInstance): void {
         .offset((page - 1) * limit),
     ]);
 
-    return paginatedResponse(rows, totalRows[0]?.value ?? 0, page, limit);
+    const [workTitles, locationRows, organizationRows, eventRows] = await Promise.all([
+      titleMap(
+        works,
+        rows.map((row) => row.workId),
+      ),
+      db.select({ universeId: locations.universeId }).from(locations),
+      db.select({ universeId: organizations.universeId }).from(organizations),
+      db.select({ universeId: events.universeId }).from(events),
+    ]);
+    const countByUniverse = (list: Array<{ universeId: string | null }>) => {
+      const map = new Map<string, number>();
+      for (const row of list) {
+        if (row.universeId) map.set(row.universeId, (map.get(row.universeId) ?? 0) + 1);
+      }
+      return map;
+    };
+    const locationCounts = countByUniverse(locationRows);
+    const organizationCounts = countByUniverse(organizationRows);
+    const eventCounts = countByUniverse(eventRows);
+    const items = rows.map((row) => ({
+      ...row,
+      workTitle: row.workId ? (workTitles.get(row.workId) ?? null) : null,
+      counts: {
+        locations: locationCounts.get(row.id) ?? 0,
+        organizations: organizationCounts.get(row.id) ?? 0,
+        events: eventCounts.get(row.id) ?? 0,
+      },
+    }));
+    return paginatedResponse(items, totalRows[0]?.value ?? 0, page, limit);
   });
 
   // Detail: the universe row + short lists of its locations,
@@ -411,7 +635,7 @@ export function storyRoutes(app: FastifyInstance): void {
         .offset((page - 1) * limit),
     ]);
 
-    return paginatedResponse(rows, totalRows[0]?.value ?? 0, page, limit);
+    return paginatedResponse(await enrichLocations(rows), totalRows[0]?.value ?? 0, page, limit);
   });
 
   app.get('/api/locations/:id', async (request, reply) => {
@@ -421,7 +645,7 @@ export function storyRoutes(app: FastifyInstance): void {
       sendError(reply, 404, 'NOT_FOUND', `location ${id} not found`);
       return;
     }
-    return location;
+    return (await enrichLocations([location]))[0] ?? location;
   });
 
   app.post('/api/locations', async (request, reply) => {
@@ -560,7 +784,12 @@ export function storyRoutes(app: FastifyInstance): void {
         .offset((page - 1) * limit),
     ]);
 
-    return paginatedResponse(rows, totalRows[0]?.value ?? 0, page, limit);
+    return paginatedResponse(
+      await enrichOrganizations(rows),
+      totalRows[0]?.value ?? 0,
+      page,
+      limit,
+    );
   });
 
   app.get('/api/organizations/:id', async (request, reply) => {
@@ -570,7 +799,7 @@ export function storyRoutes(app: FastifyInstance): void {
       sendError(reply, 404, 'NOT_FOUND', `organization ${id} not found`);
       return;
     }
-    return organization;
+    return (await enrichOrganizations([organization]))[0] ?? organization;
   });
 
   app.post('/api/organizations', async (request, reply) => {
@@ -704,7 +933,7 @@ export function storyRoutes(app: FastifyInstance): void {
         .offset((page - 1) * limit),
     ]);
 
-    return paginatedResponse(rows, totalRows[0]?.value ?? 0, page, limit);
+    return paginatedResponse(await enrichEvents(rows), totalRows[0]?.value ?? 0, page, limit);
   });
 
   // Detail: the event row + participants (character id + name + role).
@@ -715,7 +944,8 @@ export function storyRoutes(app: FastifyInstance): void {
       sendError(reply, 404, 'NOT_FOUND', `event ${id} not found`);
       return;
     }
-    return { ...event, participants: await findParticipants(id) };
+    const [enriched] = await enrichEvents([event]);
+    return enriched ?? { ...event, participants: await findParticipants(id) };
   });
 
   app.post('/api/events', async (request, reply) => {
