@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { addManualCast, deleteCastRow, parseManualCredits } from '../lib/cast-admin';
-import type { CastRole, ManualCastResult } from '../lib/cast';
+import {
+  addManualCast,
+  deleteCastRow,
+  parseManualCredits,
+  updatePersonDetail,
+} from '../lib/cast-admin';
+import type { CastRole, ManualCastResult, WorkCastItem } from '../lib/cast';
 import { Button, Card, Input } from './ui';
 
 /**
@@ -257,5 +262,60 @@ export function CastDeleteButton({
     <Button variant="ghost" className="mt-2 px-2 py-1 text-xs" onClick={() => setConfirming(true)}>
       Hapus
     </Button>
+  );
+}
+
+
+/**
+ * Toggle penting/tidak pemeran dari mode Edit halaman karya
+ * (v1.7.9) — PRIVAT, hanya dirender router privat. Pendukung yang
+ * sering muncul & penting ditandai penting (kartu foto + bisa
+ * diklik + halaman detail); yang tidak penting cukup teks nama.
+ * Pemeran utama selalu tampil penuh, jadi tidak ada toggle untuknya.
+ * Tanpa ini user tidak bisa mempromosikan nama teks biasa karena
+ * namanya memang tidak bisa diklik ke halaman detail.
+ */
+export function PersonImportanceToggle({
+  workId,
+  member,
+}: {
+  workId: string;
+  member: WorkCastItem;
+}) {
+  const queryClient = useQueryClient();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (member.role === 'main') return null;
+  const important = member.detailImportant === 1;
+
+  async function handleToggle(): Promise<void> {
+    setSaving(true);
+    setError(null);
+    try {
+      await updatePersonDetail(member.personId, { detailImportant: !important });
+      void queryClient.invalidateQueries({ queryKey: ['work-cast', workId] });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengubah tanda penting.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <span className="mt-2 flex flex-wrap items-center gap-2">
+      <Button
+        variant="ghost"
+        className="px-2 py-1 text-xs"
+        onClick={() => void handleToggle()}
+        disabled={saving}
+      >
+        {saving
+          ? 'Menyimpan…'
+          : important
+            ? 'Jadikan teks biasa'
+            : 'Tandai penting'}
+      </Button>
+      {error && <span className="text-xs text-red-600">{error}</span>}
+    </span>
   );
 }
