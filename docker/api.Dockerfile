@@ -33,6 +33,10 @@ COPY --from=build /app/apps/api/src/db/character-portraits.json apps/api/dist/db
 # setelah deploy lewat `docker compose exec api node
 # apps/api/dist/scripts/apply-person-socials.js`.
 COPY --from=build /app/apps/api/src/db/person-socials.json apps/api/dist/db/person-socials.json
+# v1.7.8: script bulk apply detail ala Fandom + datanya — dijalankan
+# sekali setelah deploy lewat `docker compose exec api node
+# apps/api/dist/scripts/apply-detail-backfill.js`.
+COPY --from=build /app/apps/api/src/db/detail-backfill.json apps/api/dist/db/detail-backfill.json
 RUN mkdir -p /data/database /data/storage
 EXPOSE 3001
 CMD ["node", "apps/api/dist/index.js"]
