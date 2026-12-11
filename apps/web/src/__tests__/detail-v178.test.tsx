@@ -285,10 +285,60 @@ describe('ProgressPanel per media (v1.7.8)', () => {
     await waitFor(() => {
       const patch = calls.find((c) => c.method === 'PATCH');
       expect(patch).toBeDefined();
-      expect(JSON.parse(patch?.body ?? '{}')).toMatchObject({
-        status: 'watching',
-        currentEpisode: 4,
-      });
+      // v1.7.9: status tidak dikirim bila dropdown tidak diubah —
+      // simpan posisi saja tidak boleh mengubah status.
+      const body = JSON.parse(patch?.body ?? '{}') as Record<string, unknown>;
+      expect(body).toMatchObject({ currentEpisode: 4 });
+      expect(body.status).toBeUndefined();
+    });
+  });
+
+  it('regresi v1.7.9: data completed ter-load belakangan, dropdown Selesai, Simpan tidak menurunkan ke Rencana', async () => {
+    const calls: { url: string; method: string; body?: string }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        calls.push({
+          url,
+          method: init?.method ?? 'GET',
+          body: typeof init?.body === 'string' ? init.body : undefined,
+        });
+        return jsonResponse({ id: 'prog-sunshine' });
+      }),
+    );
+    const work = { ...makeWork('drama'), status: 'completed' as const };
+    const { rerender } = render(
+      <QueryClientProvider client={client()}>
+        <ProgressPanel work={work} progress={undefined} isPending={true} history={[]} />
+      </QueryClientProvider>,
+    );
+    rerender(
+      <QueryClientProvider client={client()}>
+        <ProgressPanel
+          work={work}
+          progress={{
+            id: 'prog-sunshine',
+            workId: 'work-1',
+            status: 'completed',
+            currentEpisode: 24,
+            updatedAt: '2026-12-12T00:00:00.000Z',
+          }}
+          isPending={false}
+          history={[]}
+        />
+      </QueryClientProvider>,
+    );
+    const select = screen.getByLabelText('Status progress') as HTMLSelectElement;
+    await waitFor(() => expect(select.value).toBe('completed'));
+    expect(screen.getAllByText('Selesai').length).toBeGreaterThan(0);
+    expect((screen.getByLabelText('Episode saat ini') as HTMLInputElement).value).toBe('24');
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
+    await waitFor(() => {
+      const patch = calls.find((c) => c.method === 'PATCH');
+      expect(patch).toBeDefined();
+      const body = JSON.parse(patch?.body ?? '{}') as Record<string, unknown>;
+      expect(body.status).toBeUndefined();
+      expect(body).toMatchObject({ currentEpisode: 24 });
     });
   });
 
