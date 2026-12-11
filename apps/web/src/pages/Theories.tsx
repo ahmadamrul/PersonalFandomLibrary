@@ -1,31 +1,26 @@
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import { Lightbulb, Plus } from "lucide-react";
-import { THEORY_STATUSES, type TheoryStatus } from "@pfl/shared";
-import {
-  listTheories,
-  linkedWorkTitle,
-  theoryStatusMeta,
-  useWorkOptions,
-} from "../lib/knowledge";
-import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
-import Pagination from "../components/Pagination";
+import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { Lightbulb, Plus } from 'lucide-react';
+import { THEORY_STATUSES, type TheoryStatus } from '@pfl/shared';
+import { listTheories, linkedWorkTitle, theoryStatusMeta, useWorkOptions } from '../lib/knowledge';
+import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
+import Pagination from '../components/Pagination';
 
 const PAGE_LIMIT = 12;
 
 const selectClass =
-  "rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent";
+  'rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent';
 
 function statusLabel(status: TheoryStatus): string {
   return theoryStatusMeta(status).label;
 }
 
 export default function Theories() {
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [workId, setWorkId] = useState("");
-  const [status, setStatus] = useState("");
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [workId, setWorkId] = useState('');
+  const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -37,7 +32,7 @@ export default function Theories() {
   }, [search]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: ["theories", debouncedSearch, workId, status, page],
+    queryKey: ['theories', debouncedSearch, workId, status, page],
     queryFn: () =>
       listTheories({
         q: debouncedSearch || undefined,
@@ -54,7 +49,7 @@ export default function Theories() {
   return (
     <div>
       <PageHeader
-        title="Theories"
+        title="Teori"
         description="Teori dan prediksi — hijau berarti terkonfirmasi, kuning masih spekulasi."
         actions={
           <Link to="/theories/new">
@@ -116,7 +111,7 @@ export default function Theories() {
       ) : isError ? (
         <EmptyState
           title="Gagal memuat teori"
-          description={error instanceof Error ? error.message : "Terjadi kesalahan."}
+          description={error instanceof Error ? error.message : 'Terjadi kesalahan.'}
           action={<Button onClick={() => void refetch()}>Coba lagi</Button>}
         />
       ) : data.items.length === 0 ? (
@@ -125,8 +120,8 @@ export default function Theories() {
           title="Belum ada teori"
           description={
             debouncedSearch || workId || status
-              ? "Tidak ada teori yang cocok dengan filter ini."
-              : "Tambahkan teori pertama kamu dari tombol Tambah Teori."
+              ? 'Tidak ada teori yang cocok dengan filter ini.'
+              : 'Tambahkan teori pertama kamu dari tombol Tambah Teori.'
           }
           action={
             <Link to="/theories/new">
