@@ -1,8 +1,8 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { RouterProvider } from "react-router-dom";
-import { router } from "../router";
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { RouterProvider } from 'react-router-dom';
+import { router } from '../router';
 
 const emptyStats = {
   works: 0,
@@ -28,10 +28,10 @@ function renderApp() {
   );
 }
 
-describe("app", () => {
+describe('app', () => {
   beforeEach(() => {
     vi.stubGlobal(
-      "fetch",
+      'fetch',
       vi.fn().mockResolvedValue({
         ok: true,
         json: () => Promise.resolve(emptyStats),
@@ -39,16 +39,16 @@ describe("app", () => {
     );
   });
 
-  it("renders the app title and Dashboard nav", async () => {
+  it('renders the app title and Dashboard nav', async () => {
     renderApp();
     // AuthGuard (build private) cek /api/auth/status dulu; mock fetch di
     // sini menjawab tanpa passwordEnabled → guard menganggap terbuka.
     // Tunggu guard selesai sebelum assert.
-    await screen.findByText("PFL");
+    await screen.findByText('PFL');
     // Title appears twice: sidebar brand + header.
-    expect(screen.getAllByText("PFL").length).toBeGreaterThan(0);
-    expect(screen.getByRole("link", { name: /Dashboard/ })).toBeInTheDocument();
+    expect(screen.getAllByText('PFL').length).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: /Dasbor/ })).toBeInTheDocument();
     // Dashboard loads real (mocked) stats: all zeros, no fabricated numbers.
-    expect(await screen.findByText("Belum ada judul — tambahkan dari Library")).toBeInTheDocument();
+    expect(await screen.findByText('Belum ada judul — tambahkan dari Perpustakaan')).toBeInTheDocument();
   });
 });
