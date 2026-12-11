@@ -8,6 +8,11 @@ import { Badge, Button, Card, Spinner } from '../components/ui';
 import { resolveCoverSrc, resolvePortraitSrc } from '../lib/covers';
 import { CoverImage } from '../components/CoverImage';
 import { MEDIA_TABS } from './Library';
+import {
+  formatLabel,
+  formatMediaTypeLabel,
+  formatWorkStatusLabel,
+} from '../lib/labels';
 
 /**
  * Beranda publik (build "public") — gaya wiki Fandom, baca saja.
@@ -17,10 +22,6 @@ import { MEDIA_TABS } from './Library';
  * (progress, rating pribadi, notes) yang ditampilkan di sini.
  * Semua link mengarah ke rute publik saja.
  */
-
-function formatLabel(value: string): string {
-  return value.replaceAll('_', ' ');
-}
 
 function initials(title: string): string {
   const words = title.trim().split(/\s+/).filter(Boolean);
@@ -73,7 +74,7 @@ export default function PublicHome() {
         </div>
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
           <Link to="/library">
-            <Button>Jelajahi Library</Button>
+            <Button>Jelajahi Perpustakaan</Button>
           </Link>
         </div>
         {stats ? (
@@ -90,11 +91,11 @@ export default function PublicHome() {
             </span>
             <span>
               <span className="font-semibold text-[rgb(var(--color-text))]">{stats.universes}</span>{' '}
-              universe
+              semesta
             </span>
             <span>
               <span className="font-semibold text-[rgb(var(--color-text))]">{stats.events}</span>{' '}
-              event
+              peristiwa
             </span>
           </div>
         ) : null}
@@ -113,7 +114,7 @@ export default function PublicHome() {
             <Spinner className="h-6 w-6" />
           </div>
         ) : featured.length === 0 ? (
-          <p className="text-sm text-[rgb(var(--color-text-muted))]">Belum ada karya di library.</p>
+          <p className="text-sm text-[rgb(var(--color-text-muted))]">Belum ada karya di perpustakaan.</p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {featured.map((work) => (
@@ -136,8 +137,8 @@ export default function PublicHome() {
                       {work.title}
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      <Badge className="capitalize">{formatLabel(work.mediaType)}</Badge>
-                      <Badge className="capitalize">{formatLabel(work.status)}</Badge>
+                      <Badge>{formatMediaTypeLabel(work.mediaType)}</Badge>
+                      <Badge>{formatWorkStatusLabel(work.status)}</Badge>
                     </div>
                     {work.releaseYear ? (
                       <p className="mt-2 text-sm text-[rgb(var(--color-text-muted))]">
@@ -181,7 +182,7 @@ export default function PublicHome() {
           <Link to="/timeline">
             <Card className="flex h-full items-center gap-3 transition-shadow hover:shadow-md">
               <Globe className="h-5 w-5 shrink-0 text-accent" />
-              <span className="font-medium">Timeline</span>
+              <span className="font-medium">Linimasa</span>
             </Card>
           </Link>
         </div>
@@ -212,11 +213,13 @@ export default function PublicHome() {
                     {resolvePortraitSrc(character.portraitPath) ? (
                       <img
                         src={resolvePortraitSrc(character.portraitPath) ?? undefined}
-                        alt={`Potret ${character.name}`}
-                        className="h-14 w-14 shrink-0 rounded-full object-cover"
+                        alt={`Potret ${character.name}
+                        loading="lazy"
+                        decoding="async"`}
+                        className="aspect-[3/4] w-16 shrink-0 rounded-xl border border-[rgb(var(--color-border))] object-cover object-top"
                       />
                     ) : (
-                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-muted text-lg font-bold text-[rgb(var(--color-text-muted))]">
+                      <div className="flex aspect-[3/4] w-16 shrink-0 items-center justify-center rounded-xl border border-[rgb(var(--color-border))] bg-muted text-xl font-bold text-[rgb(var(--color-text-muted))]">
                         {initials(character.name)}
                       </div>
                     )}
@@ -242,9 +245,9 @@ export default function PublicHome() {
       {/* Update terbaru */}
       <section>
         <div className="mb-3 flex items-baseline justify-between gap-2">
-          <h2 className="text-lg font-semibold">Update Terbaru</h2>
+          <h2 className="text-lg font-semibold">Pembaruan Terbaru</h2>
           <Link to="/library" className="text-sm font-medium text-accent hover:underline">
-            Library →
+            Perpustakaan →
           </Link>
         </div>
         {dashboardQuery.isPending ? (
@@ -262,7 +265,7 @@ export default function PublicHome() {
                 <Card className="h-full transition-shadow hover:shadow-md">
                   <p className="font-medium leading-snug">{item.title}</p>
                   <p className="mt-1 text-sm capitalize text-[rgb(var(--color-text-muted))]">
-                    {formatLabel(item.mediaType)}
+                    {formatMediaTypeLabel(item.mediaType)}
                   </p>
                 </Card>
               </Link>
