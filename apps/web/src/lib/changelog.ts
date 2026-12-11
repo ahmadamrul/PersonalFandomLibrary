@@ -15,13 +15,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.7.5',
+    date: '2026-12-11',
+    changes: [
+      'Library kembali memakai pagination bernomor (infinite scroll v1.7.2 dihapus): tidak ada lagi muat otomatis saat scroll atau tombol "Muat lagi" — halaman dipilih lewat nomor halaman + tombol Sebelumnya/Berikutnya, dengan hitungan "Menampilkan X–Y dari Z karya".',
+      'Ukuran halaman grid adaptif: diukur dari grid yang benar-benar ter-render (jumlah kolom hasil auto-fill pada density saat ini) × 3 baris tetap — kartu paling besar 3 kolom × 3 baris = 9 per halaman; kartu dikecilkan, kolom bertambah, isi halaman ikut bertambah supaya grid halaman penuh selalu penuh tanpa slot kosong. Ganti density atau resize jendela menghitung ulang ukuran halaman dan kembali ke halaman 1. Halaman terakhir boleh menampilkan sisa yang lebih sedikit (137 karya tidak habis dibagi).',
+      'Tampilan list juga berpaginasi (tanpa infinite scroll) dengan ukuran halaman tetap 12 baris. Ganti filter, sort, pencarian, atau tab kembali ke halaman 1; halaman lama tetap tampil saat pindah halaman, dan error pindah halaman tampil di footer dengan tombol coba lagi tanpa menghapus daftar.',
+      'Batasan: deploy homelab + cek visual Library di berbagai density/jendela belum dilakukan.',
+    ],
+  },
+  {
     version: '1.7.4',
     date: '2026-12-11',
     changes: [
       'Halaman orang kini punya bagian media sosial: daftar tautan (Instagram, Weibo, Douyin, Xiaohongshu, X, TikTok, YouTube, atau Lainnya) dengan handle bila ada dan penanda akun terverifikasi — tampil di mode privat maupun publik. Di mode privat, tautan bisa ditambahkan (platform, handle opsional, alamat web, dan centang terverifikasi hanya untuk akun resmi yang sudah dicek, bukan akun fans) dan dihapus per tautan dengan konfirmasi dua langkah. Semua tautan diketik manual; tidak ada pengambilan data dari platform mana pun, dan tautan yang sama tidak bisa disimpan dua kali untuk orang dan platform yang sama.',
       'Perubahan data: tabel baru person_social_links (migrasi 0018) — id, id orang, platform, handle, alamat web, penanda terverifikasi, dan waktu; tautan ikut terhapus kalau orangnya dihapus. Dua tautan Instagram terverifikasi yang sudah ada di data awal (Yang Chaoyue, Zhang Ruonan) tidak diubah — keduanya tetap sebagai tautan level karya.',
       'Bulk apply sekali-pakai: data 141 tautan sosmed untuk 94 pemeran (dari riset 8 drama, 205 baris pemeran — 65 tautan terverifikasi, sisanya akun resmi yang sumbernya tercatat tapi centang verifikasinya tidak teramati langsung) + script yang mencocokkan orang by nama persis atau nama ternormalisasi; boleh dijalankan ulang — yang sudah ada dilewati, yang gagal/tidak ketemu dilaporkan tanpa mengubah yang sudah ada. Dijalankan di homelab setelah deploy, di dalam container API.',
-      'Batasan: deploy homelab + jalankan script bulk apply + cek visual bagian media sosial di halaman orang belum dilakukan.',
+      'Batasan: deploy homelab + bulk apply 141 tautan selesai 11 Des 2026 (4 tautan Winwin sempat gagal karena nama, diperbaiki lalu di-apply ulang); cek visual bagian media sosial di halaman orang masih pending.',
     ],
   },
   {
@@ -31,7 +41,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Foto karakter kini bisa dipasang dari halaman detail karakter (mode privat) lewat tombol ganti foto: tempel URL gambar atau pilih file dari perangkat; foto disimpan lokal di server seperti foto pemeran, dan tampil di kartu Characters, halaman detail, beranda publik, dan tab wiki karya. Sebelumnya foto karakter yang sudah tersimpan tidak tampil karena path-nya dipakai mentah sebagai alamat gambar; sekarang semua tempat itu memakai resolver yang sama dengan foto pemeran. Hapus foto kembali ke inisial (konfirmasi dua langkah).',
       'Unduhan foto karakter memakai daftar host yang lebih luas dari cover karya: ditambah CDN gambar Namu Wiki dan CDN gambar statis Fandom Wiki — keduanya hanya menyajikan file gambar statis dan jadi sumber art resmi 23 portrait karakter yang terverifikasi 10 Des 2026. Cover karya tetap memakai daftar host yang lama.',
       'Bulk apply sekali-pakai: data 23 portrait resmi + script yang mencocokkan karakter by nama persis, mengunduh tiap foto lewat helper yang sama, dan mengisi foto karakter; boleh dijalankan ulang — yang sudah berfoto dilewati, yang gagal dilaporkan tanpa mengubah foto yang sudah ada. Dijalankan di homelab setelah deploy, di dalam container API.',
-      'Batasan: deploy homelab + jalankan script bulk apply + cek visual 23 foto karakter di halaman Characters belum dilakukan. Tujuh karakter tanpa art resmi terverifikasi tetap tanpa foto. Dua gambar Damn Reincarnation (Anise Slywood, Kristina Rogeris) berasal dari infobox Fandom Wiki — art resmi, tapi mediumnya (panel manhwa vs ilustrasi novel) tidak terdokumentasi eksplisit di halaman file wiki.',
+      'Batasan: bulk apply 23 portrait selesai di homelab 11 Des 2026 (23 applied, 0 gagal); cek visual 23 foto karakter di halaman Characters masih pending. Tujuh karakter tanpa art resmi terverifikasi tetap tanpa foto. Dua gambar Damn Reincarnation (Anise Slywood, Kristina Rogeris) berasal dari infobox Fandom Wiki — art resmi, tapi mediumnya (panel manhwa vs ilustrasi novel) tidak terdokumentasi eksplisit di halaman file wiki.',
     ],
   },
   {
