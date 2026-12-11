@@ -6,7 +6,7 @@ import Dashboard from '../pages/Dashboard';
 import NoteDetail from '../pages/NoteDetail';
 import ProgressForm from '../pages/ProgressForm';
 import Search from '../pages/Search';
-import Tracker from '../pages/Tracker';
+import ListSaya from '../pages/ListSaya';
 import type { ListPage } from '../lib/knowledge';
 import type { Progress, Note, ProgressStats, SearchResponse } from '../lib/tracking';
 import type { WorksPage } from '../lib/works';
@@ -92,7 +92,7 @@ function jsonResponse(data: unknown) {
   });
 }
 
-describe('Tracker', () => {
+describe('List Saya (menyerap Tracker, v1.8.0)', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
   });
@@ -108,19 +108,21 @@ describe('Tracker', () => {
     );
     renderWithProviders(
       <Routes>
-        <Route path="/tracker" element={<Tracker />} />
+        <Route path="/list" element={<ListSaya />} />
       </Routes>,
-      ['/tracker'],
+      ['/list'],
     );
 
     expect(await screen.findByText('Legendary Hero')).toBeInTheDocument();
     expect(screen.getByText('Overgeared')).toBeInTheDocument();
-    expect(screen.getByText('Ch. 1302')).toBeInTheDocument();
-    expect(screen.getByText('Ch. 2059')).toBeInTheDocument();
-    expect(screen.getByText('Halaman 1 dari 1 · 2 progress')).toBeInTheDocument();
+    // Dikelompokkan per status progress.
+    expect(screen.getByRole('heading', { name: /Lagi Dibaca/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Selesai/ })).toBeInTheDocument();
+    expect(screen.getByText(/Chapter 1302/)).toBeInTheDocument();
+    expect(screen.getByText(/Chapter 2059/)).toBeInTheDocument();
   });
 
-  it('tombol + Ch. mengirim PATCH chapter +1', async () => {
+  it('tombol +1 mengirim PATCH chapter +1', async () => {
     const fetchMock = vi.fn((url: string, init?: RequestInit) => {
       if (url.includes('/api/works')) return jsonResponse(worksPage);
       if (url.includes('/api/progress/prog-1') && init?.method === 'PATCH') {
@@ -132,14 +134,15 @@ describe('Tracker', () => {
     vi.stubGlobal('fetch', fetchMock);
     renderWithProviders(
       <Routes>
-        <Route path="/tracker" element={<Tracker />} />
+        <Route path="/list" element={<ListSaya />} />
       </Routes>,
-      ['/tracker'],
+      ['/list'],
     );
 
     await screen.findByText('Legendary Hero');
-    // Tombol "+ Ch." pertama (untuk progress Legendary Hero).
-    fireEvent.click(screen.getAllByText('Ch.').at(0)!);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Tambah progress Legendary Hero +1' }),
+    );
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
@@ -332,8 +335,8 @@ describe('Dashboard progress stats', () => {
       ['/'],
     );
 
-    expect(await screen.findByText('Tracking')).toBeInTheDocument();
-    expect(screen.getByText('Di-track')).toBeInTheDocument();
+    expect(await screen.findByText('Pelacakan')).toBeInTheDocument();
+    expect(screen.getByText('Dilacak')).toBeInTheDocument();
     expect(screen.getByText('Ensiklopedia (Wiki)')).toBeInTheDocument();
     expect(screen.getAllByText('11').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('90/100')).toBeInTheDocument();
@@ -370,7 +373,7 @@ describe('workProgressPercent', () => {
   });
 });
 
-describe('Tracker — % progress', () => {
+describe('List Saya — % progress', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
   });
@@ -408,12 +411,12 @@ describe('Tracker — % progress', () => {
     );
     renderWithProviders(
       <Routes>
-        <Route path="/tracker" element={<Tracker />} />
+        <Route path="/list" element={<ListSaya />} />
       </Routes>,
-      ['/tracker'],
+      ['/list'],
     );
 
     expect(await screen.findByText('Legendary Hero')).toBeInTheDocument();
-    expect(screen.getByText('Ch. 21 · 21%')).toBeInTheDocument();
+    expect(screen.getByText(/Chapter 21\/100 · 21%/)).toBeInTheDocument();
   });
 });
