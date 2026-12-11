@@ -4,11 +4,8 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { db } from '../db/index.js';
 import { wikiPages, type NewWikiPage, type WikiPage } from '../db/schema.js';
-import {
-  formatZodError,
-  isUniqueConstraintError,
-  sendError,
-} from '../lib/errors.js';
+import { logEntityChange } from '../lib/activity.js';
+import { formatZodError, isUniqueConstraintError, sendError } from '../lib/errors.js';
 import { paginatedResponse, parsePagination } from '../lib/pagination.js';
 
 // ---------------------------------------------------------------------------
@@ -59,11 +56,7 @@ const wikiPatchSchema = wikiInputSchema.partial();
 type WikiInput = z.infer<typeof wikiInputSchema>;
 
 async function findWikiPage(id: string): Promise<WikiPage | undefined> {
-  const rows = await db
-    .select()
-    .from(wikiPages)
-    .where(eq(wikiPages.id, id))
-    .limit(1);
+  const rows = await db.select().from(wikiPages).where(eq(wikiPages.id, id)).limit(1);
   const row = rows[0];
   return row === undefined ? undefined : row;
 }
@@ -81,12 +74,7 @@ export function wikiRoutes(app: FastifyInstance): void {
     const conditions = [];
     if (q !== undefined && q !== '') {
       const pattern = `%${q}%`;
-      conditions.push(
-        or(
-          like(wikiPages.title, pattern),
-          like(wikiPages.contentMarkdown, pattern),
-        ),
-      );
+      conditions.push(or(like(wikiPages.title, pattern), like(wikiPages.contentMarkdown, pattern)));
     }
     if (workId !== undefined) conditions.push(eq(wikiPages.workId, workId));
 
@@ -149,12 +137,7 @@ export function wikiRoutes(app: FastifyInstance): void {
       await db.insert(wikiPages).values(values);
     } catch (err) {
       if (isUniqueConstraintError(err)) {
-        sendError(
-          reply,
-          409,
-          'CONFLICT',
-          `a wiki page already exists for work ${data.workId}`,
-        );
+        sendError(reply, 409, 'CONFLICT', `a wiki page already exists for work ${data.workId}`);
         return;
       }
       throw err;
@@ -165,6 +148,14 @@ export function wikiRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'wiki page was not created');
       return;
     }
+    await logEntityChange({
+      action: 'create',
+      entityType: 'wiki',
+      entityId: id,
+      title: created.title,
+      before: null,
+      after: { ...created },
+    });
     return reply.status(201).send(created);
   });
 
@@ -207,12 +198,7 @@ export function wikiRoutes(app: FastifyInstance): void {
       await db.update(wikiPages).set(patch).where(eq(wikiPages.id, id));
     } catch (err) {
       if (isUniqueConstraintError(err)) {
-        sendError(
-          reply,
-          409,
-          'CONFLICT',
-          `a wiki page already exists for work ${data.workId}`,
-        );
+        sendError(reply, 409, 'CONFLICT', `a wiki page already exists for work ${data.workId}`);
         return;
       }
       throw err;
@@ -223,6 +209,14 @@ export function wikiRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'wiki page was not updated');
       return;
     }
+    await logEntityChange({
+      action: 'update',
+      entityType: 'wiki',
+      entityId: id,
+      title: updated.title,
+      before: { ...existing },
+      after: { ...updated },
+    });
     return updated;
   });
 
@@ -234,6 +228,14 @@ export function wikiRoutes(app: FastifyInstance): void {
       return;
     }
     await db.delete(wikiPages).where(eq(wikiPages.id, id));
+    await logEntityChange({
+      action: 'delete',
+      entityType: 'wiki',
+      entityId: id,
+      title: existing.title,
+      before: { ...existing },
+      after: null,
+    });
     return reply.status(204).send();
   });
 }
