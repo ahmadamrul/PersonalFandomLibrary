@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode } from 'react';
 
 /**
  * Renderer markdown minimal yang aman — tanpa dangerouslySetInnerHTML.
@@ -8,13 +8,13 @@ import type { ReactNode } from "react";
  */
 
 function isSafeHref(href: string): boolean {
-  return href.startsWith("http://") || href.startsWith("https://") || href.startsWith("/");
+  return href.startsWith('http://') || href.startsWith('https://') || href.startsWith('/');
 }
 
 function renderInline(text: string, keyPrefix: string): ReactNode[] {
   // Tokenisasi inline: **bold**, *italic*, `code`, [label](url).
   const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
-  const parts = text.split(pattern).filter((part) => part !== "");
+  const parts = text.split(pattern).filter((part) => part !== '');
   return parts.map((part, index) => {
     const key = `${keyPrefix}-${index}`;
     const bold = /^\*\*([^*]+)\*\*$/.exec(part);
@@ -24,10 +24,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
     const code = /^`([^`]+)`$/.exec(part);
     if (code?.[1]) {
       return (
-        <code
-          key={key}
-          className="rounded bg-muted px-1 py-0.5 text-[0.85em] font-mono"
-        >
+        <code key={key} className="break-all rounded bg-muted px-1 py-0.5 text-[0.85em] font-mono">
           {code[1]}
         </code>
       );
@@ -40,9 +37,9 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
           <a
             key={key}
             href={href}
-            target={href.startsWith("http") ? "_blank" : undefined}
-            rel={href.startsWith("http") ? "noreferrer" : undefined}
-            className="text-accent underline underline-offset-2"
+            target={href.startsWith('http') ? '_blank' : undefined}
+            rel={href.startsWith('http') ? 'noreferrer' : undefined}
+            className="break-all text-accent underline underline-offset-2"
           >
             {link[1]}
           </a>
@@ -55,31 +52,31 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
 }
 
 type Block =
-  | { kind: "heading"; level: 1 | 2 | 3; text: string }
-  | { kind: "list"; ordered: boolean; items: string[] }
-  | { kind: "paragraph"; text: string };
+  | { kind: 'heading'; level: 1 | 2 | 3; text: string }
+  | { kind: 'list'; ordered: boolean; items: string[] }
+  | { kind: 'paragraph'; text: string };
 
 function parseBlocks(markdown: string): Block[] {
-  const lines = markdown.split("\n");
+  const lines = markdown.split('\n');
   const blocks: Block[] = [];
   let paragraph: string[] = [];
 
   const flushParagraph = () => {
     if (paragraph.length > 0) {
-      blocks.push({ kind: "paragraph", text: paragraph.join(" ") });
+      blocks.push({ kind: 'paragraph', text: paragraph.join(' ') });
       paragraph = [];
     }
   };
 
   let i = 0;
   while (i < lines.length) {
-    const line = lines[i] ?? "";
+    const line = lines[i] ?? '';
     const trimmed = line.trim();
     const heading = /^(#{1,3})\s+(.+)$/.exec(trimmed);
     if (heading?.[1] && heading[2]) {
       flushParagraph();
       blocks.push({
-        kind: "heading",
+        kind: 'heading',
         level: heading[1].length as 1 | 2 | 3,
         text: heading[2],
       });
@@ -93,7 +90,7 @@ function parseBlocks(markdown: string): Block[] {
       const items: string[] = [];
       const orderedList = Boolean(ordered);
       while (i < lines.length) {
-        const itemLine = (lines[i] ?? "").trim();
+        const itemLine = (lines[i] ?? '').trim();
         const u = /^[-*]\s+(.+)$/.exec(itemLine);
         const o = /^\d+\.\s+(.+)$/.exec(itemLine);
         if (orderedList && o?.[1]) {
@@ -106,10 +103,10 @@ function parseBlocks(markdown: string): Block[] {
           break;
         }
       }
-      blocks.push({ kind: "list", ordered: orderedList, items });
+      blocks.push({ kind: 'list', ordered: orderedList, items });
       continue;
     }
-    if (trimmed === "") {
+    if (trimmed === '') {
       flushParagraph();
       i += 1;
       continue;
@@ -127,9 +124,9 @@ export default function Markdown({ content }: { content: string }) {
     return <p className="text-sm text-[rgb(var(--color-text-muted))]">—</p>;
   }
   return (
-    <div className="space-y-3 text-sm leading-relaxed">
+    <div className="min-w-0 space-y-3 break-words text-sm leading-relaxed">
       {blocks.map((block, index) => {
-        if (block.kind === "heading") {
+        if (block.kind === 'heading') {
           if (block.level === 1) {
             return (
               <h2 key={index} className="text-xl font-bold tracking-tight">
@@ -150,14 +147,12 @@ export default function Markdown({ content }: { content: string }) {
             </h4>
           );
         }
-        if (block.kind === "list") {
-          const ListTag = block.ordered ? "ol" : "ul";
+        if (block.kind === 'list') {
+          const ListTag = block.ordered ? 'ol' : 'ul';
           return (
             <ListTag
               key={index}
-              className={
-                block.ordered ? "list-decimal space-y-1 pl-5" : "list-disc space-y-1 pl-5"
-              }
+              className={block.ordered ? 'list-decimal space-y-1 pl-5' : 'list-disc space-y-1 pl-5'}
             >
               {block.items.map((item, itemIndex) => (
                 <li key={itemIndex}>{renderInline(item, `li-${index}-${itemIndex}`)}</li>
