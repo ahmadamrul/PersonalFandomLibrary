@@ -40,15 +40,15 @@ describe('characters', () => {
   });
 
   it('GET /api/characters filters by q (name/description)', async () => {
-    // 'Jishuka' appears in Jishuka's own name and in Grid's description.
+    // 'Jishuka' appears in Jishuka's own name and in Grid's and Yura's descriptions (v1.7.8).
     const res = await app.inject({
       method: 'GET',
       url: '/api/characters?q=Jishuka&limit=100',
     });
     expect(res.statusCode).toBe(200);
     const body = res.json() as { total: number; items: { id: string }[] };
-    expect(body.total).toBe(2);
-    expect(body.items.map((item) => item.id).sort()).toEqual(['grid', 'jishuka']);
+    expect(body.total).toBe(3);
+    expect(body.items.map((item) => item.id).sort()).toEqual(['grid', 'jishuka', 'yura']);
   });
 
   it('GET /api/characters/:id returns detail + relationships + appearances + work', async () => {
@@ -105,9 +105,11 @@ describe('characters', () => {
       fromCharacter: { id: string; name: string };
       toCharacter: { id: string; name: string };
     }[];
-    // Lysinas is only ever a target in the seed, so all are incoming.
+    // Lysinas is a target of Leo (incoming) and, since v1.7.8, also
+    // has an outgoing ally relationship to Luna.
     expect(body.length).toBeGreaterThan(0);
-    expect(body.every((rel) => rel.direction === 'incoming')).toBe(true);
+    expect(body.some((rel) => rel.direction === 'incoming')).toBe(true);
+    expect(body.some((rel) => rel.direction === 'outgoing')).toBe(true);
     const partner = body.find((rel) => rel.type === 'partner');
     expect(partner?.fromCharacter.name).toBe('Leo Plove');
     expect(partner?.toCharacter.name).toBe('Lysinas');
@@ -245,7 +247,7 @@ describe('characters: backfilled descriptions (migration 0010)', () => {
     const cases: [string, string, string][] = [
       ['sienna-merdein', 'Archmage jenius dari keluarga Merdein', 'Keluarga Merdein'],
       ['anise-slywood', 'Saintess Yuras', 'Yuras'],
-      ['kristina-rogeris', 'Saint Yuras saat ini', 'Lionhearts'],
+      ['kristina-rogeris', 'Santa baru Yuras', 'Lionhearts'],
     ];
     for (const [id, descriptionPart, affiliation] of cases) {
       const res = await app.inject({
