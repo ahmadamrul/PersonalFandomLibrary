@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
-import { listUniverses, useWorkOptions } from "./knowledge";
-import { request } from "./works";
+import { useQuery } from '@tanstack/react-query';
+import { listUniverses, useWorkOptions } from './knowledge';
+import { request } from './works';
 
 /**
  * Tipe + API client Fase 7 (Knowledge Graph).
@@ -15,15 +15,15 @@ import { request } from "./works";
  */
 
 export type GraphNodeType =
-  | "work"
-  | "character"
-  | "universe"
-  | "location"
-  | "organization"
-  | "event"
-  | "note"
-  | "theory"
-  | "discussion";
+  | 'work'
+  | 'character'
+  | 'universe'
+  | 'location'
+  | 'organization'
+  | 'event'
+  | 'note'
+  | 'theory'
+  | 'discussion';
 
 export interface GraphNode {
   id: string;
@@ -54,12 +54,12 @@ export interface GraphParams {
 
 export function getGraph(params: GraphParams = {}): Promise<GraphData> {
   const search = new URLSearchParams();
-  if (params.workId) search.set("workId", params.workId);
-  if (params.universeId) search.set("universeId", params.universeId);
-  if (params.depth !== undefined) search.set("depth", String(params.depth));
-  if (params.limit !== undefined) search.set("limit", String(params.limit));
+  if (params.workId) search.set('workId', params.workId);
+  if (params.universeId) search.set('universeId', params.universeId);
+  if (params.depth !== undefined) search.set('depth', String(params.depth));
+  if (params.limit !== undefined) search.set('limit', String(params.limit));
   const query = search.toString();
-  return request<GraphData>(`/graph${query ? `?${query}` : ""}`);
+  return request<GraphData>(`/graph${query ? `?${query}` : ''}`);
 }
 
 export function getCharacterGraph(characterId: string): Promise<GraphData> {
@@ -68,7 +68,7 @@ export function getCharacterGraph(characterId: string): Promise<GraphData> {
 
 export function useGraph(params: GraphParams, enabled = true) {
   return useQuery({
-    queryKey: ["graph", params],
+    queryKey: ['graph', params],
     queryFn: () => getGraph(params),
     enabled,
   });
@@ -76,8 +76,8 @@ export function useGraph(params: GraphParams, enabled = true) {
 
 export function useCharacterGraph(characterId: string | null) {
   return useQuery({
-    queryKey: ["graph", "character", characterId],
-    queryFn: () => getCharacterGraph(characterId ?? ""),
+    queryKey: ['graph', 'character', characterId],
+    queryFn: () => getCharacterGraph(characterId ?? ''),
     enabled: Boolean(characterId),
   });
 }
@@ -86,7 +86,7 @@ export function useCharacterGraph(characterId: string | null) {
 export function useGraphFilterOptions() {
   const worksQuery = useWorkOptions();
   const universesQuery = useQuery({
-    queryKey: ["universes", "options"],
+    queryKey: ['universes', 'options'],
     queryFn: () => listUniverses({ limit: 100 }),
     staleTime: 5 * 60 * 1000,
   });
@@ -98,61 +98,73 @@ export function useGraphFilterOptions() {
 /* ------------------------------------------------------------------ */
 
 export const GRAPH_NODE_COLORS: Record<GraphNodeType, string> = {
-  work: "#6366f1",
-  character: "#10b981",
-  universe: "#f59e0b",
-  location: "#0ea5e9",
-  organization: "#f43f5e",
-  event: "#8b5cf6",
-  note: "#64748b",
-  theory: "#f97316",
-  discussion: "#14b8a6",
+  work: '#6366f1',
+  character: '#10b981',
+  universe: '#f59e0b',
+  location: '#0ea5e9',
+  organization: '#f43f5e',
+  event: '#8b5cf6',
+  note: '#64748b',
+  theory: '#f97316',
+  discussion: '#14b8a6',
 };
 
 export const GRAPH_NODE_TYPE_LABELS: Record<GraphNodeType, string> = {
-  work: "Karya",
-  character: "Karakter",
-  universe: "Universe",
-  location: "Lokasi",
-  organization: "Organisasi",
-  event: "Event",
-  note: "Catatan",
-  theory: "Teori",
-  discussion: "Diskusi",
+  work: 'Karya',
+  character: 'Karakter',
+  universe: 'Universe',
+  location: 'Lokasi',
+  organization: 'Organisasi',
+  event: 'Event',
+  note: 'Catatan',
+  theory: 'Teori',
+  discussion: 'Diskusi',
 };
 
 export function graphNodeColor(type: string): string {
-  return (
-    (GRAPH_NODE_COLORS as Record<string, string>)[type] ?? "#64748b"
-  );
+  return (GRAPH_NODE_COLORS as Record<string, string>)[type] ?? '#64748b';
 }
 
 export function graphNodeTypeLabel(type: string): string {
-  return (
-    (GRAPH_NODE_TYPE_LABELS as Record<string, string>)[type] ?? type
-  );
+  return (GRAPH_NODE_TYPE_LABELS as Record<string, string>)[type] ?? type;
+}
+
+const GRAPH_EDGE_TYPE_LABELS: Record<string, string> = {
+  belongs_to: 'bagian dari',
+  appears_in: 'muncul di',
+  participates_in: 'ikut serta di',
+  in_universe: 'di semesta',
+  about: 'tentang',
+  contains: 'berisi',
+  relationship: 'berelasi dengan',
+};
+
+/** Label Bahasa Indonesia untuk tipe relasi graph; nilai tak dikenal
+ *  diteruskan dengan underscore jadi spasi (tidak mentah). */
+export function graphEdgeTypeLabel(type: string): string {
+  return GRAPH_EDGE_TYPE_LABELS[type] ?? type.replaceAll('_', ' ');
 }
 
 /** Route halaman detail untuk sebuah node, bila tipenya punya halaman. */
 export function graphNodePath(node: GraphNode): string | null {
   switch (node.type) {
-    case "work":
+    case 'work':
       return `/library/${node.id}`;
-    case "character":
+    case 'character':
       return `/characters/${node.id}`;
-    case "universe":
+    case 'universe':
       return `/universes/${node.id}`;
-    case "location":
+    case 'location':
       return `/locations/${node.id}`;
-    case "organization":
+    case 'organization':
       return `/organizations/${node.id}`;
-    case "event":
+    case 'event':
       return `/events/${node.id}`;
-    case "note":
+    case 'note':
       return `/notes/${node.id}`;
-    case "theory":
+    case 'theory':
       return `/theories/${node.id}`;
-    case "discussion":
+    case 'discussion':
       return `/discussions/${node.id}`;
     default:
       return null;
@@ -179,15 +191,15 @@ export function hashString(value: string): number {
 }
 
 const TYPE_RING_ORDER: GraphNodeType[] = [
-  "work",
-  "character",
-  "universe",
-  "location",
-  "organization",
-  "event",
-  "note",
-  "theory",
-  "discussion",
+  'work',
+  'character',
+  'universe',
+  'location',
+  'organization',
+  'event',
+  'note',
+  'theory',
+  'discussion',
 ];
 
 /** Jarak minimum antar pusat node — diameter node + ruang label. */
@@ -252,9 +264,7 @@ export function layoutGraph(
       pos.set(node.id, { x: initial.x, y: initial.y });
       return;
     }
-    const angle =
-      (index / ordered.length) * Math.PI * 2 +
-      ((hashString(node.id) % 60) / 60) * 0.6;
+    const angle = (index / ordered.length) * Math.PI * 2 + ((hashString(node.id) % 60) / 60) * 0.6;
     pos.set(node.id, {
       x: cx + startRadius * Math.cos(angle),
       y: cy + startRadius * Math.sin(angle) * (height / width),
@@ -304,13 +314,11 @@ export function layoutGraph(
         if (dist > repulsionCutoff) continue;
         // Jarak minimum: dorong lebih keras kalau terlalu dekat.
         const minDist = MIN_NODE_DISTANCE;
-        const force =
-          dist < minDist
-            ? (k * k) / dist + (minDist - dist) * 2
-            : (k * k) / dist;
+        const force = dist < minDist ? (k * k) / dist + (minDist - dist) * 2 : (k * k) / dist;
         dx /= dist;
         dy /= dist;
-        if (a.id !== focusId) {          const d = disp.get(a.id);
+        if (a.id !== focusId) {
+          const d = disp.get(a.id);
           if (d) {
             d.x += dx * force;
             d.y += dy * force;
@@ -382,14 +390,9 @@ export function layoutGraph(
 }
 
 /** Label node dipotong supaya muat di bawah lingkaran SVG. */
-export function truncateLabel(
-  label: string | null | undefined,
-  maxLength = 14,
-): string {
-  if (!label) return "";
-  return label.length > maxLength
-    ? `${label.slice(0, maxLength - 1)}…`
-    : label;
+export function truncateLabel(label: string | null | undefined, maxLength = 14): string {
+  if (!label) return '';
+  return label.length > maxLength ? `${label.slice(0, maxLength - 1)}…` : label;
 }
 
 /**
@@ -420,10 +423,8 @@ export function computeLabelSides(
       y2: isAbove ? p.y - 8 : p.y + 30,
     };
   };
-  const overlaps = (
-    a: ReturnType<typeof box>,
-    b: ReturnType<typeof box>,
-  ): boolean => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
+  const overlaps = (a: ReturnType<typeof box>, b: ReturnType<typeof box>): boolean =>
+    a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
 
   // Ulangi beberapa pass: membalik satu pasangan bisa menciptakan tabrakan
   // baru dengan pasangan yang sudah diproses — ulangi sampai stabil.
