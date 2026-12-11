@@ -127,9 +127,21 @@ export async function deleteWikiPage(id: string): Promise<void> {
 /* Characters                                                          */
 /* ------------------------------------------------------------------ */
 
+export interface RelationshipEndpoint {
+  id: string;
+  /** Bentuk API nyata: name. title = bentuk lama/mock. */
+  name?: string;
+  title?: string;
+  detailImportant?: boolean;
+}
+
 export interface CharacterRelationship {
   id: string;
   type: string;
+  /** Label terstruktur (v1.7.8) + label dari sudut pandang karakter dibuka. */
+  label?: string | null;
+  displayLabel?: string | null;
+  displayLabelId?: string | null;
   description?: string | null;
   /**
    * Bentuk nyata API (characters.ts findRelationships): kedua arah
@@ -137,8 +149,8 @@ export interface CharacterRelationship {
    * yang sedang dibuka dan kedua ujungnya ter-embed.
    */
   direction?: 'outgoing' | 'incoming';
-  fromCharacter?: LinkedWork | null;
-  toCharacter?: LinkedWork | null;
+  fromCharacter?: RelationshipEndpoint | null;
+  toCharacter?: RelationshipEndpoint | null;
   /** Id karakter lawan relasi (bila API mengembalikannya datar). */
   characterId?: string;
   characterName?: string;
@@ -174,6 +186,17 @@ export interface Character {
   abilities?: string[] | null;
   affiliations?: string[] | null;
   firstAppearance?: string | null;
+  /** Infobox ala Fandom (v1.7.8). */
+  birthDateText?: string | null;
+  gender?: string | null;
+  ageText?: string | null;
+  status?: string | null;
+  species?: string | null;
+  occupationTitle?: string | null;
+  /** 1 = karakter penting (detail + bisa diklik); 0 = pendukung tidak terlalu penting. */
+  detailImportant?: number;
+  /** Role terkuat dari appearances (list endpoint, v1.7.8). */
+  role?: string;
   workTitle?: string | null;
   work?: LinkedWork | null;
   relationships?: CharacterRelationship[];
@@ -191,6 +214,25 @@ export interface CharacterInput {
   affiliations?: string[];
   firstAppearance?: string;
   altNames?: string[];
+  birthDateText?: string | null;
+  gender?: string | null;
+  ageText?: string | null;
+  status?: string | null;
+  species?: string | null;
+  occupationTitle?: string | null;
+  detailImportant?: boolean;
+}
+
+/**
+ * Nama karakter bisa diklik hanya bila karakter utama atau
+ * ditandai penting; pendukung yang tidak terlalu penting cukup
+ * nama teks biasa (v1.7.8).
+ */
+export function isCharacterClickable(character: {
+  detailImportant?: number;
+  role?: string;
+}): boolean {
+  return character.detailImportant === 1 || character.role === 'main';
 }
 
 export function listCharacters(params: {
@@ -264,16 +306,32 @@ export function removeCharacterPortrait(id: string): Promise<Character> {
  * adalah ujung yang id-nya bukan selfId. Bentuk datar/embed lain tetap
  * didukung sebagai fallback.
  */
-export function relationshipTarget(rel: CharacterRelationship, selfId?: string): LinkedWork | null {
+export function relationshipTarget(
+  rel: CharacterRelationship,
+  selfId?: string,
+): { id: string; title: string; detailImportant?: boolean } | null {
+  const normalize = (
+    endpoint: RelationshipEndpoint | LinkedWork | null | undefined,
+  ): { id: string; title: string; detailImportant?: boolean } | null => {
+    if (!endpoint) return null;
+    const name =
+      'name' in endpoint && endpoint.name ? endpoint.name : (endpoint as LinkedWork).title;
+    return {
+      id: endpoint.id,
+      title: name ?? endpoint.id,
+      detailImportant:
+        'detailImportant' in endpoint ? endpoint.detailImportant : undefined,
+    };
+  };
   if (rel.fromCharacter && rel.toCharacter) {
     if (selfId) {
-      if (rel.fromCharacter.id === selfId) return rel.toCharacter;
-      if (rel.toCharacter.id === selfId) return rel.fromCharacter;
+      if (rel.fromCharacter.id === selfId) return normalize(rel.toCharacter);
+      if (rel.toCharacter.id === selfId) return normalize(rel.fromCharacter);
     }
-    return rel.toCharacter;
+    return normalize(rel.toCharacter);
   }
-  if (rel.character) return rel.character;
-  if (rel.to) return rel.to;
+  if (rel.character) return normalize(rel.character);
+  if (rel.to) return normalize(rel.to);
   if (rel.characterId) {
     return { id: rel.characterId, title: rel.characterName ?? rel.characterId };
   }
