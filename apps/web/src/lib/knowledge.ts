@@ -133,6 +133,8 @@ export interface RelationshipEndpoint {
   name?: string;
   title?: string;
   detailImportant?: boolean;
+  /** Foto karakter lawan relasi (v1.8.0) — untuk thumbnail kotak. */
+  portraitPath?: string | null;
 }
 
 export interface CharacterRelationship {
@@ -326,10 +328,20 @@ export function removeCharacterPortrait(id: string): Promise<Character> {
 export function relationshipTarget(
   rel: CharacterRelationship,
   selfId?: string,
-): { id: string; title: string; detailImportant?: boolean } | null {
+): {
+  id: string;
+  title: string;
+  detailImportant?: boolean;
+  portraitPath?: string | null;
+} | null {
   const normalize = (
     endpoint: RelationshipEndpoint | LinkedWork | null | undefined,
-  ): { id: string; title: string; detailImportant?: boolean } | null => {
+  ): {
+    id: string;
+    title: string;
+    detailImportant?: boolean;
+    portraitPath?: string | null;
+  } | null => {
     if (!endpoint) return null;
     const name =
       'name' in endpoint && endpoint.name ? endpoint.name : (endpoint as LinkedWork).title;
@@ -338,6 +350,7 @@ export function relationshipTarget(
       title: name ?? endpoint.id,
       detailImportant:
         'detailImportant' in endpoint ? endpoint.detailImportant : undefined,
+      portraitPath: 'portraitPath' in endpoint ? endpoint.portraitPath : undefined,
     };
   };
   if (rel.fromCharacter && rel.toCharacter) {
@@ -371,8 +384,20 @@ export interface Location {
   universeId?: string | null;
   parentId?: string | null;
   workId?: string | null;
+  /** Agregat API v1.8.0 untuk kartu yang jelas. */
+  workTitle?: string | null;
+  universeName?: string | null;
+  parentName?: string | null;
+  childCount?: number;
   createdAt?: string | number;
   updatedAt?: string | number;
+}
+
+export interface OrganizationMember {
+  id: string;
+  name: string;
+  portraitPath?: string | null;
+  detailImportant?: boolean;
 }
 
 export interface Organization {
@@ -381,8 +406,14 @@ export interface Organization {
   description: string;
   parentId?: string | null;
   workId?: string | null;
-  /** Tidak ada di skema DB; didukung bila API memfilternya per universe. */
   universeId?: string | null;
+  /** Agregat API v1.8.0: nama terkait + anggota dari affiliations. */
+  workTitle?: string | null;
+  universeName?: string | null;
+  parentName?: string | null;
+  childCount?: number;
+  memberCount?: number;
+  members?: OrganizationMember[];
   createdAt?: string | number;
   updatedAt?: string | number;
 }
@@ -397,6 +428,7 @@ export interface Universe {
   locations?: Location[];
   organizations?: Organization[];
   events?: StoryEvent[];
+  counts?: { locations: number; organizations: number; events: number };
   createdAt?: string;
   updatedAt?: string;
 }
@@ -480,6 +512,9 @@ export interface EventParticipant {
   characterName?: string | null;
   character?: LinkedWork | null;
   role?: string | null;
+  /** v1.8.0: penting = chip bisa diklik, tidak penting = teks polos. */
+  detailImportant?: boolean;
+  portraitPath?: string | null;
 }
 
 export interface StoryEvent {
