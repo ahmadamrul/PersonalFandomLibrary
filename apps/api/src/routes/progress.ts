@@ -73,6 +73,7 @@ const progressInputSchema = z.object({
   currentEpisode: z.number().int().min(0).nullable().optional(),
   currentVolume: z.number().int().min(0).nullable().optional(),
   currentSeason: z.number().int().min(0).nullable().optional(),
+  currentPage: z.number().int().min(0).nullable().optional(),
   startedAt: z.number().int().nullable().optional(),
   completedAt: z.number().int().nullable().optional(),
   rating: z.number().int().min(0).max(100).nullable().optional(),
@@ -102,6 +103,7 @@ function progressPercent(
         totalEpisode: number | null;
         totalVolume: number | null;
         totalSeason: number | null;
+        totalPage: number | null;
       }
     | undefined,
 ): number | null {
@@ -111,6 +113,7 @@ function progressPercent(
     [progress.currentEpisode, work.totalEpisode],
     [progress.currentVolume, work.totalVolume],
     [progress.currentSeason, work.totalSeason],
+    [progress.currentPage, work.totalPage],
   ];
   for (const [current, total] of pairs) {
     if (current !== null && total !== null && total > 0) {
@@ -154,6 +157,7 @@ async function writeHistoryRow(
     episode: progress.currentEpisode ?? null,
     volume: progress.currentVolume ?? null,
     season: progress.currentSeason ?? null,
+    page: progress.currentPage ?? null,
     status: progress.status,
     note,
     createdAt: Date.now(),
@@ -287,6 +291,7 @@ export function progressRoutes(app: FastifyInstance): void {
         totalEpisode: works.totalEpisode,
         totalVolume: works.totalVolume,
         totalSeason: works.totalSeason,
+        totalPage: works.totalPage,
       })
       .from(works)
       .where(eq(works.id, workId))
@@ -392,6 +397,7 @@ export function progressRoutes(app: FastifyInstance): void {
       currentEpisode: data.currentEpisode ?? null,
       currentVolume: data.currentVolume ?? null,
       currentSeason: data.currentSeason ?? null,
+      currentPage: data.currentPage ?? null,
       startedAt: data.startedAt ?? null,
       completedAt: data.completedAt ?? null,
       rating: data.rating ?? null,
@@ -450,6 +456,9 @@ export function progressRoutes(app: FastifyInstance): void {
     if (data.currentSeason !== undefined) {
       patch.currentSeason = data.currentSeason;
     }
+    if (data.currentPage !== undefined) {
+      patch.currentPage = data.currentPage;
+    }
     if (data.startedAt !== undefined) patch.startedAt = data.startedAt;
     if (data.completedAt !== undefined) patch.completedAt = data.completedAt;
     if (data.rating !== undefined) patch.rating = data.rating;
@@ -461,7 +470,8 @@ export function progressRoutes(app: FastifyInstance): void {
       (data.currentChapter !== undefined && data.currentChapter !== existing.currentChapter) ||
       (data.currentEpisode !== undefined && data.currentEpisode !== existing.currentEpisode) ||
       (data.currentVolume !== undefined && data.currentVolume !== existing.currentVolume) ||
-      (data.currentSeason !== undefined && data.currentSeason !== existing.currentSeason);
+      (data.currentSeason !== undefined && data.currentSeason !== existing.currentSeason) ||
+      (data.currentPage !== undefined && data.currentPage !== existing.currentPage);
     await db.update(readingProgress).set(patch).where(eq(readingProgress.id, id));
     const updated = await findProgress(id);
     if (updated === undefined) {
