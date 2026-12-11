@@ -140,7 +140,7 @@ Deploy PFL v1.7.5 ke homelab (private, Tailscale only).
 
 1. Backup dulu: cp -r ~/apps/pfl-data ~/apps/pfl-data-backup-20261211-v175 (jangan timpa backup lama)
 2. Masuk ke repo ~/apps/PersonalFandomLibrary, jalankan: git checkout -- docker/web.Dockerfile
-3. git pull --ff-only origin main — head target <HEAD BARU, lihat laporan push>. Kalau head beda, berhenti dan laporkan.
+3. git pull --ff-only origin main — head target 6c527e8de6a4dd30a0bf58dad98894f4a0e51787. Kalau head beda, berhenti dan laporkan.
 4. sg docker -c "docker compose up --build -d" (pakai sg docker karena sesi shell butuh grup docker; kalau masih permission denied, jalankan "newgrp docker" lalu ulangi perintah di shell itu — JANGAN sudo tanpa konfirmasi user)
 5. docker compose ps (pfl-api + pfl-web Up healthy)
 6. Verifikasi dan laporkan:
