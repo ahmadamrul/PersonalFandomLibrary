@@ -58,6 +58,14 @@ export function CoverImage({
     );
   }
   return (
-    <img src={src} alt={alt} className={className} style={style} onError={() => setFailed(true)} />
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+      className={className}
+      style={style}
+      onError={() => setFailed(true)}
+    />
   );
 }
