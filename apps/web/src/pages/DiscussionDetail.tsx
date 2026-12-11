@@ -1,20 +1,27 @@
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { MessagesSquare, Pencil, Trash2 } from "lucide-react";
-import { deleteDiscussion, getDiscussion } from "../lib/tracking";
-import { useWorkOptions } from "../lib/knowledge";
-import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { MessagesSquare, Pencil, Trash2 } from 'lucide-react';
+import { deleteDiscussion, getDiscussion } from '../lib/tracking';
+import { useWorkOptions } from '../lib/knowledge';
+import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 
 export default function DiscussionDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // Mode Edit (v1.7.8): Hapus hanya muncul setelah klik Edit.
+  const [editMode, setEditMode] = useState(false);
 
-  const { data: discussion, isPending, isError, error } = useQuery({
-    queryKey: ["discussion", id],
-    queryFn: () => getDiscussion(id ?? ""),
+  const {
+    data: discussion,
+    isPending,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ['discussion', id],
+    queryFn: () => getDiscussion(id ?? ''),
     enabled: Boolean(id),
   });
 
@@ -22,10 +29,10 @@ export default function DiscussionDetail() {
   const works = worksQuery.data?.items ?? [];
 
   const deleteMutation = useMutation({
-    mutationFn: () => deleteDiscussion(id ?? ""),
+    mutationFn: () => deleteDiscussion(id ?? ''),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["discussions"] });
-      navigate("/discussions");
+      void queryClient.invalidateQueries({ queryKey: ['discussions'] });
+      navigate('/discussions');
     },
   });
 
@@ -64,12 +71,29 @@ export default function DiscussionDetail() {
         description="Arsip diskusi — dicatat manual, bukan hasil impor otomatis dari percakapan AI."
         actions={
           <>
-            <Link to={`/discussions/${discussion.id}/edit`}>
-              <Button variant="ghost">
+            {!editMode ? (
+              <Button variant="ghost" onClick={() => setEditMode(true)}>
                 <Pencil className="h-4 w-4" /> Edit
               </Button>
-            </Link>
-            {confirmingDelete ? (
+            ) : (
+              <>
+                <Link to={`/discussions/${discussion.id}/edit`}>
+                  <Button variant="ghost">
+                    <Pencil className="h-4 w-4" /> Edit data
+                  </Button>
+                </Link>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setEditMode(false);
+                    setConfirmingDelete(false);
+                  }}
+                >
+                  Selesai
+                </Button>
+              </>
+            )}
+            {editMode && (confirmingDelete ? (
               <>
                 <Button
                   variant="danger"
@@ -86,7 +110,7 @@ export default function DiscussionDetail() {
               <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
                 <Trash2 className="h-4 w-4" /> Hapus
               </Button>
-            )}
+            ))}
           </>
         }
       />
@@ -115,13 +139,13 @@ export default function DiscussionDetail() {
           <Card>
             <h2 className="mb-3 text-base font-semibold">Kesimpulan</h2>
             <p className="whitespace-pre-wrap text-sm leading-relaxed">
-              {discussion.conclusions || "Belum ada kesimpulan tercatat."}
+              {discussion.conclusions || 'Belum ada kesimpulan tercatat.'}
             </p>
           </Card>
           <Card>
             <h2 className="mb-3 text-base font-semibold">Belum terjawab</h2>
             <p className="whitespace-pre-wrap text-sm leading-relaxed">
-              {discussion.unresolved || "Tidak ada yang belum terjawab."}
+              {discussion.unresolved || 'Tidak ada yang belum terjawab.'}
             </p>
           </Card>
         </div>
