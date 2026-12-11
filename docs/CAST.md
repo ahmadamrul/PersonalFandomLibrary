@@ -1,4 +1,4 @@
-# Pemeran / Cast Drama — Kontrak (v1.7.0 + manual v1.7.1, 10 Des 2026)
+# Pemeran / Cast Drama — Kontrak (v1.7.0 + manual v1.7.1 + sosmed v1.7.4, 11 Des 2026)
 
 Data pemeran (aktor + karakter yang dimainkan + filmografi) untuk
 karya drama. Sumber **utama: MyDramaList** (HTML publik, tanpa kunci,
@@ -148,18 +148,41 @@ browser lalu diketik ke PFL. Tidak ada fetch sumber di jalur ini.
   unik per (orang, sumber, acara). Confirm mengganti kredit
   **sumber itu saja** untuk orang itu (sumber lain dipertahankan);
   kredit `manual` digabung (bukan diganti), maks 20 per orang.
+- `person_social_links` (v1.7.4, migrasi 0018) — `person_id`
+  (FK cascade), `platform` (`instagram` | `weibo` | `douyin` |
+  `xiaohongshu` | `x` | `tiktok` | `youtube` | `other`),
+  `handle` nullable, `url`, `verified` INTEGER 0/1 (default 0);
+  unik per (orang, platform, url). Platform divalidasi di app
+  layer (Zod), bukan CHECK — mengikuti konvensi repo.
+
+## Media sosial orang (v1.7.4)
+
+- Tautan diketik manual di halaman orang (mode privat): platform
+  dari daftar, handle opsional, URL wajib, centang "terverifikasi"
+  hanya untuk akun resmi yang sudah dicek (bukan akun fans).
+  **Tidak ada fetch ke platform mana pun** — server hanya
+  menyimpan tautan yang diketik.
+- Duplikat (orang, platform, url) ditolak 409. Hapus per tautan
+  (konfirmasi dua langkah); orang dihapus → tautannya ikut terhapus
+  (cascade).
+- Dua tautan Instagram terverifikasi yang sudah ada di seed
+  (Yang Chaoyue, Zhang Ruonan) adalah `externalLinks` level karya
+  dan TIDAK dipindah ke tabel ini — keduanya tetap apa adanya.
 
 ## Endpoint
 
-| Endpoint                              | Mode   | Keterangan                                                                                        |
-| ------------------------------------- | ------ | ------------------------------------------------------------------------------------------------- |
-| `POST /api/works/:id/cast/fetch`      | privat | Preview, tanpa tulis DB                                                                           |
-| `POST /api/works/:id/cast/confirm`    | privat | Simpan pilihan user; respons `{ saved, photoFailures, notes }`                                    |
-| `POST /api/works/:id/cast/manual`     | privat | Tambah satu pemeran manual (data diketik, tanpa fetch); duplikat → 409; respons `{ personId, castId, ..., photoFailed, creditsAdded, creditsSkipped, notes }` |
-| `DELETE /api/works/:id/cast/:castId`  | privat | Hapus satu baris pemeran (orang + kredit tetap); respons `{ deleted: true }`                      |
-| `GET /api/works/:id/cast`             | publik | Daftar pemeran karya (kini ikut id baris + peran)                                                 |
-| `GET /api/persons/:id`                | publik | Detail orang + filmografi (tiap kredit ikut `workId` library bila judulnya match)                 |
-| `GET /api/portraits/:file`            | publik | Sajikan foto portrait lokal                                                                       |
+| Endpoint                                    | Mode   | Keterangan                                                                                                                                                    |
+| ------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/works/:id/cast/fetch`            | privat | Preview, tanpa tulis DB                                                                                                                                       |
+| `POST /api/works/:id/cast/confirm`          | privat | Simpan pilihan user; respons `{ saved, photoFailures, notes }`                                                                                                |
+| `POST /api/works/:id/cast/manual`           | privat | Tambah satu pemeran manual (data diketik, tanpa fetch); duplikat → 409; respons `{ personId, castId, ..., photoFailed, creditsAdded, creditsSkipped, notes }` |
+| `DELETE /api/works/:id/cast/:castId`        | privat | Hapus satu baris pemeran (orang + kredit tetap); respons `{ deleted: true }`                                                                                  |
+| `GET /api/works/:id/cast`                   | publik | Daftar pemeran karya (kini ikut id baris + peran)                                                                                                             |
+| `GET /api/persons/:id`                      | publik | Detail orang + filmografi (tiap kredit ikut `workId` library bila judulnya match)                                                                             |
+| `GET /api/persons/:id/socials`              | publik | Daftar media sosial orang (v1.7.4)                                                                                                                            |
+| `POST /api/persons/:id/socials`             | privat | Tambah satu tautan sosmed manual (v1.7.4); duplikat → 409                                                                                                     |
+| `DELETE /api/persons/:id/socials/:socialId` | privat | Hapus satu tautan sosmed (v1.7.4); respons `{ deleted: true }`                                                                                                |
+| `GET /api/portraits/:file`                  | publik | Sajikan foto portrait lokal                                                                                                                                   |
 
 Tanpa `TMDB_API_KEY`, lookup TMDB menjawab 503 dengan pesan jelas
 (perilaku lookup yang sudah ada, tidak diubah).
@@ -175,8 +198,13 @@ Tanpa `TMDB_API_KEY`, lookup TMDB menjawab 503 dengan pesan jelas
   lewat prop `renderCastRowActions` — modul panel privat tidak
   masuk bundle publik. Mode publik: Pemeran tampil read-only.
 - **PersonDetail** (`/persons/:id`) — foto, nama, biografi,
-  filmografi (judul + karakter + tahun, menaut ke karya library
-  bila judulnya match). Read-only di kedua mode; nav tidak
+  media sosial (v1.7.4: daftar tautan + handle + penanda
+  terverifikasi; tampil di kedua mode), filmografi (judul +
+  karakter + tahun, menaut ke karya library bila judulnya match).
+  Di mode privat, panel tambah sosmed dirender lewat prop
+  `renderSocialsAdmin` dari router privat, dan tombol hapus per
+  tautan lewat prop `renderSocialRowActions` — modul panel privat
+  tidak masuk bundle publik. Read-only di mode publik; nav tidak
   ditambah (orang hanya dijangkau dari halaman karya).
 - **Library** — rating karya tampil di kartu sebagai
   "★ 80/100" (mode privat; sudah ada sebelum v1.7.0 — v1.7.0 yang
