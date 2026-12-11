@@ -57,6 +57,17 @@ export interface WorkCastItem {
   characterName: string;
   role: CastRole;
   orderIndex: number;
+  /** 1 = pemeran penting (v1.7.8): nama bisa diklik walau billing pendukung. */
+  detailImportant?: number;
+}
+
+/**
+ * Nama pemeran bisa diklik ke halaman detail hanya bila pemeran
+ * utama atau ditandai penting; pendukung yang tidak terlalu
+ * penting cukup nama teks biasa (v1.7.8).
+ */
+export function isCastClickable(member: WorkCastItem): boolean {
+  return member.role === 'main' || member.detailImportant === 1;
 }
 
 /** Satu kredit filmografi untuk entri manual (v1.7.1). */
@@ -131,7 +142,43 @@ export interface PersonDetail {
   name: string;
   biography: string | null;
   profilePath: string | null;
+  /** Infobox aktor (v1.7.8); birthDate ISO YYYY-MM-DD. */
+  birthDate?: string | null;
+  birthPlace?: string | null;
+  nationality?: string | null;
+  occupation?: string | null;
+  altNames?: string[] | null;
+  detailImportant?: boolean;
+  isMainCast?: boolean;
   credits: PersonCredit[];
+}
+
+const MONTH_NAMES_ID = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+];
+
+/** "1998-07-31" -> "31 Juli 1998"; format lain dikembalikan apa adanya. */
+export function formatBirthDateId(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (match === null) return iso;
+  const month = MONTH_NAMES_ID[Number.parseInt(match[2] ?? '1', 10) - 1] ?? match[2];
+  return `${Number.parseInt(match[3] ?? '1', 10)} ${month} ${match[1]}`;
+}
+
+/** Umur terhitung dari tanggal lahir ISO; null bila tidak masuk akal. */
+export function ageFromBirthDate(iso: string, now: Date = new Date()): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (match === null) return null;
+  let age = now.getFullYear() - Number.parseInt(match[1] ?? '0', 10);
+  const monthDiff = now.getMonth() + 1 - Number.parseInt(match[2] ?? '1', 10);
+  if (
+    monthDiff < 0 ||
+    (monthDiff === 0 && now.getDate() < Number.parseInt(match[3] ?? '1', 10))
+  ) {
+    age -= 1;
+  }
+  return age >= 0 && age < 150 ? age : null;
 }
 
 export function listWorkCast(workId: string): Promise<{ items: WorkCastItem[] }> {
