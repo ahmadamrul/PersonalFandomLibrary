@@ -21,9 +21,7 @@ describe('story: universes', () => {
     expect(res.statusCode).toBe(200);
     const body = res.json() as { total: number; items: { id: string }[] };
     expect(body.total).toBe(4);
-    expect(body.items.some((item) => item.id === 'overgeared-universe')).toBe(
-      true,
-    );
+    expect(body.items.some((item) => item.id === 'overgeared-universe')).toBe(true);
   });
 
   it('GET /api/universes filters by workId', async () => {
@@ -55,10 +53,7 @@ describe('story: universes', () => {
       counts: { locations: number; organizations: number; events: number };
     };
     expect(body.name).toContain('Legendary Hero');
-    expect(body.locations.map((l) => l.id).sort()).toEqual([
-      'nebula',
-      'sekolah-militer-pahlawan',
-    ]);
+    expect(body.locations.map((l) => l.id).sort()).toEqual(['nebula', 'sekolah-militer-pahlawan']);
     expect(body.organizations.map((o) => o.id)).toEqual(['lima-pahlawan']);
     expect(body.events.length).toBe(9);
     expect(body.counts).toEqual({
@@ -89,9 +84,7 @@ describe('story: universes', () => {
       payload: { description: 'Dunia tes.' },
     });
     expect(patched.statusCode).toBe(200);
-    expect((patched.json() as { description: string }).description).toBe(
-      'Dunia tes.',
-    );
+    expect((patched.json() as { description: string }).description).toBe('Dunia tes.');
 
     const deleted = await app.inject({
       method: 'DELETE',
@@ -189,8 +182,7 @@ describe('story: locations & organizations', () => {
 
     // Clean up so later tests see the seeded state again.
     expect(
-      (await app.inject({ method: 'DELETE', url: `/api/locations/${locId}` }))
-        .statusCode,
+      (await app.inject({ method: 'DELETE', url: `/api/locations/${locId}` })).statusCode,
     ).toBe(204);
     expect(
       (
@@ -211,13 +203,11 @@ describe('story: locations & organizations', () => {
     expect(loc.statusCode).toBe(201);
     const locId = (loc.json() as { id: string }).id;
     expect(
-      (await app.inject({ method: 'DELETE', url: `/api/locations/${locId}` }))
-        .statusCode,
+      (await app.inject({ method: 'DELETE', url: `/api/locations/${locId}` })).statusCode,
     ).toBe(204);
-    expect(
-      (await app.inject({ method: 'GET', url: `/api/locations/${locId}` }))
-        .statusCode,
-    ).toBe(404);
+    expect((await app.inject({ method: 'GET', url: `/api/locations/${locId}` })).statusCode).toBe(
+      404,
+    );
 
     const org = await app.inject({
       method: 'POST',
@@ -233,10 +223,12 @@ describe('story: locations & organizations', () => {
     });
     expect(patched.statusCode).toBe(200);
     expect(
-      (await app.inject({
-        method: 'DELETE',
-        url: `/api/organizations/${orgId}`,
-      })).statusCode,
+      (
+        await app.inject({
+          method: 'DELETE',
+          url: `/api/organizations/${orgId}`,
+        })
+      ).statusCode,
     ).toBe(204);
   });
 });
@@ -280,9 +272,7 @@ describe('story: events & timeline', () => {
     };
     expect(body.title).toContain('Ch. 569');
     expect(body.participants.length).toBe(2);
-    expect(
-      body.participants.map((p) => p.characterName).sort(),
-    ).toEqual(['Leo Plove', 'Lysinas']);
+    expect(body.participants.map((p) => p.characterName).sort()).toEqual(['Leo Plove', 'Lysinas']);
 
     const missing = await app.inject({
       method: 'GET',
@@ -376,5 +366,82 @@ describe('story: events & timeline', () => {
       payload: { characterId: 'tidak-ada' },
     });
     expect(unknownCharacter.statusCode).toBe(404);
+  });
+});
+
+describe('story: agregat kartu v1.8.0', () => {
+  it('organisasi membawa workTitle/universeName + anggota dari affiliations', async () => {
+    const org = await app.inject({
+      method: 'POST',
+      url: '/api/organizations',
+      payload: {
+        name: 'Guild Tes Anggota',
+        description: 'Organisasi tes.',
+        workId: 'overgeared',
+        universeId: 'overgeared-universe',
+      },
+    });
+    expect(org.statusCode).toBe(201);
+    const orgId = (org.json() as { id: string }).id;
+
+    const character = await app.inject({
+      method: 'POST',
+      url: '/api/characters',
+      payload: {
+        name: 'Anggota Tes',
+        workId: 'overgeared',
+        affiliations: ['guild tes anggota'],
+      },
+    });
+    expect(character.statusCode).toBe(201);
+
+    const detail = await app.inject({ method: 'GET', url: `/api/organizations/${orgId}` });
+    expect(detail.statusCode).toBe(200);
+    const body = detail.json() as {
+      workTitle: string | null;
+      universeName: string | null;
+      memberCount: number;
+      members: { name: string; detailImportant: boolean }[];
+    };
+    expect(body.workTitle).toBe('Overgeared');
+    expect(body.universeName).toBeTruthy();
+    expect(body.memberCount).toBe(1);
+    expect(body.members[0]?.name).toBe('Anggota Tes');
+  });
+
+  it('list events membawa peserta + workTitle/universeName untuk linimasa', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/events?workId=legendary-hero-academy-honors-student&limit=100',
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      items: {
+        id: string;
+        workTitle: string | null;
+        participants: { characterName: string; detailImportant: boolean }[];
+      }[];
+    };
+    const nikah = body.items.find((item) => item.id === 'lh-ch-569-nikah-kertas');
+    expect(nikah?.workTitle).toBeTruthy();
+    expect(nikah?.participants.map((p) => p.characterName).sort()).toEqual([
+      'Leo Plove',
+      'Lysinas',
+    ]);
+    expect(typeof nikah?.participants[0]?.detailImportant).toBe('boolean');
+  });
+
+  it('list universes membawa workTitle + counts', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/universes?limit=100' });
+    const body = res.json() as {
+      items: {
+        id: string;
+        workTitle: string | null;
+        counts: { locations: number; organizations: number; events: number };
+      }[];
+    };
+    const legendary = body.items.find((item) => item.id === 'legendary-hero-universe');
+    expect(legendary?.workTitle).toBeTruthy();
+    expect(legendary?.counts.events).toBe(9);
   });
 });
