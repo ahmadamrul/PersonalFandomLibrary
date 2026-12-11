@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { LayoutGrid, Library as LibraryIcon, List, Minus, Plus } from 'lucide-react';
 import { MEDIA_TYPES, WORK_STATUSES, type MediaType } from '@pfl/shared';
-import { listGenres, listTags, listWorks, type ListWorksParams, type Work } from '../lib/works';
+import { listGenres, listTags, listWorks, type ListWorksParams } from '../lib/works';
 import { resolveCoverSrc } from '../lib/covers';
 import { CoverImage } from '../components/CoverImage';
 import {
   clampDensityStep,
+  densityStepColumns,
   DENSITY_STEPS,
   gridMaxWidthPx,
   gridTemplateColumns,
@@ -18,7 +19,51 @@ import {
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
 
-const PAGE_LIMIT = 12;
+/** Baris per halaman di tampilan grid — tetap 3 (keputusan user v1.7.5). */
+const GRID_ROWS_PER_PAGE = 3;
+/** Ukuran halaman tampilan list — tetap 12 baris (baris list ringkas,
+ *  12 baris = panjang scroll yang wajar; tidak ikut density). */
+const LIST_PAGE_SIZE = 12;
+/** Lebar konten fallback (px) saat lebar wadah grid tidak bisa diukur
+ *  (mis. jsdom di test) — lebar konten desktop 1920, lihat
+ *  libraryDensity.ts. */
+const DEFAULT_CONTENT_WIDTH_PX = 1616;
+
+/**
+ * Jumlah kolom grid yang benar-benar ter-render (v1.7.5) — diukur dari
+ * grid yang sudah tampil, bukan ditebak dari density:
+ * - Browser: getComputedStyle(gridTemplateColumns) mengembalikan track
+ *   hasil auto-fill, mis. "320px 320px 320px" → hitung track-nya.
+ * - Lingkungan tanpa layout (jsdom di test): nilainya masih mentah
+ *   ("repeat(auto-fill, ...)") atau lebar wadah 0 → fallback ke
+ *   densityStepColumns() dengan lebar konten default.
+ */
+function measureGridColumns(el: HTMLElement, density: number): number {
+  const computed = window.getComputedStyle(el).gridTemplateColumns;
+  if (computed && !computed.includes('repeat(')) {
+    const tracks = computed.split(/\s+/).filter((part) => part.endsWith('px'));
+    if (tracks.length > 0) return tracks.length;
+  }
+  const width = el.clientWidth || DEFAULT_CONTENT_WIDTH_PX;
+  return densityStepColumns(density, width);
+}
+
+/** Nomor halaman untuk kontrol pagination — 1..7 tampil semua, di atas
+ *  itu dipadatkan dengan "…" di sekitar halaman aktif. */
+function pageNumbers(current: number, total: number): Array<number | '…'> {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const shown = new Set<number>();
+  for (const p of [1, 2, current - 1, current, current + 1, total - 1, total]) {
+    if (p >= 1 && p <= total) shown.add(p);
+  }
+  const sorted = [...shown].sort((a, b) => a - b);
+  const out: Array<number | '…'> = [];
+  for (let i = 0; i < sorted.length; i++) {
+    if (i > 0 && sorted[i]! - sorted[i - 1]! > 1) out.push('…');
+    out.push(sorted[i]!);
+  }
+  return out;
+}
 
 /* ------------------------------------------------------------------ */
 /* Tab kategori media                                                  */
@@ -85,9 +130,11 @@ export default function Library() {
   const [year, setYear] = useState('');
   const [sort, setSort] = useState<ListWorksParams['sort']>('newest');
   const [view, setView] = useState<'grid' | 'list'>('grid');
-  // Infinite scroll (v1.7.2) — tidak ada lagi state `page`: halaman
-  // berikutnya dimuat lewat useInfiniteQuery; ganti filter/sort/pencarian
-  // mengubah queryKey sehingga query mulai lagi dari halaman 1.
+  // Pagination adaptif (v1.7.5) — nomor halaman kembali, infinite scroll
+  // dihapus. `page` = halaman yang tampil; effect di bawah menjepitnya
+  // ke totalPages kalau total menyusut, dan me-reset ke 1 saat filter /
+  // ukuran halaman / tampilan berubah.
+  const [page, setPage] = useState(1);
   // Kepadatan tampilan (v1.6.1) — satu slider untuk grid + list, tersimpan
   // di localStorage; default 0 = tampilan sekarang. Kontrolnya hanya
   // di-render di build privat (!IS_PUBLIC_BUILD): halaman Library juga
@@ -95,6 +142,34 @@ export default function Library() {
   // selalu 0 dan tidak ada string fitur ini yang ikut ter-bundle.
   const [density, setDensity] = useState<number>(() => (IS_PUBLIC_BUILD ? 0 : loadDensityStep()));
   const contentRef = useRef<HTMLDivElement>(null);
+  // Kolom grid yang ter-render saat ini — diukur dari grid (lihat
+  // gridRef di bawah); default = hitungan density awal di desktop 1920.
+  const [gridColumns, setGridColumns] = useState(() =>
+    densityStepColumns(density, DEFAULT_CONTENT_WIDTH_PX),
+  );
+  // Callback ref grid (v1.7.5): ukur kolom saat grid tampil (termasuk
+  // setelah data selesai dimuat), saat density berubah (template grid
+  // berubah tanpa lebar wadah ikut berubah), dan saat wadah di-resize
+  // (ResizeObserver; guard untuk lingkungan tanpa observer, mis. jsdom).
+  const gridObserverRef = useRef<ResizeObserver | null>(null);
+  const gridRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      gridObserverRef.current?.disconnect();
+      gridObserverRef.current = null;
+      if (!el) return;
+      const measure = () => {
+        const next = measureGridColumns(el, density);
+        setGridColumns((current) => (current === next ? current : next));
+      };
+      measure();
+      if (typeof ResizeObserver !== 'undefined') {
+        const observer = new ResizeObserver(measure);
+        observer.observe(el);
+        gridObserverRef.current = observer;
+      }
+    },
+    [density],
+  );
 
   useEffect(() => {
     if (!IS_PUBLIC_BUILD) saveDensityStep(density);
@@ -174,12 +249,12 @@ export default function Library() {
   // tipe(-tipe) tab aktif — grup multi-tipe sebagai string koma.
   const serverType = type || (activeTab.types.length > 0 ? activeTab.types.join(',') : '');
 
-  // Infinite scroll (v1.7.2): halaman dimuat berurutan dan kartunya
-  // ditambahkan ke grid yang sudah ada — tidak ada lagi tombol halaman.
-  // queryKey TIDAK memuat nomor halaman: ganti filter/sort/pencarian/tab
-  // membuat query baru yang mulai lagi dari halaman 1. Semantik
-  // pagination API tidak diubah (pakai ulang endpoint listing berbasis
-  // halaman yang sama, limit tetap 12).
+  // Pagination adaptif (v1.7.5): satu halaman di-fetch per query.
+  // pageSize grid = kolom ter-render × 3 baris; list = 12 baris tetap.
+  // Semantik pagination API tidak diubah (endpoint listing berbasis
+  // halaman yang sama, page + limit). placeholderData: halaman lama
+  // tetap tampil saat pindah halaman (tanpa spinner layar penuh).
+  const pageSize = view === 'grid' ? gridColumns * GRID_ROWS_PER_PAGE : LIST_PAGE_SIZE;
   const queryKey = [
     'works',
     debouncedSearch,
@@ -191,19 +266,12 @@ export default function Library() {
     year,
     sort,
     tab,
+    page,
+    pageSize,
   ];
-  const {
-    data,
-    isPending,
-    isError,
-    error,
-    refetch,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-  } = useInfiniteQuery({
+  const { data, isPending, isFetching, isError, error, refetch } = useQuery({
     queryKey,
-    queryFn: ({ pageParam }) =>
+    queryFn: () =>
       listWorks({
         q: debouncedSearch || undefined,
         type: serverType || undefined,
@@ -213,66 +281,31 @@ export default function Library() {
         minRating: minRating ? Number(minRating) : undefined,
         year: year ? Number(year) : undefined,
         sort,
-        page: pageParam,
-        limit: PAGE_LIMIT,
+        page,
+        limit: pageSize,
       }),
-    initialPageParam: 1,
-    getNextPageParam: (lastPage) =>
-      lastPage.page < lastPage.totalPages ? lastPage.page + 1 : undefined,
+    placeholderData: keepPreviousData,
   });
 
-  // Daftar yang ditampilkan: semua halaman yang sudah dimuat, diratakan.
-  // Dedupe by id sebagai pengaman bila API mengembalikan item yang sama
-  // di dua halaman (mis. data berubah saat scroll).
-  const displayItems = useMemo(() => {
-    const seen = new Set<string>();
-    const out: Work[] = [];
-    for (const pageData of data?.pages ?? []) {
-      for (const work of pageData.items) {
-        if (!seen.has(work.id)) {
-          seen.add(work.id);
-          out.push(work);
-        }
-      }
-    }
-    return out;
-  }, [data]);
-  const displayTotal = data?.pages[0]?.total ?? 0;
-
-  // Error khusus halaman berikutnya: halaman yang sudah tampil tetap
-  // dipertahankan, hanya pemuatan lanjutan yang gagal (ditampilkan di
-  // footer dengan tombol coba lagi — bukan EmptyState layar penuh).
-  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
-  const loadMore = useCallback(async () => {
-    if (!hasNextPage || isFetchingNextPage) return;
-    setLoadMoreError(null);
-    const result = await fetchNextPage();
-    if (result.isError) {
-      setLoadMoreError(
-        result.error instanceof Error ? result.error.message : 'Gagal memuat karya berikutnya.',
-      );
-    }
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-
-  // Sentinel auto-load: saat mendekati bawah (600px sebelum sentinel),
-  // muat halaman berikutnya otomatis. Guard IntersectionObserver untuk
-  // lingkungan tanpa DOM observer (mis. jsdom di test) — di sana tombol
-  // "Muat lagi" tetap menjadi jalannya.
-  const sentinelRef = useRef<HTMLDivElement>(null);
+  // Ganti filter/sort/pencarian/tab, ukuran halaman, atau tampilan
+  // kembali ke halaman 1 (setPage(1) no-op kalau sudah di halaman 1).
   useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          void loadMore();
-        }
-      },
-      { rootMargin: '600px' },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [loadMore, displayItems.length]);
+    setPage(1);
+  }, [debouncedSearch, serverType, status, tag, genre, minRating, year, sort, tab, pageSize, view]);
+
+  // Jepit halaman ke halaman terakhir kalau total menyusut (mis. data
+  // berubah saat halaman ini masih tampil) — effect terpisah dari reset
+  // di atas supaya tidak saling berebut: reset jalan saat filter
+  // berubah, jepit ini jalan saat totalPages dari data berubah.
+  const totalPages = data?.totalPages ?? 0;
+  useEffect(() => {
+    if (totalPages > 0 && page > totalPages) setPage(totalPages);
+  }, [totalPages, page]);
+
+  const displayItems = data?.items ?? [];
+  const displayTotal = data?.total ?? 0;
+  const rangeStart = displayTotal === 0 ? 0 : (page - 1) * pageSize + 1;
+  const rangeEnd = Math.min(page * pageSize, displayTotal);
 
   // Hitungan per tab — total global (tanpa filter lain), satu fetch
   // limit=1 per tab; `total` dari response yang dipakai, bukan item.
@@ -544,10 +577,10 @@ export default function Library() {
           <Spinner className="h-8 w-8" />
         </div>
       ) : isError && displayItems.length === 0 ? (
-        // Error halaman pertama (belum ada item yang tampil). Error halaman
-        // berikutnya tidak sampai ke sini — item yang sudah tampil tetap
-        // dipertahankan dan errornya tampil di footer dengan tombol coba
-        // lagi (lihat loadMoreError di bawah).
+        // Error saat belum ada item yang tampil. Error pindah halaman
+        // tidak sampai ke sini — item yang sudah tampil tetap
+        // dipertahankan (placeholderData) dan errornya tampil di footer
+        // pagination dengan tombol coba lagi.
         <EmptyState
           title="Gagal memuat library"
           description={error instanceof Error ? error.message : 'Terjadi kesalahan.'}
@@ -629,6 +662,7 @@ export default function Library() {
             </div>
           ) : (
             <div
+              ref={gridRef}
               className="grid gap-4"
               style={{
                 gridTemplateColumns: gridTemplateColumns(density),
@@ -675,38 +709,75 @@ export default function Library() {
             </div>
           )}
 
-          {/* Footer infinite scroll (v1.7.2) — menggantikan pagination
-              halaman: hitungan karya yang sudah tampil, tombol "Muat lagi"
-              sebagai fallback yang selalu terlihat selama masih ada halaman
-              berikutnya, dan sentinel tak terlihat yang memicu muat otomatis
-              saat scroll mendekati bawah. */}
-          <div className="mt-6 flex flex-col items-center gap-3">
-            <p className="text-sm text-[rgb(var(--color-text-muted))]">
-              Menampilkan {displayItems.length} dari {displayTotal} karya
-            </p>
-            {isFetchingNextPage ? (
-              <div className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-muted))]">
-                <Spinner className="h-4 w-4" />
-                Memuat karya berikutnya…
+          {/* Footer pagination (v1.7.5) — nomor halaman kembali (ganti
+              infinite scroll): hitungan rentang, tombol Sebelumnya /
+              Berikutnya, dan nomor halaman yang dipadatkan. Error fetch
+              halaman tidak menghapus daftar yang sudah tampil — pesannya
+              tampil di sini dengan tombol coba lagi. */}
+          <nav className="mt-6 flex flex-col items-center gap-3" aria-label="Navigasi halaman">
+            <div className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-muted))]">
+              <p>
+                Menampilkan {rangeStart}–{rangeEnd} dari {displayTotal} karya
+              </p>
+              {isFetching ? <Spinner className="h-4 w-4" /> : null}
+            </div>
+            {totalPages > 1 ? (
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                <Button
+                  variant="ghost"
+                  aria-label="Halaman sebelumnya"
+                  disabled={page <= 1}
+                  onClick={() => setPage(page - 1)}
+                >
+                  Sebelumnya
+                </Button>
+                {pageNumbers(page, totalPages).map((item, index) =>
+                  item === '…' ? (
+                    <span
+                      key={`ellipsis-${index}`}
+                      aria-hidden="true"
+                      className="px-1 text-sm text-[rgb(var(--color-text-muted))]"
+                    >
+                      …
+                    </span>
+                  ) : (
+                    <button
+                      key={item}
+                      type="button"
+                      aria-label={`Halaman ${item}`}
+                      aria-current={item === page ? 'page' : undefined}
+                      onClick={() => setPage(item)}
+                      className={`rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
+                        item === page
+                          ? 'border-accent bg-accent text-white'
+                          : 'border-[rgb(var(--color-border))] bg-surface hover:bg-muted'
+                      }`}
+                    >
+                      {item}
+                    </button>
+                  ),
+                )}
+                <Button
+                  variant="ghost"
+                  aria-label="Halaman berikutnya"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage(page + 1)}
+                >
+                  Berikutnya
+                </Button>
               </div>
-            ) : loadMoreError ? (
+            ) : null}
+            {isError ? (
               <div className="flex flex-col items-center gap-2">
-                <p className="text-sm text-red-600">{loadMoreError}</p>
-                <Button variant="ghost" onClick={() => void loadMore()}>
+                <p className="text-sm text-red-600">
+                  {error instanceof Error ? error.message : 'Gagal memuat halaman.'}
+                </p>
+                <Button variant="ghost" onClick={() => void refetch()}>
                   Coba lagi
                 </Button>
               </div>
-            ) : hasNextPage ? (
-              <Button variant="ghost" onClick={() => void loadMore()}>
-                Muat lagi
-              </Button>
-            ) : (
-              <p className="text-sm text-[rgb(var(--color-text-muted))]">
-                Semua karya sudah ditampilkan.
-              </p>
-            )}
-            <div ref={sentinelRef} aria-hidden="true" />
-          </div>
+            ) : null}
+          </nav>
         </>
       )}
     </div>
