@@ -76,6 +76,8 @@ export const works = sqliteTable(
     totalEpisode: integer('total_episode'),
     totalVolume: integer('total_volume'),
     totalSeason: integer('total_season'),
+    // Total halaman buku/novel (v1.7.8). NULL = belum diketahui.
+    totalPage: integer('total_page'),
     // Added in migration 0011 ("Pembaruan" v1): the newest chapter /
     // episode a watched source reports. NULL means "not known yet" —
     // never a guessed number. Proposals (update_proposals) carry a
@@ -141,6 +143,19 @@ export const characters = sqliteTable(
     abilities: text('abilities', { mode: 'json' }).$type<string[] | null>(),
     affiliations: text('affiliations', { mode: 'json' }).$type<string[] | null>(),
     firstAppearance: text('first_appearance'),
+    // Infobox ala Fandom (v1.7.8). birthDateText teks bebas (karakter
+    // fiksi sering hanya tanggal/bulan atau tahun fiksi); status
+    // mis. 'Hidup'/'Mati'; species ras/spesies; occupationTitle
+    // pekerjaan/gelar. detailImportant 1 = karakter penting (detail
+    // lengkap + nama bisa diklik); 0 = pendukung tidak terlalu
+    // penting (cukup nama teks biasa, tidak bisa diklik).
+    birthDateText: text('birth_date_text'),
+    gender: text('gender'),
+    ageText: text('age_text'),
+    status: text('status'),
+    species: text('species'),
+    occupationTitle: text('occupation_title'),
+    detailImportant: integer('detail_important').notNull().default(0),
     ...timestamps(),
   },
   (t) => [index('characters_work_id_idx').on(t.workId), index('characters_name_idx').on(t.name)],
@@ -158,6 +173,14 @@ export const characterRelationships = sqliteTable(
       .references(() => characters.id, { onDelete: 'cascade' }),
     // family | friend | enemy | rival | mentor | student | partner | other
     type: text('type').notNull(),
+    // Subtype terstruktur (v1.7.8): wife | husband | concubine |
+    // lover | girlfriend | boyfriend | fiancee | fiance | ex |
+    // crush_unrequited | affection_unconfirmed | concubine_aspirant |
+    // mother | father | sister | brother | cousin | grandchild |
+    // grandparent | friend | ally | rival | mentor | other.
+    // Label = peran toId terhadap fromId. Lihat lib/relationships.ts.
+    // NULL = belum dilabeli (data lama sebelum v1.7.8).
+    label: text('label'),
     description: text('description'),
     ...timestamps(),
   },
@@ -414,6 +437,8 @@ export const readingProgress = sqliteTable(
     currentEpisode: integer('current_episode'),
     currentVolume: integer('current_volume'),
     currentSeason: integer('current_season'),
+    // Halaman terakhir dibaca untuk buku/novel (v1.7.8).
+    currentPage: integer('current_page'),
     startedAt: integer('started_at'),
     completedAt: integer('completed_at'),
     rating: integer('rating'),
@@ -438,6 +463,7 @@ export const progressHistory = sqliteTable(
     episode: integer('episode'),
     volume: integer('volume'),
     season: integer('season'),
+    page: integer('page'),
     status: text('status').notNull(),
     note: text('note'),
     createdAt: integer('created_at').notNull(),
@@ -738,6 +764,17 @@ export const persons = sqliteTable(
     name: text('name').notNull(),
     profilePath: text('profile_path'),
     biography: text('biography'),
+    // Infobox aktor (v1.7.8): birthDate ISO YYYY-MM-DD (hanya bila
+    // terverifikasi), birthPlace, nationality, occupation, altNames
+    // (nama lain/panggung). detailImportant 1 = pemeran penting
+    // (detail lengkap + nama bisa diklik + ikut backfill bio);
+    // 0 = pendukung tidak terlalu penting (nama teks biasa saja).
+    birthDate: text('birth_date'),
+    birthPlace: text('birth_place'),
+    nationality: text('nationality'),
+    occupation: text('occupation'),
+    altNames: text('alt_names', { mode: 'json' }).$type<string[] | null>(),
+    detailImportant: integer('detail_important').notNull().default(0),
     ...timestamps(),
   },
   (t) => [index('persons_tmdb_id_idx').on(t.tmdbId), index('persons_mdl_id_idx').on(t.mdlId)],
