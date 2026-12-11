@@ -84,6 +84,45 @@ export function normalizePersonName(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
 }
 
+/** Varian nama ternormalisasi untuk pencocokan orang.
+ *
+ * Nama di DB kadang berbentuk "Nama Panggung (Nama Asli)" — mis.
+ * "Winwin (Dong Si Cheng)" — sedangkan data riset memakai salah satu
+ * bagiannya saja ("Dong Sicheng" / alias "Winwin"), jadi normalisasi
+ * utuh tidak akan pernah cocok. Fungsi ini mengembalikan semua
+ * varian yang masuk akal: nama utuh, nama tanpa bagian kurung, dan
+ * tiap isi kurung (dipecah per ; , /), termasuk bagian latin saja
+ * dan bagian CJK saja dari isi kurung seperti
+ * "nama asli Dong Si Cheng 董思成". Pencocokan tetap persis per
+ * varian — tidak ada fuzzy/tebakan; bila varian cocok ke lebih dari
+ * satu orang, pemanggil memperlakukannya ambigu (not-found). */
+export function personNameVariants(name: string): string[] {
+  const variants = new Set<string>();
+  const add = (raw: string) => {
+    const normalized = normalizePersonName(raw);
+    if (normalized !== '') variants.add(normalized);
+    // Bagian latin saja dan CJK saja (nama campuran latin + hanzi).
+    const latin = normalizePersonName(raw.replace(/[\u4e00-\u9fff]/g, ' '));
+    if (latin !== '') variants.add(latin);
+    const cjk = raw.replace(/[^\u4e00-\u9fff]/g, '');
+    if (cjk !== '') variants.add(cjk);
+  };
+  add(name);
+  const parenGroups = [...name.matchAll(/\(([^)]*)\)/g)].map((m) => m[1] ?? '');
+  if (parenGroups.length > 0) {
+    add(name.replace(/\([^)]*\)/g, ' '));
+    for (const group of parenGroups) {
+      for (const part of group.split(/[;,/]/)) {
+        const cleaned = part
+          .trim()
+          .replace(/^(nama asli|nama panggung|also known as|aka|born)\s+/i, '');
+        if (cleaned !== '') add(cleaned);
+      }
+    }
+  }
+  return [...variants];
+}
+
 type PersonMatch = { id: string } | null | 'ambiguous';
 
 /** Cari orang by nama persis, lalu nama ternormalisasi; bila tidak
@@ -98,15 +137,20 @@ async function findPersonId(name: string, aliases: string[] = []): Promise<Perso
     .limit(1);
   if (exact[0] !== undefined) return exact[0];
   const all = await db.select({ id: persons.id, name: persons.name }).from(persons);
-  const wanted = normalizePersonName(name);
-  const matches = all.filter((row) => normalizePersonName(row.name) === wanted);
+  const rowVariants = all.map((row) => ({ row, variants: personNameVariants(row.name) }));
+  const matchByVariants = (wantedName: string) => {
+    const wanted = new Set(personNameVariants(wantedName));
+    return rowVariants
+      .filter(({ variants }) => variants.some((v) => wanted.has(v)))
+      .map(({ row }) => row);
+  };
+  const matches = matchByVariants(name);
   if (matches.length === 1) return matches[0] as { id: string };
   if (matches.length > 1) return 'ambiguous';
   for (const alias of aliases) {
     const aliasExact = all.find((row) => row.name === alias);
     if (aliasExact !== undefined) return aliasExact as { id: string };
-    const aliasWanted = normalizePersonName(alias);
-    const aliasMatches = all.filter((row) => normalizePersonName(row.name) === aliasWanted);
+    const aliasMatches = matchByVariants(alias);
     if (aliasMatches.length === 1) return aliasMatches[0] as { id: string };
     // Ambigu: lewati alias ini, coba alias berikutnya.
   }
