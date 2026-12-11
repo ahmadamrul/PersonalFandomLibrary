@@ -723,3 +723,57 @@ async function fetchEnrichment(
 
   return empty;
 }
+
+/**
+ * Link baca satu komik Arsip (v1.7.6, alur resolve watchlist):
+ * source_url utama + baris comic_sources, dedupe per URL — bentuk
+ * yang sama seperti links di katalog Refresh. Query terarah (bukan
+ * katalog penuh) supaya resolve tetap cepat. Mengembalikan null
+ * kalau Supabase belum dikonfigurasi atau fetch gagal: resolve
+ * TIDAK boleh gagal hanya karena link Arsip tidak terambil
+ * (best-effort, seperti enrichment Refresh).
+ */
+export async function fetchArsipComicLinks(
+  arsipComicId: string,
+  fetchImpl: FetchImpl = globalThis.fetch,
+): Promise<ArsipCatalogLink[] | null> {
+  const baseUrl = config.supabaseUrl.replace(/\/+$/, '');
+  const key = config.supabaseServiceRoleKey;
+  if (baseUrl === '' || key === '') return null;
+  try {
+    const [comicsData, sourcesData] = await Promise.all([
+      fetchPostgrestJson(
+        `${baseUrl}/rest/v1/comics?select=source_url,source_name&id=eq.${encodeURIComponent(arsipComicId)}&deleted_at=is.null&limit=1`,
+        key,
+        fetchImpl,
+      ),
+      fetchPostgrestJson(
+        `${baseUrl}/rest/v1/comic_sources?select=name,url,deleted_at&comic_id=eq.${encodeURIComponent(arsipComicId)}&deleted_at=is.null&order=created_at.asc&limit=50`,
+        key,
+        fetchImpl,
+      ),
+    ]);
+    const links: ArsipCatalogLink[] = [];
+    if (Array.isArray(comicsData) && comicsData.length > 0) {
+      const row = comicsData[0] as Record<string, unknown>;
+      const primaryUrl = strField(row, 'source_url');
+      if (primaryUrl !== null) {
+        links.push({
+          label: strField(row, 'source_name') ?? urlHostname(primaryUrl),
+          url: primaryUrl,
+        });
+      }
+    }
+    if (Array.isArray(sourcesData)) {
+      for (const item of sourcesData as Record<string, unknown>[]) {
+        if (item.deleted_at !== undefined && item.deleted_at !== null) continue;
+        const url = strField(item, 'url');
+        if (url === null) continue;
+        links.push({ label: strField(item, 'name') ?? urlHostname(url), url });
+      }
+    }
+    return dedupeLinks(links);
+  } catch {
+    return null;
+  }
+}
