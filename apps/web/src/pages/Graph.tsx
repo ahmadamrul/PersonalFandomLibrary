@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { GitBranch, Search } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { GitBranch, Search } from 'lucide-react';
 import {
   GRAPH_DEFAULT_VIEW,
   GRAPH_DRAG_THRESHOLD_PX,
@@ -9,6 +9,7 @@ import {
   computeLabelSides,
   graphNodeColor,
   graphNodePath,
+  graphEdgeTypeLabel,
   graphNodeTypeLabel,
   layoutGraph,
   panViewBy,
@@ -21,8 +22,8 @@ import {
   type GraphNode,
   type GraphPosition,
   type GraphViewTransform,
-} from "../lib/graph";
-import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
+} from '../lib/graph';
+import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
 
 const NODE_RADIUS = 14;
 
@@ -32,14 +33,14 @@ function nodeLabel(node: GraphNode): string {
 
 export default function Graph() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const characterParam = searchParams.get("character") ?? "";
-  const workParam = searchParams.get("work") ?? "";
-  const universeParam = searchParams.get("universe") ?? "";
+  const characterParam = searchParams.get('character') ?? '';
+  const workParam = searchParams.get('work') ?? '';
+  const universeParam = searchParams.get('universe') ?? '';
 
   const [workId, setWorkId] = useState(workParam);
   const [universeId, setUniverseId] = useState(universeParam);
   const [depth, setDepth] = useState<1 | 2>(2);
-  const [nodeSearch, setNodeSearch] = useState("");
+  const [nodeSearch, setNodeSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showEdgeLabels, setShowEdgeLabels] = useState(false);
 
@@ -68,9 +69,7 @@ export default function Graph() {
   // Posisi node yang digeser user (state komponen saja, bukan DB).
   // Digabung di atas layout dasar; override untuk node yang sudah tidak
   // ada (mis. setelah ganti filter) diabaikan.
-  const [positionOverrides, setPositionOverrides] = useState<
-    Map<string, GraphPosition>
-  >(new Map());
+  const [positionOverrides, setPositionOverrides] = useState<Map<string, GraphPosition>>(new Map());
   const positions = useMemo(() => {
     if (positionOverrides.size === 0) return basePositions;
     const merged = new Map(basePositions);
@@ -91,7 +90,7 @@ export default function Graph() {
   // tiap gerakan pointer). Klik vs drag dibedakan dengan ambang gerakan
   // GRAPH_DRAG_THRESHOLD_PX.
   type DragState = {
-    kind: "node" | "pan";
+    kind: 'node' | 'pan';
     id?: string;
     startClientX: number;
     startClientY: number;
@@ -130,15 +129,12 @@ export default function Graph() {
     }
   };
 
-  const handleNodePointerDown = (
-    event: React.PointerEvent,
-    nodeId: string,
-  ) => {
+  const handleNodePointerDown = (event: React.PointerEvent, nodeId: string) => {
     // button undefined (mis. pointer event sintetis) dianggap klik primer.
     if (event.button !== undefined && event.button !== 0) return;
     suppressClickRef.current = false;
     dragRef.current = {
-      kind: "node",
+      kind: 'node',
       id: nodeId,
       startClientX: event.clientX,
       startClientY: event.clientY,
@@ -155,7 +151,7 @@ export default function Graph() {
     // jangan mulai pan di atas node.
     if (dragRef.current) return;
     dragRef.current = {
-      kind: "pan",
+      kind: 'pan',
       startClientX: event.clientX,
       startClientY: event.clientY,
       lastClientX: event.clientX,
@@ -174,17 +170,15 @@ export default function Graph() {
     drag.lastClientY = event.clientY;
     if (
       !drag.moved &&
-      Math.hypot(
-        event.clientX - drag.startClientX,
-        event.clientY - drag.startClientY,
-      ) > GRAPH_DRAG_THRESHOLD_PX
+      Math.hypot(event.clientX - drag.startClientX, event.clientY - drag.startClientY) >
+        GRAPH_DRAG_THRESHOLD_PX
     ) {
       drag.moved = true;
     }
     const dx = current.x - last.x;
     const dy = current.y - last.y;
     if (dx === 0 && dy === 0) return;
-    if (drag.kind === "pan") {
+    if (drag.kind === 'pan') {
       setView((prev) => panViewBy(prev, dx, dy));
       return;
     }
@@ -207,7 +201,7 @@ export default function Graph() {
   const handleSvgPointerUp = () => {
     const drag = dragRef.current;
     dragRef.current = null;
-    if (!drag || drag.kind !== "node" || !drag.id) return;
+    if (!drag || drag.kind !== 'node' || !drag.id) return;
     if (drag.moved) {
       // Drag selesai — abaikan click yang menyusul pointerup.
       suppressClickRef.current = true;
@@ -234,17 +228,13 @@ export default function Graph() {
       const factor = event.deltaY < 0 ? 1.15 : 1 / 1.15;
       const rect = svg.getBoundingClientRect();
       const pointX =
-        rect.width > 0
-          ? (event.clientX - rect.left) * (1000 / rect.width)
-          : GRAPH_VIEW_CENTER_X;
+        rect.width > 0 ? (event.clientX - rect.left) * (1000 / rect.width) : GRAPH_VIEW_CENTER_X;
       const pointY =
-        rect.height > 0
-          ? (event.clientY - rect.top) * (700 / rect.height)
-          : GRAPH_VIEW_CENTER_Y;
+        rect.height > 0 ? (event.clientY - rect.top) * (700 / rect.height) : GRAPH_VIEW_CENTER_Y;
       setView((prev) => zoomViewAround(prev, pointX, pointY, factor));
     };
-    svg.addEventListener("wheel", onWheel, { passive: false });
-    return () => svg.removeEventListener("wheel", onWheel);
+    svg.addEventListener('wheel', onWheel, { passive: false });
+    return () => svg.removeEventListener('wheel', onWheel);
   }, [query.isPending]);
 
   // Zoom tombol +/− di sekitar tengah tampilan.
@@ -271,37 +261,27 @@ export default function Graph() {
   // menyeimbangkan jarak), bukan mengacak dari nol. Deterministik untuk
   // posisi awal yang sama.
   const handleTidy = () => {
-    setPositionOverrides(
-      layoutGraph(nodes, focusId, 1000, 700, edges, positions),
-    );
+    setPositionOverrides(layoutGraph(nodes, focusId, 1000, 700, edges, positions));
   };
 
-  const labelAbove = useMemo(
-    () => computeLabelSides(nodes, positions),
-    [nodes, positions],
-  );
+  const labelAbove = useMemo(() => computeLabelSides(nodes, positions), [nodes, positions]);
 
   const searchLower = nodeSearch.trim().toLowerCase();
   const matchesSearch = (node: GraphNode): boolean =>
-    searchLower === "" || nodeLabel(node).toLowerCase().includes(searchLower);
+    searchLower === '' || nodeLabel(node).toLowerCase().includes(searchLower);
 
-  const selectedNode = selectedId
-    ? nodes.find((node) => node.id === selectedId) ?? null
-    : null;
+  const selectedNode = selectedId ? (nodes.find((node) => node.id === selectedId) ?? null) : null;
   const selectedEdges = selectedNode
     ? edges.filter((edge) => edge.from === selectedNode.id || edge.to === selectedNode.id)
     : [];
 
-  const nodeById = useMemo(
-    () => new Map(nodes.map((node) => [node.id, node] as const)),
-    [nodes],
-  );
+  const nodeById = useMemo(() => new Map(nodes.map((node) => [node.id, node] as const)), [nodes]);
 
   const applyFilters = () => {
     const next = new URLSearchParams();
-    if (characterParam) next.set("character", characterParam);
-    if (workId) next.set("work", workId);
-    if (universeId) next.set("universe", universeId);
+    if (characterParam) next.set('character', characterParam);
+    if (workId) next.set('work', workId);
+    if (universeId) next.set('universe', universeId);
     setSearchParams(next, { replace: true });
     setSelectedId(null);
   };
@@ -311,9 +291,7 @@ export default function Graph() {
     setSelectedId(null);
   };
 
-  const focusCharacter = characterParam
-    ? nodes.find((node) => node.id === characterParam)
-    : null;
+  const focusCharacter = characterParam ? nodes.find((node) => node.id === characterParam) : null;
 
   const typeCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -326,8 +304,8 @@ export default function Graph() {
   return (
     <div>
       <PageHeader
-        title="Knowledge Graph"
-        description="Relasi antar karya, karakter, universe, dan entitas lainnya."
+        title="Grafik Relasi"
+        description="Relasi antar karya, karakter, semesta, dan entitas lainnya."
       />
 
       {/* Filter */}
@@ -336,8 +314,7 @@ export default function Graph() {
           {characterParam && (
             <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm">
               <span>
-                Ego-graph:{" "}
-                <strong>{focusCharacter?.label ?? characterParam}</strong>
+                Ego-graph: <strong>{focusCharacter?.label ?? characterParam}</strong>
               </span>
               <Button variant="ghost" className="px-2 py-1" onClick={clearCharacterFocus}>
                 Tampilkan semua
@@ -399,14 +376,14 @@ export default function Graph() {
             <span className="font-medium">Label relasi</span>
           </label>
           <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm">
-            <span className="font-medium">Cari node</span>
+            <span className="font-medium">Cari simpul</span>
             <span className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[rgb(var(--color-text-muted))]" />
               <Input
                 value={nodeSearch}
                 onChange={(event) => setNodeSearch(event.target.value)}
-                placeholder="Nama node…"
-                aria-label="Cari node"
+                placeholder="Nama simpul…"
+                aria-label="Cari simpul"
                 className="pl-9"
               />
             </span>
@@ -436,17 +413,13 @@ export default function Graph() {
       ) : query.isError || !data ? (
         <EmptyState
           icon={<GitBranch className="h-8 w-8" />}
-          title="Gagal memuat graph"
-          description={
-            query.error instanceof Error
-              ? query.error.message
-              : "Terjadi kesalahan."
-          }
+          title="Gagal memuat grafik"
+          description={query.error instanceof Error ? query.error.message : 'Terjadi kesalahan.'}
         />
       ) : nodes.length === 0 ? (
         <EmptyState
           icon={<GitBranch className="h-8 w-8" />}
-          title="Graph kosong"
+          title="Grafik kosong"
           description="Belum ada relasi untuk filter ini. Coba longgarkan filter atau tambah data dulu."
         />
       ) : (
@@ -503,7 +476,7 @@ export default function Graph() {
                 role="img"
                 aria-label={`Knowledge graph dengan ${nodes.length} node dan ${edges.length} relasi`}
                 className="min-w-[560px] w-full"
-                style={{ touchAction: "none" }}
+                style={{ touchAction: 'none' }}
                 onPointerDown={handleSvgPointerDown}
                 onPointerMove={handleSvgPointerMove}
                 onPointerUp={handleSvgPointerUp}
@@ -514,134 +487,126 @@ export default function Graph() {
                   transform={`translate(${view.x} ${view.y}) scale(${view.scale})`}
                 >
                   {edges.map((edge) => {
-                const from = positions.get(edge.from);
-                const to = positions.get(edge.to);
-                if (!from || !to) return null;
-                const highlighted =
-                  !selectedNode ||
-                  edge.from === selectedNode.id ||
-                  edge.to === selectedNode.id;
-                // Label relasi hanya muncul kalau toggle nyala, atau untuk
-                // edge yang nyambung ke node terpilih — kalau semua
-                // ditampilkan, tengah graph ketutup teks.
-                const showLabel =
-                  edge.label &&
-                  (showEdgeLabels ||
-                    (selectedNode !== null && highlighted));
-                return (
-                  <g key={edge.id} opacity={highlighted ? 1 : 0.25}>
-                    <line
-                      x1={from.x}
-                      y1={from.y}
-                      x2={to.x}
-                      y2={to.y}
-                      stroke="rgb(var(--color-text-muted))"
-                      strokeWidth={selectedNode && highlighted ? 2 : 1}
-                    />
-                    {showLabel ? (
-                      <text
-                        x={(from.x + to.x) / 2}
-                        y={(from.y + to.y) / 2 - 4}
-                        textAnchor="middle"
-                        fontSize={10}
-                        fill="rgb(var(--color-text-muted))"
-                        style={{
-                          paintOrder: "stroke",
-                          stroke: "rgb(var(--color-surface))",
-                          strokeWidth: 3,
+                    const from = positions.get(edge.from);
+                    const to = positions.get(edge.to);
+                    if (!from || !to) return null;
+                    const highlighted =
+                      !selectedNode || edge.from === selectedNode.id || edge.to === selectedNode.id;
+                    // Label relasi hanya muncul kalau toggle nyala, atau untuk
+                    // edge yang nyambung ke node terpilih — kalau semua
+                    // ditampilkan, tengah graph ketutup teks.
+                    const showLabel =
+                      edge.label && (showEdgeLabels || (selectedNode !== null && highlighted));
+                    return (
+                      <g key={edge.id} opacity={highlighted ? 1 : 0.25}>
+                        <line
+                          x1={from.x}
+                          y1={from.y}
+                          x2={to.x}
+                          y2={to.y}
+                          stroke="rgb(var(--color-text-muted))"
+                          strokeWidth={selectedNode && highlighted ? 2 : 1}
+                        />
+                        {showLabel ? (
+                          <text
+                            x={(from.x + to.x) / 2}
+                            y={(from.y + to.y) / 2 - 4}
+                            textAnchor="middle"
+                            fontSize={10}
+                            fill="rgb(var(--color-text-muted))"
+                            style={{
+                              paintOrder: 'stroke',
+                              stroke: 'rgb(var(--color-surface))',
+                              strokeWidth: 3,
+                            }}
+                          >
+                            {truncateLabel(edge.label, 26)}
+                          </text>
+                        ) : null}
+                      </g>
+                    );
+                  })}
+                  {nodes.map((node) => {
+                    const pos = positions.get(node.id);
+                    if (!pos) return null;
+                    const isSelected = node.id === selectedId;
+                    const dimmed =
+                      !matchesSearch(node) ||
+                      (selectedNode !== null &&
+                        !isSelected &&
+                        !selectedEdges.some(
+                          (edge) => edge.from === node.id || edge.to === node.id,
+                        ));
+                    return (
+                      <g
+                        key={node.id}
+                        transform={`translate(${pos.x}, ${pos.y})`}
+                        opacity={dimmed ? 0.25 : 1}
+                        onPointerDown={(event) => handleNodePointerDown(event, node.id)}
+                        onClick={() => {
+                          // Abaikan click yang menyusul drag node.
+                          if (suppressClickRef.current) {
+                            suppressClickRef.current = false;
+                            return;
+                          }
+                          setSelectedId(node.id);
                         }}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            setSelectedId(node.id);
+                          }
+                        }}
+                        tabIndex={0}
+                        role="button"
+                        aria-label={`${graphNodeTypeLabel(node.type)}: ${node.label}`}
+                        style={{ cursor: 'grab' }}
                       >
-                        {truncateLabel(edge.label, 26)}
-                      </text>
-                    ) : null}
-                  </g>
-                );
-              })}
-              {nodes.map((node) => {
-                const pos = positions.get(node.id);
-                if (!pos) return null;
-                const isSelected = node.id === selectedId;
-                const dimmed =
-                  !matchesSearch(node) ||
-                  (selectedNode !== null && !isSelected &&
-                    !selectedEdges.some(
-                      (edge) => edge.from === node.id || edge.to === node.id,
-                    ));
-                return (
-                  <g
-                    key={node.id}
-                    transform={`translate(${pos.x}, ${pos.y})`}
-                    opacity={dimmed ? 0.25 : 1}
-                    onPointerDown={(event) => handleNodePointerDown(event, node.id)}
-                    onClick={() => {
-                      // Abaikan click yang menyusul drag node.
-                      if (suppressClickRef.current) {
-                        suppressClickRef.current = false;
-                        return;
-                      }
-                      setSelectedId(node.id);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        setSelectedId(node.id);
-                      }
-                    }}
-                    tabIndex={0}
-                    role="button"
-                    aria-label={`${graphNodeTypeLabel(node.type)}: ${node.label}`}
-                    style={{ cursor: "grab" }}
-                  >
-                    <circle
-                      r={isSelected ? NODE_RADIUS + 4 : NODE_RADIUS}
-                      fill={graphNodeColor(node.type)}
-                      stroke={isSelected ? "white" : "transparent"}
-                      strokeWidth={isSelected ? 2 : 0}
-                    />
-                    {/* Label selang-seling di atas/bawah node (lihat
+                        <circle
+                          r={isSelected ? NODE_RADIUS + 4 : NODE_RADIUS}
+                          fill={graphNodeColor(node.type)}
+                          stroke={isSelected ? 'white' : 'transparent'}
+                          strokeWidth={isSelected ? 2 : 0}
+                        />
+                        {/* Label selang-seling di atas/bawah node (lihat
                         computeLabelSides) supaya label node yang berdekatan
                         tidak saling menimpa. */}
-                    <text
-                      y={
-                        labelAbove.get(node.id)
-                          ? -(NODE_RADIUS + 8)
-                          : NODE_RADIUS + 15
-                      }
-                      textAnchor="middle"
-                      fontSize={11}
-                      fontWeight={isSelected ? 700 : 400}
-                      fill="rgb(var(--color-text))"
-                      style={{
-                        paintOrder: "stroke",
-                        stroke: "rgb(var(--color-surface))",
-                        strokeWidth: 3,
-                      }}
-                    >
-                      {truncateLabel(node.label)}
-                    </text>
-                    <title>{`${graphNodeTypeLabel(node.type)}: ${node.label}`}</title>
-                  </g>
-                );
-              })}
+                        <text
+                          y={labelAbove.get(node.id) ? -(NODE_RADIUS + 8) : NODE_RADIUS + 15}
+                          textAnchor="middle"
+                          fontSize={11}
+                          fontWeight={isSelected ? 700 : 400}
+                          fill="rgb(var(--color-text))"
+                          style={{
+                            paintOrder: 'stroke',
+                            stroke: 'rgb(var(--color-surface))',
+                            strokeWidth: 3,
+                          }}
+                        >
+                          {truncateLabel(node.label)}
+                        </text>
+                        <title>{`${graphNodeTypeLabel(node.type)}: ${node.label}`}</title>
+                      </g>
+                    );
+                  })}
                 </g>
               </svg>
             </div>
             <p className="px-2 pb-1 text-xs text-[rgb(var(--color-text-muted))]">
-              Seret node untuk memindah, seret latar untuk menggeser tampilan,
-              scroll untuk zoom. Klik node (atau tekan Enter saat node
-              terfokus) untuk melihat detail.
-              {nodes.length} node · {edges.length} relasi
+              Seret simpul untuk memindah, seret latar untuk menggeser tampilan, gulir untuk zoom.
+              Klik simpul (atau tekan Enter saat simpul terfokus) untuk melihat detail.
+              {nodes.length} simpul · {edges.length} relasi
             </p>
           </Card>
 
           {/* Panel detail node */}
           <Card>
-            <h2 className="mb-3 text-base font-semibold">Detail Node</h2>
+            <h2 className="mb-3 text-base font-semibold">Detail Simpul</h2>
             {selectedNode ? (
               <div>
                 <span
                   className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
-                  style={{ backgroundColor: graphNodeColor(selectedNode.type), color: "white" }}
+                  style={{ backgroundColor: graphNodeColor(selectedNode.type), color: 'white' }}
                 >
                   {graphNodeTypeLabel(selectedNode.type)}
                 </span>
@@ -652,7 +617,7 @@ export default function Graph() {
                   </p>
                 )}
                 {graphNodePath(selectedNode) ? (
-                  <Link to={graphNodePath(selectedNode) ?? "#"}>
+                  <Link to={graphNodePath(selectedNode) ?? '#'}>
                     <Button className="mt-3 w-full">Buka Halaman Detail</Button>
                   </Link>
                 ) : (
@@ -660,25 +625,19 @@ export default function Graph() {
                     Tipe ini belum punya halaman detail.
                   </p>
                 )}
-                <h3 className="mb-2 mt-5 text-sm font-semibold">
-                  Relasi ({selectedEdges.length})
-                </h3>
+                <h3 className="mb-2 mt-5 text-sm font-semibold">Relasi ({selectedEdges.length})</h3>
                 {selectedEdges.length === 0 ? (
-                  <p className="text-sm text-[rgb(var(--color-text-muted))]">
-                    Tidak ada relasi.
-                  </p>
+                  <p className="text-sm text-[rgb(var(--color-text-muted))]">Tidak ada relasi.</p>
                 ) : (
                   <ul className="space-y-2 text-sm">
                     {selectedEdges.map((edge) => {
-                      const otherId =
-                        edge.from === selectedNode.id ? edge.to : edge.from;
+                      const otherId = edge.from === selectedNode.id ? edge.to : edge.from;
                       const other = nodeById.get(otherId);
-                      const direction =
-                        edge.from === selectedNode.id ? "→" : "←";
+                      const direction = edge.from === selectedNode.id ? '→' : '←';
                       return (
                         <li key={edge.id}>
                           <span className="text-[rgb(var(--color-text-muted))]">
-                            {edge.type} {direction}{" "}
+                            {graphEdgeTypeLabel(edge.type)} {direction}{' '}
                           </span>
                           {other ? (
                             <button
@@ -693,7 +652,7 @@ export default function Graph() {
                           )}
                           {edge.label ? (
                             <span className="text-[rgb(var(--color-text-muted))]">
-                              {" "}
+                              {' '}
                               ({edge.label})
                             </span>
                           ) : null}
@@ -705,7 +664,7 @@ export default function Graph() {
               </div>
             ) : (
               <p className="text-sm text-[rgb(var(--color-text-muted))]">
-                Klik sebuah node di graph untuk melihat detail dan relasinya.
+                Klik sebuah simpul di grafik untuk melihat detail dan relasinya.
               </p>
             )}
           </Card>
@@ -715,53 +674,47 @@ export default function Graph() {
       {/* Tabel aksesibel: daftar node & edge */}
       {nodes.length > 0 && (
         <Card className="mt-6">
-          <h2 className="mb-3 text-base font-semibold">Daftar Node &amp; Relasi</h2>
+          <h2 className="mb-3 text-base font-semibold">Daftar Simpul &amp; Relasi</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-[rgb(var(--color-border))]">
-                  <th className="py-2 pr-4 font-semibold">Node</th>
+                  <th className="py-2 pr-4 font-semibold">Simpul</th>
                   <th className="py-2 pr-4 font-semibold">Tipe</th>
                   <th className="py-2 font-semibold">Relasi</th>
                 </tr>
               </thead>
               <tbody>
-                {nodes
-                  .filter(matchesSearch)
-                  .map((node) => {
-                    const nodeEdges = edges.filter(
-                      (edge) => edge.from === node.id || edge.to === node.id,
-                    );
-                    return (
-                      <tr
-                        key={node.id}
-                        className="border-b border-[rgb(var(--color-border))]"
-                      >
-                        <td className="py-2 pr-4">
-                          <button
-                            type="button"
-                            className="font-medium text-accent underline underline-offset-2"
-                            onClick={() => setSelectedId(node.id)}
-                          >
-                            {node.label}
-                          </button>
-                        </td>
-                        <td className="py-2 pr-4">{graphNodeTypeLabel(node.type)}</td>
-                        <td className="py-2">
-                          {nodeEdges.length === 0
-                            ? "—"
-                            : nodeEdges
-                                .map((edge) => {
-                                  const otherId =
-                                    edge.from === node.id ? edge.to : edge.from;
-                                  const other = nodeById.get(otherId);
-                                  return `${edge.type}: ${other?.label ?? otherId}`;
-                                })
-                                .join(" · ")}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                {nodes.filter(matchesSearch).map((node) => {
+                  const nodeEdges = edges.filter(
+                    (edge) => edge.from === node.id || edge.to === node.id,
+                  );
+                  return (
+                    <tr key={node.id} className="border-b border-[rgb(var(--color-border))]">
+                      <td className="py-2 pr-4">
+                        <button
+                          type="button"
+                          className="font-medium text-accent underline underline-offset-2"
+                          onClick={() => setSelectedId(node.id)}
+                        >
+                          {node.label}
+                        </button>
+                      </td>
+                      <td className="py-2 pr-4">{graphNodeTypeLabel(node.type)}</td>
+                      <td className="py-2">
+                        {nodeEdges.length === 0
+                          ? '—'
+                          : nodeEdges
+                              .map((edge) => {
+                                const otherId = edge.from === node.id ? edge.to : edge.from;
+                                const other = nodeById.get(otherId);
+                                return `${graphEdgeTypeLabel(edge.type)}: ${other?.label ?? otherId}`;
+                              })
+                              .join(' · ')}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
