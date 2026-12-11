@@ -179,6 +179,8 @@ export default function Updates() {
   const [proposals, setProposals] = useState<UpdateProposal[] | null>(null);
   const [history, setHistory] = useState<UpdateProposal[]>([]);
   const [watchlist, setWatchlist] = useState<WatchlistItem[] | null>(null);
+  // Mode Edit (v1.7.8): hapus pantauan hanya setelah klik Edit.
+  const [editMode, setEditMode] = useState(false);
   const [works, setWorks] = useState<Work[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -644,7 +646,12 @@ export default function Updates() {
 
           {/* ---------------- Watchlist ---------------- */}
           <Card>
-            <h2 className="mb-1 text-base font-semibold">Daftar pantauan (watchlist)</h2>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold">Daftar pantauan (watchlist)</h2>
+              <Button variant="ghost" onClick={() => setEditMode((prev) => !prev)}>
+                {editMode ? 'Selesai' : 'Edit'}
+              </Button>
+            </div>
             <p className="mb-4 text-sm text-[rgb(var(--color-text-muted))]">
               Cukup tempel link judul — sumber, External ID, karya yang cocok, dan chapter terbaru
               dikenali otomatis. Kalau belum ada karya yang cocok, kamu bisa buat karya baru dari
@@ -901,6 +908,7 @@ export default function Updates() {
                           </td>
                           <td className="py-2 pr-2">{formatDate(item.createdAt)}</td>
                           <td className="py-2 text-right">
+                            {editMode && (
                             <Button
                               variant="ghost"
                               onClick={() => void handleDeleteWatchlist(item)}
@@ -910,6 +918,7 @@ export default function Updates() {
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>
+                            )}
                           </td>
                         </tr>
                       ))}
