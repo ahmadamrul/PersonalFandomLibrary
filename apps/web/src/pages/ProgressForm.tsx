@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { PROGRESS_STATUSES, type ProgressStatus } from "@pfl/shared";
+import { useEffect, useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { PROGRESS_STATUSES, type ProgressStatus } from '@pfl/shared';
 import {
   createProgress,
   getProgress,
@@ -12,9 +12,9 @@ import {
   progressNotes,
   updateProgress,
   type ProgressInput,
-} from "../lib/tracking";
-import { useWorkOptions } from "../lib/knowledge";
-import { Button, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
+} from '../lib/tracking';
+import { useWorkOptions } from '../lib/knowledge';
+import { Button, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
 
 interface FormState {
   workId: string;
@@ -23,32 +23,34 @@ interface FormState {
   currentEpisode: string;
   currentVolume: string;
   currentSeason: string;
+  currentPage: string;
   rating: string;
   notes: string;
 }
 
 const EMPTY_FORM: FormState = {
-  workId: "",
-  status: "reading",
-  currentChapter: "",
-  currentEpisode: "",
-  currentVolume: "",
-  currentSeason: "",
-  rating: "",
-  notes: "",
+  workId: '',
+  status: 'reading',
+  currentChapter: '',
+  currentEpisode: '',
+  currentVolume: '',
+  currentSeason: '',
+  currentPage: '',
+  rating: '',
+  notes: '',
 };
 
 const selectClass =
-  "w-full rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent";
+  'w-full rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent';
 
-const labelClass = "mb-1 block text-sm font-medium";
-const fieldClass = "mb-4";
+const labelClass = 'mb-1 block text-sm font-medium';
+const fieldClass = 'mb-4';
 const textareaClass =
-  "w-full rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none placeholder:text-[rgb(var(--color-text-muted))] focus:ring-2 focus:ring-accent";
+  'w-full rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none placeholder:text-[rgb(var(--color-text-muted))] focus:ring-2 focus:ring-accent';
 
 function toNumber(value: string): number | undefined {
   const trimmed = value.trim();
-  if (trimmed === "") return undefined;
+  if (trimmed === '') return undefined;
   const parsed = Number.parseInt(trimmed, 10);
   return Number.isNaN(parsed) ? undefined : parsed;
 }
@@ -64,8 +66,8 @@ export default function ProgressForm() {
   const [loadedId, setLoadedId] = useState<string | null>(null);
 
   const { data: existing, isPending: isLoadingExisting } = useQuery({
-    queryKey: ["progress", id],
-    queryFn: () => getProgress(id ?? ""),
+    queryKey: ['progress', id],
+    queryFn: () => getProgress(id ?? ''),
     enabled: isEdit,
   });
 
@@ -74,7 +76,7 @@ export default function ProgressForm() {
   // Karya yang sudah di-track tidak bisa ditambah lagi (satu work = satu
   // progress, API menolak duplikat dengan 409) — sembunyikan dari dropdown.
   const { data: trackedPage } = useQuery({
-    queryKey: ["progress", "all-work-ids"],
+    queryKey: ['progress', 'all-work-ids'],
     queryFn: () => listProgress({ limit: 100 }),
     enabled: !isEdit,
   });
@@ -89,23 +91,25 @@ export default function ProgressForm() {
         currentChapter:
           existing.currentChapter !== null && existing.currentChapter !== undefined
             ? String(existing.currentChapter)
-            : "",
+            : '',
         currentEpisode:
           existing.currentEpisode !== null && existing.currentEpisode !== undefined
             ? String(existing.currentEpisode)
-            : "",
+            : '',
         currentVolume:
           existing.currentVolume !== null && existing.currentVolume !== undefined
             ? String(existing.currentVolume)
-            : "",
+            : '',
         currentSeason:
           existing.currentSeason !== null && existing.currentSeason !== undefined
             ? String(existing.currentSeason)
-            : "",
+            : '',
+        currentPage:
+          existing.currentPage !== null && existing.currentPage !== undefined
+            ? String(existing.currentPage)
+            : '',
         rating:
-          existing.rating !== null && existing.rating !== undefined
-            ? String(existing.rating)
-            : "",
+          existing.rating !== null && existing.rating !== undefined ? String(existing.rating) : '',
         notes: progressNotes(existing),
       });
       setLoadedId(existing.id);
@@ -114,7 +118,7 @@ export default function ProgressForm() {
 
   const mutation = useMutation({
     mutationFn: async (input: ProgressInput) => {
-      if (isEdit) return updateProgress(id ?? "", input);
+      if (isEdit) return updateProgress(id ?? '', input);
       // Cek duplikat dulu supaya pesan errornya jelas sebelum POST ditolak 409.
       try {
         const existingForWork = await getProgressByWork(input.workId);
@@ -124,8 +128,8 @@ export default function ProgressForm() {
       }
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["progress"] });
-      navigate("/tracker");
+      void queryClient.invalidateQueries({ queryKey: ['progress'] });
+      navigate('/tracker');
     },
   });
 
@@ -136,22 +140,22 @@ export default function ProgressForm() {
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const nextErrors: Record<string, string> = {};
-    if (!form.workId) nextErrors.workId = "Pilih karya dulu.";
+    if (!form.workId) nextErrors.workId = 'Pilih karya dulu.';
     const rating = toNumber(form.rating);
-    if (form.rating.trim() !== "" && (rating === undefined || rating < 0 || rating > 100)) {
-      nextErrors.rating = "Rating 0–100.";
+    if (form.rating.trim() !== '' && (rating === undefined || rating < 0 || rating > 100)) {
+      nextErrors.rating = 'Rating 0–100.';
     }
     if (
-      form.currentChapter.trim() !== "" &&
+      form.currentChapter.trim() !== '' &&
       (toNumber(form.currentChapter) === undefined || (toNumber(form.currentChapter) ?? 0) < 0)
     ) {
-      nextErrors.currentChapter = "Chapter harus angka ≥ 0.";
+      nextErrors.currentChapter = 'Chapter harus angka ≥ 0.';
     }
     if (
-      form.currentEpisode.trim() !== "" &&
+      form.currentEpisode.trim() !== '' &&
       (toNumber(form.currentEpisode) === undefined || (toNumber(form.currentEpisode) ?? 0) < 0)
     ) {
-      nextErrors.currentEpisode = "Episode harus angka ≥ 0.";
+      nextErrors.currentEpisode = 'Episode harus angka ≥ 0.';
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
@@ -168,6 +172,8 @@ export default function ProgressForm() {
     if (volume !== undefined) input.currentVolume = volume;
     const season = toNumber(form.currentSeason);
     if (season !== undefined) input.currentSeason = season;
+    const page = toNumber(form.currentPage);
+    if (page !== undefined) input.currentPage = page;
     if (rating !== undefined) input.rating = rating;
     if (form.notes.trim()) input.notes = form.notes.trim();
     mutation.mutate(input);
@@ -195,17 +201,17 @@ export default function ProgressForm() {
   }
 
   const workTitle = isEdit
-    ? progressWorkTitle(existing ?? { id: "", workId: form.workId, status: form.status }, works)
+    ? progressWorkTitle(existing ?? { id: '', workId: form.workId, status: form.status }, works)
     : null;
 
   return (
     <div>
       <PageHeader
-        title={isEdit ? "Update Progress" : "Tambah Progress"}
+        title={isEdit ? 'Update Progress' : 'Tambah Progress'}
         description={
           isEdit
-            ? `Perbarui progres untuk ${workTitle ?? "karya ini"}.`
-            : "Pilih karya yang belum di-track, lalu catat chapter/episode terakhir kamu."
+            ? `Perbarui progres untuk ${workTitle ?? 'karya ini'}.`
+            : 'Pilih karya yang belum di-track, lalu catat chapter/episode terakhir kamu.'
         }
       />
       <form onSubmit={handleSubmit} className="max-w-3xl">
@@ -221,7 +227,7 @@ export default function ProgressForm() {
               aria-label="Pilih karya"
               className={selectClass}
               value={form.workId}
-              onChange={(event) => set("workId")(event.target.value)}
+              onChange={(event) => set('workId')(event.target.value)}
             >
               <option value="">Pilih karya…</option>
               {untrackedWorks.map((work) => (
@@ -249,7 +255,7 @@ export default function ProgressForm() {
               aria-label="Status progress"
               className={selectClass}
               value={form.status}
-              onChange={(event) => set("status")(event.target.value as ProgressStatus)}
+              onChange={(event) => set('status')(event.target.value as ProgressStatus)}
             >
               {PROGRESS_STATUSES.map((progressStatus) => (
                 <option key={progressStatus} value={progressStatus}>
@@ -268,7 +274,7 @@ export default function ProgressForm() {
               min={0}
               max={100}
               value={form.rating}
-              onChange={(event) => set("rating")(event.target.value)}
+              onChange={(event) => set('rating')(event.target.value)}
               placeholder="mis. 85"
             />
             {errors.rating ? <p className="mt-1 text-sm text-red-600">{errors.rating}</p> : null}
@@ -285,7 +291,7 @@ export default function ProgressForm() {
               type="number"
               min={0}
               value={form.currentChapter}
-              onChange={(event) => set("currentChapter")(event.target.value)}
+              onChange={(event) => set('currentChapter')(event.target.value)}
               placeholder="mis. 1302"
             />
             {errors.currentChapter ? (
@@ -301,7 +307,7 @@ export default function ProgressForm() {
               type="number"
               min={0}
               value={form.currentEpisode}
-              onChange={(event) => set("currentEpisode")(event.target.value)}
+              onChange={(event) => set('currentEpisode')(event.target.value)}
               placeholder="mis. 24"
             />
             {errors.currentEpisode ? (
@@ -317,8 +323,21 @@ export default function ProgressForm() {
               type="number"
               min={0}
               value={form.currentVolume}
-              onChange={(event) => set("currentVolume")(event.target.value)}
+              onChange={(event) => set('currentVolume')(event.target.value)}
               placeholder="mis. 12"
+            />
+          </div>
+          <div>
+            <label htmlFor="progress-page" className={labelClass}>
+              Halaman saat ini (buku/novel)
+            </label>
+            <Input
+              id="progress-page"
+              type="number"
+              min={0}
+              value={form.currentPage}
+              onChange={(event) => set('currentPage')(event.target.value)}
+              placeholder="mis. 250"
             />
           </div>
           <div>
@@ -330,7 +349,7 @@ export default function ProgressForm() {
               type="number"
               min={0}
               value={form.currentSeason}
-              onChange={(event) => set("currentSeason")(event.target.value)}
+              onChange={(event) => set('currentSeason')(event.target.value)}
               placeholder="mis. 3"
             />
           </div>
@@ -344,7 +363,7 @@ export default function ProgressForm() {
             id="progress-notes"
             rows={3}
             value={form.notes}
-            onChange={(event) => set("notes")(event.target.value)}
+            onChange={(event) => set('notes')(event.target.value)}
             placeholder="Catatan singkat tentang progres ini…"
             className={textareaClass}
           />
@@ -352,15 +371,13 @@ export default function ProgressForm() {
 
         {mutation.isError ? (
           <p className="mb-4 text-sm text-red-600">
-            {mutation.error instanceof Error
-              ? mutation.error.message
-              : "Gagal menyimpan progress."}
+            {mutation.error instanceof Error ? mutation.error.message : 'Gagal menyimpan progress.'}
           </p>
         ) : null}
 
         <div className="flex gap-2">
           <Button type="submit" disabled={mutation.isPending}>
-            {mutation.isPending ? "Menyimpan…" : "Simpan"}
+            {mutation.isPending ? 'Menyimpan…' : 'Simpan'}
           </Button>
           <Link to="/tracker">
             <Button type="button" variant="ghost">
