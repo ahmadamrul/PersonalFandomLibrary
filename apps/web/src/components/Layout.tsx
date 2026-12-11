@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react';
 import {
   Activity,
   BookOpen,
@@ -17,6 +17,7 @@ import {
   Moon,
   NotebookPen,
   RefreshCw,
+  ScrollText,
   Search,
   Settings,
   Sun,
@@ -26,19 +27,15 @@ import {
   Upload,
   Users,
   X,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { cn } from "../lib/utils";
-import { APP_VERSION } from "../lib/version";
-import { IS_PUBLIC_BUILD } from "../lib/appMode";
-import { getPendingCount, UPDATES_CHANGED_EVENT } from "../lib/updates";
-import {
-  fetchServerTheme,
-  saveServerTheme,
-  THEME_CHANGE_EVENT,
-} from "../lib/settings";
-import PelyPanel from "./PelyPanel";
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { cn } from '../lib/utils';
+import { APP_VERSION } from '../lib/version';
+import { IS_PUBLIC_BUILD } from '../lib/appMode';
+import { getPendingCount, UPDATES_CHANGED_EVENT } from '../lib/updates';
+import { fetchServerTheme, saveServerTheme, THEME_CHANGE_EVENT } from '../lib/settings';
+import PelyPanel from './PelyPanel';
 
 interface NavItem {
   to: string;
@@ -64,104 +61,105 @@ function navSections(pendingUpdates?: number | null): NavSection[] {
   if (IS_PUBLIC_BUILD) {
     return [
       {
-        title: "Utama",
+        title: 'Utama',
         items: [
-          { to: "/", label: "Beranda", icon: LayoutDashboard, end: true },
-          { to: "/library", label: "Library", icon: Library },
+          { to: '/', label: 'Beranda', icon: LayoutDashboard, end: true },
+          { to: '/library', label: 'Library', icon: Library },
         ],
       },
       {
-        title: "Ensiklopedia",
+        title: 'Ensiklopedia',
         items: [
-          { to: "/wiki", label: "Wiki", icon: FileText },
-          { to: "/characters", label: "Characters", icon: Users },
-          { to: "/universes", label: "Universes", icon: Globe },
-          { to: "/locations", label: "Locations", icon: MapPin },
-          { to: "/organizations", label: "Organizations", icon: Building2 },
-          { to: "/timeline", label: "Timeline", icon: History },
+          { to: '/wiki', label: 'Wiki', icon: FileText },
+          { to: '/characters', label: 'Characters', icon: Users },
+          { to: '/universes', label: 'Universes', icon: Globe },
+          { to: '/locations', label: 'Locations', icon: MapPin },
+          { to: '/organizations', label: 'Organizations', icon: Building2 },
+          { to: '/timeline', label: 'Timeline', icon: History },
         ],
       },
       {
-        title: "Knowledge",
-        items: [{ to: "/graph", label: "Knowledge Graph", icon: GitBranch }],
+        title: 'Knowledge',
+        items: [{ to: '/graph', label: 'Knowledge Graph', icon: GitBranch }],
       },
       {
-        title: "Sistem",
-        items: [{ to: "/search", label: "Search", icon: Search }],
+        title: 'Sistem',
+        items: [{ to: '/search', label: 'Search', icon: Search }],
       },
     ];
   }
   return [
     {
-      title: "Utama",
+      title: 'Utama',
       items: [
-        { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
-        { to: "/library", label: "Library", icon: Library },
-        { to: "/tracker", label: "Tracker", icon: Target },
-        { to: "/collections", label: "Collections", icon: Tags },
+        { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+        { to: '/library', label: 'Library', icon: Library },
+        { to: '/tracker', label: 'Tracker', icon: Target },
+        { to: '/collections', label: 'Collections', icon: Tags },
       ],
     },
     {
-      title: "Ensiklopedia",
+      title: 'Ensiklopedia',
       items: [
-        { to: "/wiki", label: "Wiki", icon: FileText },
-        { to: "/characters", label: "Characters", icon: Users },
-        { to: "/universes", label: "Universes", icon: Globe },
-        { to: "/locations", label: "Locations", icon: MapPin },
-        { to: "/organizations", label: "Organizations", icon: Building2 },
-        { to: "/timeline", label: "Timeline", icon: History },
+        { to: '/wiki', label: 'Wiki', icon: FileText },
+        { to: '/characters', label: 'Characters', icon: Users },
+        { to: '/universes', label: 'Universes', icon: Globe },
+        { to: '/locations', label: 'Locations', icon: MapPin },
+        { to: '/organizations', label: 'Organizations', icon: Building2 },
+        { to: '/timeline', label: 'Timeline', icon: History },
       ],
     },
     {
-      title: "Knowledge",
+      title: 'Knowledge',
       items: [
-        { to: "/notes", label: "Notes", icon: NotebookPen },
-        { to: "/theories", label: "Theories", icon: Lightbulb },
-        { to: "/discussions", label: "Discussions", icon: MessagesSquare },
-        { to: "/graph", label: "Graph", icon: GitBranch },
+        { to: '/notes', label: 'Notes', icon: NotebookPen },
+        { to: '/theories', label: 'Theories', icon: Lightbulb },
+        { to: '/discussions', label: 'Discussions', icon: MessagesSquare },
+        { to: '/graph', label: 'Graph', icon: GitBranch },
       ],
     },
     {
-      title: "Asisten",
-      items: [{ to: "/pely", label: "PELY", icon: Bot }],
+      title: 'Asisten',
+      items: [{ to: '/pely', label: 'PELY', icon: Bot }],
     },
     {
-      title: "Sistem",
+      title: 'Sistem',
       items: [
-        { to: "/activity", label: "Activity", icon: Activity },
-        { to: "/health", label: "Health", icon: HeartPulse },
-        { to: "/import", label: "Import", icon: Upload },
+        { to: '/activity', label: 'Activity', icon: Activity },
+        { to: '/log', label: 'Log', icon: ScrollText },
+        { to: '/health', label: 'Health', icon: HeartPulse },
+        { to: '/import', label: 'Import', icon: Upload },
         {
-          to: "/updates",
-          label: "Pembaruan",
+          to: '/updates',
+          label: 'Pembaruan',
           icon: RefreshCw,
           badge: pendingUpdates,
         },
-        { to: "/sync-arsip", label: "Sync Arsip", icon: RefreshCw },
-        { to: "/search", label: "Search", icon: Search },
-        { to: "/settings", label: "Settings", icon: Settings },
+        { to: '/sync-arsip', label: 'Sync Arsip', icon: RefreshCw },
+        { to: '/search', label: 'Search', icon: Search },
+        { to: '/settings', label: 'Settings', icon: Settings },
       ],
     },
   ];
 }
 
-type Theme = "dark" | "light";
+type Theme = 'dark' | 'light';
 
 function getInitialTheme(): Theme {
-  if (typeof window === "undefined") return "dark";
-  return window.localStorage.getItem("pfl-theme") === "light" ? "light" : "dark";
+  if (typeof window === 'undefined') return 'dark';
+  return window.localStorage.getItem('pfl-theme') === 'light' ? 'light' : 'dark';
 }
 
-const SIDEBAR_COLLAPSED_KEY = "pfl-sidebar-collapsed";
+const SIDEBAR_COLLAPSED_KEY = 'pfl-sidebar-collapsed';
 
 function getInitialCollapsed(): boolean {
-  if (typeof window === "undefined") return false;
-  return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
+  if (typeof window === 'undefined') return false;
+  return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
 }
 
 export default function Layout() {
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState('');
   // Jumlah proposal pending untuk badge nav "Pembaruan" (privat saja).
   // null = belum dimuat / endpoint gagal -> badge disembunyikan.
   const [pendingUpdates, setPendingUpdates] = useState<number | null>(null);
@@ -197,7 +195,7 @@ export default function Layout() {
     const load = () => {
       getPendingCount()
         .then((result) => {
-          if (!cancelled && typeof result.count === "number") {
+          if (!cancelled && typeof result.count === 'number') {
             setPendingUpdates(result.count);
           }
         })
@@ -214,49 +212,46 @@ export default function Layout() {
   }, []);
 
   useEffect(() => {
-    window.localStorage.setItem(
-      SIDEBAR_COLLAPSED_KEY,
-      collapsed ? "1" : "0",
-    );
+    window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? '1' : '0');
   }, [collapsed]);
 
   // Tutup drawer dengan Escape, dan otomatis saat layar membesar ke desktop.
   useEffect(() => {
     if (!drawerOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDrawerOpen(false);
+      if (event.key === 'Escape') setDrawerOpen(false);
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [drawerOpen]);
 
   useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const media = window.matchMedia("(min-width: 768px)");
+    if (typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia('(min-width: 768px)');
     const onChange = (event: MediaQueryListEvent) => {
       if (event.matches) setDrawerOpen(false);
     };
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
   }, []);
 
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark");
-    window.localStorage.setItem("pfl-theme", theme);
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    window.localStorage.setItem('pfl-theme', theme);
   }, [theme]);
 
   // Sinkron bila tema diubah dari halaman Settings.
   useEffect(() => {
     const handler = (event: Event) => {
       const next = (event as CustomEvent<Theme>).detail;
-      if (next === "dark" || next === "light") setTheme(next);
+      if (next === 'dark' || next === 'light') setTheme(next);
     };
     window.addEventListener(THEME_CHANGE_EVENT, handler);
     return () => window.removeEventListener(THEME_CHANGE_EVENT, handler);
   }, []);
 
   const toggleTheme = () => {
-    const next: Theme = theme === "dark" ? "light" : "dark";
+    const next: Theme = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
     // Fire-and-forget: gagal simpan ke server = diam saja, toggle
     // tetap jalan (localStorage ditulis efek [theme] seperti biasa).
@@ -283,9 +278,9 @@ export default function Layout() {
       <aside
         aria-label="Navigasi utama"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-[rgb(var(--color-border))] bg-surface transition-transform duration-200 md:sticky md:top-0 md:z-auto md:h-screen md:overflow-y-auto md:transition-none",
-          drawerOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
-          collapsed ? "md:hidden" : "md:flex",
+          'fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-[rgb(var(--color-border))] bg-surface transition-transform duration-200 md:sticky md:top-0 md:z-auto md:h-screen md:overflow-y-auto md:transition-none',
+          drawerOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0',
+          collapsed ? 'md:hidden' : 'md:flex',
         )}
       >
         <div className="flex items-center gap-2 px-4 py-4">
@@ -328,10 +323,10 @@ export default function Layout() {
                     onClick={() => setDrawerOpen(false)}
                     className={({ isActive }) =>
                       cn(
-                        "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                        'flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors',
                         isActive
-                          ? "bg-muted text-current"
-                          : "text-[rgb(var(--color-text-muted))] hover:bg-muted hover:text-current",
+                          ? 'bg-muted text-current'
+                          : 'text-[rgb(var(--color-text-muted))] hover:bg-muted hover:text-current',
                       )
                     }
                   >
@@ -399,7 +394,7 @@ export default function Layout() {
             onSubmit={(event) => {
               event.preventDefault();
               const query = searchQuery.trim();
-              navigate(query ? `/search?q=${encodeURIComponent(query)}` : "/search");
+              navigate(query ? `/search?q=${encodeURIComponent(query)}` : '/search');
             }}
           >
             <Search className="h-4 w-4 shrink-0 text-[rgb(var(--color-text-muted))]" />
@@ -418,15 +413,11 @@ export default function Layout() {
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label={theme === "dark" ? "Ganti ke tema terang" : "Ganti ke tema gelap"}
+              aria-label={theme === 'dark' ? 'Ganti ke tema terang' : 'Ganti ke tema gelap'}
               className="inline-flex items-center gap-2 rounded-md border border-[rgb(var(--color-border))] px-3 py-1.5 text-sm hover:bg-muted"
             >
-              {theme === "dark" ? (
-                <Sun className="h-4 w-4" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
-              {theme === "dark" ? "Light" : "Dark"}
+              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {theme === 'dark' ? 'Light' : 'Dark'}
             </button>
           </div>
         </header>
