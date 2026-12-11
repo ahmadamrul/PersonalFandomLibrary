@@ -4,6 +4,14 @@ Riwayat perubahan aplikasi. Data yang sama juga tampil di halaman
 **Log Update** (`/changelog`) di aplikasi — kedua sumber ini harus
 dijaga sinkron.
 
+## v1.7.9 — 12 Des 2026
+
+- Perbaikan pencocokan nama aktor di bulk-apply: nama di database yang berbentuk "Nama Panggung (Nama Asli)" — mis. "Winwin (Dong Si Cheng)" — kini cocok dengan entri riset "Dong Sicheng"/alias "Winwin" lewat varian nama (nama utuh, nama tanpa kurung, isi kurung, bagian latin/CJK). Sebelumnya bulk-apply v1.7.8 melaporkan Dong Sicheng NOT-FOUND sehingga bio/tanggal lahirnya belum terisi. Pencocokan tetap persis per varian: bila cocok ke lebih dari satu orang hasilnya ambigu dan tidak diisi, tidak ditebak. Jalur media sosial aktor memakai pencocokan yang sama.
+- Pendukung penting tampil penuh (kriteria user): NPC/pemeran pendukung yang sering muncul dan penting berpengaruh ke cerita ditampilkan kartu foto kecil + bisa diklik + halaman detail, yang tidak penting cukup teks nama. Migrasi 0021 sekali jalan mempromosikan pendukung billing 3 teratas per karya dan aktor yang muncul di 2+ karya, serta karakter yang punya relationship apa pun (termasuk rival/ally/mentor), ikut event, atau muncul di 2+ karya — tidak semua pendukung ditandai. Koreksi manual: toggle "Tandai penting"/"Jadikan teks biasa" di mode Edit halaman karya (aktor) dan daftar karakter; koreksi user tidak ditimpa backfill otomatis.
+- Status karya satu sumber kebenaran: infobox STATUS dan panel Progress tidak bisa lagi berbeda (label Bahasa Indonesia yang sama, mis. Selesai). Mengubah status di panel Progress menyinkronkan status karya dan sebaliknya edit karya menyinkronkan progress, termasuk lewat PELY dan proposal Arsip. Panel Progress diperbaiki: status awal dari data yang ter-load (bukan default Rencana yang menimpa Selesai), tombol nonaktif saat data belum ter-load, dan menyimpan episode/chapter/halaman tanpa mengubah dropdown tidak mengubah status.
+- Rekonsiliasi data lama di bulk-apply: progress Rencana yang posisinya sudah mencapai total (episode/chapter/halaman) dan status karyanya Selesai diubah jadi Selesai (kasus Sunshine Through the Rain Ep. 24/24), jumlah barisnya dilaporkan; Rencana yang belum mencapai total tidak disentuh.
+- Tanpa perubahan skema (migrasi 0021 hanya backfill tanda penting). Setelah deploy, jalankan ulang script apply-detail-backfill sekali (idempoten): Dong Sicheng terisi, rekonsiliasi status jalan, 3 proposal sinopsis yang kemarin dilewati tetap dilewati.
+
 ## v1.7.8 — 12 Des 2026
 
 - Detail ala Fandom: halaman aktor kini punya infobox (tanggal lahir + umur terhitung, tempat lahir, kewarganegaraan, pekerjaan, nama lain) + biografi; halaman karakter punya infobox (gender, tanggal lahir, umur, status, ras/spesies, pekerjaan/gelar, afiliasi, kemampuan, pertama muncul) + deskripsi + kepribadian. Form edit untuk semua field baru (privat).
