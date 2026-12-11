@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Plus, Users } from 'lucide-react';
-import { listCharacters, linkedWorkTitle, useWorkOptions } from '../lib/knowledge';
+import {
+  isCharacterClickable,
+  listCharacters,
+  linkedWorkTitle,
+  useWorkOptions,
+} from '../lib/knowledge';
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
 import Pagination from '../components/Pagination';
 import { resolvePortraitSrc } from '../lib/covers';
@@ -130,6 +135,20 @@ export default function Characters() {
               // v1.7.3: portraitPath tersimpan relatif ("portraits/<file>")
               // — harus lewat resolvePortraitSrc supaya tampil.
               const portraitSrc = resolvePortraitSrc(character.portraitPath);
+              // Pendukung yang tidak terlalu penting (v1.7.8): cukup
+              // nama teks biasa, tidak bisa diklik, tanpa detail.
+              if (!isCharacterClickable(character)) {
+                return (
+                  <Card key={character.id} className="h-full">
+                    <p className="font-medium leading-snug">{character.name}</p>
+                    {workTitle ? (
+                      <div className="mt-2">
+                        <Badge>{workTitle}</Badge>
+                      </div>
+                    ) : null}
+                  </Card>
+                );
+              }
               return (
                 <Link key={character.id} to={`/characters/${character.id}`}>
                   <Card className="h-full transition-shadow hover:shadow-md">
