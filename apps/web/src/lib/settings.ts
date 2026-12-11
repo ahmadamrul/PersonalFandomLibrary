@@ -237,6 +237,10 @@ export interface ActivityEntry {
   // changes: [{ field, old, new }] } untuk edit/penambahan/
   // penghapusan; entri lama bisa berbentuk lain (mis. proposalId).
   detail?: Record<string, unknown> | null;
+  // Judul entitas hasil resolve server (v1.7.7) untuk entri lama yang
+  // detail-nya tidak menyimpan judul; null bila detail.title sudah ada
+  // atau entitasnya sudah tidak ada.
+  entityTitle?: string | null;
   createdAt?: number | string;
 }
 
@@ -271,11 +275,15 @@ function normalizeActivityPage(data: unknown): ActivityPage {
 
 export async function listActivity(params: {
   entityType?: string;
+  // Filter jenis menu Log (v1.7.7) — diterapkan di server supaya
+  // total/totalPages mengikuti hasil terfilter.
+  kind?: 'penambahan' | 'edit' | 'penghapusan';
   page?: number;
   limit?: number;
 }): Promise<ActivityPage> {
   const search = new URLSearchParams();
   if (params.entityType) search.set('entityType', params.entityType);
+  if (params.kind) search.set('kind', params.kind);
   if (params.page !== undefined) search.set('page', String(params.page));
   if (params.limit !== undefined) search.set('limit', String(params.limit));
   const query = search.toString();
