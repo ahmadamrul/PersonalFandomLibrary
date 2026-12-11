@@ -92,6 +92,40 @@ export interface PersonCredit {
   workId: string | null;
 }
 
+/** Platform media sosial orang (v1.7.4). Daftar ini harus sama dengan
+ *  socialPlatformSchema di apps/api/src/routes/cast.ts. */
+export type SocialPlatform =
+  'instagram' | 'weibo' | 'douyin' | 'xiaohongshu' | 'x' | 'tiktok' | 'youtube' | 'other';
+
+/** Label tampil per platform — dipakai daftar publik + form privat. */
+export const SOCIAL_PLATFORMS: { value: SocialPlatform; label: string }[] = [
+  { value: 'instagram', label: 'Instagram' },
+  { value: 'weibo', label: 'Weibo' },
+  { value: 'douyin', label: 'Douyin' },
+  { value: 'xiaohongshu', label: 'Xiaohongshu' },
+  { value: 'x', label: 'X' },
+  { value: 'tiktok', label: 'TikTok' },
+  { value: 'youtube', label: 'YouTube' },
+  { value: 'other', label: 'Lainnya' },
+];
+
+export function socialPlatformLabel(platform: string): string {
+  return SOCIAL_PLATFORMS.find((entry) => entry.value === platform)?.label ?? platform;
+}
+
+/** Satu tautan media sosial orang (v1.7.4). */
+export interface PersonSocialLink {
+  id: string;
+  platform: SocialPlatform;
+  handle: string | null;
+  url: string;
+  verified: boolean;
+}
+
+export function listPersonSocials(personId: string): Promise<{ items: PersonSocialLink[] }> {
+  return request<{ items: PersonSocialLink[] }>(`/persons/${personId}/socials`);
+}
+
 export interface PersonDetail {
   id: string;
   name: string;
