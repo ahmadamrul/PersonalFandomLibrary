@@ -1,21 +1,21 @@
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import { MessagesSquare, Plus } from "lucide-react";
-import { listDiscussions } from "../lib/tracking";
-import { useWorkOptions } from "../lib/knowledge";
-import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
-import Pagination from "../components/Pagination";
+import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { MessagesSquare, Plus } from 'lucide-react';
+import { listDiscussions } from '../lib/tracking';
+import { useWorkOptions } from '../lib/knowledge';
+import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
+import Pagination from '../components/Pagination';
 
 const PAGE_LIMIT = 12;
 
 const selectClass =
-  "rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent";
+  'rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent';
 
 export default function Discussions() {
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [workId, setWorkId] = useState("");
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [workId, setWorkId] = useState('');
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -27,7 +27,7 @@ export default function Discussions() {
   }, [search]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: ["discussions", debouncedSearch, workId, page],
+    queryKey: ['discussions', debouncedSearch, workId, page],
     queryFn: () =>
       listDiscussions({
         q: debouncedSearch || undefined,
@@ -44,7 +44,7 @@ export default function Discussions() {
   return (
     <div>
       <PageHeader
-        title="Discussions"
+        title="Diskusi"
         description="Arsip topik diskusi yang kamu catat manual — rangkuman riset, tanya-jawab, dan kesimpulan."
         actions={
           <Link to="/discussions/new">
@@ -90,7 +90,7 @@ export default function Discussions() {
       ) : isError ? (
         <EmptyState
           title="Gagal memuat diskusi"
-          description={error instanceof Error ? error.message : "Terjadi kesalahan."}
+          description={error instanceof Error ? error.message : 'Terjadi kesalahan.'}
           action={<Button onClick={() => void refetch()}>Coba lagi</Button>}
         />
       ) : data.items.length === 0 ? (
@@ -99,8 +99,8 @@ export default function Discussions() {
           title="Belum ada diskusi"
           description={
             debouncedSearch || workId
-              ? "Tidak ada diskusi yang cocok dengan filter ini."
-              : "Tambahkan topik pertama kamu — arsip ini diisi manual dari diskusi yang sudah kamu lakukan."
+              ? 'Tidak ada diskusi yang cocok dengan filter ini.'
+              : 'Tambahkan topik pertama kamu — arsip ini diisi manual dari diskusi yang sudah kamu lakukan.'
           }
           action={
             <Link to="/discussions/new">
