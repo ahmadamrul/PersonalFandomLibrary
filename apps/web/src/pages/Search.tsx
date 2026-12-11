@@ -1,18 +1,13 @@
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
-import { Search as SearchIcon } from "lucide-react";
-import {
-  groupSearchResults,
-  searchAll,
-  searchResultLink,
-  SEARCH_TYPES,
-} from "../lib/tracking";
-import { Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
-import { IS_PUBLIC_BUILD } from "../lib/appMode";
+import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Search as SearchIcon } from 'lucide-react';
+import { groupSearchResults, searchAll, searchResultLink, SEARCH_TYPES } from '../lib/tracking';
+import { Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
+import { IS_PUBLIC_BUILD } from '../lib/appMode';
 
 const selectClass =
-  "rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent";
+  'rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent';
 
 /**
  * Tipe hasil pencarian yang boleh tampil di mode publik. Notes, teori,
@@ -22,23 +17,23 @@ const selectClass =
  * 0008; mode publik di API menolak note/theory/discussion).
  */
 const PUBLIC_SEARCH_TYPE_VALUES = [
-  "work",
-  "character",
-  "wiki",
-  "universe",
-  "location",
-  "organization",
-  "event",
+  'work',
+  'character',
+  'wiki',
+  'universe',
+  'location',
+  'organization',
+  'event',
 ];
 
 export default function Search() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const queryParam = searchParams.get("q") ?? "";
-  const typeParam = searchParams.get("type") ?? "";
+  const queryParam = searchParams.get('q') ?? '';
+  const typeParam = searchParams.get('type') ?? '';
   // Mode publik: paksa tipe pencarian ke entitas publik saja — tipe
   // personal di URL (mis. ?type=note) diabaikan.
   const effectiveType =
-    IS_PUBLIC_BUILD && !PUBLIC_SEARCH_TYPE_VALUES.includes(typeParam) ? "" : typeParam;
+    IS_PUBLIC_BUILD && !PUBLIC_SEARCH_TYPE_VALUES.includes(typeParam) ? '' : typeParam;
   const visibleSearchTypes = IS_PUBLIC_BUILD
     ? SEARCH_TYPES.filter((type) => PUBLIC_SEARCH_TYPE_VALUES.includes(type.value))
     : SEARCH_TYPES;
@@ -58,8 +53,8 @@ export default function Search() {
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
-          if (input.trim()) next.set("q", input.trim());
-          else next.delete("q");
+          if (input.trim()) next.set('q', input.trim());
+          else next.delete('q');
           return next;
         },
         { replace: true },
@@ -69,7 +64,7 @@ export default function Search() {
   }, [input, setSearchParams]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: ["search", debouncedQuery, effectiveType],
+    queryKey: ['search', debouncedQuery, effectiveType],
     queryFn: () =>
       searchAll({
         q: debouncedQuery,
@@ -84,9 +79,7 @@ export default function Search() {
   const groups = data
     ? groupSearchResults(
         IS_PUBLIC_BUILD
-          ? data.results.filter((result) =>
-              PUBLIC_SEARCH_TYPE_VALUES.includes(result.entityType),
-            )
+          ? data.results.filter((result) => PUBLIC_SEARCH_TYPE_VALUES.includes(result.entityType))
           : data.results,
       )
     : [];
@@ -94,11 +87,11 @@ export default function Search() {
   return (
     <div>
       <PageHeader
-        title="Search"
+        title="Pencarian"
         description={
           IS_PUBLIC_BUILD
-            ? "Cari judul, karakter, halaman wiki, universe, lokasi, organisasi, dan event sekaligus."
-            : "Cari judul, karakter, halaman wiki, catatan, teori, diskusi, universe, lokasi, organisasi, dan event sekaligus."
+            ? 'Cari judul, karakter, halaman wiki, semesta, lokasi, organisasi, dan peristiwa sekaligus.'
+            : 'Cari judul, karakter, halaman wiki, catatan, teori, diskusi, semesta, lokasi, organisasi, dan peristiwa sekaligus.'
         }
       />
 
@@ -106,8 +99,8 @@ export default function Search() {
         <div className="min-w-52 flex-1">
           <Input
             type="search"
-            placeholder="Cari di seluruh library…"
-            aria-label="Cari di seluruh library"
+            placeholder="Cari di seluruh perpustakaan…"
+            aria-label="Cari di seluruh perpustakaan"
             value={input}
             onChange={(event) => setInput(event.target.value)}
             autoFocus
@@ -119,8 +112,8 @@ export default function Search() {
           value={effectiveType}
           onChange={(event) => {
             const next = new URLSearchParams(searchParams);
-            if (event.target.value) next.set("type", event.target.value);
-            else next.delete("type");
+            if (event.target.value) next.set('type', event.target.value);
+            else next.delete('type');
             setSearchParams(next, { replace: true });
           }}
         >
@@ -139,8 +132,8 @@ export default function Search() {
           title="Ketik kata kunci untuk mencari"
           description={
             IS_PUBLIC_BUILD
-              ? "Hasilnya dikelompokkan per tipe: karya, karakter, dan wiki."
-              : "Hasilnya dikelompokkan per tipe: karya, karakter, wiki, notes, teori, diskusi, dan universe."
+              ? 'Hasilnya dikelompokkan per tipe: karya, karakter, dan wiki.'
+              : 'Hasilnya dikelompokkan per tipe: karya, karakter, wiki, catatan, teori, diskusi, dan semesta.'
           }
         />
       ) : isPending ? (
@@ -150,7 +143,7 @@ export default function Search() {
       ) : isError ? (
         <EmptyState
           title="Gagal mencari"
-          description={error instanceof Error ? error.message : "Terjadi kesalahan."}
+          description={error instanceof Error ? error.message : 'Terjadi kesalahan.'}
           action={<Button onClick={() => void refetch()}>Coba lagi</Button>}
         />
       ) : groups.length === 0 ? (
@@ -164,7 +157,7 @@ export default function Search() {
           {groups.map((group) => (
             <section key={group.type}>
               <h2 className="mb-3 text-lg font-semibold">
-                {group.label}{" "}
+                {group.label}{' '}
                 <span className="text-sm font-normal text-[rgb(var(--color-text-muted))]">
                   ({group.items.length})
                 </span>
