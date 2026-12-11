@@ -49,6 +49,9 @@ import PersonDetail from './pages/PersonDetail';
 import CastFetchPanel from './components/CastFetchPanel';
 import CastManualPanel, { CastDeleteButton } from './components/CastManualPanel';
 import PersonSocialsPanel, { PersonSocialDeleteButton } from './components/PersonSocialsPanel';
+import PersonDetailAdmin from './components/PersonDetailAdmin';
+import CastBackfillPanel from './components/CastBackfillPanel';
+import CharacterRelationshipAdmin from './components/CharacterRelationshipAdmin';
 import RatingsPanel from './components/RatingsPanel';
 import WorkLinksSection from './components/WorkLinksSection';
 import Log from './pages/Log';
@@ -82,13 +85,18 @@ export const privateRoutes: RouteObject[] = [
               <>
                 <CastFetchPanel workId={workId} />
                 <CastManualPanel workId={workId} />
+                <CastBackfillPanel />
               </>
             )}
             renderCastRowActions={(workId, member) => (
               <CastDeleteButton workId={workId} castId={member.id} name={member.name} />
             )}
-            renderRatingsSection={(workId) => <RatingsPanel workId={workId} />}
-            renderLinksSection={(workId) => <WorkLinksSection workId={workId} />}
+            renderRatingsSection={(workId, editable) => (
+              <RatingsPanel workId={workId} editable={editable} />
+            )}
+            renderLinksSection={(workId, editable) => (
+              <WorkLinksSection workId={workId} editable={editable} />
+            )}
           />
         ),
       },
@@ -97,6 +105,7 @@ export const privateRoutes: RouteObject[] = [
         path: 'persons/:id',
         element: (
           <PersonDetail
+            renderDetailAdmin={(person) => <PersonDetailAdmin person={person} />}
             renderSocialsAdmin={(personId) => <PersonSocialsPanel personId={personId} />}
             renderSocialRowActions={(personId, link) => (
               <PersonSocialDeleteButton
@@ -114,7 +123,19 @@ export const privateRoutes: RouteObject[] = [
       { path: 'wiki/:id/edit', element: <WikiForm /> },
       { path: 'characters', element: <Characters /> },
       { path: 'characters/new', element: <CharacterForm /> },
-      { path: 'characters/:id', element: <CharacterDetail /> },
+      {
+        path: 'characters/:id',
+        element: (
+          <CharacterDetail
+            renderRelationshipAdmin={(characterId, relationships) => (
+              <CharacterRelationshipAdmin
+                characterId={characterId}
+                relationships={relationships}
+              />
+            )}
+          />
+        ),
+      },
       { path: 'characters/:id/edit', element: <CharacterForm /> },
       { path: 'locations', element: <Locations /> },
       { path: 'locations/:id', element: <LocationDetail /> },
