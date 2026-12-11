@@ -239,6 +239,102 @@ describe('bulkApplyDetailBackfill (v1.7.8)', () => {
   });
 });
 
+describe('bulkApplyDetailBackfill nama berkurung (regresi v1.7.9)', () => {
+  it('entri "Dong Sicheng" cocok ke DB "Winwin (Dong Si Cheng)" lewat varian kurung', async () => {
+    const now = Date.now();
+    await db.insert(schema.persons).values([
+      {
+        id: 'person-winwin-v179',
+        mdlId: null,
+        tmdbId: null,
+        name: 'Winwin (Dong Si Cheng)',
+        profilePath: null,
+        biography: null,
+        createdAt: now,
+        updatedAt: now,
+      },
+      // Dua orang yang sama-sama cocok ke varian "Nama Tes" = ambigu.
+      {
+        id: 'person-ambigu-a',
+        mdlId: null,
+        tmdbId: null,
+        name: 'Panggung (Nama Tes)',
+        profilePath: null,
+        biography: null,
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: 'person-ambigu-b',
+        mdlId: null,
+        tmdbId: null,
+        name: 'Nama Tes',
+        profilePath: null,
+        biography: null,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ]);
+
+    const results = await bulkApplyDetailBackfill({
+      persons: [
+        {
+          person: 'Dong Sicheng',
+          aliases: ['WinWin', 'Winwin', 'Dong Si Cheng', '董思成'],
+          birthDate: '1997-10-28',
+          birthPlace: 'Wenzhou, Zhejiang, Tiongkok',
+          biography: 'Bio riset Dong Sicheng.',
+        },
+        { person: 'Nama Tes', biography: 'Tidak boleh masuk ke siapa pun.' },
+      ],
+    });
+    expect(results[0]?.status).toBe('ok');
+    expect(results[0]?.filled).toContain('birthDate');
+    expect(results[1]?.status).toBe('not-found');
+    expect(results[1]?.error).toContain('ambiguous');
+
+    const { eq } = await import('drizzle-orm');
+    const winwin = await db
+      .select()
+      .from(schema.persons)
+      .where(eq(schema.persons.id, 'person-winwin-v179'));
+    expect(winwin[0]?.birthDate).toBe('1997-10-28');
+    expect(winwin[0]?.biography).toBe('Bio riset Dong Sicheng.');
+    expect(winwin[0]?.detailImportant).toBe(1);
+    const ambigu = await db
+      .select()
+      .from(schema.persons)
+      .where(eq(schema.persons.id, 'person-ambigu-b'));
+    expect(ambigu[0]?.biography).toBeNull();
+
+    // Idempoten: ulangan tidak mengisi apa pun lagi.
+    const again = await bulkApplyDetailBackfill({
+      persons: [
+        {
+          person: 'Dong Sicheng',
+          aliases: ['Winwin'],
+          birthDate: '1997-10-28',
+          biography: 'Bio riset Dong Sicheng.',
+        },
+      ],
+    });
+    expect(again[0]?.status).toBe('skipped');
+  });
+
+  it('personNameVariants memecah kurung, latin, dan CJK', async () => {
+    const { personNameVariants } = await import('../lib/person-socials.js');
+    const winwin = personNameVariants('Winwin (Dong Si Cheng)');
+    expect(winwin).toContain('winwin');
+    expect(winwin).toContain('dongsicheng');
+    const mdl = personNameVariants('Winwin (WINWIN; nama asli Dong Si Cheng 董思成)');
+    expect(mdl).toContain('winwin');
+    expect(mdl).toContain('dongsicheng');
+    expect(mdl).toContain('董思成');
+    expect(personNameVariants('Yang Chao Yue (杨超越)')).toContain('yangchaoyue');
+    expect(personNameVariants('Yang Chao Yue (杨超越)')).toContain('杨超越');
+  });
+});
+
 describe('backfill aktor (v1.7.8)', () => {
   it('pendukung tidak penting ditolak 400', async () => {
     const res = await app.inject({
@@ -521,5 +617,205 @@ describe('wiki ensiklopedia (v1.7.8)', () => {
     });
     const items = (list.json() as { items: { contentMarkdown: string }[] }).items;
     expect(items[0]?.contentMarkdown).toContain('Isi wiki.');
+  });
+});
+
+describe('status satu sumber kebenaran + rekonsiliasi (v1.7.9)', () => {
+  it('PATCH progress status menyinkronkan works.status; simpan posisi saja tidak mengubah status', async () => {
+    const progressRes = await app.inject({
+      method: 'GET',
+      url: '/api/progress/work/sunshine-through-the-rain',
+    });
+    expect(progressRes.statusCode).toBe(200);
+    const progress = progressRes.json() as { id: string; status: string; currentEpisode: number };
+    expect(progress.status).toBe('completed');
+    expect(progress.currentEpisode).toBe(24);
+
+    // Simpan episode tanpa status (panel setelah fix) -> tetap completed.
+    const saveEpisode = await app.inject({
+      method: 'PATCH',
+      url: `/api/progress/${progress.id}`,
+      payload: { currentEpisode: 24 },
+    });
+    expect(saveEpisode.statusCode).toBe(200);
+    expect((saveEpisode.json() as { status: string }).status).toBe('completed');
+
+    // Ubah status lewat progress -> works.status ikut.
+    const toWatching = await app.inject({
+      method: 'PATCH',
+      url: `/api/progress/${progress.id}`,
+      payload: { status: 'watching' },
+    });
+    expect(toWatching.statusCode).toBe(200);
+    const workAfter = await app.inject({
+      method: 'GET',
+      url: '/api/works/sunshine-through-the-rain',
+    });
+    expect((workAfter.json() as { status: string }).status).toBe('watching');
+
+    // Sebaliknya: edit karya -> progress ikut.
+    const editWork = await app.inject({
+      method: 'PATCH',
+      url: '/api/works/sunshine-through-the-rain',
+      payload: { status: 'completed' },
+    });
+    expect(editWork.statusCode).toBe(200);
+    const progressAfter = await app.inject({
+      method: 'GET',
+      url: '/api/progress/work/sunshine-through-the-rain',
+    });
+    expect((progressAfter.json() as { status: string }).status).toBe('completed');
+  });
+
+  it('rekonsiliasi: planned Ep. 24/24 + karya completed -> completed; planned belum mencapai total tidak disentuh', async () => {
+    const { eq } = await import('drizzle-orm');
+    // Simulasikan kerusakan lama: panel default Rencana menimpa.
+    await db
+      .update(schema.works)
+      .set({ status: 'completed', totalEpisode: 24 })
+      .where(eq(schema.works.id, 'sunshine-through-the-rain'));
+    await db
+      .update(schema.readingProgress)
+      .set({ status: 'planned', currentEpisode: 24 })
+      .where(eq(schema.readingProgress.workId, 'sunshine-through-the-rain'));
+    // Planned yang belum mencapai total: jangan disentuh.
+    await db
+      .update(schema.works)
+      .set({ status: 'completed', totalEpisode: 29 })
+      .where(eq(schema.works.id, 'never-ending-summer'));
+    await db
+      .update(schema.readingProgress)
+      .set({ status: 'planned', currentEpisode: 3 })
+      .where(eq(schema.readingProgress.workId, 'never-ending-summer'));
+
+    const results = await bulkApplyDetailBackfill({});
+    const reconciliation = results.find((r) => r.name === 'Rekonsiliasi status progress');
+    expect(reconciliation?.status).toBe('ok');
+    expect(reconciliation?.filled).toContain('Sunshine Through the Rain');
+
+    const sunshine = await app.inject({
+      method: 'GET',
+      url: '/api/progress/work/sunshine-through-the-rain',
+    });
+    expect((sunshine.json() as { status: string }).status).toBe('completed');
+    const planned = await app.inject({
+      method: 'GET',
+      url: '/api/progress/work/never-ending-summer',
+    });
+    expect((planned.json() as { status: string }).status).toBe('planned');
+
+    // Idempoten.
+    const again = await bulkApplyDetailBackfill({});
+    expect(again.find((r) => r.name === 'Rekonsiliasi status progress')?.status).toBe('skipped');
+  });
+});
+
+describe('promosi pendukung penting migrasi 0021 (v1.7.9)', () => {
+  it('top-3 billing support + aktor multi-karya + karakter relationship/event dipromosikan; sisanya teks biasa', async () => {
+    const now = Date.now();
+    const person = (id: string, name: string) => ({
+      id,
+      mdlId: null,
+      tmdbId: null,
+      name,
+      profilePath: null,
+      biography: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await db.insert(schema.persons).values([
+      person('sup-1', 'Support Satu'),
+      person('sup-2', 'Support Dua'),
+      person('sup-3', 'Support Tiga'),
+      person('sup-4', 'Support Empat'),
+      person('guest-1', 'Tamu Kecil'),
+      person('multi-1', 'Aktor Sering Muncul'),
+    ]);
+    const cast = (
+      id: string,
+      workId: string,
+      personId: string,
+      role: string,
+      orderIndex: number,
+    ) => ({
+      id,
+      workId,
+      personId,
+      characterName: `Tokoh ${personId}`,
+      role,
+      orderIndex,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await db.insert(schema.workCast).values([
+      cast('cast-sup-1', 'overgeared', 'sup-1', 'support', 0),
+      cast('cast-sup-2', 'overgeared', 'sup-2', 'support', 1),
+      cast('cast-sup-3', 'overgeared', 'sup-3', 'support', 2),
+      cast('cast-sup-4', 'overgeared', 'sup-4', 'support', 3),
+      cast('cast-guest-1', 'overgeared', 'guest-1', 'guest', 0),
+      cast('cast-multi-a', 'overgeared', 'multi-1', 'support', 99),
+      cast('cast-multi-b', 'damn-reincarnation', 'multi-1', 'support', 99),
+    ]);
+    const character = (id: string, name: string) => ({
+      id,
+      workId: 'overgeared',
+      name,
+      description: '',
+      personality: '',
+      createdAt: now,
+      updatedAt: now,
+    });
+    await db.insert(schema.characters).values([
+      character('npc-rival', 'Rival Penting'),
+      character('npc-event', 'Tokoh Event'),
+      character('npc-plain', 'NPC Lewat'),
+    ]);
+    await db.insert(schema.characterRelationships).values({
+      id: 'rel-grid-rival',
+      fromId: 'grid',
+      toId: 'npc-rival',
+      type: 'rival',
+      label: 'rival',
+      createdAt: now,
+      updatedAt: now,
+    });
+    await db.insert(schema.events).values({
+      id: 'event-tes-0021',
+      workId: 'overgeared',
+      title: 'Event Tes',
+      createdAt: now,
+      updatedAt: now,
+    });
+    await db.insert(schema.eventParticipants).values({
+      id: 'event-part-tes-0021',
+      eventId: 'event-tes-0021',
+      characterId: 'npc-event',
+      createdAt: now,
+    });
+
+    // Jalankan SQL migrasi 0021 apa adanya terhadap fixture di atas
+    // (di DB live migrasi ini jalan sekali saat deploy).
+    const { readFileSync } = await import('node:fs');
+    const { sqlite } = await import('../db/index.js');
+    const sql = readFileSync(
+      new URL('../../drizzle/0021_important_supporting.sql', import.meta.url),
+      'utf8',
+    );
+    sqlite.exec(sql);
+
+    const persons = await db.select().from(schema.persons);
+    const important = (id: string) => persons.find((p) => p.id === id)?.detailImportant;
+    expect(important('sup-1')).toBe(1);
+    expect(important('sup-2')).toBe(1);
+    expect(important('sup-3')).toBe(1);
+    expect(important('sup-4')).toBe(0);
+    expect(important('guest-1')).toBe(0);
+    expect(important('multi-1')).toBe(1);
+
+    const chars = await db.select().from(schema.characters);
+    const charImportant = (id: string) => chars.find((c) => c.id === id)?.detailImportant;
+    expect(charImportant('npc-rival')).toBe(1);
+    expect(charImportant('npc-event')).toBe(1);
+    expect(charImportant('npc-plain')).toBe(0);
   });
 });
