@@ -1,33 +1,33 @@
-import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, MapPin } from "lucide-react";
-import {
-  getLocation,
-  linkedWorkTitle,
-  listLocations,
-  useWorkOptions,
-} from "../lib/knowledge";
-import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
+import { useQuery } from '@tanstack/react-query';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, MapPin } from 'lucide-react';
+import { getLocation, linkedWorkTitle, listLocations, useWorkOptions } from '../lib/knowledge';
+import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 
 export default function LocationDetail() {
   const { id } = useParams<{ id: string }>();
 
-  const { data: location, isPending, isError, error } = useQuery({
-    queryKey: ["location", id],
-    queryFn: () => getLocation(id ?? ""),
+  const {
+    data: location,
+    isPending,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ['location', id],
+    queryFn: () => getLocation(id ?? ''),
     enabled: Boolean(id),
   });
 
   // Induk (bila ada) + anak-anak lokasi ini.
   const parentQuery = useQuery({
-    queryKey: ["location", location?.parentId],
-    queryFn: () => getLocation(location?.parentId ?? ""),
+    queryKey: ['location', location?.parentId],
+    queryFn: () => getLocation(location?.parentId ?? ''),
     enabled: Boolean(location?.parentId),
     retry: false,
   });
   const childrenQuery = useQuery({
-    queryKey: ["locations", "children", id],
-    queryFn: () => listLocations({ parentId: id ?? "", limit: 100 }),
+    queryKey: ['locations', 'children', id],
+    queryFn: () => listLocations({ parentId: id ?? '', limit: 100 }),
     enabled: Boolean(id),
     retry: false,
   });
@@ -51,19 +51,19 @@ export default function LocationDetail() {
         description={error instanceof Error ? error.message : undefined}
         action={
           <Link to="/locations">
-            <Button>Kembali ke Locations</Button>
+            <Button>Kembali ke Lokasi</Button>
           </Link>
         }
       />
     );
   }
 
-  const workTitle = linkedWorkTitle(location, works);
+  const workTitle = location.workTitle ?? linkedWorkTitle(location, works);
   const children = childrenQuery.data?.items ?? [];
   const parent = parentQuery.data;
 
   return (
-    <div>
+    <div className="mx-auto w-full min-w-0 max-w-5xl">
       <PageHeader
         title={location.name}
         actions={
@@ -83,7 +83,7 @@ export default function LocationDetail() {
         ) : null}
         {location.universeId ? (
           <Link to={`/universes/${location.universeId}`}>
-            <Badge>Universe</Badge>
+            <Badge>{location.universeName || 'Semesta'}</Badge>
           </Link>
         ) : null}
         {parent ? (
@@ -94,8 +94,8 @@ export default function LocationDetail() {
       </div>
 
       <Card className="mb-4">
-        <p className="text-sm leading-relaxed">
-          {location.description || "Belum ada deskripsi."}
+        <p className="whitespace-pre-line break-words text-[15px] leading-relaxed">
+          {location.description || 'Belum ada deskripsi.'}
         </p>
       </Card>
 
@@ -116,9 +116,7 @@ export default function LocationDetail() {
                   {child.name}
                 </Link>
                 {child.description ? (
-                  <p className="mt-1 text-[rgb(var(--color-text-muted))]">
-                    {child.description}
-                  </p>
+                  <p className="mt-1 break-words text-[rgb(var(--color-text-muted))]">{child.description}</p>
                 ) : null}
               </li>
             ))}
