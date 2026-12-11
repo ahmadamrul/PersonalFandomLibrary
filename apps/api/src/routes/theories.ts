@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { db } from '../db/index.js';
 import { theories, type NewTheory, type Theory } from '../db/schema.js';
+import { logEntityChange } from '../lib/activity.js';
 import { formatZodError, sendError } from '../lib/errors.js';
 import { paginatedResponse, parsePagination } from '../lib/pagination.js';
 
@@ -26,12 +27,7 @@ import { paginatedResponse, parsePagination } from '../lib/pagination.js';
 // The API never changes a seeded theory's status; only explicit
 // POST/PATCH calls do.
 
-const theoryStatusSchema = z.enum([
-  'unconfirmed',
-  'confirmed',
-  'refuted',
-  'open',
-]);
+const theoryStatusSchema = z.enum(['unconfirmed', 'confirmed', 'refuted', 'open']);
 
 const listQuerySchema = z.object({
   q: z.string().optional(),
@@ -61,11 +57,7 @@ const theoryPatchSchema = theoryInputSchema.partial();
 type TheoryInput = z.infer<typeof theoryInputSchema>;
 
 async function findTheory(id: string): Promise<Theory | undefined> {
-  const rows = await db
-    .select()
-    .from(theories)
-    .where(eq(theories.id, id))
-    .limit(1);
+  const rows = await db.select().from(theories).where(eq(theories.id, id)).limit(1);
   const row = rows[0];
   return row === undefined ? undefined : row;
 }
@@ -83,9 +75,7 @@ export function theoriesRoutes(app: FastifyInstance): void {
     const conditions = [];
     if (q !== undefined && q !== '') {
       const pattern = `%${q}%`;
-      conditions.push(
-        or(like(theories.title, pattern), like(theories.body, pattern)),
-      );
+      conditions.push(or(like(theories.title, pattern), like(theories.body, pattern)));
     }
     if (workId !== undefined) conditions.push(eq(theories.workId, workId));
     if (status !== undefined) conditions.push(eq(theories.status, status));
@@ -153,6 +143,14 @@ export function theoriesRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'theory was not created');
       return;
     }
+    await logEntityChange({
+      action: 'create',
+      entityType: 'theory',
+      entityId: id,
+      title: created.title,
+      before: null,
+      after: { ...created },
+    });
     return reply.status(201).send(created);
   });
 
@@ -197,6 +195,14 @@ export function theoriesRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'theory was not updated');
       return;
     }
+    await logEntityChange({
+      action: 'update',
+      entityType: 'theory',
+      entityId: id,
+      title: updated.title,
+      before: { ...existing },
+      after: { ...updated },
+    });
     return updated;
   });
 
@@ -208,6 +214,14 @@ export function theoriesRoutes(app: FastifyInstance): void {
       return;
     }
     await db.delete(theories).where(eq(theories.id, id));
+    await logEntityChange({
+      action: 'delete',
+      entityType: 'theory',
+      entityId: id,
+      title: existing.title,
+      before: { ...existing },
+      after: null,
+    });
     return reply.status(204).send();
   });
 }
