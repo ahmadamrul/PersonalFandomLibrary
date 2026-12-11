@@ -48,6 +48,7 @@ import WorkForm from './pages/WorkForm';
 import PersonDetail from './pages/PersonDetail';
 import CastFetchPanel from './components/CastFetchPanel';
 import CastManualPanel, { CastDeleteButton } from './components/CastManualPanel';
+import PersonSocialsPanel, { PersonSocialDeleteButton } from './components/PersonSocialsPanel';
 
 /**
  * Router varian PRIVATE (lengkap) — dipakai entry `main.tsx` saja.
@@ -87,7 +88,21 @@ export const privateRoutes: RouteObject[] = [
         ),
       },
       { path: 'library/:id/edit', element: <WorkForm /> },
-      { path: 'persons/:id', element: <PersonDetail /> },
+      {
+        path: 'persons/:id',
+        element: (
+          <PersonDetail
+            renderSocialsAdmin={(personId) => <PersonSocialsPanel personId={personId} />}
+            renderSocialRowActions={(personId, link) => (
+              <PersonSocialDeleteButton
+                personId={personId}
+                socialId={link.id}
+                label={link.platform}
+              />
+            )}
+          />
+        ),
+      },
       { path: 'wiki', element: <Wiki /> },
       { path: 'wiki/new', element: <WikiForm /> },
       { path: 'wiki/:id', element: <WikiDetail /> },
