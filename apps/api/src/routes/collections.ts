@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { db } from '../db/index.js';
 import { collectionItems, collections } from '../db/schema.js';
+import { logEntityChange } from '../lib/activity.js';
 import { formatZodError, sendError } from '../lib/errors.js';
 
 const collectionInputSchema = z.object({
@@ -23,10 +24,7 @@ export function collectionsRoutes(app: FastifyInstance): void {
         itemsCount: count(collectionItems.id),
       })
       .from(collections)
-      .leftJoin(
-        collectionItems,
-        eq(collectionItems.collectionId, collections.id),
-      )
+      .leftJoin(collectionItems, eq(collectionItems.collectionId, collections.id))
       .groupBy(collections.id)
       .orderBy(collections.name);
     return rows;
@@ -34,11 +32,7 @@ export function collectionsRoutes(app: FastifyInstance): void {
 
   app.get('/api/collections/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
-    const rows = await db
-      .select()
-      .from(collections)
-      .where(eq(collections.id, id))
-      .limit(1);
+    const rows = await db.select().from(collections).where(eq(collections.id, id)).limit(1);
     const collection = rows[0];
     if (collection === undefined) {
       sendError(reply, 404, 'NOT_FOUND', `collection ${id} not found`);
@@ -72,16 +66,20 @@ export function collectionsRoutes(app: FastifyInstance): void {
       createdAt: now,
       updatedAt: now,
     });
-    const rows = await db
-      .select()
-      .from(collections)
-      .where(eq(collections.id, id))
-      .limit(1);
+    const rows = await db.select().from(collections).where(eq(collections.id, id)).limit(1);
     const created = rows[0];
     if (created === undefined) {
       sendError(reply, 500, 'INTERNAL_ERROR', 'collection was not created');
       return;
     }
+    await logEntityChange({
+      action: 'create',
+      entityType: 'collection',
+      entityId: id,
+      title: created.name,
+      before: null,
+      after: { ...created },
+    });
     return reply.status(201).send({ ...created, items: [] });
   });
 }
