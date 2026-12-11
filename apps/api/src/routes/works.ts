@@ -7,6 +7,7 @@ import { db } from '../db/index.js';
 import {
   characterAppearances,
   characters,
+  externalReferences,
   genres,
   tags,
   workGenres,
@@ -15,8 +16,10 @@ import {
   type NewWork,
   type Work,
 } from '../db/schema.js';
+import { logActivity, logEntityChange } from '../lib/activity.js';
 import { formatZodError, sendError } from '../lib/errors.js';
 import { paginatedResponse, parsePagination } from '../lib/pagination.js';
+import { logRatingChange } from '../lib/ratings.js';
 import { ALLOWED_COVER_MIME_TYPES, CoverError, saveCoverBuffer } from '../lib/storage.js';
 
 // ---------------------------------------------------------------------------
@@ -385,6 +388,25 @@ export function worksRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'work was not created');
       return;
     }
+    await logEntityChange({
+      action: 'create',
+      entityType: 'work',
+      entityId: id,
+      title: created.title,
+      before: null,
+      after: { ...created },
+    });
+    if (created.rating !== null) {
+      await logRatingChange({
+        workId: id,
+        kind: 'personal',
+        source: null,
+        oldValue: null,
+        newValue: created.rating,
+        scale: 100,
+        actor: 'pengguna',
+      });
+    }
     return reply.status(201).send({
       ...created,
       tags: await findWorkTags(id),
@@ -453,6 +475,27 @@ export function worksRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'work was not updated');
       return;
     }
+    // Menu Log (v1.7.6): catat edit dengan detail field lama -> baru.
+    await logEntityChange({
+      action: 'update',
+      entityType: 'work',
+      entityId: id,
+      title: updated.title,
+      before: { ...existing },
+      after: { ...updated },
+    });
+    // Log rating (v1.7.6): rating personal berubah -> riwayat.
+    if (existing.rating !== updated.rating) {
+      await logRatingChange({
+        workId: id,
+        kind: 'personal',
+        source: null,
+        oldValue: existing.rating,
+        newValue: updated.rating,
+        scale: 100,
+        actor: 'pengguna',
+      });
+    }
     return { ...updated, tags: await findWorkTags(id), genres: await findWorkGenres(id) };
   });
 
@@ -468,7 +511,137 @@ export function worksRoutes(app: FastifyInstance): void {
       tx.delete(workGenres).where(eq(workGenres.workId, id)).run();
       tx.delete(works).where(eq(works.id, id)).run();
     });
+    await logEntityChange({
+      action: 'delete',
+      entityType: 'work',
+      entityId: id,
+      title: existing.title,
+      before: { ...existing },
+      after: null,
+    });
     return reply.status(204).send();
+  });
+
+  // --- Link baca (external_references) -----------------------------------
+  // GET/POST/DELETE /api/works/:id/references[/:refId] (v1.7.6).
+  // Link baca karya: dari Arsip (Refresh/resolve) atau diketik user.
+  // Link user tidak pernah ditimpa/dihapus otomatis — hanya user yang
+  // menghapus lewat endpoint ini. Privat: GET menolak di mode publik
+  // (prefix /api/works lolos guard publik), mutasi sudah 404 oleh
+  // guard global. POST idempoten per URL: URL yang sudah ada
+  // dikembalikan apa adanya (200), bukan duplikat.
+  app.get('/api/works/:id/references', async (request, reply) => {
+    if (config.pflMode === 'public') {
+      sendError(reply, 404, 'NOT_FOUND', 'not found');
+      return;
+    }
+    const { id } = request.params as { id: string };
+    const work = await findWork(id);
+    if (work === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `work ${id} not found`);
+      return;
+    }
+    const items = await db
+      .select()
+      .from(externalReferences)
+      .where(and(eq(externalReferences.entityType, 'works'), eq(externalReferences.entityId, id)))
+      .orderBy(asc(externalReferences.createdAt));
+    return { items };
+  });
+
+  app.post('/api/works/:id/references', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const work = await findWork(id);
+    if (work === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `work ${id} not found`);
+      return;
+    }
+    const parsed = z
+      .object({ label: z.string().min(1).max(120), url: z.string().url() })
+      .safeParse(request.body);
+    if (!parsed.success) {
+      sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
+      return;
+    }
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(parsed.data.url);
+    } catch {
+      sendError(reply, 400, 'VALIDATION_ERROR', 'url tidak valid');
+      return;
+    }
+    if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+      sendError(reply, 400, 'VALIDATION_ERROR', 'url harus http(s)');
+      return;
+    }
+    const existing = await db
+      .select()
+      .from(externalReferences)
+      .where(
+        and(
+          eq(externalReferences.entityType, 'works'),
+          eq(externalReferences.entityId, id),
+          eq(externalReferences.url, parsed.data.url),
+        ),
+      )
+      .limit(1);
+    if (existing[0] !== undefined) {
+      return existing[0];
+    }
+    const now = Date.now();
+    const refId = randomUUID();
+    await db.insert(externalReferences).values({
+      id: refId,
+      entityType: 'works',
+      entityId: id,
+      label: parsed.data.label,
+      url: parsed.data.url,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await logActivity('update', 'work', id, {
+      actor: 'pengguna',
+      title: work.title,
+      changes: [{ field: 'link baca', old: null, new: `${parsed.data.label}: ${parsed.data.url}` }],
+    });
+    const created = await db
+      .select()
+      .from(externalReferences)
+      .where(eq(externalReferences.id, refId))
+      .limit(1);
+    return reply.status(201).send(created[0]);
+  });
+
+  app.delete('/api/works/:id/references/:refId', async (request, reply) => {
+    const { id, refId } = request.params as { id: string; refId: string };
+    const work = await findWork(id);
+    if (work === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `work ${id} not found`);
+      return;
+    }
+    const rows = await db
+      .select()
+      .from(externalReferences)
+      .where(
+        and(
+          eq(externalReferences.id, refId),
+          eq(externalReferences.entityType, 'works'),
+          eq(externalReferences.entityId, id),
+        ),
+      )
+      .limit(1);
+    const row = rows[0];
+    if (row === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `reference ${refId} not found`);
+      return;
+    }
+    await db.delete(externalReferences).where(eq(externalReferences.id, refId));
+    await logActivity('update', 'work', id, {
+      actor: 'pengguna',
+      title: work.title,
+      changes: [{ field: 'link baca', old: `${row.label}: ${row.url}`, new: null }],
+    });
+    return { ok: true };
   });
 
   app.get('/api/tags', async () => {
