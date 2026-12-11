@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Users } from 'lucide-react';
 import type { CharacterRole } from '@pfl/shared';
@@ -6,7 +7,9 @@ import { normalizeCharacterRole, type WikiPage } from '../lib/knowledge';
 import { listWorkCharacters, type Work, type WorkCharacter } from '../lib/works';
 import Markdown from './Markdown';
 import { SourceInfo, SpoilerBadge, SpoilerContent } from './Spoiler';
-import { Badge, Card, EmptyState, Spinner } from './ui';
+import { Badge, Button, Card, EmptyState, Spinner } from './ui';
+import { IS_PUBLIC_BUILD } from '../lib/appMode';
+import { createWikiDraftFromData } from '../lib/wiki-draft';
 import { resolveCoverSrc, resolvePortraitSrc } from '../lib/covers';
 import { CoverImage } from './CoverImage';
 
@@ -97,6 +100,25 @@ export default function WorkWikiTab({
   wikiPage?: WikiPage | null;
 }) {
   const isDrama = work.mediaType === 'drama';
+  // Mode Edit tab Wiki (v1.7.8): baca bersih; buat draf wiki hanya
+  // setelah klik Edit. Mode publik tidak ada Edit sama sekali.
+  const [editMode, setEditMode] = useState(false);
+  const [draftNotice, setDraftNotice] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const draftMutation = useMutation({
+    mutationFn: () => createWikiDraftFromData(work),
+    onSuccess: (page) => {
+      setDraftNotice(`Draf wiki dibuat: ${page.title}. Buka halaman Wiki untuk mengeditnya.`);
+      void queryClient.invalidateQueries({ queryKey: ['wiki', 'work', work.id] });
+      void queryClient.invalidateQueries({ queryKey: ['wiki'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+    onError: (err) => {
+      setDraftNotice(
+        err instanceof Error ? `Gagal membuat draf: ${err.message}` : 'Gagal membuat draf wiki.',
+      );
+    },
+  });
   const charactersQuery = useQuery({
     queryKey: ['work-characters', work.id],
     queryFn: () => listWorkCharacters(work.id),
@@ -174,6 +196,28 @@ export default function WorkWikiTab({
             </p>
           )}
         </section>
+
+        {!IS_PUBLIC_BUILD && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="ghost" onClick={() => setEditMode((prev) => !prev)}>
+              {editMode ? 'Selesai' : 'Edit'}
+            </Button>
+            {editMode && !wikiPage && (
+              <Button
+                disabled={draftMutation.isPending}
+                onClick={() => draftMutation.mutate()}
+              >
+                {draftMutation.isPending ? 'Menyusun draf…' : 'Buat draf wiki dari data'}
+              </Button>
+            )}
+            {editMode && wikiPage && (
+              <Link to={`/wiki/${wikiPage.id}`}>
+                <Button variant="ghost">Edit halaman wiki</Button>
+              </Link>
+            )}
+          </div>
+        )}
+        {draftNotice && <p className="text-sm">{draftNotice}</p>}
 
         {/* Halaman wiki karya, bila ada — spoiler major/full collapsed. */}
         {wikiPage ? (
