@@ -20,11 +20,8 @@ import {
   type Organization,
   type Universe,
 } from '../db/schema.js';
-import {
-  formatZodError,
-  isUniqueConstraintError,
-  sendError,
-} from '../lib/errors.js';
+import { logEntityChange } from '../lib/activity.js';
+import { formatZodError, isUniqueConstraintError, sendError } from '../lib/errors.js';
 import { paginatedResponse, parsePagination } from '../lib/pagination.js';
 
 // ---------------------------------------------------------------------------
@@ -68,11 +65,7 @@ const universeInputSchema = z.object({
 const universePatchSchema = universeInputSchema.partial();
 
 async function findUniverse(id: string): Promise<Universe | undefined> {
-  const rows = await db
-    .select()
-    .from(universes)
-    .where(eq(universes.id, id))
-    .limit(1);
+  const rows = await db.select().from(universes).where(eq(universes.id, id)).limit(1);
   const row = rows[0];
   return row === undefined ? undefined : row;
 }
@@ -98,11 +91,7 @@ const locationInputSchema = z.object({
 const locationPatchSchema = locationInputSchema.partial();
 
 async function findLocation(id: string): Promise<Location | undefined> {
-  const rows = await db
-    .select()
-    .from(locations)
-    .where(eq(locations.id, id))
-    .limit(1);
+  const rows = await db.select().from(locations).where(eq(locations.id, id)).limit(1);
   const row = rows[0];
   return row === undefined ? undefined : row;
 }
@@ -128,11 +117,7 @@ const organizationInputSchema = z.object({
 const organizationPatchSchema = organizationInputSchema.partial();
 
 async function findOrganization(id: string): Promise<Organization | undefined> {
-  const rows = await db
-    .select()
-    .from(organizations)
-    .where(eq(organizations.id, id))
-    .limit(1);
+  const rows = await db.select().from(organizations).where(eq(organizations.id, id)).limit(1);
   const row = rows[0];
   return row === undefined ? undefined : row;
 }
@@ -171,11 +156,7 @@ const participantInputSchema = z.object({
 });
 
 async function findEvent(id: string): Promise<Event | undefined> {
-  const rows = await db
-    .select()
-    .from(events)
-    .where(eq(events.id, id))
-    .limit(1);
+  const rows = await db.select().from(events).where(eq(events.id, id)).limit(1);
   const row = rows[0];
   return row === undefined ? undefined : row;
 }
@@ -228,9 +209,7 @@ export function storyRoutes(app: FastifyInstance): void {
     const conditions = [];
     if (q !== undefined && q !== '') {
       const pattern = `%${q}%`;
-      conditions.push(
-        or(like(universes.name, pattern), like(universes.description, pattern)),
-      );
+      conditions.push(or(like(universes.name, pattern), like(universes.description, pattern)));
     }
     if (workId !== undefined) conditions.push(eq(universes.workId, workId));
 
@@ -266,30 +245,29 @@ export function storyRoutes(app: FastifyInstance): void {
       sendError(reply, 404, 'NOT_FOUND', `universe ${id} not found`);
       return;
     }
-    const [universeLocations, universeOrganizations, universeEvents] =
-      await Promise.all([
-        db
-          .select({ id: locations.id, name: locations.name })
-          .from(locations)
-          .where(eq(locations.universeId, id))
-          .orderBy(asc(locations.name)),
-        db
-          .select({ id: organizations.id, name: organizations.name })
-          .from(organizations)
-          .where(eq(organizations.universeId, id))
-          .orderBy(asc(organizations.name)),
-        db
-          .select({
-            id: events.id,
-            title: events.title,
-            dateText: events.dateText,
-            sortOrder: events.sortOrder,
-            importance: events.importance,
-          })
-          .from(events)
-          .where(eq(events.universeId, id))
-          .orderBy(asc(events.sortOrder), asc(events.createdAt)),
-      ]);
+    const [universeLocations, universeOrganizations, universeEvents] = await Promise.all([
+      db
+        .select({ id: locations.id, name: locations.name })
+        .from(locations)
+        .where(eq(locations.universeId, id))
+        .orderBy(asc(locations.name)),
+      db
+        .select({ id: organizations.id, name: organizations.name })
+        .from(organizations)
+        .where(eq(organizations.universeId, id))
+        .orderBy(asc(organizations.name)),
+      db
+        .select({
+          id: events.id,
+          title: events.title,
+          dateText: events.dateText,
+          sortOrder: events.sortOrder,
+          importance: events.importance,
+        })
+        .from(events)
+        .where(eq(events.universeId, id))
+        .orderBy(asc(events.sortOrder), asc(events.createdAt)),
+    ]);
     return {
       ...universe,
       locations: universeLocations,
@@ -326,6 +304,14 @@ export function storyRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'universe was not created');
       return;
     }
+    await logEntityChange({
+      action: 'create',
+      entityType: 'universe',
+      entityId: id,
+      title: created.name,
+      before: null,
+      after: { ...created },
+    });
     return reply.status(201).send(created);
   });
 
@@ -352,6 +338,14 @@ export function storyRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'universe was not updated');
       return;
     }
+    await logEntityChange({
+      action: 'update',
+      entityType: 'universe',
+      entityId: id,
+      title: updated.name,
+      before: { ...existing },
+      after: { ...updated },
+    });
     return updated;
   });
 
@@ -363,6 +357,14 @@ export function storyRoutes(app: FastifyInstance): void {
       return;
     }
     await db.delete(universes).where(eq(universes.id, id));
+    await logEntityChange({
+      action: 'delete',
+      entityType: 'universe',
+      entityId: id,
+      title: existing.name,
+      before: { ...existing },
+      after: null,
+    });
     return reply.status(204).send();
   });
 
@@ -380,9 +382,7 @@ export function storyRoutes(app: FastifyInstance): void {
     const conditions = [];
     if (q !== undefined && q !== '') {
       const pattern = `%${q}%`;
-      conditions.push(
-        or(like(locations.name, pattern), like(locations.description, pattern)),
-      );
+      conditions.push(or(like(locations.name, pattern), like(locations.description, pattern)));
     }
     if (universeId !== undefined) {
       conditions.push(eq(locations.universeId, universeId));
@@ -449,6 +449,14 @@ export function storyRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'location was not created');
       return;
     }
+    await logEntityChange({
+      action: 'create',
+      entityType: 'location',
+      entityId: id,
+      title: created.name,
+      before: null,
+      after: { ...created },
+    });
     return reply.status(201).send(created);
   });
 
@@ -477,6 +485,14 @@ export function storyRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'location was not updated');
       return;
     }
+    await logEntityChange({
+      action: 'update',
+      entityType: 'location',
+      entityId: id,
+      title: updated.name,
+      before: { ...existing },
+      after: { ...updated },
+    });
     return updated;
   });
 
@@ -488,6 +504,14 @@ export function storyRoutes(app: FastifyInstance): void {
       return;
     }
     await db.delete(locations).where(eq(locations.id, id));
+    await logEntityChange({
+      action: 'delete',
+      entityType: 'location',
+      entityId: id,
+      title: existing.name,
+      before: { ...existing },
+      after: null,
+    });
     return reply.status(204).send();
   });
 
@@ -506,10 +530,7 @@ export function storyRoutes(app: FastifyInstance): void {
     if (q !== undefined && q !== '') {
       const pattern = `%${q}%`;
       conditions.push(
-        or(
-          like(organizations.name, pattern),
-          like(organizations.description, pattern),
-        ),
+        or(like(organizations.name, pattern), like(organizations.description, pattern)),
       );
     }
     if (universeId !== undefined) {
@@ -577,6 +598,14 @@ export function storyRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'organization was not created');
       return;
     }
+    await logEntityChange({
+      action: 'create',
+      entityType: 'organization',
+      entityId: id,
+      title: created.name,
+      before: null,
+      after: { ...created },
+    });
     return reply.status(201).send(created);
   });
 
@@ -605,6 +634,14 @@ export function storyRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'organization was not updated');
       return;
     }
+    await logEntityChange({
+      action: 'update',
+      entityType: 'organization',
+      entityId: id,
+      title: updated.name,
+      before: { ...existing },
+      after: { ...updated },
+    });
     return updated;
   });
 
@@ -616,6 +653,14 @@ export function storyRoutes(app: FastifyInstance): void {
       return;
     }
     await db.delete(organizations).where(eq(organizations.id, id));
+    await logEntityChange({
+      action: 'delete',
+      entityType: 'organization',
+      entityId: id,
+      title: existing.name,
+      before: { ...existing },
+      after: null,
+    });
     return reply.status(204).send();
   });
 
@@ -705,6 +750,14 @@ export function storyRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'event was not created');
       return;
     }
+    await logEntityChange({
+      action: 'create',
+      entityType: 'event',
+      entityId: id,
+      title: created.title,
+      before: null,
+      after: { ...created },
+    });
     return reply.status(201).send(created);
   });
 
@@ -748,6 +801,14 @@ export function storyRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'event was not updated');
       return;
     }
+    await logEntityChange({
+      action: 'update',
+      entityType: 'event',
+      entityId: id,
+      title: updated.title,
+      before: { ...existing },
+      after: { ...updated },
+    });
     return updated;
   });
 
@@ -760,6 +821,14 @@ export function storyRoutes(app: FastifyInstance): void {
     }
     // Participants reference events ON DELETE CASCADE.
     await db.delete(events).where(eq(events.id, id));
+    await logEntityChange({
+      action: 'delete',
+      entityType: 'event',
+      entityId: id,
+      title: existing.title,
+      before: { ...existing },
+      after: null,
+    });
     return reply.status(204).send();
   });
 
@@ -784,12 +853,7 @@ export function storyRoutes(app: FastifyInstance): void {
       .limit(1);
     const character = characterRows[0];
     if (character === undefined) {
-      sendError(
-        reply,
-        404,
-        'NOT_FOUND',
-        `character ${parsed.data.characterId} not found`,
-      );
+      sendError(reply, 404, 'NOT_FOUND', `character ${parsed.data.characterId} not found`);
       return;
     }
     const now = Date.now();
@@ -822,41 +886,26 @@ export function storyRoutes(app: FastifyInstance): void {
     });
   });
 
-  app.delete(
-    '/api/events/:id/participants/:participantId',
-    async (request, reply) => {
-      const { id, participantId } = request.params as {
-        id: string;
-        participantId: string;
-      };
-      const event = await findEvent(id);
-      if (event === undefined) {
-        sendError(reply, 404, 'NOT_FOUND', `event ${id} not found`);
-        return;
-      }
-      const rows = await db
-        .select()
-        .from(eventParticipants)
-        .where(
-          and(
-            eq(eventParticipants.id, participantId),
-            eq(eventParticipants.eventId, id),
-          ),
-        )
-        .limit(1);
-      if (rows[0] === undefined) {
-        sendError(
-          reply,
-          404,
-          'NOT_FOUND',
-          `participant ${participantId} not found for event ${id}`,
-        );
-        return;
-      }
-      await db
-        .delete(eventParticipants)
-        .where(eq(eventParticipants.id, participantId));
-      return reply.status(204).send();
-    },
-  );
+  app.delete('/api/events/:id/participants/:participantId', async (request, reply) => {
+    const { id, participantId } = request.params as {
+      id: string;
+      participantId: string;
+    };
+    const event = await findEvent(id);
+    if (event === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `event ${id} not found`);
+      return;
+    }
+    const rows = await db
+      .select()
+      .from(eventParticipants)
+      .where(and(eq(eventParticipants.id, participantId), eq(eventParticipants.eventId, id)))
+      .limit(1);
+    if (rows[0] === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `participant ${participantId} not found for event ${id}`);
+      return;
+    }
+    await db.delete(eventParticipants).where(eq(eventParticipants.id, participantId));
+    return reply.status(204).send();
+  });
 }
