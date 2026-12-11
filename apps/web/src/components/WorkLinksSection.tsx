@@ -21,7 +21,14 @@ import { Badge, Button, Card, Input } from './ui';
  * "Link mati" + alasan; 403/bot-check ditandai "Tidak bisa dicek",
  * BUKAN mati.
  */
-export default function WorkLinksSection({ workId }: { workId: string }) {
+export default function WorkLinksSection({
+  workId,
+  editable = true,
+}: {
+  workId: string;
+  /** false = mode baca: tanpa tombol tambah/hapus/cek (v1.7.8). */
+  editable?: boolean;
+}) {
   const queryClient = useQueryClient();
   const referencesQuery = useQuery({
     queryKey: ['work-references', workId],
@@ -82,6 +89,7 @@ export default function WorkLinksSection({ workId }: { workId: string }) {
     <div className="mt-6">
       <h2 className="mb-3 text-lg font-semibold">Link baca</h2>
       <Card>
+        {editable && (
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="ghost"
@@ -94,6 +102,7 @@ export default function WorkLinksSection({ workId }: { workId: string }) {
             Tambah link
           </Button>
         </div>
+        )}
 
         {references.length === 0 ? (
           <p className="mt-3 text-sm text-[rgb(var(--color-text-muted))]">
@@ -120,7 +129,7 @@ export default function WorkLinksSection({ workId }: { workId: string }) {
                       {linkHealthLabel(entry)} — {entry.reason}
                     </Badge>
                   )}
-                  {confirmDeleteId === ref.id ? (
+                  {!editable ? null : confirmDeleteId === ref.id ? (
                     <>
                       <button
                         type="button"
@@ -153,7 +162,7 @@ export default function WorkLinksSection({ workId }: { workId: string }) {
           </ul>
         )}
 
-        {formOpen && (
+        {editable && formOpen && (
           <div className="mt-4 space-y-2 rounded-md border border-[rgb(var(--color-border))] p-3">
             <div className="grid gap-2 sm:grid-cols-2">
               <Input
