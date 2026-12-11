@@ -18,7 +18,9 @@ import {
   getProgressHistory,
   listDiscussions,
   listNotes,
+  progressStatusMeta,
 } from '../lib/tracking';
+import type { ProgressStatus } from '@pfl/shared';
 import AttachmentsSection from '../components/AttachmentsSection';
 import ProgressPanel from '../components/ProgressPanel';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
@@ -240,7 +242,9 @@ export default function WorkDetail({
 
   const metadata: Array<[string, string]> = [
     ['Tipe', formatLabel(work.mediaType)],
-    ['Status', formatLabel(work.status)],
+    // Label status sama persis dengan panel Progress (v1.7.9):
+    // Bahasa Indonesia, bukan nilai mentah "completed".
+    ['Status', progressStatusMeta(work.status as ProgressStatus).label],
     ['Tahun rilis', work.releaseYear ? String(work.releaseYear) : '—'],
     ['Author', work.author || '—'],
     ['Artist', work.artist || '—'],
