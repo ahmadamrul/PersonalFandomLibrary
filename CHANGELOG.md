@@ -4,6 +4,12 @@ Riwayat perubahan aplikasi. Data yang sama juga tampil di halaman
 **Log Update** (`/changelog`) di aplikasi — kedua sumber ini harus
 dijaga sinkron.
 
+## v1.7.4 — 11 Des 2026
+
+- Halaman orang kini punya bagian media sosial: daftar tautan (Instagram, Weibo, Douyin, Xiaohongshu, X, TikTok, YouTube, atau Lainnya) dengan handle bila ada dan penanda akun terverifikasi — tampil di mode privat maupun publik. Di mode privat, tautan bisa ditambahkan (platform, handle opsional, alamat web, dan centang terverifikasi hanya untuk akun resmi yang sudah dicek, bukan akun fans) dan dihapus per tautan dengan konfirmasi dua langkah. Semua tautan diketik manual; tidak ada pengambilan data dari platform mana pun, dan tautan yang sama tidak bisa disimpan dua kali untuk orang dan platform yang sama.
+- Perubahan data: tabel baru `person_social_links` (migrasi 0018) — id, id orang, platform, handle, alamat web, penanda terverifikasi, dan waktu; tautan ikut terhapus kalau orangnya dihapus. Dua tautan Instagram terverifikasi yang sudah ada di data awal (Yang Chaoyue, Zhang Ruonan) tidak diubah — keduanya tetap sebagai tautan level karya.
+- Batasan: deploy homelab + pengisian tautan untuk 16 pemeran utama + cek visual bagian media sosial belum dilakukan.
+
 ## v1.7.3 — 10 Des 2026
 
 - Foto karakter kini bisa dipasang: halaman detail karakter (mode privat) punya tombol ganti foto — tempel URL gambar atau pilih file dari perangkat; foto diunduh/disimpan lokal di server seperti foto pemeran, dan tampil di kartu Characters, halaman detail, beranda publik, dan tab wiki karya. Sebelumnya foto karakter yang sudah tersimpan tidak tampil karena path-nya dipakai mentah sebagai alamat gambar; sekarang semua tempat itu memakai resolver yang sama dengan foto pemeran. Hapus foto kembali ke inisial (konfirmasi dua langkah).
