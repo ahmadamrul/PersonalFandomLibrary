@@ -465,6 +465,15 @@ describe('ratings + log (v1.7.6)', () => {
       new: 'Karakter Uji 2',
     });
   });
+
+  it('GET /api/ratings/external mengembalikan semua rating eksternal (v1.8.0)', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/ratings/external' });
+    expect(res.statusCode).toBe(200);
+    const items = (res.json() as { items: { workId: string; source: string }[] }).items;
+    expect(Array.isArray(items)).toBe(true);
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((item) => typeof item.workId === 'string')).toBe(true);
+  });
 });
 
 describe('ratings mode publik (v1.7.6)', () => {
@@ -491,6 +500,8 @@ describe('ratings mode publik (v1.7.6)', () => {
     expect(ratings.statusCode).toBe(404);
     const refs = await app.inject({ method: 'GET', url: `/api/works/${first?.id}/references` });
     expect(refs.statusCode).toBe(404);
+    const aggregate = await app.inject({ method: 'GET', url: '/api/ratings/external' });
+    expect(aggregate.statusCode).toBe(404);
     const check = await app.inject({
       method: 'POST',
       url: '/api/links/check',
