@@ -1,17 +1,14 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useParams } from "react-router-dom";
-import { MEDIA_TYPES, WORK_STATUSES, type MediaType, type WorkStatus } from "@pfl/shared";
-import { createWork, getWork, updateWork, type WorkInput } from "../lib/works";
-import { Button, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
-
-function formatLabel(value: string): string {
-  return value.replaceAll("_", " ");
-}
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useParams } from 'react-router-dom';
+import { MEDIA_TYPES, WORK_STATUSES, type MediaType, type WorkStatus } from '@pfl/shared';
+import { createWork, getWork, updateWork, type WorkInput } from '../lib/works';
+import { Button, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
+import { formatLabel } from '../lib/labels';
 
 function parseList(value: string): string[] {
   return value
-    .split(",")
+    .split(',')
     .map((item) => item.trim())
     .filter(Boolean);
 }
@@ -33,36 +30,36 @@ interface FormState {
 }
 
 const EMPTY_FORM: FormState = {
-  title: "",
-  originalTitle: "",
-  description: "",
-  mediaType: "novel",
-  status: "planned",
-  releaseYear: "",
-  author: "",
-  artist: "",
-  studio: "",
-  publisher: "",
-  rating: "",
-  genres: "",
-  tags: "",
+  title: '',
+  originalTitle: '',
+  description: '',
+  mediaType: 'novel',
+  status: 'planned',
+  releaseYear: '',
+  author: '',
+  artist: '',
+  studio: '',
+  publisher: '',
+  rating: '',
+  genres: '',
+  tags: '',
 };
 
 function validate(form: FormState): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!form.title.trim()) {
-    errors.title = "Judul wajib diisi.";
+    errors.title = 'Judul wajib diisi.';
   }
-  if (form.rating.trim() !== "") {
+  if (form.rating.trim() !== '') {
     const rating = Number(form.rating);
     if (!Number.isInteger(rating) || rating < 0 || rating > 100) {
-      errors.rating = "Rating harus angka 0–100.";
+      errors.rating = 'Rating harus angka 0–100.';
     }
   }
-  if (form.releaseYear.trim() !== "") {
+  if (form.releaseYear.trim() !== '') {
     const year = Number(form.releaseYear);
     if (!Number.isInteger(year) || year < 1800 || year > 2100) {
-      errors.releaseYear = "Tahun rilis harus antara 1800–2100.";
+      errors.releaseYear = 'Tahun rilis harus antara 1800–2100.';
     }
   }
   return errors;
@@ -100,8 +97,8 @@ export default function WorkForm() {
   const [prefilled, setPrefilled] = useState(false);
 
   const existingQuery = useQuery({
-    queryKey: ["work", id],
-    queryFn: () => getWork(id ?? ""),
+    queryKey: ['work', id],
+    queryFn: () => getWork(id ?? ''),
     enabled: isEdit,
   });
 
@@ -111,21 +108,18 @@ export default function WorkForm() {
     if (isEdit && work && !prefilled) {
       setForm({
         title: work.title,
-        originalTitle: work.originalTitle ?? "",
-        description: work.description ?? "",
+        originalTitle: work.originalTitle ?? '',
+        description: work.description ?? '',
         mediaType: work.mediaType,
         status: work.status,
-        releaseYear: work.releaseYear ? String(work.releaseYear) : "",
-        author: work.author ?? "",
-        artist: work.artist ?? "",
-        studio: work.studio ?? "",
-        publisher: work.publisher ?? "",
-        rating:
-          work.rating !== undefined && work.rating !== null
-            ? String(work.rating)
-            : "",
-        genres: (work.genres ?? []).join(", "),
-        tags: (work.tags ?? []).join(", "),
+        releaseYear: work.releaseYear ? String(work.releaseYear) : '',
+        author: work.author ?? '',
+        artist: work.artist ?? '',
+        studio: work.studio ?? '',
+        publisher: work.publisher ?? '',
+        rating: work.rating !== undefined && work.rating !== null ? String(work.rating) : '',
+        genres: (work.genres ?? []).join(', '),
+        tags: (work.tags ?? []).join(', '),
       });
       setPrefilled(true);
     }
@@ -133,20 +127,18 @@ export default function WorkForm() {
 
   const saveMutation = useMutation({
     mutationFn: async (input: WorkInput) => {
-      if (isEdit) return updateWork(id ?? "", input);
+      if (isEdit) return updateWork(id ?? '', input);
       return createWork(input);
     },
     onSuccess: (work) => {
-      void queryClient.invalidateQueries({ queryKey: ["works"] });
-      void queryClient.invalidateQueries({ queryKey: ["work", work.id] });
-      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      void queryClient.invalidateQueries({ queryKey: ['works'] });
+      void queryClient.invalidateQueries({ queryKey: ['work', work.id] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       navigate(`/library/${work.id}`);
     },
     onError: (mutationError) => {
       setApiError(
-        mutationError instanceof Error
-          ? mutationError.message
-          : "Gagal menyimpan karya.",
+        mutationError instanceof Error ? mutationError.message : 'Gagal menyimpan karya.',
       );
     },
   });
@@ -185,15 +177,10 @@ export default function WorkForm() {
   }
 
   const inputClass =
-    "w-full rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none placeholder:text-[rgb(var(--color-text-muted))] focus:ring-2 focus:ring-accent";
+    'w-full rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none placeholder:text-[rgb(var(--color-text-muted))] focus:ring-2 focus:ring-accent';
   const selectClass = inputClass;
 
-  const field = (
-    label: string,
-    errorKey: string,
-    control: ReactNode,
-    hint?: string,
-  ) => (
+  const field = (label: string, errorKey: string, control: ReactNode, hint?: string) => (
     <div>
       <label className="mb-1 block text-sm font-medium">{label}</label>
       {control}
@@ -208,43 +195,39 @@ export default function WorkForm() {
   return (
     <div>
       <PageHeader
-        title={isEdit ? "Edit Karya" : "Tambah Karya"}
-        description={
-          isEdit
-            ? "Ubah detail karya ini."
-            : "Tambahkan judul baru ke library kamu."
-        }
+        title={isEdit ? 'Edit Karya' : 'Tambah Karya'}
+        description={isEdit ? 'Ubah detail karya ini.' : 'Tambahkan judul baru ke library kamu.'}
       />
 
       <form onSubmit={handleSubmit} className="max-w-2xl space-y-5" noValidate>
         {field(
-          "Judul *",
-          "title",
+          'Judul *',
+          'title',
           <Input
             id="title"
             value={form.title}
-            onChange={(event) => set("title", event.target.value)}
+            onChange={(event) => set('title', event.target.value)}
             placeholder="Judul karya"
           />,
         )}
 
         {field(
-          "Judul asli",
-          "originalTitle",
+          'Judul asli',
+          'originalTitle',
           <Input
             value={form.originalTitle}
-            onChange={(event) => set("originalTitle", event.target.value)}
+            onChange={(event) => set('originalTitle', event.target.value)}
             placeholder="Judul dalam bahasa aslinya"
           />,
         )}
 
         {field(
-          "Deskripsi",
-          "description",
+          'Deskripsi',
+          'description',
           <textarea
             rows={5}
             value={form.description}
-            onChange={(event) => set("description", event.target.value)}
+            onChange={(event) => set('description', event.target.value)}
             placeholder="Sinopsis atau deskripsi singkat"
             className={inputClass}
           />,
@@ -252,11 +235,11 @@ export default function WorkForm() {
 
         <div className="grid gap-5 sm:grid-cols-2">
           {field(
-            "Tipe media",
-            "mediaType",
+            'Tipe media',
+            'mediaType',
             <select
               value={form.mediaType}
-              onChange={(event) => set("mediaType", event.target.value as MediaType)}
+              onChange={(event) => set('mediaType', event.target.value as MediaType)}
               className={selectClass}
             >
               {MEDIA_TYPES.map((mediaType) => (
@@ -268,11 +251,11 @@ export default function WorkForm() {
           )}
 
           {field(
-            "Status",
-            "status",
+            'Status',
+            'status',
             <select
               value={form.status}
-              onChange={(event) => set("status", event.target.value as WorkStatus)}
+              onChange={(event) => set('status', event.target.value as WorkStatus)}
               className={selectClass}
             >
               {WORK_STATUSES.map((workStatus) => (
@@ -284,92 +267,92 @@ export default function WorkForm() {
           )}
 
           {field(
-            "Tahun rilis",
-            "releaseYear",
+            'Tahun rilis',
+            'releaseYear',
             <Input
               type="number"
               min={1800}
               max={2100}
               value={form.releaseYear}
-              onChange={(event) => set("releaseYear", event.target.value)}
+              onChange={(event) => set('releaseYear', event.target.value)}
               placeholder="Contoh: 2024"
             />,
           )}
 
           {field(
-            "Rating (0–100)",
-            "rating",
+            'Rating (0–100)',
+            'rating',
             <Input
               type="number"
               min={0}
               max={100}
               value={form.rating}
-              onChange={(event) => set("rating", event.target.value)}
+              onChange={(event) => set('rating', event.target.value)}
               placeholder="Contoh: 85"
             />,
           )}
 
           {field(
-            "Author",
-            "author",
+            'Author',
+            'author',
             <Input
               value={form.author}
-              onChange={(event) => set("author", event.target.value)}
+              onChange={(event) => set('author', event.target.value)}
               placeholder="Penulis"
             />,
           )}
 
           {field(
-            "Artist",
-            "artist",
+            'Artist',
+            'artist',
             <Input
               value={form.artist}
-              onChange={(event) => set("artist", event.target.value)}
+              onChange={(event) => set('artist', event.target.value)}
               placeholder="Ilustrator / artist"
             />,
           )}
 
           {field(
-            "Studio",
-            "studio",
+            'Studio',
+            'studio',
             <Input
               value={form.studio}
-              onChange={(event) => set("studio", event.target.value)}
+              onChange={(event) => set('studio', event.target.value)}
               placeholder="Studio"
             />,
           )}
 
           {field(
-            "Publisher",
-            "publisher",
+            'Publisher',
+            'publisher',
             <Input
               value={form.publisher}
-              onChange={(event) => set("publisher", event.target.value)}
+              onChange={(event) => set('publisher', event.target.value)}
               placeholder="Penerbit"
             />,
           )}
         </div>
 
         {field(
-          "Genre",
-          "genres",
+          'Genre',
+          'genres',
           <Input
             value={form.genres}
-            onChange={(event) => set("genres", event.target.value)}
+            onChange={(event) => set('genres', event.target.value)}
             placeholder="Fantasy, Romance, Action"
           />,
-          "Pisahkan dengan koma.",
+          'Pisahkan dengan koma.',
         )}
 
         {field(
-          "Tag",
-          "tags",
+          'Tag',
+          'tags',
           <Input
             value={form.tags}
-            onChange={(event) => set("tags", event.target.value)}
+            onChange={(event) => set('tags', event.target.value)}
             placeholder="isekai, overpowered"
           />,
-          "Pisahkan dengan koma.",
+          'Pisahkan dengan koma.',
         )}
 
         {apiError && (
@@ -380,12 +363,12 @@ export default function WorkForm() {
 
         <div className="flex gap-2">
           <Button type="submit" disabled={saveMutation.isPending}>
-            {saveMutation.isPending ? "Menyimpan…" : "Simpan"}
+            {saveMutation.isPending ? 'Menyimpan…' : 'Simpan'}
           </Button>
           <Button
             type="button"
             variant="ghost"
-            onClick={() => navigate(isEdit ? `/library/${id}` : "/library")}
+            onClick={() => navigate(isEdit ? `/library/${id}` : '/library')}
           >
             Batal
           </Button>
