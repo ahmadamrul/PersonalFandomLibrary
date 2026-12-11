@@ -1,5 +1,9 @@
 // Multi-sumber rating (v1.7.6).
 //
+//   GET    /api/ratings/external                      — SEMUA rating
+//                                                       eksternal (agregat
+//                                                       ringan halaman
+//                                                       Ranking v1.8.0)
 //   GET    /api/works/:id/ratings                     — rating personal +
 //                                                       daftar rating eksternal
 //   GET    /api/works/:id/ratings/history             — log rating karya
@@ -75,6 +79,22 @@ async function listExternalRatings(workId: string) {
 }
 
 export function ratingsRoutes(app: FastifyInstance): void {
+  // Agregat rating eksternal semua karya (v1.8.0, halaman Ranking).
+  // Sengaja di luar prefix /api/works: guard mode publik hanya
+  // meloloskan GET prefix publik, jadi endpoint ini 404 di publik
+  // tanpa cek tambahan. Library pribadi = ratusan baris, satu query.
+  app.get('/api/ratings/external', async (request, reply) => {
+    if (config.pflMode === 'public') {
+      sendError(reply, 404, 'NOT_FOUND', 'not found');
+      return;
+    }
+    const items = await db
+      .select()
+      .from(workExternalRatings)
+      .orderBy(workExternalRatings.workId, workExternalRatings.source);
+    return { items };
+  });
+
   app.get('/api/works/:id/ratings', async (request, reply) => {
     if (config.pflMode === 'public') {
       sendError(reply, 404, 'NOT_FOUND', 'not found');
