@@ -25,6 +25,7 @@ import {
   type WatchlistItem,
 } from '../lib/updates';
 import { getWork, listWorks, type Work } from '../lib/works';
+import { addWorkReference, linkHealthLabel, type LinkHealth } from '../lib/references';
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -201,6 +202,12 @@ export default function Updates() {
   const [formError, setFormError] = useState<string | null>(null);
   const [formDone, setFormDone] = useState<string | null>(null);
   const [deleteBusyId, setDeleteBusyId] = useState<string | null>(null);
+  // Form link-only (v1.7.6): field manual (Karya/Sumber/External ID)
+  // disembunyikan di balik toggle "isi manual" — jalur utama cukup
+  // tempel link, sisanya dikenali otomatis.
+  const [manualOpen, setManualOpen] = useState(false);
+  const [arsipLinksBusy, setArsipLinksBusy] = useState(false);
+  const [arsipLinksDone, setArsipLinksDone] = useState<string | null>(null);
 
   /* --- Kenali link (flow link-saja) --- */
   const [resolveResult, setResolveResult] = useState<ResolveResult | null>(null);
@@ -215,6 +222,9 @@ export default function Updates() {
   const lastResolvedUrlRef = useRef<string | null>(null);
   // Nilai URL terkini (untuk mengabaikan hasil resolve yang basi).
   const sourceUrlRef = useRef('');
+  // Debounce auto-resolve (v1.7.6): resolve jalan ~500 ms setelah
+  // link berhenti berubah, tanpa perlu klik tombol.
+  const resolveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleResolve = useCallback(async (rawUrl: string, force = false) => {
     const trimmed = rawUrl.trim();
@@ -254,6 +264,7 @@ export default function Updates() {
   const handleSourceUrlChange = (value: string) => {
     setFormSourceUrl(value);
     sourceUrlRef.current = value;
+    setArsipLinksDone(null);
     const parsed = parseSourceUrl(value);
     if (parsed) {
       setFormSource(parsed.source);
@@ -264,9 +275,40 @@ export default function Updates() {
       setResolveResult(null);
       setResolveWarning(null);
     }
-    // Auto-resolve saat link yang ditempel dikenali (sekali per URL).
+    // Auto-resolve dengan debounce saat link yang ditempel dikenali
+    // (sekali per URL; tombol "Kenali link" tetap ada sebagai fallback).
+    if (resolveTimerRef.current !== null) {
+      clearTimeout(resolveTimerRef.current);
+      resolveTimerRef.current = null;
+    }
     if (parsed) {
-      void handleResolve(value);
+      resolveTimerRef.current = setTimeout(() => {
+        void handleResolve(value);
+      }, 500);
+    }
+  };
+
+  // Tambah link baca Arsip ke karya yang cocok (v1.7.6). Idempoten
+  // per URL di server — link yang sudah ada tidak diduplikat, link
+  // user tidak pernah ditimpa/dihapus.
+  const handleAddArsipLinks = async () => {
+    if (!resolveResult?.match || !resolveResult.arsipLinks) return;
+    setArsipLinksBusy(true);
+    setFormError(null);
+    try {
+      for (const link of resolveResult.arsipLinks) {
+        await addWorkReference(resolveResult.match.workId, {
+          label: link.label,
+          url: link.url,
+        });
+      }
+      setArsipLinksDone(
+        `${resolveResult.arsipLinks.length} link Arsip ditambahkan ke "${resolveResult.match.title}".`,
+      );
+    } catch (err) {
+      setFormError(errorMessage(err, 'Gagal menambahkan link Arsip.'));
+    } finally {
+      setArsipLinksBusy(false);
     }
   };
 
@@ -473,6 +515,12 @@ export default function Updates() {
   const appliedHistory = history.filter((item) => item.status === 'applied');
   const rejectedHistory = history.filter((item) => item.status === 'rejected');
 
+  // Karya terpilih saat ini (dari ?work= atau hasil resolve) untuk
+  // ditampilkan read-only di form link-only.
+  const selectedWorkTitle =
+    works.find((work) => work.id === formWorkId)?.title ??
+    (resolveResult?.match?.workId === formWorkId ? resolveResult.match.title : null);
+
   // Ringkasan snapshot hasil resolve (status / chapter terbaru kalau ada).
   const resolveSummary = resolveResult
     ? [
@@ -598,32 +646,84 @@ export default function Updates() {
           <Card>
             <h2 className="mb-1 text-base font-semibold">Daftar pantauan (watchlist)</h2>
             <p className="mb-4 text-sm text-[rgb(var(--color-text-muted))]">
-              Tempel link judul lalu klik “Kenali link” — kalau cocok dengan karya yang sudah ada,
-              karya langsung terpilih; kalau belum ada, kamu bisa buat karya baru dari link itu.
-              Link yang tidak dikenali tetap bisa ditambahkan manual: MangaDex — UUID di URL manga;
-              Jikan — angka ID MAL di URL; AniList — angka ID di URL; Shinigami — UUID di URL
-              series; Komiku — slug di URL manga (boleh tempel link judul ATAU link chapter).
+              Cukup tempel link judul — sumber, External ID, karya yang cocok, dan chapter terbaru
+              dikenali otomatis. Kalau belum ada karya yang cocok, kamu bisa buat karya baru dari
+              link itu. Link yang tidak dikenali tetap bisa ditambahkan lewat “isi manual” di bawah.
             </p>
 
             <div className="flex flex-wrap items-end gap-2">
               <label className="flex min-w-48 flex-1 flex-col gap-1 text-sm">
-                <span className="font-medium">Karya</span>
-                <select
-                  aria-label="Karya yang dipantau"
-                  value={formWorkId}
-                  onChange={(event) => setFormWorkId(event.target.value)}
+                <span className="font-medium">Tempel link judul</span>
+                <input
+                  type="url"
+                  value={formSourceUrl}
+                  onChange={(event) => handleSourceUrlChange(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      void handleResolve(formSourceUrl, true);
+                    }
+                  }}
+                  placeholder="https://…"
+                  aria-label="Tempel link judul"
                   className="rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent"
-                >
-                  <option value="">— Pilih karya —</option>
-                  {works.map((work) => (
-                    <option key={work.id} value={work.id}>
-                      {work.title}
-                    </option>
-                  ))}
-                </select>
+                />
+                {resolveResult === null && detectedSource && (
+                  <span className="text-xs text-emerald-700 dark:text-emerald-300">
+                    Terdeteksi: {SOURCE_LABELS[detectedSource.source]} — ID{' '}
+                    {detectedSource.externalId}
+                    {resolveBusy ? ' · mengenali…' : ''}
+                  </span>
+                )}
               </label>
-              {resolveResult === null && (
-                <>
+              <Button
+                onClick={() => void handleResolve(formSourceUrl, true)}
+                disabled={resolveBusy || !formSourceUrl.trim()}
+              >
+                {resolveBusy ? 'Mengenali…' : 'Kenali link'}
+              </Button>
+              <Button onClick={handleAddWatchlist} disabled={formBusy}>
+                {formBusy ? 'Menambahkan…' : 'Tambah pantauan'}
+              </Button>
+            </div>
+
+            {selectedWorkTitle !== null && (
+              <p className="mt-2 text-sm" role="status">
+                Karya terpilih: <span className="font-medium">{selectedWorkTitle}</span>
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setManualOpen((open) => !open)}
+              className="mt-3 text-sm font-medium text-accent hover:underline"
+              aria-expanded={manualOpen}
+            >
+              {manualOpen ? 'Sembunyikan isi manual' : 'isi manual'}
+            </button>
+            {manualOpen && (
+              <div className="mt-2">
+                <p className="mb-2 text-xs text-[rgb(var(--color-text-muted))]">
+                  External ID: MangaDex — UUID di URL manga; Jikan — angka ID MAL di URL; AniList —
+                  angka ID di URL; Shinigami — UUID di URL series; Komiku — slug di URL manga.
+                </p>
+                <div className="flex flex-wrap items-end gap-2">
+                  <label className="flex min-w-48 flex-1 flex-col gap-1 text-sm">
+                    <span className="font-medium">Karya</span>
+                    <select
+                      aria-label="Karya yang dipantau"
+                      value={formWorkId}
+                      onChange={(event) => setFormWorkId(event.target.value)}
+                      className="rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent"
+                    >
+                      <option value="">— Pilih karya —</option>
+                      {works.map((work) => (
+                        <option key={work.id} value={work.id}>
+                          {work.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <label className="flex flex-col gap-1 text-sm">
                     <span className="font-medium">Sumber</span>
                     <select
@@ -656,35 +756,9 @@ export default function Updates() {
                       className="rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent"
                     />
                   </label>
-                </>
-              )}
-              <label className="flex min-w-48 flex-1 flex-col gap-1 text-sm">
-                <span className="font-medium">Tempel link judul</span>
-                <input
-                  type="url"
-                  value={formSourceUrl}
-                  onChange={(event) => handleSourceUrlChange(event.target.value)}
-                  placeholder="https://…"
-                  aria-label="Tempel link judul"
-                  className="rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent"
-                />
-                {resolveResult === null && detectedSource && (
-                  <span className="text-xs text-emerald-700 dark:text-emerald-300">
-                    Terdeteksi: {SOURCE_LABELS[detectedSource.source]} — ID{' '}
-                    {detectedSource.externalId}
-                  </span>
-                )}
-              </label>
-              <Button
-                onClick={() => void handleResolve(formSourceUrl, true)}
-                disabled={resolveBusy || !formSourceUrl.trim()}
-              >
-                {resolveBusy ? 'Mengenali…' : 'Kenali link'}
-              </Button>
-              <Button onClick={handleAddWatchlist} disabled={formBusy}>
-                {formBusy ? 'Menambahkan…' : 'Tambah pantauan'}
-              </Button>
-            </div>
+                </div>
+              </div>
+            )}
             {resolveResult && (
               <div
                 className="mt-3 rounded-md bg-emerald-100 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300"
@@ -701,11 +775,64 @@ export default function Updates() {
                   </p>
                 )}
                 {resolveSummary && <p className="mt-0.5">{resolveSummary}</p>}
+                {(() => {
+                  const health = resolveResult.linkHealth?.[formSourceUrl.trim()];
+                  return health ? (
+                    <p className="mt-0.5">
+                      <Badge>
+                        {linkHealthLabel(health as LinkHealth)} — {health.reason}
+                      </Badge>
+                    </p>
+                  ) : null;
+                })()}
                 {resolveResult.match ? (
-                  <p className="mt-0.5">
-                    Karya cocok: {resolveResult.match.title} — sudah terpilih di atas, klik “Tambah
-                    pantauan”.
-                  </p>
+                  <>
+                    <p className="mt-0.5">
+                      Karya cocok: {resolveResult.match.title} — sudah terpilih, klik “Tambah
+                      pantauan”.
+                    </p>
+                    {resolveResult.arsipLinks && resolveResult.arsipLinks.length > 0 && (
+                      <div className="mt-2">
+                        <p className="font-medium">Link baca dari Arsip:</p>
+                        <ul className="mt-1 space-y-0.5">
+                          {resolveResult.arsipLinks.map((link) => {
+                            const health = resolveResult.linkHealth?.[link.url];
+                            return (
+                              <li key={link.url} className="flex flex-wrap items-center gap-2">
+                                <span>{link.label}</span>
+                                <a
+                                  href={link.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="break-all underline"
+                                >
+                                  {link.url}
+                                </a>
+                                {health && (
+                                  <Badge>
+                                    {linkHealthLabel(health as LinkHealth)} — {health.reason}
+                                  </Badge>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                        {arsipLinksDone ? (
+                          <p className="mt-1" role="status">
+                            {arsipLinksDone}
+                          </p>
+                        ) : (
+                          <Button
+                            onClick={() => void handleAddArsipLinks()}
+                            disabled={arsipLinksBusy}
+                            className="mt-2"
+                          >
+                            {arsipLinksBusy ? 'Menambahkan…' : 'Tambah link Arsip ke karya'}
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </>
                 ) : (
                   <div className="mt-2">
                     <p>Belum ada karya yang cocok di library.</p>
