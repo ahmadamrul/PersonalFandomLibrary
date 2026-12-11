@@ -47,7 +47,10 @@ import WorkDetail from './pages/WorkDetail';
 import WorkForm from './pages/WorkForm';
 import PersonDetail from './pages/PersonDetail';
 import CastFetchPanel from './components/CastFetchPanel';
-import CastManualPanel, { CastDeleteButton } from './components/CastManualPanel';
+import CastManualPanel, {
+  CastDeleteButton,
+  PersonImportanceToggle,
+} from './components/CastManualPanel';
 import PersonSocialsPanel, { PersonSocialDeleteButton } from './components/PersonSocialsPanel';
 import PersonDetailAdmin from './components/PersonDetailAdmin';
 import CastBackfillPanel from './components/CastBackfillPanel';
@@ -89,7 +92,10 @@ export const privateRoutes: RouteObject[] = [
               </>
             )}
             renderCastRowActions={(workId, member) => (
-              <CastDeleteButton workId={workId} castId={member.id} name={member.name} />
+              <>
+                <PersonImportanceToggle workId={workId} member={member} />
+                <CastDeleteButton workId={workId} castId={member.id} name={member.name} />
+              </>
             )}
             renderRatingsSection={(workId, editable) => (
               <RatingsPanel workId={workId} editable={editable} />
