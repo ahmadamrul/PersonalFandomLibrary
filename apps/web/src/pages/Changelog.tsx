@@ -1,26 +1,13 @@
-import { CHANGELOG } from "../lib/changelog";
-import { APP_VERSION } from "../lib/version";
-import { PageHeader } from "../components/ui";
+import { CHANGELOG } from '../lib/changelog';
+import { APP_VERSION } from '../lib/version';
+import { PageHeader } from '../components/ui';
 
-const BULAN = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "Mei",
-  "Jun",
-  "Jul",
-  "Agu",
-  "Sep",
-  "Okt",
-  "Nov",
-  "Des",
-];
+const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
 /** "2026-12-09" -> "9 Des 2026". */
 export function formatChangelogDate(iso: string): string {
-  const [tahun, bulan, hari] = iso.split("-");
-  const namaBulan = BULAN[Number(bulan) - 1] ?? "";
+  const [tahun, bulan, hari] = iso.split('-');
+  const namaBulan = BULAN[Number(bulan) - 1] ?? '';
   return `${Number(hari)} ${namaBulan} ${tahun}`;
 }
 
@@ -33,7 +20,7 @@ export default function Changelog() {
   return (
     <div>
       <PageHeader
-        title="Log Update"
+        title="Log Pembaruan"
         description={`Riwayat perubahan Personal Fandom Library. Versi saat ini v${APP_VERSION}.`}
       />
       <div className="flex flex-col gap-6">
