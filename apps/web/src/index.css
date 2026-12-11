@@ -22,19 +22,45 @@
   --color-border: 39 39 42;
 }
 
+/* Guard overflow horizontal (v1.8.0): konten panjang (URL, kata tanpa
+   spasi, tabel markdown) tidak boleh mendorong halaman melebar keluar
+   viewport. overflow-x: clip tidak membuat scroll container baru,
+   jadi sidebar sticky tetap bekerja. */
+html,
 body {
+  overflow-x: clip;
+}
+
+img,
+video,
+svg {
+  max-width: 100%;
+}
+
+pre {
+  overflow-x: auto;
+}
+
+body {
+  overflow-wrap: break-word;
   background-color: rgb(var(--color-background));
   color: rgb(var(--color-text));
   font-family:
     ui-sans-serif,
     system-ui,
     -apple-system,
-    "Segoe UI",
+    'Segoe UI',
     Roboto,
-    "Helvetica Neue",
+    'Helvetica Neue',
     Arial,
     sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Fokus keyboard selalu terlihat (aksesibilitas dasar). */
+:focus-visible {
+  outline: 2px solid rgb(var(--color-accent));
+  outline-offset: 2px;
 }
 
 /* Scrollbar halus */
