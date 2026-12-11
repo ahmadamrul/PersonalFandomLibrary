@@ -8,6 +8,7 @@ import {
 } from './knowledge';
 import { listWorkCast } from './cast';
 import type { Work } from './works';
+import { formatLabel } from './labels';
 
 /**
  * Draf wiki dari data yang sudah ada (v1.7.8) — untuk karya di luar
@@ -26,7 +27,7 @@ export async function buildWikiDraftMarkdown(work: Work): Promise<string> {
   const events = eventsPage?.items ?? [];
 
   const lines: string[] = [`# ${work.title}`, ''];
-  const meta: string[] = [`Tipe: ${work.mediaType.replaceAll('_', ' ')}`];
+  const meta: string[] = [`Tipe: ${formatLabel(work.mediaType)}`];
   if (work.originalTitle) meta.push(`Judul asli: ${work.originalTitle}`);
   if (work.releaseYear) meta.push(`Tahun: ${work.releaseYear}`);
   if (work.author) meta.push(`Penulis: ${work.author}`);
