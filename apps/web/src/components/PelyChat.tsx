@@ -1,32 +1,26 @@
-import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { Bot, Eraser, Send, TriangleAlert } from "lucide-react";
-import { cn } from "../lib/utils";
-import { Button, Spinner } from "./ui";
-import {
-  confirmAction,
-  deleteConversation,
-  getConversation,
-  sendChat,
-} from "../lib/pely";
-import type { PelyMessage, PelyPendingConfirmation } from "../lib/pely";
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Bot, Eraser, Send, TriangleAlert } from 'lucide-react';
+import { cn } from '../lib/utils';
+import { Button, Spinner } from './ui';
+import { confirmAction, deleteConversation, getConversation, sendChat } from '../lib/pely';
+import type { PelyMessage, PelyPendingConfirmation } from '../lib/pely';
 
 export const SUGGESTED_PROMPTS = [
-  "Cari Overgeared",
-  "Apa yang lagi gue baca?",
-  "Manhwa harem ongoing yang belum gue baca",
-  "Rekomendasi drama romance yang belum gue tonton",
-  "Periksa library gue",
-  "Ada teori yang belum terjawab?",
+  'Cari Overgeared',
+  'Apa yang lagi gue baca?',
+  'Manhwa harem ongoing yang belum gue baca',
+  'Rekomendasi drama romance yang belum gue tonton',
+  'Periksa library gue',
+  'Ada teori yang belum terjawab?',
 ];
 
-export const PELY_HONESTY_NOTE =
-  "PELY saat ini asisten lokal — jawabannya dari data library kamu.";
+export const PELY_HONESTY_NOTE = 'PELY saat ini asisten lokal — jawabannya dari data library kamu.';
 
 function formatTime(iso: string): string {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 }
 
 interface PelyChatProps {
@@ -43,11 +37,12 @@ export default function PelyChat({
   className,
 }: PelyChatProps) {
   const [messages, setMessages] = useState<PelyMessage[]>([]);
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [pending, setPending] = useState<PelyPendingConfirmation | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editMode, setEditMode] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   // Muat riwayat saat percakapan aktif berubah.
@@ -65,8 +60,7 @@ export default function PelyChat({
         if (!cancelled) setMessages(history);
       })
       .catch((err: unknown) => {
-        if (!cancelled)
-          setError(err instanceof Error ? err.message : "Gagal memuat percakapan.");
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Gagal memuat percakapan.');
       })
       .finally(() => {
         if (!cancelled) setLoadingHistory(false);
@@ -78,17 +72,17 @@ export default function PelyChat({
 
   // Gulir ke pesan terbaru.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
+    bottomRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' });
   }, [messages, sending, pending]);
 
   async function handleSend(text: string) {
     const trimmed = text.trim();
     if (!trimmed || sending) return;
-    setInput("");
+    setInput('');
     setError(null);
     const userMessage: PelyMessage = {
       id: `local-${Date.now()}`,
-      role: "user",
+      role: 'user',
       content: trimmed,
       createdAt: new Date().toISOString(),
     };
@@ -100,7 +94,7 @@ export default function PelyChat({
       setPending(res.pendingConfirmation ?? null);
       if (!conversationId) onConversationCreated?.(res.conversationId);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Gagal mengirim pesan.");
+      setError(err instanceof Error ? err.message : 'Gagal mengirim pesan.');
     } finally {
       setSending(false);
     }
@@ -116,7 +110,7 @@ export default function PelyChat({
       const res = await confirmAction(conversationId, action.actionId, confirmed);
       setMessages((prev) => [...prev, res.message]);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Gagal mengonfirmasi aksi.");
+      setError(err instanceof Error ? err.message : 'Gagal mengonfirmasi aksi.');
       setPending(action);
     } finally {
       setSending(false);
@@ -125,12 +119,12 @@ export default function PelyChat({
 
   async function handleClear() {
     if (messages.length === 0 && !conversationId) return;
-    if (!window.confirm("Hapus percakapan ini?")) return;
+    if (!window.confirm('Hapus percakapan ini?')) return;
     setError(null);
     try {
       if (conversationId) await deleteConversation(conversationId);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Gagal menghapus percakapan.");
+      setError(err instanceof Error ? err.message : 'Gagal menghapus percakapan.');
       return;
     }
     setMessages([]);
@@ -139,7 +133,7 @@ export default function PelyChat({
   }
 
   return (
-    <div className={cn("flex h-full min-h-0 flex-col", className)}>
+    <div className={cn('flex h-full min-h-0 flex-col', className)}>
       {/* Banner jujur soal kemampuan PELY */}
       <div className="flex items-start gap-2 rounded-md border border-[rgb(var(--color-border))] bg-muted px-3 py-2 text-xs text-[rgb(var(--color-text-muted))]">
         <Bot className="mt-0.5 h-4 w-4 shrink-0" />
@@ -161,8 +155,8 @@ export default function PelyChat({
             <div>
               <p className="text-base font-medium">Halo, aku PELY 📚</p>
               <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">
-                Tanya apa aja soal library kamu — judul, karakter, progres baca, teori,
-                atau catatan.
+                Tanya apa aja soal library kamu — judul, karakter, progres baca, teori, atau
+                catatan.
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2">
@@ -181,19 +175,16 @@ export default function PelyChat({
         ) : (
           <>
             {messages.map((message) => {
-              const isUser = message.role === "user";
+              const isUser = message.role === 'user';
               return (
                 <div
                   key={message.id}
-                  className={cn(
-                    "flex flex-col gap-1",
-                    isUser ? "items-end" : "items-start",
-                  )}
+                  className={cn('flex flex-col gap-1', isUser ? 'items-end' : 'items-start')}
                 >
                   <div
                     className={cn(
-                      "max-w-[85%] whitespace-pre-wrap rounded-lg px-3 py-2 text-sm leading-relaxed",
-                      isUser ? "bg-accent text-white" : "bg-muted",
+                      'max-w-[85%] whitespace-pre-wrap rounded-lg px-3 py-2 text-sm leading-relaxed',
+                      isUser ? 'bg-accent text-white' : 'bg-muted',
                     )}
                   >
                     <p>{message.content}</p>
@@ -204,10 +195,10 @@ export default function PelyChat({
                             key={`${link.href}-${link.label}`}
                             to={link.href}
                             className={cn(
-                              "rounded-full border px-2.5 py-1 text-xs font-medium",
+                              'rounded-full border px-2.5 py-1 text-xs font-medium',
                               isUser
-                                ? "border-white/40 text-white hover:bg-white/10"
-                                : "border-[rgb(var(--color-border))] bg-surface text-accent hover:bg-muted",
+                                ? 'border-white/40 text-white hover:bg-white/10'
+                                : 'border-[rgb(var(--color-border))] bg-surface text-accent hover:bg-muted',
                             )}
                           >
                             {link.label}
@@ -217,7 +208,7 @@ export default function PelyChat({
                     ) : null}
                   </div>
                   <span className="text-[11px] text-[rgb(var(--color-text-muted))]">
-                    {isUser ? "Kamu" : "PELY"} · {formatTime(message.createdAt)}
+                    {isUser ? 'Kamu' : 'PELY'} · {formatTime(message.createdAt)}
                   </span>
                 </div>
               );
@@ -244,7 +235,7 @@ export default function PelyChat({
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
-                    variant={pending.danger ? "danger" : "primary"}
+                    variant={pending.danger ? 'danger' : 'primary'}
                     onClick={() => void handleConfirm(true)}
                     disabled={sending}
                   >
@@ -309,6 +300,14 @@ export default function PelyChat({
         <Button
           type="button"
           variant="ghost"
+          onClick={() => setEditMode((prev) => !prev)}
+        >
+          {editMode ? 'Selesai' : 'Edit'}
+        </Button>
+        {editMode && (
+        <Button
+          type="button"
+          variant="ghost"
           onClick={() => void handleClear()}
           disabled={sending || (messages.length === 0 && !conversationId)}
           aria-label="Hapus percakapan"
@@ -316,6 +315,7 @@ export default function PelyChat({
         >
           <Eraser className="h-4 w-4" />
         </Button>
+        )}
       </form>
     </div>
   );
