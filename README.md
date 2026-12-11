@@ -7,7 +7,7 @@ character database, lore and timelines, a reading/watching tracker, notes,
 theories, a discussion archive, global search, and a knowledge graph.
 
 > **Status: Phase 9 + PELY + round 3 (8 Des 2026) + Import (9 Des 2026) + Pembaruan (9 Des 2026) + Flow link (9 Des 2026).**
-> Versi aplikasi saat ini **v1.7.8** — riwayat perubahan: [CHANGELOG.md](CHANGELOG.md) (juga tampil di aplikasi, footer sidebar → Log Update).
+> Versi aplikasi saat ini **v1.7.9** — riwayat perubahan: [CHANGELOG.md](CHANGELOG.md) (juga tampil di aplikasi, footer sidebar → Log Update).
 > The monorepo builds, typechecks, and passes 316 tests (API 197, web
 > 119); the API serves all 112 routes from a real SQLite database seeded
 > with the legacy static-site data; the web app covers every module,
