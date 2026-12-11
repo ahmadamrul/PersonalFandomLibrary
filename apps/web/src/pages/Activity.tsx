@@ -1,30 +1,30 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { History } from "lucide-react";
-import Pagination from "../components/Pagination";
-import { EmptyState, PageHeader, Spinner } from "../components/ui";
-import { listActivity } from "../lib/settings";
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { History } from 'lucide-react';
+import Pagination from '../components/Pagination';
+import { EmptyState, PageHeader, Spinner } from '../components/ui';
+import { listActivity } from '../lib/settings';
 
 const ENTITY_TYPES = [
-  "work",
-  "character",
-  "universe",
-  "location",
-  "organization",
-  "event",
-  "note",
-  "theory",
-  "discussion",
-  "collection",
-  "attachment",
+  'work',
+  'character',
+  'universe',
+  'location',
+  'organization',
+  'event',
+  'note',
+  'theory',
+  'discussion',
+  'collection',
+  'attachment',
 ] as const;
 
 export default function Activity() {
-  const [entityType, setEntityType] = useState("");
+  const [entityType, setEntityType] = useState('');
   const [page, setPage] = useState(1);
 
   const { data, isPending, isError, error } = useQuery({
-    queryKey: ["activity", entityType, page],
+    queryKey: ['activity', entityType, page],
     queryFn: () =>
       listActivity({
         entityType: entityType || undefined,
@@ -37,10 +37,7 @@ export default function Activity() {
 
   return (
     <div>
-      <PageHeader
-        title="Activity Log"
-        description="Riwayat perubahan data di library."
-      />
+      <PageHeader title="Activity Log" description="Riwayat perubahan data di library." />
 
       <div className="mb-6 flex flex-wrap items-end gap-3">
         <label className="flex min-w-52 flex-col gap-1 text-sm">
@@ -72,9 +69,7 @@ export default function Activity() {
         <EmptyState
           icon={<History className="h-8 w-8" />}
           title="Gagal memuat activity log"
-          description={
-            error instanceof Error ? error.message : "Terjadi kesalahan."
-          }
+          description={error instanceof Error ? error.message : 'Terjadi kesalahan.'}
         />
       ) : items.length === 0 ? (
         <EmptyState
@@ -99,17 +94,15 @@ export default function Activity() {
                   </p>
                   {entry.createdAt && (
                     <time
-                      dateTime={entry.createdAt}
+                      dateTime={String(entry.createdAt)}
                       className="text-xs text-[rgb(var(--color-text-muted))]"
                     >
-                      {new Date(entry.createdAt).toLocaleString("id-ID")}
+                      {new Date(entry.createdAt).toLocaleString('id-ID')}
                     </time>
                   )}
                 </div>
                 {entry.description && (
-                  <p className="mt-1 text-[rgb(var(--color-text-muted))]">
-                    {entry.description}
-                  </p>
+                  <p className="mt-1 text-[rgb(var(--color-text-muted))]">{entry.description}</p>
                 )}
               </li>
             ))}
