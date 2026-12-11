@@ -376,6 +376,12 @@ export interface MdlPersonDetail {
   mdlPersonId: number;
   name: string;
   biography: string | null;
+  /** Tanggal lahir ISO YYYY-MM-DD dari field Born (v1.7.8), null bila tidak ada/tidak terbaca. */
+  birthDate: string | null;
+  birthPlace: string | null;
+  nationality: string | null;
+  /** Nama lain dari field Also Known As (v1.7.8). */
+  altNames: string[];
   /** URL foto profil MDL (og:image) — preview saja; yang disimpan harus file lokal. */
   photoUrl: string | null;
   /** Filmografi, urut seperti di halaman (terbaru dulu), maks 20. */
@@ -412,12 +418,112 @@ function parseMdlPersonPhoto(html: string): string | null {
 }
 
 function parseMdlPersonBiography(html: string): string | null {
+  // Body dulu (v1.7.8): paragraf di bawah heading Biography lebih
+  // lengkap daripada meta description (yang sering terpotong).
+  // Ambil <p> sesudah heading sampai heading berikutnya; gabung
+  // paragraf yang cukup panjang saja (buang sisa navigasi).
+  const heading = /<h[1-6][^>]*>\s*Biography\s*<\/h[1-6]>/i.exec(html);
+  if (heading !== null) {
+    const rest = html.slice(heading.index + heading[0].length);
+    const end = rest.search(/<h[1-6][^>]*>/i);
+    const section = end >= 0 ? rest.slice(0, end) : rest;
+    const paragraphs = [...section.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
+      .map((match) => stripTags(match[1] ?? ''))
+      .filter((text) => text.length >= 40);
+    if (paragraphs.length > 0) return paragraphs.join('\n\n');
+  }
   const desc =
     /<meta\s+name="description"\s+content="([^"]+)"/i.exec(html)?.[1] ??
     metaContent(html, 'og:description');
   if (desc === undefined) return null;
   const value = decodeHtmlEntities(desc).trim();
   return value === '' ? null : value;
+}
+
+// ---------------------------------------------------------------------------
+// Fakta infobox halaman orang (v1.7.8): Born / Birthplace /
+// Nationality / Also Known As dari daftar detail di body halaman.
+// MDL menampilkannya sebagai pasangan label: nilai (mis. "Born:
+// July 31, 1998", "Nationality: Chinese"). Parser membaca teks
+// halaman yang sudah dibuang tag-nya; label yang tidak ketemu =
+// null/kosong — tidak ada yang ditebak dari biografi.
+// ---------------------------------------------------------------------------
+
+const MONTHS: Record<string, number> = {
+  january: 1, february: 2, march: 3, april: 4, may: 5, june: 6,
+  july: 7, august: 8, september: 9, october: 10, november: 11, december: 12,
+};
+
+/** "July 31, 1998" / "31 July 1998" / "1998-07-31" -> "1998-07-31"; selain itu null. */
+export function parseMdlBornDate(value: string): string | null {
+  const text = value.trim();
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text);
+  if (iso?.[1] !== undefined && iso[2] !== undefined && iso[3] !== undefined) {
+    const month = Number.parseInt(iso[2], 10);
+    const day = Number.parseInt(iso[3], 10);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    return `${iso[1]}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+  const monthFirst = /^([A-Za-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})/.exec(text);
+  const dayFirst = /^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)\s+(\d{4})/.exec(text);
+  const monthName = (monthFirst?.[1] ?? dayFirst?.[2] ?? '').toLowerCase();
+  const dayRaw = monthFirst?.[2] ?? dayFirst?.[1];
+  const yearRaw = monthFirst?.[3] ?? dayFirst?.[3];
+  const month = MONTHS[monthName];
+  if (month === undefined || dayRaw === undefined || yearRaw === undefined) return null;
+  const day = Number.parseInt(dayRaw, 10);
+  if (day < 1 || day > 31) return null;
+  return `${yearRaw}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+export interface MdlPersonFacts {
+  birthDate: string | null;
+  birthPlace: string | null;
+  nationality: string | null;
+  altNames: string[];
+}
+
+const FACT_LABELS = [
+  'First Name', 'Family Name', 'Native name', 'Also Known As',
+  'Nationality', 'Gender', 'Born', 'Birthplace', 'Birth Place',
+  'Place of Birth', 'Age', 'Biography',
+];
+
+export function parseMdlPersonFacts(html: string): MdlPersonFacts {
+  const lines = textLines(html);
+  const valueAfterLabel = (labels: string[]): string | null => {
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i] ?? '';
+      for (const label of labels) {
+        // Bentuk "Born: July 31, 1998" dalam satu baris.
+        const inline = new RegExp(`^${label}\\s*:\\s*(.+)$`, 'i').exec(line);
+        if (inline?.[1] !== undefined && inline[1].trim() !== '') {
+          return inline[1].trim();
+        }
+        // Bentuk label sendiri, nilai di baris berikutnya.
+        if (line.toLowerCase() === `${label.toLowerCase()}:` || line.toLowerCase() === label.toLowerCase()) {
+          const next = lines[i + 1]?.trim();
+          if (next !== undefined && next !== '' && !FACT_LABELS.some(
+            (known) => next.toLowerCase() === known.toLowerCase() ||
+              next.toLowerCase().startsWith(`${known.toLowerCase()}:`),
+          )) {
+            return next;
+          }
+        }
+      }
+    }
+    return null;
+  };
+  const born = valueAfterLabel(['Born']);
+  const altRaw = valueAfterLabel(['Also Known As']);
+  return {
+    birthDate: born === null ? null : parseMdlBornDate(born),
+    birthPlace: valueAfterLabel(['Birthplace', 'Birth Place', 'Place of Birth']),
+    nationality: valueAfterLabel(['Nationality']),
+    altNames: altRaw === null
+      ? []
+      : altRaw.split(',').map((name) => name.trim()).filter((name) => name !== ''),
+  };
 }
 
 // Filmografi halaman orang: tabel-tabel | Year | Title | # | Role |
@@ -486,10 +592,15 @@ export function parseMdlPersonPage(html: string): MdlPersonDetail {
     const idMatch = /\/people\/(\d+)-/.exec(ogUrl);
     if (idMatch?.[1] !== undefined) mdlPersonId = Number.parseInt(idMatch[1], 10);
   }
+  const facts = parseMdlPersonFacts(html);
   return {
     mdlPersonId,
     name,
     biography: parseMdlPersonBiography(html),
+    birthDate: facts.birthDate,
+    birthPlace: facts.birthPlace,
+    nationality: facts.nationality,
+    altNames: facts.altNames,
     photoUrl: parseMdlPersonPhoto(html),
     credits: parseMdlPersonCredits(html),
   };
