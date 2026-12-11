@@ -39,7 +39,7 @@ describe('export / import / backup', () => {
     // Exact seed counts (no invented data — the seed file is the source).
     expect(d.works?.length).toBe(11);
     expect(d.characters?.length).toBe(30);
-    expect(d.characterRelationships?.length).toBe(23);
+    expect(d.characterRelationships?.length).toBe(32);
     expect(d.universes?.length).toBe(4);
     expect(d.locations?.length).toBe(4);
     expect(d.organizations?.length).toBe(2);
@@ -58,7 +58,7 @@ describe('export / import / backup', () => {
     expect(d.tags?.length).toBe(8);
     expect(d.workTags?.length).toBeGreaterThan(0);
     expect(d.workGenres?.length).toBeGreaterThan(0);
-    expect(d.wikiPages?.length).toBe(0);
+    expect(d.wikiPages?.length).toBe(11);
     // Migrasi 0007 backfill satu appearance per karakter seed (7 main,
     // 23 supporting) — bukan lagi kosong.
     expect(d.characterAppearances?.length).toBe(30);
@@ -93,7 +93,7 @@ describe('export / import / backup', () => {
       };
       expect(result.imported.works).toBe(11);
       expect(result.imported.characters).toBe(30);
-      expect(result.imported.characterRelationships).toBe(23);
+      expect(result.imported.characterRelationships).toBe(32);
       expect(result.imported.events).toBe(18);
       expect(result.imported.collections).toBe(4);
       expect(result.skipped.works).toBe(0);
