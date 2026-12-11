@@ -49,6 +49,9 @@ import PersonDetail from './pages/PersonDetail';
 import CastFetchPanel from './components/CastFetchPanel';
 import CastManualPanel, { CastDeleteButton } from './components/CastManualPanel';
 import PersonSocialsPanel, { PersonSocialDeleteButton } from './components/PersonSocialsPanel';
+import RatingsPanel from './components/RatingsPanel';
+import WorkLinksSection from './components/WorkLinksSection';
+import Log from './pages/Log';
 
 /**
  * Router varian PRIVATE (lengkap) — dipakai entry `main.tsx` saja.
@@ -84,6 +87,8 @@ export const privateRoutes: RouteObject[] = [
             renderCastRowActions={(workId, member) => (
               <CastDeleteButton workId={workId} castId={member.id} name={member.name} />
             )}
+            renderRatingsSection={(workId) => <RatingsPanel workId={workId} />}
+            renderLinksSection={(workId) => <WorkLinksSection workId={workId} />}
           />
         ),
       },
@@ -147,6 +152,7 @@ export const privateRoutes: RouteObject[] = [
       { path: 'pely', element: <Pely /> },
       { path: 'settings', element: <Settings /> },
       { path: 'activity', element: <Activity /> },
+      { path: 'log', element: <Log /> },
       { path: 'changelog', element: <Changelog /> },
     ],
   },
