@@ -33,6 +33,7 @@ import { formatZodError, isUniqueConstraintError, sendError } from '../lib/error
 import { checkLinksHealth } from '../lib/link-health.js';
 import { logRatingChange } from '../lib/ratings.js';
 import { downloadCoverToStorage } from '../lib/storage.js';
+import { syncWorkStatusFromProgress } from '../lib/work-status.js';
 import { normalizeImportTitle } from './imports.js';
 import { replaceWorkGenres, slugifyName } from './works.js';
 
@@ -1389,6 +1390,7 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
             : {}),
         })
         .where(eq(readingProgress.id, existing.id));
+      await syncWorkStatusFromProgress(work.id, proposal.newStatus);
     }
 
     // Full data (v1.6.2): genres replace only when the proposal
