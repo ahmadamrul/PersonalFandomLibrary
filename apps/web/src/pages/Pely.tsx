@@ -1,15 +1,17 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageCircle, Plus, Trash2 } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
-import { cn } from "../lib/utils";
-import { deleteConversation, listConversations } from "../lib/pely";
-import PelyChat from "../components/PelyChat";
-import { Button, EmptyState, PageHeader, Spinner } from "../components/ui";
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { MessageCircle, Plus, Trash2 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { cn } from '../lib/utils';
+import { deleteConversation, listConversations } from '../lib/pely';
+import PelyChat from '../components/PelyChat';
+import { Button, EmptyState, PageHeader, Spinner } from '../components/ui';
 
 export default function Pely() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const conversationId = searchParams.get("c");
+  const conversationId = searchParams.get('c');
   const queryClient = useQueryClient();
+  const [editMode, setEditMode] = useState(false);
 
   const {
     data: conversations,
@@ -18,7 +20,7 @@ export default function Pely() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ["pely-conversations"],
+    queryKey: ['pely-conversations'],
     queryFn: listConversations,
   });
 
@@ -27,9 +29,9 @@ export default function Pely() {
   }
 
   async function handleDelete(id: string) {
-    if (!window.confirm("Hapus percakapan ini?")) return;
+    if (!window.confirm('Hapus percakapan ini?')) return;
     await deleteConversation(id);
-    await queryClient.invalidateQueries({ queryKey: ["pely-conversations"] });
+    await queryClient.invalidateQueries({ queryKey: ['pely-conversations'] });
     if (id === conversationId) selectConversation(null);
   }
 
@@ -43,11 +45,15 @@ export default function Pely() {
       <div className="flex flex-col gap-4 lg:flex-row">
         {/* Sidebar percakapan */}
         <aside className="w-full shrink-0 lg:w-72">
-          <Button
-            className="w-full"
-            onClick={() => selectConversation(null)}
-          >
+          <Button className="w-full" onClick={() => selectConversation(null)}>
             <Plus className="h-4 w-4" /> Percakapan baru
+          </Button>
+          <Button
+            variant="ghost"
+            className="mt-2 w-full"
+            onClick={() => setEditMode((prev) => !prev)}
+          >
+            {editMode ? 'Selesai' : 'Edit'}
           </Button>
 
           <div className="mt-4 flex flex-col gap-1">
@@ -58,7 +64,7 @@ export default function Pely() {
             ) : isError ? (
               <EmptyState
                 title="Gagal memuat percakapan"
-                description={error instanceof Error ? error.message : "Terjadi kesalahan."}
+                description={error instanceof Error ? error.message : 'Terjadi kesalahan.'}
                 action={<Button onClick={() => void refetch()}>Coba lagi</Button>}
               />
             ) : conversations && conversations.length === 0 ? (
@@ -72,8 +78,8 @@ export default function Pely() {
                   <div
                     key={conversation.id}
                     className={cn(
-                      "group flex items-center gap-1 rounded-md px-2 py-1",
-                      active ? "bg-muted" : "hover:bg-muted",
+                      'group flex items-center gap-1 rounded-md px-2 py-1',
+                      active ? 'bg-muted' : 'hover:bg-muted',
                     )}
                   >
                     <button
@@ -84,6 +90,7 @@ export default function Pely() {
                       <MessageCircle className="h-4 w-4 shrink-0 text-[rgb(var(--color-text-muted))]" />
                       <span className="truncate">{conversation.title}</span>
                     </button>
+                    {editMode && (
                     <button
                       type="button"
                       onClick={() => void handleDelete(conversation.id)}
@@ -93,6 +100,7 @@ export default function Pely() {
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
+                    )}
                   </div>
                 );
               })
@@ -103,15 +111,15 @@ export default function Pely() {
         {/* Area chat */}
         <section className="min-w-0 flex-1 rounded-lg border border-[rgb(var(--color-border))] bg-surface p-4">
           <PelyChat
-            key={conversationId ?? "new"}
+            key={conversationId ?? 'new'}
             conversationId={conversationId}
             onConversationCreated={(id) => {
               selectConversation(id);
-              void queryClient.invalidateQueries({ queryKey: ["pely-conversations"] });
+              void queryClient.invalidateQueries({ queryKey: ['pely-conversations'] });
             }}
             onConversationCleared={() => {
               selectConversation(null);
-              void queryClient.invalidateQueries({ queryKey: ["pely-conversations"] });
+              void queryClient.invalidateQueries({ queryKey: ['pely-conversations'] });
             }}
             className="h-[calc(100vh-15rem)] min-h-[26rem]"
           />
