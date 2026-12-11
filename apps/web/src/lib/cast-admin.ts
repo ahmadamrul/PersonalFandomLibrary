@@ -128,3 +128,53 @@ export function parseManualCredits(text: string): ParsedManualCredits {
   }
   return { credits, skipped };
 }
+
+// ---------------------------------------------------------------------------
+// Infobox orang + backfill bio (v1.7.8) — PRIVAT.
+// updatePersonDetail: edit manual bio/tanggal lahir/dll + tanda
+// pemeran penting. backfillPersonDetails: lengkapi bio & tanggal
+// lahir pemeran utama/penting dari MDL/TMDB (server hanya mengisi
+// field kosong; pendukung tidak terlalu penting tidak ikut).
+// ---------------------------------------------------------------------------
+export interface PersonDetailPatch {
+  biography?: string | null;
+  birthDate?: string | null;
+  birthPlace?: string | null;
+  nationality?: string | null;
+  occupation?: string | null;
+  altNames?: string[] | null;
+  detailImportant?: boolean;
+}
+
+export function updatePersonDetail(
+  personId: string,
+  body: PersonDetailPatch,
+): Promise<Record<string, unknown>> {
+  return request<Record<string, unknown>>(`/persons/${personId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+export interface BackfillResultItem {
+  personId: string;
+  name: string;
+  status: 'filled' | 'no-data' | 'failed' | 'skipped';
+  filled: string[];
+  source: string | null;
+  error: string | null;
+}
+
+export interface BackfillReport {
+  summary: { total: number; filled: number; skipped: number; noData: number; failed: number };
+  results: BackfillResultItem[];
+}
+
+export function backfillPersonDetails(personId?: string): Promise<BackfillReport> {
+  return request<BackfillReport>('/persons/backfill', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(personId === undefined ? {} : { personId }),
+  });
+}
