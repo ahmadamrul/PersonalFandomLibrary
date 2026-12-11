@@ -65,7 +65,7 @@ export default function DiscussionDetail() {
     (discussion.workId ? works.find((work) => work.id === discussion.workId)?.title : undefined);
 
   return (
-    <div>
+    <div className="mx-auto w-full min-w-0 max-w-5xl">
       <PageHeader
         title={discussion.title}
         description="Arsip diskusi — dicatat manual, bukan hasil impor otomatis dari percakapan AI."
