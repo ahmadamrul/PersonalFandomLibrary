@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Plus, Users } from 'lucide-react';
 import {
   isCharacterClickable,
   listCharacters,
   linkedWorkTitle,
+  setCharacterImportance,
   useWorkOptions,
+  type Character,
 } from '../lib/knowledge';
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
 import Pagination from '../components/Pagination';
@@ -27,6 +29,12 @@ function initials(name: string): string {
 }
 
 export default function Characters() {
+  const queryClient = useQueryClient();
+  // Mode Edit (v1.7.9): toggle penting/tidak per karakter hanya
+  // muncul di sini — nama pendukung tidak penting tidak bisa
+  // diklik, jadi koreksinya harus bisa dari daftar ini.
+  const [editMode, setEditMode] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [workId, setWorkId] = useState('');
@@ -51,6 +59,38 @@ export default function Characters() {
       }),
   });
 
+  async function handleToggleImportance(character: Character): Promise<void> {
+    setTogglingId(character.id);
+    try {
+      await setCharacterImportance(character.id, character.detailImportant !== 1);
+      await queryClient.invalidateQueries({ queryKey: ['characters'] });
+    } finally {
+      setTogglingId(null);
+    }
+  }
+
+  function importanceToggle(character: Character) {
+    if (!editMode || IS_PUBLIC_BUILD || character.role === 'main') return null;
+    const important = character.detailImportant === 1;
+    return (
+      <Button
+        variant="ghost"
+        className="mt-2 px-2 py-1 text-xs"
+        disabled={togglingId === character.id}
+        onClick={(event) => {
+          event.preventDefault();
+          void handleToggleImportance(character);
+        }}
+      >
+        {togglingId === character.id
+          ? 'Menyimpan…'
+          : important
+            ? 'Jadikan teks biasa'
+            : 'Tandai penting'}
+      </Button>
+    );
+  }
+
   const worksQuery = useWorkOptions();
   const works = worksQuery.data?.items ?? [];
 
@@ -61,11 +101,18 @@ export default function Characters() {
         description="Semua karakter dari judul yang kamu ikuti."
         actions={
           IS_PUBLIC_BUILD ? undefined : (
-            <Link to="/characters/new">
-              <Button>
-                <Plus className="h-4 w-4" /> Tambah Karakter
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" onClick={() => setEditMode((v) => !v)}>
+                {editMode ? 'Selesai' : 'Edit'}
               </Button>
-            </Link>
+              {editMode && (
+                <Link to="/characters/new">
+                  <Button>
+                    <Plus className="h-4 w-4" /> Tambah Karakter
+                  </Button>
+                </Link>
+              )}
+            </div>
           )
         }
       />
@@ -146,6 +193,7 @@ export default function Characters() {
                         <Badge>{workTitle}</Badge>
                       </div>
                     ) : null}
+                    {importanceToggle(character)}
                   </Card>
                 );
               }
@@ -181,6 +229,7 @@ export default function Characters() {
                     <p className="mt-2 line-clamp-3 text-sm text-[rgb(var(--color-text-muted))]">
                       {character.description || 'Belum ada deskripsi.'}
                     </p>
+                    {importanceToggle(character)}
                   </Card>
                 </Link>
               );
