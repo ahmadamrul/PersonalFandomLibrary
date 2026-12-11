@@ -22,6 +22,7 @@ import {
   tags,
   theories,
   universes,
+  wikiPages,
   workGenres,
   workTags,
   works,
@@ -98,12 +99,21 @@ interface SeedCharacter {
   affiliations: string[];
   firstAppearance: string;
   notes: string;
+  // Infobox ala Fandom (v1.7.8), opsional di seed-data.json.
+  gender?: string | null;
+  birthDateText?: string | null;
+  ageText?: string | null;
+  status?: string | null;
+  species?: string | null;
+  occupationTitle?: string | null;
 }
 
 interface SeedRelationship {
   fromSlug: string;
   toSlug: string;
   type: string;
+  // Label terstruktur (v1.7.8): wife/girlfriend/crush_unrequited/dll.
+  label?: string | null;
   description: string;
 }
 
@@ -188,6 +198,16 @@ interface SeedCollection {
   items: SeedCollectionItem[];
 }
 
+interface SeedWikiPage {
+  slug: string;
+  workSlug: string;
+  title: string;
+  contentMarkdown: string;
+  spoilerLevel?: string;
+  sourceVerification?: string;
+  sourceUrl?: string | null;
+}
+
 interface SeedData {
   works: SeedWork[];
   characters: SeedCharacter[];
@@ -201,6 +221,7 @@ interface SeedData {
   theories: SeedTheory[];
   discussions: SeedDiscussion[];
   collections: SeedCollection[];
+  wikiPages?: SeedWikiPage[];
 }
 
 const IMPORTANCE_SCORES: Record<string, number> = {
@@ -215,9 +236,7 @@ const IMPORTANCE_SCORES: Record<string, number> = {
 const CHARACTER_ROLES = new Set(['main', 'supporting', 'npc']);
 
 function normalizeSeedRole(role: string | undefined): string {
-  return role !== undefined && CHARACTER_ROLES.has(role)
-    ? role
-    : 'supporting';
+  return role !== undefined && CHARACTER_ROLES.has(role) ? role : 'supporting';
 }
 
 function slugifyName(name: string): string {
@@ -267,8 +286,7 @@ export function seed(): void {
 
   db.transaction((tx) => {
     if (genreNames.size > 0) {
-      tx
-        .insert(genres)
+      tx.insert(genres)
         .values(
           [...genreNames].map((name) => ({
             id: genreIdByName.get(name) ?? slugifyName(name),
@@ -281,8 +299,7 @@ export function seed(): void {
         .run();
     }
     if (tagNames.size > 0) {
-      tx
-        .insert(tags)
+      tx.insert(tags)
         .values(
           [...tagNames].map((name) => ({
             id: tagIdByName.get(name) ?? slugifyName(name),
@@ -295,8 +312,7 @@ export function seed(): void {
         .run();
     }
 
-    tx
-      .insert(works)
+    tx.insert(works)
       .values(
         data.works.map((work) => ({
           id: work.slug,
@@ -311,8 +327,7 @@ export function seed(): void {
           artist: work.artist,
           studio: work.studio,
           publisher: work.publisher,
-          rating:
-            work.rating === null ? null : Math.round(work.rating * 10),
+          rating: work.rating === null ? null : Math.round(work.rating * 10),
           coverPath: null,
           createdAt: now,
           updatedAt: now,
@@ -341,15 +356,10 @@ export function seed(): void {
       })),
     );
     if (workGenreRows.length > 0) {
-      tx
-        .insert(workGenres)
-        .values(workGenreRows)
-        .onConflictDoNothing()
-        .run();
+      tx.insert(workGenres).values(workGenreRows).onConflictDoNothing().run();
     }
 
-    tx
-      .insert(characters)
+    tx.insert(characters)
       .values(
         data.characters.map((character) => ({
           id: character.slug,
@@ -362,6 +372,14 @@ export function seed(): void {
           abilities: character.abilities,
           affiliations: character.affiliations,
           firstAppearance: character.firstAppearance,
+          gender: character.gender ?? null,
+          birthDateText: character.birthDateText ?? null,
+          ageText: character.ageText ?? null,
+          status: character.status ?? null,
+          species: character.species ?? null,
+          occupationTitle: character.occupationTitle ?? null,
+          // Karakter seed adalah kurasi user = penting (v1.7.8).
+          detailImportant: 1,
           createdAt: now,
           updatedAt: now,
         })),
@@ -371,8 +389,7 @@ export function seed(): void {
     // One appearance per character in its primary work, carrying the
     // role from seed-data.json (migration 0007 does the same backfill
     // for databases seeded before this existed).
-    tx
-      .insert(characterAppearances)
+    tx.insert(characterAppearances)
       .values(
         data.characters.map((character) => ({
           id: randomUUID(),
@@ -387,14 +404,14 @@ export function seed(): void {
       .run();
 
     if (data.relationships.length > 0) {
-      tx
-        .insert(characterRelationships)
+      tx.insert(characterRelationships)
         .values(
           data.relationships.map((rel) => ({
             id: randomUUID(),
             fromId: rel.fromSlug,
             toId: rel.toSlug,
             type: rel.type,
+            label: rel.label ?? null,
             description: rel.description,
             createdAt: now,
             updatedAt: now,
@@ -404,8 +421,7 @@ export function seed(): void {
     }
 
     if (data.universes.length > 0) {
-      tx
-        .insert(universes)
+      tx.insert(universes)
         .values(
           data.universes.map((universe) => ({
             id: universe.slug,
@@ -428,15 +444,13 @@ export function seed(): void {
     );
 
     if (data.locations.length > 0) {
-      tx
-        .insert(locations)
+      tx.insert(locations)
         .values(
           data.locations.map((location) => ({
             id: location.slug,
             name: location.name,
             description: location.description,
-            universeId:
-              universeIdByWorkSlug.get(location.workSlug) ?? null,
+            universeId: universeIdByWorkSlug.get(location.workSlug) ?? null,
             parentId: location.parentSlug,
             workId: location.workSlug,
             createdAt: now,
@@ -447,8 +461,7 @@ export function seed(): void {
     }
 
     if (data.organizations.length > 0) {
-      tx
-        .insert(organizations)
+      tx.insert(organizations)
         .values(
           data.organizations.map((org) => ({
             id: org.slug,
@@ -465,8 +478,7 @@ export function seed(): void {
     }
 
     if (data.events.length > 0) {
-      tx
-        .insert(events)
+      tx.insert(events)
         .values(
           data.events.map((event) => ({
             id: event.slug,
@@ -494,16 +506,11 @@ export function seed(): void {
       })),
     );
     if (participantRows.length > 0) {
-      tx
-        .insert(eventParticipants)
-        .values(participantRows)
-        .onConflictDoNothing()
-        .run();
+      tx.insert(eventParticipants).values(participantRows).onConflictDoNothing().run();
     }
 
     if (data.progress.length > 0) {
-      tx
-        .insert(readingProgress)
+      tx.insert(readingProgress)
         .values(
           data.progress.map((progress) => ({
             id: randomUUID(),
@@ -525,8 +532,7 @@ export function seed(): void {
     }
 
     if (data.notes.length > 0) {
-      tx
-        .insert(notes)
+      tx.insert(notes)
         .values(
           data.notes.map((note) => ({
             id: randomUUID(),
@@ -543,8 +549,7 @@ export function seed(): void {
     }
 
     if (data.theories.length > 0) {
-      tx
-        .insert(theories)
+      tx.insert(theories)
         .values(
           data.theories.map((theory) => ({
             id: randomUUID(),
@@ -562,8 +567,7 @@ export function seed(): void {
     }
 
     if (data.discussions.length > 0) {
-      tx
-        .insert(discussions)
+      tx.insert(discussions)
         .values(
           data.discussions.map((discussion) => ({
             id: randomUUID(),
@@ -583,8 +587,7 @@ export function seed(): void {
     }
 
     if (data.collections.length > 0) {
-      tx
-        .insert(collections)
+      tx.insert(collections)
         .values(
           data.collections.map((collection) => ({
             id: collection.slug,
@@ -607,9 +610,27 @@ export function seed(): void {
       })),
     );
     if (collectionItemRows.length > 0) {
-      tx
-        .insert(collectionItems)
-        .values(collectionItemRows)
+      tx.insert(collectionItems).values(collectionItemRows).onConflictDoNothing().run();
+    }
+
+    const seedWikiPages = data.wikiPages ?? [];
+    if (seedWikiPages.length > 0) {
+      tx.insert(wikiPages)
+        .values(
+          seedWikiPages.map((page) => ({
+            id: page.slug,
+            workId: page.workSlug,
+            title: page.title,
+            contentMarkdown: page.contentMarkdown,
+            spoilerLevel: page.spoilerLevel ?? 'mild',
+            sourceChapter: null,
+            sourceEpisode: null,
+            sourceUrl: page.sourceUrl ?? null,
+            sourceVerification: page.sourceVerification ?? 'community',
+            createdAt: now,
+            updatedAt: now,
+          })),
+        )
         .onConflictDoNothing()
         .run();
     }
@@ -637,7 +658,8 @@ export function seed(): void {
       `locations=${data.locations.length}, organizations=${data.organizations.length}, ` +
       `events=${data.events.length}, progress=${data.progress.length}, ` +
       `notes=${data.notes.length}, theories=${data.theories.length}, ` +
-      `discussions=${data.discussions.length}, collections=${data.collections.length})`,
+      `discussions=${data.discussions.length}, collections=${data.collections.length}, ` +
+      `wikiPages=${(data.wikiPages ?? []).length})`,
   );
 }
 
