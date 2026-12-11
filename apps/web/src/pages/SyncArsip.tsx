@@ -16,6 +16,7 @@ import {
   type ArsipSyncProposal,
 } from '../lib/arsip-sync';
 import { linkHealthLabel, type LinkHealth } from '../lib/references';
+import { formatLabel } from '../lib/labels';
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -29,7 +30,7 @@ const KIND_LABELS: Record<ArsipProposalKind, string> = {
 
 function formatValue(value: string | number | null | undefined): string {
   if (value === null || value === undefined || value === '') return '—';
-  return String(value).replaceAll('_', ' ');
+  return formatLabel(String(value));
 }
 
 function formatDate(value: number | null): string {
@@ -443,7 +444,7 @@ function ApplyAllDialog({
 /* Halaman                                                             */
 /* ------------------------------------------------------------------ */
 
-export default function SyncArsip() {
+export default function SyncArsip({ embedded = false }: { embedded?: boolean }) {
   const [proposals, setProposals] = useState<ArsipSyncProposal[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
@@ -686,10 +687,12 @@ export default function SyncArsip() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title="Sync Arsip"
-        description="Refresh katalog dari Arsip Buku Gua (Supabase, hanya dibaca) — tiap judul yang mau ditambah atau diubah muncul sebagai proposal dengan bedanya apa. Tidak ada yang berubah otomatis sebelum kamu menekan Terapkan."
-      />
+      {!embedded && (
+        <PageHeader
+          title="Sinkron Arsip"
+          description="Refresh katalog dari Arsip Buku Gua (Supabase, hanya dibaca) — tiap judul yang mau ditambah atau diubah muncul sebagai proposal dengan bedanya apa. Tidak ada yang berubah otomatis sebelum kamu menekan Terapkan."
+        />
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={handleRefresh} disabled={refreshing}>
