@@ -67,7 +67,7 @@ export default function NoteDetail() {
     (linkedWorkId ? works.find((work) => work.id === linkedWorkId)?.title : undefined);
 
   return (
-    <div>
+    <div className="mx-auto w-full min-w-0 max-w-5xl">
       <PageHeader
         title={note.title}
         actions={
