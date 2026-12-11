@@ -1,25 +1,21 @@
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import { Globe, Plus } from "lucide-react";
-import {
-  listUniverses,
-  linkedWorkTitle,
-  useWorkOptions,
-} from "../lib/knowledge";
-import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
-import Pagination from "../components/Pagination";
-import { IS_PUBLIC_BUILD } from "../lib/appMode";
+import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { Globe, Plus } from 'lucide-react';
+import { listUniverses, linkedWorkTitle, useWorkOptions } from '../lib/knowledge';
+import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
+import Pagination from '../components/Pagination';
+import { IS_PUBLIC_BUILD } from '../lib/appMode';
 
 const PAGE_LIMIT = 12;
 
 const selectClass =
-  "rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent";
+  'rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent';
 
 export default function Universes() {
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [workId, setWorkId] = useState("");
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [workId, setWorkId] = useState('');
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -31,7 +27,7 @@ export default function Universes() {
   }, [search]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: ["universes", debouncedSearch, workId, page],
+    queryKey: ['universes', debouncedSearch, workId, page],
     queryFn: () =>
       listUniverses({
         q: debouncedSearch || undefined,
@@ -47,13 +43,13 @@ export default function Universes() {
   return (
     <div>
       <PageHeader
-        title="Universes"
-        description="Dunia, aturan, dan lore dari setiap universe."
+        title="Semesta"
+        description="Dunia, aturan, dan lore dari setiap semesta."
         actions={
           IS_PUBLIC_BUILD ? undefined : (
             <Link to="/universes/new">
               <Button>
-                <Plus className="h-4 w-4" /> Tambah Universe
+                <Plus className="h-4 w-4" /> Tambah Semesta
               </Button>
             </Link>
           )
@@ -64,8 +60,8 @@ export default function Universes() {
         <div className="min-w-52 flex-1">
           <Input
             type="search"
-            placeholder="Cari universe…"
-            aria-label="Cari universe"
+            placeholder="Cari semesta…"
+            aria-label="Cari semesta"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -94,25 +90,25 @@ export default function Universes() {
         </div>
       ) : isError ? (
         <EmptyState
-          title="Gagal memuat universe"
-          description={error instanceof Error ? error.message : "Terjadi kesalahan."}
+          title="Gagal memuat semesta"
+          description={error instanceof Error ? error.message : 'Terjadi kesalahan.'}
           action={<Button onClick={() => void refetch()}>Coba lagi</Button>}
         />
       ) : data.items.length === 0 ? (
         <EmptyState
           icon={<Globe className="h-8 w-8" />}
-          title="Belum ada universe"
+          title="Belum ada semesta"
           description={
             debouncedSearch || workId
-              ? "Tidak ada universe yang cocok dengan filter ini."
+              ? 'Tidak ada semesta yang cocok dengan filter ini.'
               : IS_PUBLIC_BUILD
-                ? "Belum ada universe tercatat."
-                : "Tambahkan universe pertama kamu dari tombol Tambah Universe."
+                ? 'Belum ada semesta tercatat.'
+                : 'Tambahkan semesta pertama kamu dari tombol Tambah Semesta.'
           }
           action={
             IS_PUBLIC_BUILD ? undefined : (
               <Link to="/universes/new">
-                <Button>Tambah Universe</Button>
+                <Button>Tambah Semesta</Button>
               </Link>
             )
           }
@@ -121,19 +117,31 @@ export default function Universes() {
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {data.items.map((universe) => {
-              const workTitle = linkedWorkTitle(universe, works);
+              const workTitle = universe.workTitle ?? linkedWorkTitle(universe, works);
               return (
                 <Link key={universe.id} to={`/universes/${universe.id}`}>
-                  <Card className="h-full transition-shadow hover:shadow-md">
-                    <p className="font-medium leading-snug">{universe.name}</p>
-                    {workTitle ? (
-                      <div className="mt-2">
-                        <Badge>{workTitle}</Badge>
-                      </div>
-                    ) : null}
-                    <p className="mt-2 line-clamp-3 text-sm text-[rgb(var(--color-text-muted))]">
-                      {universe.description || "Belum ada deskripsi."}
+                  <Card className="flex h-full flex-col transition-shadow hover:shadow-md">
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-muted text-[rgb(var(--color-text-muted))]">
+                        <Globe className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <p className="min-w-0 break-words font-semibold leading-snug">
+                        {universe.name}
+                      </p>
+                    </div>
+                    <p className="mt-3 line-clamp-3 break-words text-sm leading-relaxed text-[rgb(var(--color-text-muted))]">
+                      {universe.description || 'Belum ada deskripsi.'}
                     </p>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {workTitle ? <Badge>{workTitle}</Badge> : null}
+                      {universe.counts ? (
+                        <>
+                          <Badge>{universe.counts.locations} lokasi</Badge>
+                          <Badge>{universe.counts.organizations} organisasi</Badge>
+                          <Badge>{universe.counts.events} peristiwa</Badge>
+                        </>
+                      ) : null}
+                    </div>
                   </Card>
                 </Link>
               );
@@ -143,7 +151,7 @@ export default function Universes() {
             page={data.page}
             totalPages={data.totalPages ?? 1}
             total={data.total}
-            label="universe"
+            label="semesta"
             onPageChange={setPage}
           />
         </>
