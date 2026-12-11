@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { db } from '../db/index.js';
 import { notes, type NewNote, type Note } from '../db/schema.js';
+import { logEntityChange } from '../lib/activity.js';
 import { formatZodError, sendError } from '../lib/errors.js';
 import { paginatedResponse, parsePagination } from '../lib/pagination.js';
 
@@ -57,9 +58,7 @@ export function notesRoutes(app: FastifyInstance): void {
     const conditions = [];
     if (q !== undefined && q !== '') {
       const pattern = `%${q}%`;
-      conditions.push(
-        or(like(notes.title, pattern), like(notes.bodyMarkdown, pattern)),
-      );
+      conditions.push(or(like(notes.title, pattern), like(notes.bodyMarkdown, pattern)));
     }
     if (entityType !== undefined) {
       conditions.push(eq(notes.entityType, entityType));
@@ -69,9 +68,7 @@ export function notesRoutes(app: FastifyInstance): void {
     }
     if (workId !== undefined) {
       // A work's own notes only (see header comment).
-      conditions.push(
-        and(eq(notes.entityType, 'work'), eq(notes.entityId, workId)),
-      );
+      conditions.push(and(eq(notes.entityType, 'work'), eq(notes.entityId, workId)));
     }
 
     const where = conditions.length > 0 ? and(...conditions) : undefined;
@@ -83,7 +80,10 @@ export function notesRoutes(app: FastifyInstance): void {
           : desc(notes.createdAt);
 
     const [totalRows, rows] = await Promise.all([
-      db.select({ value: count(notes.id) }).from(notes).where(where),
+      db
+        .select({ value: count(notes.id) })
+        .from(notes)
+        .where(where),
       db
         .select()
         .from(notes)
@@ -131,6 +131,14 @@ export function notesRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'note was not created');
       return;
     }
+    await logEntityChange({
+      action: 'create',
+      entityType: 'note',
+      entityId: id,
+      title: created.title,
+      before: null,
+      after: { ...created },
+    });
     return reply.status(201).send(created);
   });
 
@@ -159,6 +167,14 @@ export function notesRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'note was not updated');
       return;
     }
+    await logEntityChange({
+      action: 'update',
+      entityType: 'note',
+      entityId: id,
+      title: updated.title,
+      before: { ...existing },
+      after: { ...updated },
+    });
     return updated;
   });
 
@@ -170,6 +186,14 @@ export function notesRoutes(app: FastifyInstance): void {
       return;
     }
     await db.delete(notes).where(eq(notes.id, id));
+    await logEntityChange({
+      action: 'delete',
+      entityType: 'note',
+      entityId: id,
+      title: existing.title,
+      before: { ...existing },
+      after: null,
+    });
     return reply.status(204).send();
   });
 }
