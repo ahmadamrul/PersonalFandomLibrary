@@ -29,6 +29,10 @@ COPY --from=build /app/apps/api/src/db/seed-data.json apps/api/dist/db/seed-data
 # apps/api/dist/scripts/apply-character-portraits.js`.
 COPY --from=build /app/apps/api/dist/scripts apps/api/dist/scripts
 COPY --from=build /app/apps/api/src/db/character-portraits.json apps/api/dist/db/character-portraits.json
+# v1.7.4: script bulk apply sosmed orang + datanya — dijalankan sekali
+# setelah deploy lewat `docker compose exec api node
+# apps/api/dist/scripts/apply-person-socials.js`.
+COPY --from=build /app/apps/api/src/db/person-socials.json apps/api/dist/db/person-socials.json
 RUN mkdir -p /data/database /data/storage
 EXPOSE 3001
 CMD ["node", "apps/api/dist/index.js"]
