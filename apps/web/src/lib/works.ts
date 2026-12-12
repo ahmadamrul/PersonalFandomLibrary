@@ -33,6 +33,8 @@ export interface Work {
   totalSeason?: number | null;
   totalPage?: number | null;
   coverPath?: string | null;
+  /** Negara asal (slug, mis. south_korea) — wajib Drama/Series. */
+  country?: string | null;
   genres?: string[];
   tags?: string[];
   createdAt?: string;
@@ -53,6 +55,7 @@ export interface WorkInput {
   publisher?: string;
   /** Rating skala 0-100 (kontrak Phase 2). */
   rating?: number;
+  country?: string | null;
   genres?: string[];
   tags?: string[];
 }
@@ -93,9 +96,12 @@ export interface CollectionItem {
   title?: string | null;
   mediaType?: string | null;
   status?: string | null;
+  country?: string | null;
   coverPath?: string | null;
   portraitPath?: string | null;
   missing?: boolean;
+  sortOrder?: number | null;
+  position?: number | null;
   createdAt?: string | number;
 }
 
@@ -111,6 +117,13 @@ export interface Collection {
   itemCount?: number;
   workIds?: string[];
   items?: CollectionItem[];
+  /** Thumbnail item pertama/awal untuk kolase kartu daftar (v1.8.1).
+   *  Bentuk defensif: API boleh mengirim `thumbnails`/`previewItems`
+   *  (item ringkas) atau satu `thumbnailPath`/`coverPath`. */
+  thumbnails?: CollectionItem[];
+  previewItems?: CollectionItem[];
+  thumbnailPath?: string | null;
+  coverPath?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -123,6 +136,7 @@ export interface ListWorksParams {
   genre?: string;
   minRating?: number;
   year?: number;
+  country?: string;
   sort?: 'newest' | 'oldest' | 'title' | 'rating' | 'recent' | 'updated';
   page?: number;
   limit?: number;
@@ -180,6 +194,7 @@ export function listWorks(params: ListWorksParams = {}): Promise<WorksPage> {
   if (params.genre) search.set('genre', params.genre);
   if (params.minRating !== undefined) search.set('minRating', String(params.minRating));
   if (params.year !== undefined) search.set('year', String(params.year));
+  if (params.country) search.set('country', params.country);
   if (params.sort) search.set('sort', params.sort);
   if (params.page !== undefined) search.set('page', String(params.page));
   if (params.limit !== undefined) search.set('limit', String(params.limit));
