@@ -19,6 +19,7 @@ import { resolveCoverSrc } from '../lib/covers';
 import type { Work } from '../lib/works';
 import { CoverImage } from '../components/CoverImage';
 import MediaFilter from '../components/MediaFilter';
+import { formatMediaCountryLabel } from '../lib/labels';
 import StarRating from '../components/StarRating';
 import { Badge, Button, Card, EmptyState, PageHeader } from '../components/ui';
 import { cn } from '../lib/utils';
@@ -75,7 +76,7 @@ function WorkRow({
           {work.title}
         </Link>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[rgb(var(--color-text-muted))]">
-          <span>{mediaTypeLabel(work.mediaType)}</span>
+          <span>{formatMediaCountryLabel(work.mediaType, work.country)}</span>
           {work.releaseYear ? <span>{work.releaseYear}</span> : null}
           {statusLabel ? <Badge className={statusClass ?? undefined}>{statusLabel}</Badge> : null}
         </p>
