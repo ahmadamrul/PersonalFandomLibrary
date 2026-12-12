@@ -30,7 +30,12 @@ import { isCastClickable, listWorkCast } from '../lib/cast';
 import type { CastRole, WorkCastItem } from '../lib/cast';
 import { resolveCoverSrc, resolvePortraitSrc } from '../lib/covers';
 import { CoverImage } from '../components/CoverImage';
-import { formatMediaTypeLabel } from '../lib/labels';
+import {
+  formatCharacterRoleLabel,
+  formatCountryLabel,
+  formatLabel,
+  formatMediaCountryLabel,
+} from '../lib/labels';
 
 /** Label peran pemeran (v1.7.1) — data publik, tampil di kedua mode. */
 const CAST_ROLE_LABEL: Record<CastRole, string> = {
@@ -238,7 +243,8 @@ export default function WorkDetail({
   }
 
   const metadata: Array<[string, string]> = [
-    ['Tipe', formatMediaTypeLabel(work.mediaType)],
+    ['Tipe', formatMediaCountryLabel(work.mediaType, work.country)],
+    ...(work.country ? [['Negara asal', formatCountryLabel(work.country)] as [string, string]] : []),
     // Label status sama persis dengan panel Progress (v1.7.9):
     // Bahasa Indonesia, bukan nilai mentah "completed".
     ['Status', progressStatusMeta(work.status as ProgressStatus).label],
@@ -535,7 +541,7 @@ export default function WorkDetail({
                   <h2 className="mb-2 text-sm font-semibold">Genre</h2>
                   <div className="flex flex-wrap gap-1.5">
                     {work.genres.map((genre) => (
-                      <Badge key={genre}>{genre}</Badge>
+                      <Badge key={genre}>{formatLabel(genre)}</Badge>
                     ))}
                   </div>
                 </div>
@@ -546,7 +552,7 @@ export default function WorkDetail({
                   <h2 className="mb-2 text-sm font-semibold">Tag</h2>
                   <div className="flex flex-wrap gap-1.5">
                     {work.tags.map((tag) => (
-                      <Badge key={tag}>{tag}</Badge>
+                      <Badge key={tag}>{formatLabel(tag)}</Badge>
                     ))}
                   </div>
                 </div>
@@ -683,7 +689,7 @@ export default function WorkDetail({
                         </p>
                         <p className="break-words text-xs leading-tight text-[rgb(var(--color-text-muted))]">
                           sebagai {member.characterName} ·{' '}
-                          {CAST_ROLE_LABEL[member.role] ?? member.role}
+                          {CAST_ROLE_LABEL[member.role] ?? formatCharacterRoleLabel(member.role)}
                         </p>
                         {editMode && renderCastRowActions?.(work.id, member)}
                       </Card>
@@ -704,7 +710,7 @@ export default function WorkDetail({
                           <span className="font-medium">{member.name}</span>{' '}
                           <span className="text-[rgb(var(--color-text-muted))]">
                             sebagai {member.characterName} ·{' '}
-                            {CAST_ROLE_LABEL[member.role] ?? member.role}
+                            {CAST_ROLE_LABEL[member.role] ?? formatCharacterRoleLabel(member.role)}
                           </span>
                           {editMode && renderCastRowActions?.(work.id, member)}
                         </li>
