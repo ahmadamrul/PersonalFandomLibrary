@@ -70,7 +70,10 @@ export function getAuthSecret(): string {
 }
 
 /** Create a session token: base64url(payload).base64url(HMAC-SHA256(payload)). */
-export function createSessionToken(secret: string, ttlSeconds: number = SESSION_TTL_SECONDS): string {
+export function createSessionToken(
+  secret: string,
+  ttlSeconds: number = SESSION_TTL_SECONDS,
+): string {
   const payload = Buffer.from(
     JSON.stringify({ u: 'pfl', exp: Math.floor(Date.now() / 1000) + ttlSeconds }),
     'utf8',
