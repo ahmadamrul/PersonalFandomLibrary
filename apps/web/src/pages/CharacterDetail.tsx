@@ -21,7 +21,11 @@ import { relationshipGroup, relationshipLabelId } from '../lib/relationships';
 import { resolvePortraitSrc } from '../lib/covers';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
-import { formatLabel } from '../lib/labels';
+import {
+  formatCharacterRoleLabel,
+  formatCharacterStatusLabel,
+  formatRelationshipTypeLabel,
+} from '../lib/labels';
 
 function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -174,7 +178,9 @@ export default function CharacterDetail({
       ? [['Tanggal lahir', character.birthDateText] as [string, string]]
       : []),
     ...(character.ageText ? [['Umur', character.ageText] as [string, string]] : []),
-    ...(character.status ? [['Status', character.status] as [string, string]] : []),
+    ...(character.status
+      ? [['Status', formatCharacterStatusLabel(character.status)] as [string, string]]
+      : []),
     ...(character.species ? [['Ras', character.species] as [string, string]] : []),
     ...(character.occupationTitle
       ? [['Pekerjaan/Gelar', character.occupationTitle] as [string, string]]
@@ -456,7 +462,7 @@ export default function CharacterDetail({
                     const labelText =
                       rel.displayLabelId ??
                       relationshipLabelId(rel.displayLabel ?? rel.label) ??
-                      formatLabel(rel.type);
+                      formatRelationshipTypeLabel(rel.type);
                     const targetPortrait = resolvePortraitSrc(target?.portraitPath);
                     return (
                       <li key={rel.id} className="flex items-start gap-3 text-sm">
@@ -518,7 +524,7 @@ export default function CharacterDetail({
                   {appearance.role ? (
                     <span className="text-[rgb(var(--color-text-muted))]">
                       {' '}
-                      · {appearance.role}
+                      · {formatCharacterRoleLabel(appearance.role)}
                     </span>
                   ) : null}
                   {appearance.firstAppearance ? (
