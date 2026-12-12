@@ -74,7 +74,7 @@ describe('ratings + log (v1.7.6)', () => {
     const drama = await app.inject({
       method: 'POST',
       url: '/api/works',
-      payload: { title: 'Drama Uji', mediaType: 'drama', status: 'watching' },
+      payload: { title: 'Drama Uji', mediaType: 'drama', status: 'watching', originCountry: 'china' },
     });
     dramaId = (drama.json() as { id: string }).id;
 
