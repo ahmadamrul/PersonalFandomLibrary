@@ -1,9 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Navigate, useLocation } from "react-router-dom";
-import { getAuthStatus } from "../lib/auth";
-import { Spinner } from "./ui";
+import { useEffect, useState, type ReactNode } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
+import { getAuthStatus } from '../lib/auth';
+import { Spinner } from './ui';
 
-type AuthState = "checking" | "authed" | "anon";
+type AuthState = 'checking' | 'authed' | 'anon';
 
 /**
  * Penjaga build PRIVATE: cek status login sekali saat aplikasi dimuat.
@@ -26,26 +26,24 @@ type AuthState = "checking" | "authed" | "anon";
  */
 export default function AuthGuard({ children }: { children: ReactNode }) {
   const location = useLocation();
-  const [state, setState] = useState<AuthState>("checking");
+  const [state, setState] = useState<AuthState>('checking');
 
   useEffect(() => {
     let alive = true;
     getAuthStatus()
       .then((status) => {
         if (!alive) return;
-        setState(
-          status.authenticated || !status.passwordEnabled ? "authed" : "anon",
-        );
+        setState(status.authenticated || !status.passwordEnabled ? 'authed' : 'anon');
       })
       .catch(() => {
-        if (alive) setState("authed");
+        if (alive) setState('authed');
       });
     return () => {
       alive = false;
     };
   }, []);
 
-  if (state === "checking") {
+  if (state === 'checking') {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Spinner className="h-6 w-6" />
@@ -53,10 +51,8 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
     );
   }
 
-  if (state === "anon") {
-    return (
-      <Navigate to="/login" replace state={{ from: location.pathname }} />
-    );
+  if (state === 'anon') {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
   return <>{children}</>;

@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from "react";
-import { EyeOff } from "lucide-react";
+import { useState, type ReactNode } from 'react';
+import { EyeOff } from 'lucide-react';
 import {
   spoilerBadgeClass,
   spoilerIsHiddenByDefault,
@@ -9,12 +9,12 @@ import {
   type SourceVerification,
   type SpoilerLevel,
   type SpoilerSource,
-} from "../lib/spoiler";
-import { Badge } from "./ui";
+} from '../lib/spoiler';
+import { Badge } from './ui';
 
 /** Badge level spoiler (disembunyikan bila level 'none'). */
 export function SpoilerBadge({ level }: { level: SpoilerLevel | string | null | undefined }) {
-  if (!level || level === "none") return null;
+  if (!level || level === 'none') return null;
   return (
     <Badge className={spoilerBadgeClass(level as SpoilerLevel)}>
       {spoilerLabel(level as SpoilerLevel)}
@@ -41,7 +41,7 @@ export function SourceInfo({ source }: { source: SpoilerSource }) {
     source.sourceChapter ||
     source.sourceEpisode ||
     source.sourceUrl ||
-    (source.sourceVerification && source.sourceVerification !== "unverified");
+    (source.sourceVerification && source.sourceVerification !== 'unverified');
   if (!hasSource) return null;
   return (
     <div className="mt-4 space-y-1 border-t border-[rgb(var(--color-border))] pt-3 text-sm">
@@ -52,7 +52,7 @@ export function SourceInfo({ source }: { source: SpoilerSource }) {
       {source.sourceEpisode ? <p>Episode: {source.sourceEpisode}</p> : null}
       {source.sourceUrl ? (
         <p className="break-all">
-          URL:{" "}
+          URL:{' '}
           <a
             href={source.sourceUrl}
             target="_blank"

@@ -5,6 +5,7 @@ Fitur: tambah pantauan di halaman cek update karya cukup dengan **tempel link ju
 ## Yang dibangun
 
 ### API (`apps/api`)
+
 - `POST /api/updates/resolve` — body `{sourceUrl}`. Tanpa tulis DB. Parse link → fetch snapshot sumber (reuse `fetchSourceSnapshot`, tidak ada logika fetch baru) → cocokkan judul ke works di DB. Respons: `{source, externalId, title, status?, latestChapter?, latestEpisode?, totalChapter?, totalEpisode?, coverUrl?, mediaType, match: {workId, title, score} | null}`. Link tidak dikenali → 400; sumber gagal → 502 dengan pesan `SourceError` yang jelas.
 - `POST /api/updates/create-from-link` — body `{sourceUrl, mediaType?}`. Resolve internal yang sama; judul cocok (skor ≥ 60) → 409 + `existingWorkId`, tidak membuat diam-diam; kalau tidak, buat karya (title, mediaType dari body atau hasil resolve, status dari snapshot atau `planned`, latest/total dari snapshot, cover best-effort via `downloadCoverToStorage` — gagal download tidak menggagalkan pembuatan) + baris `externalReferences` + baris `watchlist`, satu transaksi → 201 `{work, watchlist}`.
 - `apps/api/src/lib/sources.ts` — `SourceSnapshot` tambah `title?: string` + `mediaTypeHint?: string`. Judul diisi tiap sumber: MangaDex `attributes.title` (utamakan `"en"`, lalu nilai pertama); Jikan `item.title`; AniList query tambah `title { romaji english native }` (romaji → english → native); Shinigami `detail.title`; Komiku parse heading `Komik <Judul>` atau `<title>Komik <Judul> - Komiku</title>`. Komiku juga parse `Tipe:` dari info table → `mediaTypeHint` (Manga→manga, Manhwa→manhwa, Manhua→manhua). Yang tidak diberikan sumber tetap absent — tidak ditebak.
@@ -12,10 +13,12 @@ Fitur: tambah pantauan di halaman cek update karya cukup dengan **tempel link ju
 - `mediaType` hasil resolve: path `/manga/` → `manga`, `/anime/` → `anime` (Jikan/AniList); MangaDex → `manga`; Shinigami → `manhwa`; Komiku → `mediaTypeHint` atau `manga`. Desimal snapshot (mis. Komiku 489.5) disimpan sebagai integer yang di-floor saat pembuatan karya, sama seperti konvensi apply yang sudah ada.
 
 ### UI (`apps/web`, privat saja)
+
 - `apps/web/src/lib/updates.ts` — tambah `ResolveResult` + `resolveLink(sourceUrl)` + `createFromLink(sourceUrl, mediaType?)`, pakai helper `request` yang sudah ada.
 - `apps/web/src/pages/Updates.tsx` — hanya kartu watchlist yang berubah. Kolom URL jadi input utama "Tempel link judul" + tombol "Kenali link"; resolve jalan saat tombol diklik dan otomatis saat link yang dikenali ditempel (dedup via URL terakhir yang di-resolve). Sukses → kotak "Terdeteksi: \<Sumber> — \<Judul>" + ringkasan snapshot; kalau `match` ada, karya otomatis terpilih di dropdown (tetap bisa diganti manual; karya di luar 100 pertama diambil via `getWork`, sama seperti pola `?work=`). Kalau `match` null → tombol "Buat karya baru dari link ini" (klik baru memanggil create-from-link). Selama resolve berhasil, dropdown Sumber + kolom External ID disembunyikan; muncul lagi sebagai fallback manual kalau link tidak ke-detect atau resolve gagal. Aliran manual lama tetap jalan. Label "Shinigami" ditambahkan ke `SOURCE_LABELS` (sebelumnya tampil mentah).
 
 ### Dokumen + versi
+
 - `docs/UPDATES.md` — bagian baru "Flow link — tambah karya dari link sumber saja" + 2 baris di tabel endpoint.
 - Versi **1.2.0 → 1.3.0** (`package.json`, `apps/web/src/lib/changelog.ts`, `CHANGELOG.md`, `README.md`). Entri changelog diparafrase tanpa kata "Pembaruan" dan tanpa path literal `/api/updates/...` (lihat "Koreksi saat verifikasi").
 

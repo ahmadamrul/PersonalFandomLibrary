@@ -16,7 +16,7 @@ import {
   type ArsipSyncProposal,
 } from '../lib/arsip-sync';
 import { linkHealthLabel, type LinkHealth } from '../lib/references';
-import { formatLabel } from '../lib/labels';
+import { formatLabel, formatWorkStatusLabel } from '../lib/labels';
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -154,8 +154,8 @@ function ProposalCard({
           <>
             <dt className="text-[rgb(var(--color-text-muted))]">Status</dt>
             <dd>
-              <span>{formatValue(proposal.oldStatus)}</span> →{' '}
-              <strong>{formatValue(proposal.newStatus)}</strong>
+              <span>{formatWorkStatusLabel(proposal.oldStatus)}</span> →{' '}
+              <strong>{formatWorkStatusLabel(proposal.newStatus)}</strong>
             </dd>
           </>
         ) : null}

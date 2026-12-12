@@ -12,14 +12,14 @@ berpindah varian dari dalam aplikasi yang sudah di-build.
 
 ## Varian
 
-| | Private (default) | Public |
-| --- | --- | --- |
-| Flag | `VITE_APP_MODE=private` atau tidak diisi | `VITE_APP_MODE=public` |
-| Entry | `apps/web/index.html` → `src/main.tsx` | `apps/web/index-public.html` → `src/main-public.tsx` |
-| Router | `src/router.tsx` | `src/router-public.tsx` |
-| Beranda | Dashboard | `PublicHome` (wiki Fandom) |
-| Rute | Semua (di bawah) | Hanya 18 rute wiki read-only — keadaan yang dituju (di bawah) |
-| Login | Ya (`/login` + `AuthGuard`) | Tidak ada rute/wiring login sama sekali |
+|         | Private (default)                        | Public                                                        |
+| ------- | ---------------------------------------- | ------------------------------------------------------------- |
+| Flag    | `VITE_APP_MODE=private` atau tidak diisi | `VITE_APP_MODE=public`                                        |
+| Entry   | `apps/web/index.html` → `src/main.tsx`   | `apps/web/index-public.html` → `src/main-public.tsx`          |
+| Router  | `src/router.tsx`                         | `src/router-public.tsx`                                       |
+| Beranda | Dashboard                                | `PublicHome` (wiki Fandom)                                    |
+| Rute    | Semua (di bawah)                         | Hanya 18 rute wiki read-only — keadaan yang dituju (di bawah) |
+| Login   | Ya (`/login` + `AuthGuard`)              | Tidak ada rute/wiring login sama sekali                       |
 
 ### Rute publik (18 — keadaan yang dituju)
 
@@ -92,13 +92,13 @@ Catatan:
 ## Cara kerja (implementasi)
 
 - **Dua entry Vite** (`main.tsx` privat, `main-public.tsx` publik)
-  + dua modul router (`router.tsx`, `router-public.tsx`). Vite memilih
-  entry lewat `build.rollupOptions.input` di `vite.config.ts`
-  berdasarkan `process.env.VITE_APP_MODE`. Karena entry publik tidak
-  pernah mengimpor modul privat, kode privat (halaman Tracker/Notes/
-  PELY/…, `Login.tsx`, `AuthGuard`, `lib/pely.ts`) **tidak ada di
-  module graph** build publik — bukan cuma disembunyikan, melainkan
-  tidak ikut ter-bundle.
+  - dua modul router (`router.tsx`, `router-public.tsx`). Vite memilih
+    entry lewat `build.rollupOptions.input` di `vite.config.ts`
+    berdasarkan `process.env.VITE_APP_MODE`. Karena entry publik tidak
+    pernah mengimpor modul privat, kode privat (halaman Tracker/Notes/
+    PELY/…, `Login.tsx`, `AuthGuard`, `lib/pely.ts`) **tidak ada di
+    module graph** build publik — bukan cuma disembunyikan, melainkan
+    tidak ikut ter-bundle.
 - **Flag build-time** `src/lib/appMode.ts`: `VITE_APP_MODE` di-inline
   Vite sebagai literal saat build (`IS_PUBLIC_BUILD`,
   `IS_PRIVATE_BUILD`). Halaman/nav bersama (Layout, Library,
@@ -130,14 +130,14 @@ melaporkan 439,57 kB publik / 586,08 kB privat; angka lama 437.007 /
 568.113 byte berasal dari build round 3 sebelum ada halaman/route
 baru):
 
-| Penanda | Hasil di bundle publik |
-| --- | --- |
-| `PelyChat`, `PelyPanel`, `/pely` | 0 — kode PELY tidak ada |
-| `/tracker`, `/login`, `auth/status` | 0 — tidak ada rute/wiring login & tracker |
-| `PFL_PRIVATE`, `pfl-view-mode`, `viewMode`, `ViewMode` | 0 — toggle runtime benar-benar hilang |
-| `Mode Tampilan`, `Beralih ke Mode Private` | 0 — tidak ada jalan pindah varian |
-| `Login`, `logout`, `password` (auth) | 0 — lihat catatan false positive di bawah |
-| `/collections`, `/settings`, `/activity`, `/health` | 0 |
+| Penanda                                                | Hasil di bundle publik                    |
+| ------------------------------------------------------ | ----------------------------------------- |
+| `PelyChat`, `PelyPanel`, `/pely`                       | 0 — kode PELY tidak ada                   |
+| `/tracker`, `/login`, `auth/status`                    | 0 — tidak ada rute/wiring login & tracker |
+| `PFL_PRIVATE`, `pfl-view-mode`, `viewMode`, `ViewMode` | 0 — toggle runtime benar-benar hilang     |
+| `Mode Tampilan`, `Beralih ke Mode Private`             | 0 — tidak ada jalan pindah varian         |
+| `Login`, `logout`, `password` (auth)                   | 0 — lihat catatan false positive di bawah |
+| `/collections`, `/settings`, `/activity`, `/health`    | 0                                         |
 
 **False positive yang perlu diketahui** (bukan kode privat):
 

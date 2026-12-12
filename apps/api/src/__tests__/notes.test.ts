@@ -96,9 +96,7 @@ describe('notes: CRUD', () => {
       url: `/api/notes/${createdBody.id}`,
     });
     expect(fetched.statusCode).toBe(200);
-    expect((fetched.json() as { title: string }).title).toBe(
-      'Catatan Tes Grid',
-    );
+    expect((fetched.json() as { title: string }).title).toBe('Catatan Tes Grid');
 
     const patched = await app.inject({
       method: 'PATCH',
@@ -111,9 +109,7 @@ describe('notes: CRUD', () => {
       updatedAt: number;
     };
     expect(patchedBody.title).toBe('Catatan Tes Grid (diubah)');
-    expect(patchedBody.updatedAt).toBeGreaterThanOrEqual(
-      createdBody.updatedAt,
-    );
+    expect(patchedBody.updatedAt).toBeGreaterThanOrEqual(createdBody.updatedAt);
 
     const deleted = await app.inject({
       method: 'DELETE',
@@ -138,10 +134,9 @@ describe('notes: CRUD', () => {
     });
     expect(noTitle.statusCode).toBe(400);
 
-    expect(
-      (await app.inject({ method: 'GET', url: '/api/notes/does-not-exist' }))
-        .statusCode,
-    ).toBe(404);
+    expect((await app.inject({ method: 'GET', url: '/api/notes/does-not-exist' })).statusCode).toBe(
+      404,
+    );
     expect(
       (
         await app.inject({

@@ -50,11 +50,11 @@ reload — kartu proposal tidak menyimpan error.
 
 Di `apps/api/src/lib/storage.ts` (`COVER_DOWNLOAD_ALLOWED_HOSTS`):
 
-| Host | Alasan |
-| --- | --- |
+| Host                   | Alasan                                                                                         |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
 | `thumbnail.komiku.org` | CDN thumbnail Komiku — Komiku sudah jadi sumber PFL (situs bacanya `komiku.org` tetap ditolak) |
-| `komikindo.ch` | Host cover Komikindo |
-| `cdn.toonverse.net` | CDN ToonVerse — sumber metadata Arsip, peran yang sama seperti Shinigami |
+| `komikindo.ch`         | Host cover Komikindo                                                                           |
+| `cdn.toonverse.net`    | CDN ToonVerse — sumber metadata Arsip, peran yang sama seperti Shinigami                       |
 
 Validasi MIME + batas 10 MB + timeout tidak berubah. Tidak ada host lain
 yang ditambahkan. Alasan tiap host ditulis di komentar kode.
@@ -86,17 +86,17 @@ yang ditambahkan. Alasan tiap host ditulis di komentar kode.
 
 ## Verifikasi
 
-| Cek | Hasil |
-| --- | --- |
-| Typecheck API (`tsc --noEmit`) | bersih |
-| Typecheck web | bersih |
-| Test API (`vitest run`) | **269 lolos** (260 lama + 9 baru: 6 allowlist di `storage.test.ts`, 3 `last_error` di `arsip-refresh.test.ts`) |
-| Test web | **177 lolos** (174 lama + 3 baru: error di kartu, loading tombol baris, progress berjalan) + 2 test Terapkan Semua ditulis ulang ke alur jendela |
-| Build API (`tsc`) | bersih |
-| Build web privat | bersih (637 kB JS) |
-| Build web publik | bersih (454 kB JS) |
-| Grep bundle publik | **0** untuk "Terapkan Semua", "Sync Arsip", "apply-all", "modal", "lastError", "Gagal diterapkan", "Terapkan semua proposal". Catatan: "Menerapkan" muncul 1x dan 3 host baru muncul 1x tiap host — semuanya di dalam teks changelog v1.6.3 yang memang tampil di halaman Log Update publik (bukan string fitur privat). |
-| Prettier | semua file yang diubah lolos |
+| Cek                                                      | Hasil                                                                                                                                                                                                                                                                                                                                                    |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck API (`tsc --noEmit`)                           | bersih                                                                                                                                                                                                                                                                                                                                                   |
+| Typecheck web                                            | bersih                                                                                                                                                                                                                                                                                                                                                   |
+| Test API (`vitest run`)                                  | **269 lolos** (260 lama + 9 baru: 6 allowlist di `storage.test.ts`, 3 `last_error` di `arsip-refresh.test.ts`)                                                                                                                                                                                                                                           |
+| Test web                                                 | **177 lolos** (174 lama + 3 baru: error di kartu, loading tombol baris, progress berjalan) + 2 test Terapkan Semua ditulis ulang ke alur jendela                                                                                                                                                                                                         |
+| Build API (`tsc`)                                        | bersih                                                                                                                                                                                                                                                                                                                                                   |
+| Build web privat                                         | bersih (637 kB JS)                                                                                                                                                                                                                                                                                                                                       |
+| Build web publik                                         | bersih (454 kB JS)                                                                                                                                                                                                                                                                                                                                       |
+| Grep bundle publik                                       | **0** untuk "Terapkan Semua", "Sync Arsip", "apply-all", "modal", "lastError", "Gagal diterapkan", "Terapkan semua proposal". Catatan: "Menerapkan" muncul 1x dan 3 host baru muncul 1x tiap host — semuanya di dalam teks changelog v1.6.3 yang memang tampil di halaman Log Update publik (bukan string fitur privat).                                 |
+| Prettier                                                 | semua file yang diubah lolos                                                                                                                                                                                                                                                                                                                             |
 | Smoke test live (`~/workspace/smoke-pfl-v163/smoke.mts`) | **27/27 lolos** — DB segar + seed 11 karya, server API HTTP asli di 127.0.0.1:3102, stub Supabase di 127.0.0.1:3457, TANPA key asli. Termasuk 3 cek baru: `last_error` tersimpan setelah apply gagal, 3 gagal apply-all punya alasan + konflik dilewati null, `last_error` terhapus setelah refresh membangun ulang. Migrasi 0015 ter-apply di DB segar. |
 
 Keterbatasan smoke test (sama seperti v1.6.0–v1.6.2): host stub
@@ -116,7 +116,7 @@ test vitest: arsip-refresh (mock host `*.supabase.co`) dan storage.test.ts
   komentar endpoint apply-all.
 - `apps/api/src/__tests__/storage.test.ts` — baru (allowlist).
 - `apps/api/src/__tests__/arsip-refresh.test.ts` — `lastError` di interface
-  + describe baru "apply errors persist on the proposal (v1.6.3)".
+  - describe baru "apply errors persist on the proposal (v1.6.3)".
 - `apps/web/src/lib/arsip-sync.ts` — `lastError` di `ArsipSyncProposal`.
 - `apps/web/src/pages/SyncArsip.tsx` — `ApplyAllDialog` (konfirmasi /
   berjalan / selesai), loop terapkan-sekaligus dari client, loading tombol

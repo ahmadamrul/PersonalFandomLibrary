@@ -55,18 +55,14 @@ describe('graph', () => {
     }
     // Character relationships from the seed are edges: Leo <-> Lysinas.
     const rel = body.edges.find(
-      (e) =>
-        e.from === 'character:leo-plove' && e.to === 'character:lysinas',
+      (e) => e.from === 'character:leo-plove' && e.to === 'character:lysinas',
     );
     expect(rel).toBeDefined();
     expect(rel?.type).toBe('partner');
     // Character -> work belongs_to edge.
     expect(
       body.edges.some(
-        (e) =>
-          e.from === 'character:grid' &&
-          e.to === 'work:overgeared' &&
-          e.type === 'belongs_to',
+        (e) => e.from === 'character:grid' && e.to === 'work:overgeared' && e.type === 'belongs_to',
       ),
     ).toBe(true);
     // Work -> universe edge.
@@ -176,11 +172,9 @@ describe('graph', () => {
     // as Irene); at least one counterpart character must be present.
     const counterparts = body.nodes.filter((n) => n.type === 'character');
     expect(counterparts.length).toBeGreaterThan(1);
-    expect(
-      body.edges.some(
-        (e) => e.from === 'character:grid' || e.to === 'character:grid',
-      ),
-    ).toBe(true);
+    expect(body.edges.some((e) => e.from === 'character:grid' || e.to === 'character:grid')).toBe(
+      true,
+    );
     // Every edge touches a node that exists.
     for (const edge of body.edges) {
       expect(ids.has(edge.from)).toBe(true);

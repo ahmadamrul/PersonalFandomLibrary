@@ -7,6 +7,13 @@ import { config } from '../config.js';
 import { db } from '../db/index.js';
 import { externalReferences, readingProgress, works } from '../db/schema.js';
 import { logActivity } from '../lib/activity.js';
+import { mapJikanMangaType } from '../lib/media-types.js';
+import {
+  isOriginCountry,
+  originCountryFromIso,
+  originCountryFromName,
+  requiresOriginCountry,
+} from '../lib/origin-countries.js';
 import { formatZodError, sendError } from '../lib/errors.js';
 import {
   COVER_CONTENT_TYPE_BY_EXTENSION,
@@ -98,6 +105,8 @@ const arsipItemSchema = z
     name: z.string().optional(),
     type: z.string().optional(),
     mediaType: z.string().optional(),
+    originCountry: z.string().optional(),
+    country: z.string().optional(),
     status: z.string().optional(),
     currentChapter: z.unknown().optional(),
     chapter: z.unknown().optional(),
@@ -126,6 +135,7 @@ type ArsipItemInput = z.infer<typeof arsipItemSchema>;
 interface NormalizedArsipItem {
   title: string;
   mediaType: string;
+  originCountry: string | null;
   status: string;
   currentChapter: number | null;
   currentEpisode: number | null;
@@ -257,6 +267,8 @@ function normalizeArsipItem(raw: unknown): { item: NormalizedArsipItem | null; e
   const item: NormalizedArsipItem = {
     title,
     mediaType: mapArsipMediaType(data.type ?? data.mediaType),
+    // Negara asal bila item membawanya (slug/nama/ISO); tidak ditebak.
+    originCountry: originCountryFromName(data.originCountry ?? data.country),
     status: mapArsipStatus(data.status),
     currentChapter: toInt(data.currentChapter ?? data.chapter),
     currentEpisode: toInt(data.currentEpisode ?? data.episode),
@@ -325,6 +337,7 @@ interface WorkInsertInput {
   originalTitle?: string | null;
   description: string;
   mediaType: string;
+  originCountry?: string | null;
   status: string;
   releaseYear: number | null;
   author: string;
@@ -350,6 +363,7 @@ function insertWorkWithRelations(tx: WorksTransaction, input: WorkInsertInput, n
       altTitles: null,
       description: input.description,
       mediaType: input.mediaType,
+      originCountry: input.originCountry ?? null,
       status: input.status,
       releaseYear: input.releaseYear,
       author: input.author,
@@ -419,6 +433,8 @@ interface LookupResult {
   // to /api/import/confirm as mediaTypeHint so confirm fetches the
   // right detail endpoint.
   mediaTypeHint: string;
+  /** Negara asal dari metadata (TMDB origin_country), slug PFL. */
+  originCountry?: string | null;
   status?: string;
   year?: number;
   author?: string;
@@ -492,19 +508,8 @@ function mapJikanStatus(raw: string | undefined, isAnime: boolean): string {
   return 'planned';
 }
 
-function mapJikanMangaType(raw: string | undefined): string {
-  switch (raw) {
-    case 'Manhwa':
-      return 'manhwa';
-    case 'Manhua':
-      return 'manhua';
-    case 'Novel':
-    case 'Light Novel':
-      return 'novel';
-    default:
-      return 'manga';
-  }
-}
+// mapJikanMangaType pindah ke lib/media-types.ts (v1.8.1) — dipakai
+// bersama snapshot Jikan di lib/sources.ts, jangan duplikasi di sini.
 
 function mapJikanItem(data: unknown, isAnime: boolean): LookupResult | null {
   const record = asRecord(data);
@@ -542,6 +547,29 @@ function mapJikanItem(data: unknown, isAnime: boolean): LookupResult | null {
   };
 }
 
+function tmdbOriginCountry(record: Record<string, unknown>): string | null {
+  // TV: origin_country: ["KR"]; movie/detail: production_countries:
+  // [{ iso_3166_1: "KR", name: "South Korea" }]. Ambil yang pertama.
+  if (Array.isArray(record.origin_country)) {
+    for (const code of record.origin_country) {
+      const origin = originCountryFromIso(code);
+      if (origin !== null) return origin;
+    }
+  }
+  if (Array.isArray(record.production_countries)) {
+    for (const entry of record.production_countries) {
+      const country = asRecord(entry);
+      const origin =
+        country === null
+          ? null
+          : (originCountryFromIso(country.iso_3166_1) ??
+            originCountryFromName(country.name));
+      if (origin !== null) return origin;
+    }
+  }
+  return null;
+}
+
 function mapTmdbItem(data: unknown, isMovie: boolean): LookupResult | null {
   const record = asRecord(data);
   if (record === null) return null;
@@ -559,6 +587,7 @@ function mapTmdbItem(data: unknown, isMovie: boolean): LookupResult | null {
     originalTitle: strField(record, isMovie ? 'original_title' : 'original_name'),
     mediaType: isMovie ? 'movie' : 'drama',
     mediaTypeHint: isMovie ? 'movie' : 'tv',
+    originCountry: tmdbOriginCountry(record),
     year,
     synopsis: strField(record, 'overview'),
     // Search results only carry genre_ids, not names; the detail
@@ -639,6 +668,7 @@ const confirmBodySchema = z.object({
       mediaType: z.string().optional(),
       status: z.string().optional(),
       title: z.string().optional(),
+      originCountry: z.string().optional(),
     })
     .optional(),
 });
@@ -796,6 +826,7 @@ export function importsRoutes(app: FastifyInstance): void {
     const skipped: { title: string; reason: string }[] = [];
     const failed: { title: string; error: string }[] = [];
     const coverFailed: { title: string; error: string }[] = [];
+    const originCountryMissing: string[] = [];
 
     // Per-item, never all-or-nothing: one bad item must not abort the
     // rest of the import.
@@ -846,6 +877,7 @@ export function importsRoutes(app: FastifyInstance): void {
               title: item.title,
               description: item.description,
               mediaType: item.mediaType,
+              originCountry: item.originCountry,
               status: item.status,
               releaseYear: null,
               author: item.author,
@@ -873,6 +905,10 @@ export function importsRoutes(app: FastifyInstance): void {
         });
         continue;
       }
+      if (requiresOriginCountry(item.mediaType) && item.originCountry === null) {
+        // Impor tidak digagalkan; negara tidak ditebak, dilaporkan.
+        originCountryMissing.push(item.title);
+      }
       byTitle.set(key, id);
       imported += 1;
     }
@@ -885,7 +921,7 @@ export function importsRoutes(app: FastifyInstance): void {
       coverDownloaded,
       coverFailed: coverFailed.length,
     });
-    return { imported, skipped, failed, coverDownloaded, coverFailed };
+    return { imported, skipped, failed, coverDownloaded, coverFailed, originCountryMissing };
   });
 
   app.post('/api/import/lookup', async (request, reply) => {
@@ -1121,6 +1157,9 @@ export function importsRoutes(app: FastifyInstance): void {
 
     const title = overrides?.title ?? detail.title;
     const mediaType = overrides?.mediaType ?? detail.mediaType;
+    const originCountry = isOriginCountry(overrides?.originCountry)
+      ? overrides.originCountry
+      : (detail.originCountry ?? null);
     const status = overrides?.status ?? detail.status ?? 'planned';
 
     // Duplicate: same normalized title already exists — 409 with the
@@ -1163,6 +1202,7 @@ export function importsRoutes(app: FastifyInstance): void {
             originalTitle: detail.originalTitle ?? null,
             description: detail.synopsis ?? '',
             mediaType,
+            originCountry,
             status,
             releaseYear: detail.year ?? null,
             author: detail.author ?? '',
@@ -1190,7 +1230,13 @@ export function importsRoutes(app: FastifyInstance): void {
     }
 
     return reply.status(201).send({
-      work: { id, title, mediaType, status, coverPath },
+      work: { id, title, mediaType, originCountry, status, coverPath },
+      ...(requiresOriginCountry(mediaType) && originCountry === null
+        ? {
+            originCountryWarning:
+              'negara asal tidak ada di metadata — isi manual di form karya (wajib untuk drama/series)',
+          }
+        : {}),
       coverDownloaded,
       ...(coverError !== undefined ? { coverError } : {}),
     });

@@ -25,14 +25,14 @@ menggeser slider.
 Lebar konten desktop 1920 yang dipakai kalibrasi: ~1616px
 (viewport 1920 − sidebar 256 − padding 48).
 
-| Langkah | Grid min-width | Kolom @1616px | Skala list | Thumb list |
-|--------:|---------------:|--------------:|-----------:|-----------:|
-| 0 (default) | 320px | 4 | 100% | 80×56px |
-| 1 | 275px | 5 | 85% | 68×48px |
-| 2 | 235px | 6 | 70% | 56×39px |
-| 3 | 205px | 7 | 55% | 44×31px |
-| 4 | 178px | 8 | 40% | 32×22px |
-| 5 | 155px | 9 | 25% | 20×14px |
+|     Langkah | Grid min-width | Kolom @1616px | Skala list | Thumb list |
+| ----------: | -------------: | ------------: | ---------: | ---------: |
+| 0 (default) |          320px |             4 |       100% |    80×56px |
+|           1 |          275px |             5 |        85% |    68×48px |
+|           2 |          235px |             6 |        70% |    56×39px |
+|           3 |          205px |             7 |        55% |    44×31px |
+|           4 |          178px |             8 |        40% |    32×22px |
+|           5 |          155px |             9 |        25% |    20×14px |
 
 Kolom mentok 9: `max-width` wadah = 9×min + 8×gap(16px), jadi di layar
 sangat lebar (2560px) langkah 5 tetap 9 kolom, bukan 13. Di laptop 1366
@@ -70,7 +70,7 @@ Fitur sync Arsip v1.6.0 tidak disentuh.
 
 - Typecheck API + web bersih (tsc `--noEmit`, keduanya exit 0).
 - Test web: 22 file / 170 test, 0 gagal (termasuk 9 test density baru
-  + 4 test komponen baru; total sebelumnya 157).
+  - 4 test komponen baru; total sebelumnya 157).
 - Build private + public bersih (Vite).
 - Grep bundle publik = 0 untuk `Kepadatan`, `pfl-library-density`,
   `Perkecil tampilan`, `Perbesar tampilan`, `Ctrl + scroll`,

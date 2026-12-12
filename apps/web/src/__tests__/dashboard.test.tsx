@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import Dashboard from '../pages/Dashboard';
@@ -30,16 +30,16 @@ function jsonResponse(data: unknown) {
 }
 
 const dashboardStats: DashboardStats = {
-  works: 2,
-  characters: 1,
+  works: 137,
+  characters: 30,
   wikiPages: 11,
-  universes: 1,
-  events: 1,
-  notes: 1,
-  discussions: 0,
-  theories: 0,
-  inProgress: 1,
-  completed: 1,
+  universes: 4,
+  events: 18,
+  notes: 6,
+  discussions: 8,
+  theories: 4,
+  inProgress: 12,
+  completed: 3,
   recentlyAdded: [{ id: 'work-1', title: 'Overgeared', mediaType: 'novel' }],
 };
 
@@ -66,9 +66,56 @@ const worksPage: WorksPage = {
       artist: '',
       studio: '',
       publisher: '',
+      rating: 95,
+      totalChapter: 2000,
+    },
+    {
+      id: 'work-3',
+      title: 'Solo Leveling',
+      description: '',
+      mediaType: 'manhwa',
+      status: 'planned',
+      author: '',
+      artist: '',
+      studio: '',
+      publisher: '',
+      rating: 90,
+    },
+    {
+      id: 'work-4',
+      title: 'Martial Peak',
+      description: '',
+      mediaType: 'manhua',
+      status: 'planned',
+      author: '',
+      artist: '',
+      studio: '',
+      publisher: '',
+    },
+    {
+      id: 'work-5',
+      title: 'One Piece',
+      description: '',
+      mediaType: 'manga',
+      status: 'reading',
+      author: '',
+      artist: '',
+      studio: '',
+      publisher: '',
+    },
+    {
+      id: 'work-6',
+      title: 'Re:Zero',
+      description: '',
+      mediaType: 'light_novel',
+      status: 'planned',
+      author: '',
+      artist: '',
+      studio: '',
+      publisher: '',
     },
   ],
-  total: 2,
+  total: 6,
   page: 1,
   limit: 100,
   totalPages: 1,
@@ -82,9 +129,18 @@ const progressPage = {
       status: 'reading',
       currentChapter: 1302,
       currentEpisode: null,
+      updatedAt: '2026-12-12T00:00:00.000Z',
+    },
+    {
+      id: 'prog-2',
+      workId: 'work-3',
+      status: 'planned',
+      currentChapter: null,
+      currentEpisode: null,
+      updatedAt: '2026-12-11T00:00:00.000Z',
     },
   ],
-  total: 1,
+  total: 2,
   page: 1,
   limit: 12,
   totalPages: 1,
@@ -95,10 +151,17 @@ describe('Dashboard sections', () => {
     vi.unstubAllGlobals();
   });
 
-  it('menampilkan Lanjutkan, Baru diperbarui, dan Wawasan PELY dari API', async () => {
+  it('Lanjut Baca/Tonton di atas + Rencana + chip media terpisah, tanpa kartu statistik besar', async () => {
+    const calls: Array<{ url: string; method?: string; body?: unknown }> = [];
     vi.stubGlobal(
       'fetch',
-      vi.fn((url: string) => {
+      vi.fn((url: string, init?: RequestInit) => {
+        calls.push({
+          url,
+          method: init?.method,
+          body: init?.body ? JSON.parse(String(init.body)) : undefined,
+        });
+        if (init?.method === 'PATCH') return jsonResponse({});
         if (url.includes('/api/dashboard')) return jsonResponse(dashboardStats);
         if (url.includes('/api/progress/stats'))
           return jsonResponse({
@@ -149,20 +212,57 @@ describe('Dashboard sections', () => {
       ['/'],
     );
 
-    // Continue: progress aktif + chapter terakhir.
-    expect(await screen.findByText('Lanjutkan')).toBeInTheDocument();
-    expect(screen.getByText('Legendary Hero')).toBeInTheDocument();
-    expect(screen.getByText(/Ch\. 1302/)).toBeInTheDocument();
+    // Lanjut Baca/Tonton paling atas: karya aktif + posisi + tipe.
+    expect(await screen.findByRole('heading', { name: 'Lanjut Baca/Tonton' })).toBeInTheDocument();
+    expect(screen.getAllByText('Legendary Hero').length).toBeGreaterThan(0);
+    expect(screen.getByText(/Chapter 1302\/2000/)).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: /Progress Legendary Hero/ })).toBeInTheDocument();
 
-    // Recently Updated: urutan updatedAt — Wiki Leo (3000) sebelum Leo Plove.
-    expect(screen.getByText('Baru diperbarui')).toBeInTheDocument();
+    // +1 cepat mengirim PATCH chapter+1.
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah progress Legendary Hero +1' }));
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (c) =>
+            c.method === 'PATCH' &&
+            c.url.includes('/api/progress/prog-1') &&
+            (c.body as { currentChapter?: number })?.currentChapter === 1303,
+        ),
+      ).toBe(true),
+    );
+
+    // Ringkasan status ringkas bisa diklik ke List Saya terfilter.
+    expect(screen.getByRole('link', { name: 'Lagi Dibaca: 1' })).toHaveAttribute(
+      'href',
+      '/list?status=reading',
+    );
+    expect(screen.getByRole('link', { name: 'Rencana: 1' })).toHaveAttribute(
+      'href',
+      '/list?status=planned',
+    );
+
+    // Rencana Berikutnya.
+    expect(screen.getByRole('heading', { name: 'Rencana Berikutnya' })).toBeInTheDocument();
+    expect(screen.getAllByText('Solo Leveling').length).toBeGreaterThan(0);
+
+    // Breakdown media terpisah + hitungan; chip Drama & Film hilang.
+    expect(screen.getByRole('link', { name: 'Manga (1)' })).toHaveAttribute('href', '/library?tab=manga');
+    expect(screen.getByRole('link', { name: 'Manhwa (1)' })).toHaveAttribute('href', '/library?tab=manhwa');
+    expect(screen.getByRole('link', { name: 'Manhua (1)' })).toHaveAttribute('href', '/library?tab=manhua');
+    expect(screen.getByRole('link', { name: 'Light Novel (1)' })).toBeInTheDocument();
+    expect(screen.queryByText('Drama & Film')).not.toBeInTheDocument();
+
+    // Kartu statistik besar lama hilang; angka lain satu baris kecil.
+    expect(screen.queryByRole('heading', { name: 'Pelacakan' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Sedang Berjalan')).not.toBeInTheDocument();
+    expect(screen.getByText(/Karya 137 · Wiki 11 · Karakter 30 · Semesta 4/)).toBeInTheDocument();
+
+    // Mini rating tertinggi + aktivitas terakhir + wawasan ringkas.
+    expect(screen.getByRole('heading', { name: 'Rating Tertinggi' })).toBeInTheDocument();
+    expect(screen.getByText('95/100')).toBeInTheDocument();
+    expect(screen.getByText('Aktivitas Terakhir')).toBeInTheDocument();
     expect(screen.getByText('Wiki Leo')).toBeInTheDocument();
-    expect(screen.getByText('Leo Plove')).toBeInTheDocument();
-
-    // Wawasan PELY: temuan + contoh.
-    expect(screen.getByText('Wawasan PELY')).toBeInTheDocument();
-    expect(screen.getByText('Karya tanpa cover')).toBeInTheDocument();
-    expect(screen.getByText('contoh: Overgeared')).toBeInTheDocument();
+    expect(screen.getByText(/Wawasan PELY: 2 temuan/)).toBeInTheDocument();
   });
 
   it("menampilkan 'Data bersih' saat insights kosong", async () => {
@@ -190,7 +290,8 @@ describe('Dashboard sections', () => {
       ['/'],
     );
 
-    expect(await screen.findByText('Wawasan PELY')).toBeInTheDocument();
-    expect(screen.getByText('Data bersih — tidak ada temuan kualitas data.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Data bersih — tidak ada temuan kualitas data.'),
+    ).toBeInTheDocument();
   });
 });

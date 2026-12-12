@@ -109,9 +109,7 @@ function serializeMessage(row: PelyMessage): {
   };
 }
 
-async function findConversation(
-  id: string,
-): Promise<PelyConversation | undefined> {
+async function findConversation(id: string): Promise<PelyConversation | undefined> {
   const rows = await db
     .select()
     .from(pelyConversations)
@@ -139,11 +137,7 @@ async function insertMessage(
     intent,
     createdAt: now,
   });
-  const rows = await db
-    .select()
-    .from(pelyMessages)
-    .where(eq(pelyMessages.id, id))
-    .limit(1);
+  const rows = await db.select().from(pelyMessages).where(eq(pelyMessages.id, id)).limit(1);
   const row = rows[0];
   if (row === undefined) throw new Error('pely message was not created');
   return row;
@@ -170,12 +164,7 @@ export function pelyRoutes(app: FastifyInstance): void {
     if (parsed.data.conversationId !== undefined && parsed.data.conversationId !== null) {
       const existing = await findConversation(parsed.data.conversationId);
       if (existing === undefined) {
-        sendError(
-          reply,
-          404,
-          'NOT_FOUND',
-          `conversation ${parsed.data.conversationId} not found`,
-        );
+        sendError(reply, 404, 'NOT_FOUND', `conversation ${parsed.data.conversationId} not found`);
         return;
       }
       conversation = existing;

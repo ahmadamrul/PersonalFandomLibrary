@@ -37,6 +37,10 @@ COPY --from=build /app/apps/api/src/db/person-socials.json apps/api/dist/db/pers
 # sekali setelah deploy lewat `docker compose exec api node
 # apps/api/dist/scripts/apply-detail-backfill.js`.
 COPY --from=build /app/apps/api/src/db/detail-backfill.json apps/api/dist/db/detail-backfill.json
+# v1.8.1: script bulk apply klasifikasi komik + datanya — dijalankan
+# sekali setelah deploy lewat `docker compose exec api node
+# apps/api/dist/scripts/apply-comic-classification.js` (--dry-run dulu).
+COPY --from=build /app/apps/api/src/db/comic-classification.json apps/api/dist/db/comic-classification.json
 RUN mkdir -p /data/database /data/storage
 EXPOSE 3001
 CMD ["node", "apps/api/dist/index.js"]

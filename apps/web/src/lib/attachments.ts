@@ -1,4 +1,4 @@
-import { request } from "./works";
+import { request } from './works';
 
 /**
  * Tipe + API client Fase 8 (Attachments).
@@ -11,7 +11,7 @@ import { request } from "./works";
  * File executable ditolak di UI sebelum upload (lihat BLOCKED_EXTENSIONS).
  */
 
-export type AttachmentEntityType = "work" | "character";
+export type AttachmentEntityType = 'work' | 'character';
 
 export interface Attachment {
   id: string;
@@ -38,7 +38,7 @@ function normalizeAttachments(data: unknown): AttachmentsPage {
   const page = data as { items?: Attachment[]; total?: number };
   return {
     items: Array.isArray(page.items) ? page.items : [],
-    total: typeof page.total === "number" ? page.total : page.items?.length ?? 0,
+    total: typeof page.total === 'number' ? page.total : (page.items?.length ?? 0),
   };
 }
 
@@ -58,15 +58,15 @@ export function uploadAttachment(
   file: File,
 ): Promise<Attachment> {
   const form = new FormData();
-  form.append("file", file);
-  form.append("entityType", entityType);
-  form.append("entityId", entityId);
-  return request<Attachment>("/attachments", { method: "POST", body: form });
+  form.append('file', file);
+  form.append('entityType', entityType);
+  form.append('entityId', entityId);
+  return request<Attachment>('/attachments', { method: 'POST', body: form });
 }
 
 export async function deleteAttachment(id: string): Promise<void> {
   await request<void>(`/attachments/${encodeURIComponent(id)}`, {
-    method: "DELETE",
+    method: 'DELETE',
   });
 }
 
@@ -83,32 +83,32 @@ export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
 /** Ekstensi yang dianggap executable / berbahaya — ditolak sebelum upload. */
 export const BLOCKED_EXTENSIONS = [
-  "exe",
-  "bat",
-  "cmd",
-  "com",
-  "msi",
-  "scr",
-  "ps1",
-  "sh",
-  "bash",
-  "jar",
-  "apk",
-  "app",
-  "dmg",
-  "vbs",
-  "js",
-  "msc",
-  "reg",
-  "gadget",
-  "cpl",
-  "pif",
+  'exe',
+  'bat',
+  'cmd',
+  'com',
+  'msi',
+  'scr',
+  'ps1',
+  'sh',
+  'bash',
+  'jar',
+  'apk',
+  'app',
+  'dmg',
+  'vbs',
+  'js',
+  'msc',
+  'reg',
+  'gadget',
+  'cpl',
+  'pif',
 ] as const;
 
 export function fileExtension(fileName: string): string {
-  const parts = fileName.split(".");
-  if (parts.length < 2) return "";
-  return (parts[parts.length - 1] ?? "").toLowerCase();
+  const parts = fileName.split('.');
+  if (parts.length < 2) return '';
+  return (parts[parts.length - 1] ?? '').toLowerCase();
 }
 
 /**
@@ -124,7 +124,7 @@ export function validateAttachmentFile(file: File): string | null {
     return `Ukuran file ${formatFileSize(file.size)} melebihi batas ${formatFileSize(MAX_ATTACHMENT_BYTES)}.`;
   }
   if (file.size === 0) {
-    return "File kosong tidak bisa diunggah.";
+    return 'File kosong tidak bisa diunggah.';
   }
   return null;
 }

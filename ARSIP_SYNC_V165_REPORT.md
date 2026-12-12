@@ -11,10 +11,10 @@ menunggu." Yang berhasil: God of Martial Arts (cover dari
 thumbnail.komiku.org masuk). Yang gagal:
 
 - Komik Please Don't Die!: `cover download failed with status 404:
-  https://komikindo.ch/wp-content/uploads/2026/02/Komik-Jukji-Mara-Jwo-220x319.jpg`
+https://komikindo.ch/wp-content/uploads/2026/02/Komik-Jukji-Mara-Jwo-220x319.jpg`
   — URL mati (file sudah tidak ada di host itu).
 - Teacher's Efforts: `could not download cover from
-  https://cdn.toonverse.net/covers/the-teachers-effort.jpg: fetch failed`
+https://cdn.toonverse.net/covers/the-teachers-effort.jpg: fetch failed`
   — server homelab tidak bisa nyambung ke host itu, padahal URL yang
   sama tampil normal sebagai gambar di browser user (cek 08:41 WIB).
 
@@ -32,13 +32,13 @@ sama sekali.
 ### 1. Fallback Storage saat apply — inti (`apps/api/src/routes/arsip-sync.ts`)
 
 - Helper modul-level baru `downloadCoverWithStorageFallback(coverUrl,
-  arsipComicId)` (diekspor, tipe `CoverDownloadWithFallback`):
+arsipComicId)` (diekspor, tipe `CoverDownloadWithFallback`):
   download utama dulu; kalau gagal, lookup Storage; env tidak ada →
   kembalikan error asli; tidak ada file → error gabungan
   "`<error asli>; tidak ada file cover di Storage`"; URL fallback
   sama dengan URL utama → tidak di-retry, kembalikan error asli;
   download fallback gagal → "`<error asli>; fallback Storage juga
-  gagal: <error>`".
+gagal: <error>`".
 - `ApplyProposalResult` tambah field opsional
   `coverFromStorageFallback?: boolean`.
 - Disambungkan ke DUA jalur apply: UPDATE (gagal download → applied
@@ -51,12 +51,12 @@ sama sekali.
 ### 2. Helper lookup (`apps/api/src/lib/arsip-supabase.ts`)
 
 - Fungsi baru `resolveCoverFromStorageForComic(arsipComicId,
-  fetchImpl = globalThis.fetch)` (diekspor, tipe `StorageCoverLookup`
+fetchImpl = globalThis.fetch)` (diekspor, tipe `StorageCoverLookup`
   diekspor) — pakai ulang `resolveCoversFromStorage` (list root →
   folder user-id → `<user-id>/<comic-id>/` → pilih file cover →
   bangun public URL). Tidak ada duplikasi kode listing.
 - Mengembalikan `{ status: 'found'; url } | { status:
-  'not-configured' } | { status: 'not-found' }`. List yang gagal
+'not-configured' } | { status: 'not-found' }`. List yang gagal
   → `not-found` (best-effort, tidak pernah melempar).
 - Hanya memakai kredensial Supabase yang sudah ada
   (`SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` dari env server,
@@ -130,7 +130,7 @@ sama sekali.
 ## File yang berubah (9)
 
 - `apps/api/src/lib/arsip-supabase.ts` — `resolveCoverFromStorageForComic`
-  + tipe `StorageCoverLookup` + komentar header v1.6.5.
+  - tipe `StorageCoverLookup` + komentar header v1.6.5.
 - `apps/api/src/routes/arsip-sync.ts` — `downloadCoverWithStorageFallback`,
   `CoverDownloadWithFallback`, `ApplyProposalResult.coverFromStorageFallback`,
   wiring ADD + UPDATE, log aktivitas.

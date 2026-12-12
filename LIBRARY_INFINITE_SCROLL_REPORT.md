@@ -58,7 +58,7 @@ infinite scroll: grid terus terisi karya berikutnya saat scroll ke bawah.
 - Test API **316 lolos** (tidak berubah — API tidak disentuh).
 - Test web **199 lolos** (baseline 196 + 3 baru), 24 file:
   - `Muat lagi memuat halaman berikutnya dan menambahkan item tanpa
-    duplikat` — 25 karya (limit 12): 12 → 24 → 25, hitungan
+duplikat` — 25 karya (limit 12): 12 → 24 → 25, hitungan
     "Menampilkan X dari 25 karya" ikut bertambah, tombol hilang di akhir.
   - `filter berubah me-reset ke halaman pertama` — setelah muat 24 karya,
     klik tab Manga: kembali ke "Menampilkan 5 dari 5 karya" (hanya

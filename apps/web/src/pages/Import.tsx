@@ -17,13 +17,13 @@ import {
   type MetadataConfirmResult,
   type MetadataProvider,
 } from '../lib/import';
-import { formatLabel } from '../lib/labels';
+import { formatLabel, formatMediaTypeLabel, formatWorkStatusLabel } from '../lib/labels';
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-const LOOKUP_TYPES = ['manga', 'manhwa', 'anime', 'drama', 'film'] as const;
+const LOOKUP_TYPES = ['manga', 'manhwa', 'manhua', 'anime', 'drama', 'film'] as const;
 
 /* ------------------------------------------------------------------ */
 /* Kandidat metadata                                                   */
@@ -82,15 +82,15 @@ function CandidateCard({
           <p className="text-xs text-[rgb(var(--color-text-muted))]">{candidate.originalTitle}</p>
         ) : null}
         <p className="mt-1 text-xs text-[rgb(var(--color-text-muted))]">
-          {formatLabel(candidate.mediaType)}
+          {formatMediaTypeLabel(candidate.mediaType)}
           {candidate.year ? ` · ${candidate.year}` : ''}
-          {candidate.status ? ` · ${formatLabel(candidate.status)}` : ''}
+          {candidate.status ? ` · ${formatWorkStatusLabel(candidate.status)}` : ''}
           {candidate.author ? ` · ${candidate.author}` : ''}
           {typeof candidate.score === 'number' ? ` · skor ${candidate.score}` : ''}
         </p>
         {candidate.genres.length > 0 ? (
           <p className="mt-1 text-xs text-[rgb(var(--color-text-muted))]">
-            {candidate.genres.join(', ')}
+            {candidate.genres.map((genre) => formatLabel(genre)).join(', ')}
           </p>
         ) : null}
         {candidate.synopsis ? (
@@ -124,7 +124,7 @@ function CandidateCard({
               >
                 {MEDIA_TYPES.map((type) => (
                   <option key={type} value={type}>
-                    {formatLabel(type)}
+                    {formatMediaTypeLabel(type)}
                   </option>
                 ))}
               </select>
@@ -139,7 +139,7 @@ function CandidateCard({
               >
                 {WORK_STATUSES.map((value) => (
                   <option key={value} value={value}>
-                    {formatLabel(value)}
+                    {formatWorkStatusLabel(value)}
                   </option>
                 ))}
               </select>
@@ -419,8 +419,8 @@ export default function Import({ embedded = false }: { embedded?: boolean }) {
                             />
                           </td>
                           <td className="py-2 pr-2 font-medium">{item.title}</td>
-                          <td className="py-2 pr-2 capitalize">{formatLabel(item.mediaType)}</td>
-                          <td className="py-2 pr-2 capitalize">{formatLabel(item.status)}</td>
+                          <td className="py-2 pr-2">{formatMediaTypeLabel(item.mediaType)}</td>
+                          <td className="py-2 pr-2">{formatWorkStatusLabel(item.status)}</td>
                           <td className="py-2 pr-2">{item.currentChapter ?? '—'}</td>
                           <td className="py-2 pr-2">{item.hasCover ? 'Ya' : 'Tidak'}</td>
                           <td className="py-2 pr-2">
@@ -531,7 +531,7 @@ export default function Import({ embedded = false }: { embedded?: boolean }) {
             <Search className="h-4 w-4" /> Cari metadata otomatis
           </h2>
           <p className="mb-4 text-sm text-[rgb(var(--color-text-muted))]">
-            Jikan: gratis, tanpa key, manga/manhwa/anime. TMDB: butuh TMDB_API_KEY di server; bila
+            Jikan: gratis, tanpa key, manga/manhwa/manhua/anime. TMDB: butuh TMDB_API_KEY di server; bila
             belum diatur akan error 503.
           </p>
 
@@ -572,7 +572,7 @@ export default function Import({ embedded = false }: { embedded?: boolean }) {
               >
                 {LOOKUP_TYPES.map((type) => (
                   <option key={type} value={type}>
-                    {formatLabel(type)}
+                    {formatMediaTypeLabel(type)}
                   </option>
                 ))}
               </select>

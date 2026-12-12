@@ -79,15 +79,15 @@ v1.7.5 mengganti infinite scroll dengan pagination adaptif.
     "Menampilkan 25–25 dari 25 karya"), fetch `page=2&limit=12` dan
     `page=3&limit=12` teramati.
   - `tombol Sebelumnya/Berikutnya nonaktif di ujung + aria-current di
-    halaman aktif`.
+halaman aktif`.
   - `filter berubah me-reset ke halaman 1` — dari halaman 2 ke tab
     Manga: kembali ke "Menampilkan 1–5 dari 5 karya", kontrol nomor
     hilang (1 halaman).
   - `geser density ke 5 mengubah page size jadi 27 dan reset ke halaman
-    1` — 25 karya muat di satu halaman ("Menampilkan 1–25 dari 25
+1` — 25 karya muat di satu halaman ("Menampilkan 1–25 dari 25
     karya"), fetch `limit=27&page=1` teramati.
   - `list view berpaginasi dengan page size 12 tetap (tidak ikut
-    density)` — pindah halaman di list memakai limit=12; geser density
+density)` — pindah halaman di list memakai limit=12; geser density
     di list tidak memicu fetch limit=27.
   - `tidak ada request page=2 saat hanya 1 halaman` — 2 karya: tidak
     ada tombol nomor, tidak ada request `page=2`.

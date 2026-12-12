@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { MessageCircle, X } from "lucide-react";
-import PelyChat from "./PelyChat";
+import { useState } from 'react';
+import { MessageCircle, X } from 'lucide-react';
+import PelyChat from './PelyChat';
 
 /**
  * Panel chat PELY mengambang di pojok kanan bawah.
@@ -25,9 +25,7 @@ export default function PelyPanel() {
               <MessageCircle className="h-5 w-5 text-accent" />
               <div>
                 <p className="text-sm font-semibold leading-tight">PELY</p>
-                <p className="text-xs text-[rgb(var(--color-text-muted))]">
-                  Asisten library kamu
-                </p>
+                <p className="text-xs text-[rgb(var(--color-text-muted))]">Asisten library kamu</p>
               </div>
             </div>
             <button
@@ -52,7 +50,7 @@ export default function PelyPanel() {
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        aria-label={open ? "Tutup panel chat PELY" : "Buka chat PELY"}
+        aria-label={open ? 'Tutup panel chat PELY' : 'Buka chat PELY'}
         title="Chat dengan PELY"
         className="fixed bottom-4 right-4 z-50 inline-flex h-12 w-12 items-center justify-center rounded-full bg-accent text-white shadow-lg transition-opacity hover:opacity-90"
       >

@@ -19,17 +19,17 @@ export interface AuthStatus {
   passwordEnabled: boolean;
 }
 
-const API_BASE = "/api";
+const API_BASE = '/api';
 
 async function parseJsonOrNull(res: Response): Promise<unknown> {
   return res.json().catch(() => null);
 }
 
 export async function getAuthStatus(): Promise<AuthStatus> {
-  const res = await fetch(`${API_BASE}/auth/status`, { credentials: "include" });
+  const res = await fetch(`${API_BASE}/auth/status`, { credentials: 'include' });
   const data = await parseJsonOrNull(res);
-  if (!res.ok || data === null || typeof data !== "object") {
-    throw new Error("Gagal memeriksa status login.");
+  if (!res.ok || data === null || typeof data !== 'object') {
+    throw new Error('Gagal memeriksa status login.');
   }
   const status = data as Partial<AuthStatus>;
   return {
@@ -46,14 +46,14 @@ export async function getAuthStatus(): Promise<AuthStatus> {
  */
 export async function login(password: string): Promise<boolean> {
   const res = await fetch(`${API_BASE}/auth/login`, {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ password }),
   });
   if (res.status === 401) return false;
   if (res.status === 429) {
-    throw new Error("Terlalu banyak percobaan gagal. Coba lagi sebentar lagi.");
+    throw new Error('Terlalu banyak percobaan gagal. Coba lagi sebentar lagi.');
   }
   if (!res.ok) {
     throw new Error(`Login gagal (status ${res.status}).`);
@@ -64,7 +64,7 @@ export async function login(password: string): Promise<boolean> {
 
 export async function logout(): Promise<void> {
   await fetch(`${API_BASE}/auth/logout`, {
-    method: "POST",
-    credentials: "include",
+    method: 'POST',
+    credentials: 'include',
   });
 }

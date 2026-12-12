@@ -8,6 +8,8 @@ import {
   type Progress,
 } from './tracking';
 import type { ExternalRating } from './ratings';
+import { formatMediaTypeLabel } from './labels';
+import { mediaFilterOptions } from './mediaFilter';
 
 /**
  * Helper halaman privat Ranking + List Saya (v1.8.0).
@@ -24,56 +26,16 @@ import type { ExternalRating } from './ratings';
 /* Label + filter media                                                */
 /* ------------------------------------------------------------------ */
 
-export const MEDIA_TYPE_LABELS: Record<string, string> = {
-  drama: 'Drama',
-  manhwa: 'Manhwa',
-  novel: 'Novel',
-  anime: 'Anime',
-  manga: 'Manga',
-  movie: 'Film',
-  series: 'Series',
-  game: 'Game',
-  manhua: 'Manhua',
-  light_novel: 'Light Novel',
-  other: 'Lainnya',
-};
-
+/** Label tipe media — satu helper bersama di labels.ts (v1.8.1);
+ *  re-export nama lama supaya pemanggil Ranking/List Saya tetap jalan. */
 export function mediaTypeLabel(mediaType: string): string {
-  return MEDIA_TYPE_LABELS[mediaType] ?? mediaType;
+  return formatMediaTypeLabel(mediaType);
 }
 
-/** Chip filter utama (urutan tampil); tipe lain yang ada di data
- *  ditambahkan di belakangnya oleh `mediaFilterOptions`. */
-const PRIMARY_MEDIA_FILTERS = [
-  'drama',
-  'manhwa',
-  'novel',
-  'anime',
-  'manga',
-  'movie',
-  'series',
-  'game',
-] as const;
-
-export interface MediaFilterOption {
-  /** '' = semua media. */
-  value: string;
-  label: string;
-}
-
-export function mediaFilterOptions(works: Work[]): MediaFilterOption[] {
-  const present = new Set(works.map((work) => work.mediaType));
-  const options: MediaFilterOption[] = [{ value: '', label: 'Semua' }];
-  for (const type of PRIMARY_MEDIA_FILTERS) {
-    if (present.has(type)) options.push({ value: type, label: mediaTypeLabel(type) });
-  }
-  for (const type of [...present].sort()) {
-    if (!(PRIMARY_MEDIA_FILTERS as readonly string[]).includes(type)) {
-      options.push({ value: type, label: mediaTypeLabel(type) });
-    }
-  }
-  return options;
-}
+/** Chip filter media + hitungan per chip — implementasi bersama di
+ *  lib/mediaFilter.ts (netral, dipakai juga Wiki/Karakter publik). */
+export { mediaFilterOptions };
+export type { MediaFilterOption } from './mediaFilter';
 
 export function filterWorksByMedia(works: Work[], mediaType: string): Work[] {
   if (!mediaType) return works;

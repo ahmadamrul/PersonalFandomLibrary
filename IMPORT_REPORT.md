@@ -57,16 +57,16 @@ Kedua perbaikan dicover test baru (API +3 test, web +3 test).
 
 ## Hasil verifikasi (diulang sendiri oleh integrator, bukan percaya klaim agen)
 
-| Pemeriksaan | Hasil |
-| --- | --- |
-| Typecheck root (`pnpm -r run typecheck`) | Bersih (API + web) |
-| Test API (`vitest run --hookTimeout=60000 --testTimeout=30000`) | **17 file / 179 test, semua lolos** (46,7 detik) |
-| Test API dengan timeout default (`vitest run`) | **17 file / 179 test, semua lolos** (29,2 detik) — klaim "default flaky" dari agen API **tidak ter-reproduksi** di run ini; run bertimeout naik tetap yang dijadikan patokan |
-| Test web (`vitest run --hookTimeout=60000 --testTimeout=30000`) | **16 file / 111 test, semua lolos** (62,7 detik). Catatan: klaim agen UI adalah 15 file / 95 test — angka itu sudah tidak akurat; yang terverifikasi 16 file / 111 test |
-| Build privat (`pnpm build:private`) | Bersih, JS 586,08 kB |
-| Build publik (`pnpm build:public`) | Bersih, JS 439,57 kB |
-| Grep bundle publik | `"Import dari Arsip"`: **0**, `"/import"`: **0**. (Satu-satunya kemunculan kata "Import"/"import" adalah `hasImportantModifier`/`importance` dari Tailwind — bukan fitur Import) |
-| Total route API | 104 (99 + 5 endpoint baru) |
+| Pemeriksaan                                                     | Hasil                                                                                                                                                                            |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck root (`pnpm -r run typecheck`)                        | Bersih (API + web)                                                                                                                                                               |
+| Test API (`vitest run --hookTimeout=60000 --testTimeout=30000`) | **17 file / 179 test, semua lolos** (46,7 detik)                                                                                                                                 |
+| Test API dengan timeout default (`vitest run`)                  | **17 file / 179 test, semua lolos** (29,2 detik) — klaim "default flaky" dari agen API **tidak ter-reproduksi** di run ini; run bertimeout naik tetap yang dijadikan patokan     |
+| Test web (`vitest run --hookTimeout=60000 --testTimeout=30000`) | **16 file / 111 test, semua lolos** (62,7 detik). Catatan: klaim agen UI adalah 15 file / 95 test — angka itu sudah tidak akurat; yang terverifikasi 16 file / 111 test          |
+| Build privat (`pnpm build:private`)                             | Bersih, JS 586,08 kB                                                                                                                                                             |
+| Build publik (`pnpm build:public`)                              | Bersih, JS 439,57 kB                                                                                                                                                             |
+| Grep bundle publik                                              | `"Import dari Arsip"`: **0**, `"/import"`: **0**. (Satu-satunya kemunculan kata "Import"/"import" adalah `hasImportantModifier`/`importance` dari Tailwind — bukan fitur Import) |
+| Total route API                                                 | 104 (99 + 5 endpoint baru)                                                                                                                                                       |
 
 ## Smoke test live (DB fresh di /tmp, bukan data asli)
 

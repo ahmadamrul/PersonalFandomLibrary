@@ -13,6 +13,7 @@ user. Versi naik **1.1.0 → 1.2.0**.
 ## Yang dibangun
 
 ### API (`apps/api/src/`)
+
 - `lib/sources.ts`: `'komiku'` + `fetchKomikuSnapshot` (fetch HTML
   `https://komiku.org/manga/<slug>/` dengan User-Agent browser,
   `Accept: text/html`, timeout 15 detik; helper `fetchTextOrThrow`).
@@ -22,13 +23,14 @@ user. Versi naik **1.1.0 → 1.2.0**.
   diizinkan, 489.5 > 489); `totalChapter` = chapter max yang sama (bukan
   jumlah baris — Fairy Tail: 546 baris tapi max 545, total yang benar 545).
   Non-OK atau body berisi penanda challenge Cloudflare (`Attention
-  Required` / `cf-challenge` / `Just a moment`) → `SourceError` (gagal
+Required` / `cf-challenge` / `Just a moment`) → `SourceError` (gagal
   graceful per-karya, masuk `failures[]`, bukan crash).
   **Tidak ada `coverUrl` untuk Komiku** — tidak ada bukti tag og:image,
   jadi tidak diasumsikan.
 - `routes/updates.ts`: `'komiku'` di `SOURCE_VALUES`.
 
 ### UI (privat saja)
+
 - `apps/web/src/lib/updates.ts`: `UpdateSource` + dropdown + `parseSourceUrl`
   kenal `komiku.org/manga/<slug>/` dan `komiku.org/<slug>-chapter-<nomor>/`
   (termasuk desimal 489.5 dan `www.`).
@@ -37,6 +39,7 @@ user. Versi naik **1.1.0 → 1.2.0**.
   `SOURCE_LABELS`.
 
 ### Dokumen + versi
+
 - `docs/UPDATES.md`: bagian Komiku (cara fetch, pola URL, pemetaan status,
   chapter desimal, tanpa cover, batasan Cloudflare + tanggal tabel tidak
   bisa dipercaya).
@@ -46,6 +49,7 @@ user. Versi naik **1.1.0 → 1.2.0**.
   tetap 0.
 
 ## Catatan desain (jujur)
+
 - `latestChapter` snapshot BOLEH desimal (mis. 489.5); proposal membawa
   string persis ("489.5"), tapi `works.latestChapter` di DB adalah integer
   dan apply memakai `Number.parseInt` — saat diterapkan tersimpan sebagai
@@ -54,12 +58,14 @@ user. Versi naik **1.1.0 → 1.2.0**.
   25/08/2020 — tanggal bulk/import).
 
 ## Verifikasi akhir (koordinator, independen)
+
 - Typecheck bersih (API + web).
 - Test: **API 18 file / 207 lolos, web 18 file / 136 lolos — total 343, 0 gagal**.
 - Build privat + publik bersih; string `1.2.0` terkonfirmasi di bundle publik.
 - Grep bundle publik `/updates|Pembaruan|pending-count` = **0**.
 
 ## Yang belum terverifikasi / keterbatasan
+
 - **Fetch live dari VM: 403 Cloudflare "Attention Required!"** (dicoba dengan
   curl — `https://komiku.org/manga/fairy-tail/` mengembalikan HTTP 403).
   Adapter di VM selalu masuk `failures[]`, bukan crash — itu perilaku yang
@@ -70,6 +76,7 @@ user. Versi naik **1.1.0 → 1.2.0**.
 - Chapter desimal sebagai max (mis. hanya ada 12 dan 12.5) hanya dites via mock.
 
 ## Langkah user di PC
+
 `git pull`, `pnpm install`, `pnpm db:migrate` (tidak ada migrasi baru, no-op),
 `pnpm dev`, buka **Pembaruan**, tempel link judul/chapter Komiku di kolom URL
 sumber → "Tambah pantauan" → "Cek update".

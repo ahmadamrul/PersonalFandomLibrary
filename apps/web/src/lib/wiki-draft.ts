@@ -8,7 +8,7 @@ import {
 } from './knowledge';
 import { listWorkCast } from './cast';
 import type { Work } from './works';
-import { formatLabel } from './labels';
+import { formatCharacterStatusLabel, formatLabel, formatMediaTypeLabel } from './labels';
 
 /**
  * Draf wiki dari data yang sudah ada (v1.7.8) — untuk karya di luar
@@ -27,12 +27,13 @@ export async function buildWikiDraftMarkdown(work: Work): Promise<string> {
   const events = eventsPage?.items ?? [];
 
   const lines: string[] = [`# ${work.title}`, ''];
-  const meta: string[] = [`Tipe: ${formatLabel(work.mediaType)}`];
+  const meta: string[] = [`Tipe: ${formatMediaTypeLabel(work.mediaType)}`];
   if (work.originalTitle) meta.push(`Judul asli: ${work.originalTitle}`);
   if (work.releaseYear) meta.push(`Tahun: ${work.releaseYear}`);
   if (work.author) meta.push(`Penulis: ${work.author}`);
   if (work.artist) meta.push(`Artis: ${work.artist}`);
-  if (work.genres && work.genres.length > 0) meta.push(`Genre: ${work.genres.join(', ')}`);
+  if (work.genres && work.genres.length > 0)
+    meta.push(`Genre: ${work.genres.map((genre) => formatLabel(genre)).join(', ')}`);
   lines.push(meta.join(' · '), '', '## Ringkasan', '');
   lines.push(work.description?.trim() ? work.description.trim() : '_Belum ada deskripsi — isi di sini._', '');
 
@@ -48,7 +49,11 @@ export async function buildWikiDraftMarkdown(work: Work): Promise<string> {
     lines.push('## Karakter', '');
     for (const character of characters) {
       lines.push(`### ${character.name}`, '');
-      const facts = [character.occupationTitle, character.species, character.status].filter(Boolean);
+      const facts = [
+        character.occupationTitle,
+        character.species,
+        character.status ? formatCharacterStatusLabel(character.status) : null,
+      ].filter(Boolean);
       if (facts.length > 0) lines.push(facts.join(' · '), '');
       if (character.description?.trim()) lines.push(character.description.trim(), '');
       if (character.personality?.trim()) lines.push(`Kepribadian: ${character.personality.trim()}`, '');

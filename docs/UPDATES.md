@@ -80,11 +80,11 @@ Judul dari sumber dinormalisasi dulu sebelum dibandingkan dengan
 judul karya di library: diubah ke lowercase, tanda baca dibuang,
 spasi berlebih dirapikan.
 
-| Kondisi | Skor |
-| --- | --- |
-| Judul sama persis setelah normalisasi | 100 |
-| Salah satu judul mengandung judul lainnya | 85 |
-| Selain itu | Persentase token-overlap |
+| Kondisi                                   | Skor                     |
+| ----------------------------------------- | ------------------------ |
+| Judul sama persis setelah normalisasi     | 100                      |
+| Salah satu judul mengandung judul lainnya | 85                       |
+| Selain itu                                | Persentase token-overlap |
 
 Skor di bawah **60 dianggap tidak cocok** — tidak ada karya yang
 terpilih otomatis. `match` di respons resolve berisi karya dengan
@@ -108,10 +108,10 @@ karya itu. Yang perlu diketahui:
 
 ### Endpoint flow link (privat saja)
 
-| Method | Path | Keterangan |
-| --- | --- | --- |
-| POST | `/api/updates/resolve` | Resolve link → metadata + match, **tanpa tulis DB** |
-| POST | `/api/updates/create-from-link` | Buat karya + watchlist dari link (201; 409 bila duplikat judul) |
+| Method | Path                            | Keterangan                                                      |
+| ------ | ------------------------------- | --------------------------------------------------------------- |
+| POST   | `/api/updates/resolve`          | Resolve link → metadata + match, **tanpa tulis DB**             |
+| POST   | `/api/updates/create-from-link` | Buat karya + watchlist dari link (201; 409 bila duplikat judul) |
 
 `POST /api/updates/resolve` — body `{ sourceUrl }`, respons:
 
@@ -171,14 +171,14 @@ sumber gagal.
 
 Yang dideteksi v1 (per karya, sesuai yang dilaporkan sumber):
 
-| Field | Keterangan |
-| --- | --- |
-| `latest_chapter` | Chapter terbaru (MangaDex `lastChapter`) |
-| `latest_episode` | Episode terbaru |
-| `status` | Status karya (`reading` / `completed` / `planned`) |
-| `total_chapter` | Total chapter yang diketahui sumber |
-| `total_episode` | Total episode yang diketahui sumber |
-| `cover` | URL cover baru dari sumber |
+| Field            | Keterangan                                         |
+| ---------------- | -------------------------------------------------- |
+| `latest_chapter` | Chapter terbaru (MangaDex `lastChapter`)           |
+| `latest_episode` | Episode terbaru                                    |
+| `status`         | Status karya (`reading` / `completed` / `planned`) |
+| `total_chapter`  | Total chapter yang diketahui sumber                |
+| `total_episode`  | Total episode yang diketahui sumber                |
+| `cover`          | URL cover baru dari sumber                         |
 
 Yang **TIDAK** dideteksi v1 — ini sengaja di luar cakupan:
 
@@ -210,23 +210,23 @@ Semua sumber **gratis, tanpa API key**:
   non-Indonesia (`COUNTRY NOT ALLOWED`) plus bot-wall di browser —
   adapter memakai API saja.
   - `GET /manga/detail/{uuid}` → `{ retcode: 0, data: { manga_id,
-    title, description, status, latest_chapter_number,
-    latest_chapter_time, total_chapters, cover_image_url,
-    cover_portrait_url } }`. Cover dari `cdn.shinigami.gg`
+title, description, status, latest_chapter_number,
+latest_chapter_time, total_chapters, cover_image_url,
+cover_portrait_url } }`. Cover dari `cdn.shinigami.gg`
     (`https://cdn.shinigami.gg/thumbnail/cover/...`).
   - `GET /chapter/{uuid}/list` → `{ retcode: 0, meta: { has_next,
-    limit: 12 }, data: [{ chapter_number, ... }] }` — daftar chapter
+limit: 12 }, data: [{ chapter_number, ... }] }` — daftar chapter
     dipaginasi, limit 12 per halaman (parameter halaman: lihat
     `lib/sources.ts`).
   - Pola URL: `https://s1.shinigami.mx/series/<uuid>` — External ID =
     UUID series.
   - Pemetaan status (terverifikasi, lihat tabel di bawah):
 
-    | Status Shinigami | PFL | Bukti |
-    | --- | --- | --- |
-    | `1` | `reading` | "Surviving On The Northern Front With Gukbap" (UUID `6db525c6-ef1e-4292-b169-dc4b6ade7484`), status 1, chapter terbaru 6; website menampilkan Ongoing |
-    | `2` | `completed` | "The Greatest Estate Developer" (UUID `6193d77a-1470-4365-9663-33027409325f`), status 2, latest 222; Wikipedia / MAL / ChapterBrief mengonfirmasi tamat di 222 chapter |
-    | `3` | `reading` | Hiatus — PFL tidak punya status hiatus, jadi dipetakan ke `reading`. "Mercenary Enrollment" status 3, latest 280, hiatus sejak Apr 2026; "Reaper of the Drifting Moon" status 3, terdaftar "On hiatus" |
+    | Status Shinigami | PFL         | Bukti                                                                                                                                                                                                  |
+    | ---------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+    | `1`              | `reading`   | "Surviving On The Northern Front With Gukbap" (UUID `6db525c6-ef1e-4292-b169-dc4b6ade7484`), status 1, chapter terbaru 6; website menampilkan Ongoing                                                  |
+    | `2`              | `completed` | "The Greatest Estate Developer" (UUID `6193d77a-1470-4365-9663-33027409325f`), status 2, latest 222; Wikipedia / MAL / ChapterBrief mengonfirmasi tamat di 222 chapter                                 |
+    | `3`              | `reading`   | Hiatus — PFL tidak punya status hiatus, jadi dipetakan ke `reading`. "Mercenary Enrollment" status 3, latest 280, hiatus sejak Apr 2026; "Reaper of the Drifting Moon" status 3, terdaftar "On hiatus" |
 
   - Chapter bernomor desimal (mis. `112.3`) di-skip oleh adapter —
     tidak ditebak, tidak menghasilkan proposal (sesuai aturan snapshot
@@ -346,18 +346,18 @@ mesin pengembangan (VM) ini.
 
 ## Endpoint (privat saja)
 
-| Method | Path | Keterangan |
-| --- | --- | --- |
-| GET | `/api/updates/watchlist` | Daftar pantauan (`{ items }`) |
-| POST | `/api/updates/watchlist` | Tambah pantauan (201; 409 bila duplikat) |
-| DELETE | `/api/updates/watchlist/:id` | Hapus pantauan (204) |
-| POST | `/api/updates/check` | Cek ke sumber → `{ checked, proposalsCreated, failures }` |
-| GET | `/api/updates/proposals?status=pending\|applied\|rejected\|all` | Daftar proposal (default `pending`) |
-| GET | `/api/updates/pending-count` | `{ count }` untuk badge sidebar |
-| POST | `/api/updates/apply` | Terapkan `{ proposalIds }` → `{ results: [{ id, applied, error? }] }` |
-| POST | `/api/updates/reject` | Tolak `{ proposalIds }` → `{ results: [{ id, rejected, error? }] }` |
-| POST | `/api/updates/resolve` | Resolve link sumber → metadata + match, tanpa tulis DB (400 link tidak dikenali, 502 sumber gagal) |
-| POST | `/api/updates/create-from-link` | Buat karya + watchlist dari link (201; 409 bila duplikat judul) |
+| Method | Path                                                            | Keterangan                                                                                         |
+| ------ | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| GET    | `/api/updates/watchlist`                                        | Daftar pantauan (`{ items }`)                                                                      |
+| POST   | `/api/updates/watchlist`                                        | Tambah pantauan (201; 409 bila duplikat)                                                           |
+| DELETE | `/api/updates/watchlist/:id`                                    | Hapus pantauan (204)                                                                               |
+| POST   | `/api/updates/check`                                            | Cek ke sumber → `{ checked, proposalsCreated, failures }`                                          |
+| GET    | `/api/updates/proposals?status=pending\|applied\|rejected\|all` | Daftar proposal (default `pending`)                                                                |
+| GET    | `/api/updates/pending-count`                                    | `{ count }` untuk badge sidebar                                                                    |
+| POST   | `/api/updates/apply`                                            | Terapkan `{ proposalIds }` → `{ results: [{ id, applied, error? }] }`                              |
+| POST   | `/api/updates/reject`                                           | Tolak `{ proposalIds }` → `{ results: [{ id, rejected, error? }] }`                                |
+| POST   | `/api/updates/resolve`                                          | Resolve link sumber → metadata + match, tanpa tulis DB (400 link tidak dikenali, 502 sumber gagal) |
+| POST   | `/api/updates/create-from-link`                                 | Buat karya + watchlist dari link (201; 409 bila duplikat judul)                                    |
 
 Semua waktu (`createdAt`, `detectedAt`) berupa epoch-milis (number).
 Field proposal: `id`, `workId`, `workTitle`, `field`, `oldValue`

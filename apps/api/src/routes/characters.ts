@@ -13,6 +13,8 @@ import {
   type NewCharacterAppearance,
 } from '../db/schema.js';
 import { logEntityChange } from '../lib/activity.js';
+import { MEDIA_TYPE_VALUES } from '../lib/media-types.js';
+import { ORIGIN_COUNTRY_VALUES } from '../lib/origin-countries.js';
 import { formatZodError, isUniqueConstraintError, sendError } from '../lib/errors.js';
 import { paginatedResponse, parsePagination } from '../lib/pagination.js';
 import {
@@ -56,6 +58,30 @@ import {
 const listQuerySchema = z.object({
   q: z.string().optional(),
   workId: z.string().optional(),
+  // v1.8.1: filter tipe media karya asal (characters.work_id),
+  // ?mediaType=manhwa. Karakter tanpa karya hanya tampil di "Semua".
+  // By media saja — bukan genre/gender/status (koreksi user).
+  mediaType: z
+    .enum(MEDIA_TYPE_VALUES, {
+      errorMap: () => ({
+        message: `mediaType tidak valid (pilihan: ${MEDIA_TYPE_VALUES.join(', ')})`,
+      }),
+    })
+    .optional(),
+  originCountry: z
+    .enum(ORIGIN_COUNTRY_VALUES, {
+      errorMap: () => ({
+        message: `originCountry tidak valid (pilihan: ${ORIGIN_COUNTRY_VALUES.join(', ')})`,
+      }),
+    })
+    .optional(),
+  country: z
+    .enum(ORIGIN_COUNTRY_VALUES, {
+      errorMap: () => ({
+        message: `country tidak valid (pilihan: ${ORIGIN_COUNTRY_VALUES.join(', ')})`,
+      }),
+    })
+    .optional(),
   sort: z.enum(['name', 'newest', 'oldest']).optional(),
 });
 
@@ -235,7 +261,8 @@ export function charactersRoutes(app: FastifyInstance): void {
       sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
       return;
     }
-    const { q, workId, sort } = parsed.data;
+    const { q, workId, mediaType, sort } = parsed.data;
+    const originCountry = parsed.data.originCountry ?? parsed.data.country;
     const { page, limit } = parsePagination(request.query);
 
     const conditions = [];
@@ -244,6 +271,10 @@ export function charactersRoutes(app: FastifyInstance): void {
       conditions.push(or(like(characters.name, pattern), like(characters.description, pattern)));
     }
     if (workId !== undefined) conditions.push(eq(characters.workId, workId));
+    if (mediaType !== undefined) conditions.push(eq(works.mediaType, mediaType));
+    if (originCountry !== undefined) {
+      conditions.push(eq(works.originCountry, originCountry));
+    }
 
     const where = conditions.length > 0 ? and(...conditions) : undefined;
     const orderBy =
@@ -254,10 +285,20 @@ export function charactersRoutes(app: FastifyInstance): void {
           : desc(characters.createdAt);
 
     const [totalRows, rows] = await Promise.all([
-      db.select({ value: count() }).from(characters).where(where),
       db
-        .select()
+        .select({ value: count() })
         .from(characters)
+        .leftJoin(works, eq(characters.workId, works.id))
+        .where(where),
+      db
+        .select({
+          character: characters,
+          workMediaType: works.mediaType,
+          workTitle: works.title,
+          originCountry: works.originCountry,
+        })
+        .from(characters)
+        .leftJoin(works, eq(characters.workId, works.id))
         .where(where)
         .orderBy(orderBy)
         .limit(limit)
@@ -279,7 +320,7 @@ export function charactersRoutes(app: FastifyInstance): void {
             .where(
               inArray(
                 characterAppearances.characterId,
-                rows.map((row) => row.id),
+                rows.map((row) => row.character.id),
               ),
             );
     const rank = (role: string | null) => (role === 'main' ? 3 : role === 'npc' ? 1 : 2);
@@ -291,8 +332,15 @@ export function charactersRoutes(app: FastifyInstance): void {
       }
     }
     const items = rows.map((row) => ({
-      ...row,
-      role: roleById.get(row.id) ?? 'supporting',
+      ...row.character,
+      role: roleById.get(row.character.id) ?? 'supporting',
+      // Tipe media karya asal untuk chip/hitungan web (v1.8.1);
+      // null bila karakter tanpa karya.
+      mediaType: row.workMediaType,
+      workMediaType: row.workMediaType,
+      originCountry: row.originCountry,
+      country: row.originCountry,
+      workTitle: row.workTitle,
     }));
     return paginatedResponse(items, totalRows[0]?.value ?? 0, page, limit);
   });

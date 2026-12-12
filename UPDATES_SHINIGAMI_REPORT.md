@@ -12,6 +12,7 @@ Tidak ada auto-apply — tetap lewat proposal diff + centang user.
 ## Yang dibangun
 
 ### API (`apps/api/src/`)
+
 - `lib/sources.ts`: `'shinigami'` di `UPDATE_SOURCES`; `fetchShinigamiSnapshot`
   - `GET /v1/manga/detail/{uuid}` → status, `latest_chapter_number`
     (via `parseCount`), `total_chapters` (via `intField`), `cover_image_url`.
@@ -26,6 +27,7 @@ Tidak ada auto-apply — tetap lewat proposal diff + centang user.
 - `routes/updates.ts`: `'shinigami'` ditambah ke `SOURCE_VALUES` (validasi Zod).
 
 ### UI (privat saja)
+
 - `apps/web/src/lib/updates.ts`: `"shinigami"` di `UpdateSource` +
   `UPDATE_SOURCES`; `parseSourceUrl` kenal `s1.shinigami.mx/series/<uuid>`
   dan `shinigami.mx/series/<uuid>` (termasuk `www.`).
@@ -34,9 +36,10 @@ Tidak ada auto-apply — tetap lewat proposal diff + centang user.
   publik (grep = 0).
 
 ### Dokumen + versi
+
 - `docs/UPDATES.md`: bagian Shinigami (base URL, endpoint, paginasi,
   pemetaan status + bukti, batasan). README: daftar sumber Pembaruan
-  + Shinigami.
+  - Shinigami.
 - Versi naik **1.0.0 → 1.1.0** (`package.json` root): entri baru di
   `apps/web/src/lib/changelog.ts` + `CHANGELOG.md` (Shinigami, tombol
   Pantau, tempel-link auto-detect). Kata "Pembaruan" dihindari di entri
@@ -45,11 +48,11 @@ Tidak ada auto-apply — tetap lewat proposal diff + centang user.
 
 ## Pemetaan status — TERVERIFIKASI (bukan tebakan)
 
-| Status Shinigami | PFL | Bukti |
-|---|---|---|
-| `1` | `reading` | "Surviving On The Northern Front With Gukbap", status 1, website tulis Ongoing |
-| `2` | `completed` | "The Greatest Estate Developer" (UUID `6193d77a-…`), status 2, latest 222; Wikipedia/MAL/ChapterBrief konfirmasi tamat di 222 chapter (final 5 Mar 2026) |
-| `3` | `reading` | Hiatus — PFL tidak punya status hiatus (konvensi sama seperti MangaDex/AniList). "Mercenary Enrollment" status 3, latest 280, hiatus sejak Apr 2026 (break flag on, belum tamat); "Reaper of the Drifting Moon" status 3, terdaftar "On hiatus" |
+| Status Shinigami | PFL         | Bukti                                                                                                                                                                                                                                           |
+| ---------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `1`              | `reading`   | "Surviving On The Northern Front With Gukbap", status 1, website tulis Ongoing                                                                                                                                                                  |
+| `2`              | `completed` | "The Greatest Estate Developer" (UUID `6193d77a-…`), status 2, latest 222; Wikipedia/MAL/ChapterBrief konfirmasi tamat di 222 chapter (final 5 Mar 2026)                                                                                        |
+| `3`              | `reading`   | Hiatus — PFL tidak punya status hiatus (konvensi sama seperti MangaDex/AniList). "Mercenary Enrollment" status 3, latest 280, hiatus sejak Apr 2026 (break flag on, belum tamat); "Reaper of the Drifting Moon" status 3, terdaftar "On hiatus" |
 
 ## Paginasi chapter list — TERVERIFIKASI live
 

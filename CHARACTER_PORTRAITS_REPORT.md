@@ -67,7 +67,7 @@ akan tampil. Keempat tempat itu sekarang memakai `resolvePortraitSrc`
   bila ada yang gagal. Dijalankan di homelab di dalam container API
   (lihat "Perintah deploy" di bawah).
 - `docker/api.Dockerfile`: tambah COPY `dist/scripts` + `dist/db/
-  character-portraits.json` (pola yang sama dengan `seed-data.json`),
+character-portraits.json` (pola yang sama dengan `seed-data.json`),
   supaya script + datanya ada di image.
 
 ### 5. Perbaikan render portrait
@@ -131,10 +131,10 @@ akan tampil. Keempat tempat itu sekarang memakai `resolvePortraitSrc`
   portrait; upload PNG jadi portrait Leo + tersaji 200; host tidak
   diizinkan → 400 dan portrait tidak berubah; script bulk apply dengan
   **unduhan LIVE 23 URL** → 22 applied + 1 skipped (Leo, sudah berfoto)
-  + 0 gagal; sesudah bulk 23 karakter ber-portrait; file portrait Grid
-  tersaji 200.
+  - 0 gagal; sesudah bulk 23 karakter ber-portrait; file portrait Grid
+    tersaji 200.
 - Script terkompilasi (`node apps/api/dist/scripts/
-  apply-character-portraits.js`, seperti perintah deploy) diuji terpisah
+apply-character-portraits.js`, seperti perintah deploy) diuji terpisah
   dengan DB segar: **23 applied, 0 skipped, 0 failed**; dijalankan
   ulang: **0 applied, 23 skipped, 0 failed** (idempotent, exit 0).
 - Nama file portrait terpanjang hasil sanitasi: 213 karakter < batas
@@ -147,7 +147,7 @@ akan tampil. Keempat tempat itu sekarang memakai `resolvePortraitSrc`
 > untuk prompt deploy Gemini"). Intinya: backup `pfl-data`, pull main
 > head target, rebuild, verifikasi footer 1.7.3 + migrasi tetap 17,
 > lalu `docker compose exec api node
-> apps/api/dist/scripts/apply-character-portraits.js` dan verifikasi
+apps/api/dist/scripts/apply-character-portraits.js` dan verifikasi
 > halaman Characters menampilkan foto 23 karakter.
 
 Perintah exact (jalankan di homelab, di `~/apps/PersonalFandomLibrary`):

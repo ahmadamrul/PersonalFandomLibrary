@@ -219,8 +219,9 @@ describe('Halaman Pembaruan — proposal pending', () => {
     renderUpdates();
 
     expect(await screen.findByText('Ending terdeteksi')).toBeInTheDocument();
-    // Status baru 'completed' tampil di kartu One Piece.
-    expect(screen.getByText('completed')).toBeInTheDocument();
+    // Status baru 'completed' tampil Bahasa Indonesia, bukan slug mentah.
+    expect(screen.getByText('Selesai')).toBeInTheDocument();
+    expect(screen.queryByText('completed')).not.toBeInTheDocument();
   });
 
   it('proposal cover menampilkan dua thumbnail (lama lokal, baru eksternal)', async () => {
@@ -632,7 +633,7 @@ describe('Flow link-saja — kenali link', () => {
 
     expect(await screen.findByText(/Terdeteksi: MangaDex — Solo Leveling/)).toBeInTheDocument();
     expect(screen.getByText(/Chapter terbaru: 179/)).toBeInTheDocument();
-    expect(screen.getByText(/Status: reading/)).toBeInTheDocument();
+    expect(screen.getByText(/Status: Lagi Dibaca/)).toBeInTheDocument();
     // Karya match otomatis terpilih (tampil read-only, form link-only).
     expect(screen.getByText(/Karya terpilih:/)).toBeInTheDocument();
     // Field manual disembunyikan (di balik toggle "isi manual").

@@ -6,10 +6,10 @@ Semua 11 cover ketemu dan terverifikasi. File JSON siap pakai:
 
 ## Ringkasan
 
-| | Jumlah |
-|---|---|
+|                          | Jumlah      |
+| ------------------------ | ----------- |
 | OK (cover terverifikasi) | **11 / 11** |
-| BELUM KETEMU | **0** |
+| BELUM KETEMU             | **0**       |
 
 ## Aturan yang dipakai
 
@@ -20,23 +20,23 @@ Semua 11 cover ketemu dan terverifikasi. File JSON siap pakai:
   (`apps/api/src/routes/imports.ts:599` memakai
   `https://image.tmdb.org/t/p/w500${poster}`).
 - Setiap URL dicek dengan GET langsung: harus HTTP 200 + `image/jpeg`
-  + ukuran di bawah batas 10 MB PFL. Tidak ada URL tebakan.
+  - ukuran di bawah batas 10 MB PFL. Tidak ada URL tebakan.
 
 ## Tabel hasil
 
-| # | Slug | Sumber | External ID | Cover URL | Verifikasi | Status |
-|---|---|---|---|---|---|---|
-| 1 | `legendary-hero-academy-honors-student` | mangadex | `6cf34aaa-0799-48b6-a392-dcc5b1c9b8fc` | https://uploads.mangadex.org/covers/6cf34aaa-0799-48b6-a392-dcc5b1c9b8fc/21f20ccc-2cdf-4289-93ab-3f8834a0a6c6.jpg | MangaDex API `GET /manga?title=...` judul EN cocok + status ongoing; GET cover 200 image/jpeg 353.817 byte | OK |
-| 2 | `overgeared` | mangadex | `3fc308c9-4b00-4dc3-943e-1f39242bc708` | https://uploads.mangadex.org/covers/3fc308c9-4b00-4dc3-943e-1f39242bc708/2af0c6f7-cd3d-4c59-afee-a8ff471e0561.jpg | MangaDex API `GET /manga/<id>?includes[]=cover_art`, altTitle EN "Overgeared"; GET cover 200 image/jpeg 174.109 byte | OK |
-| 3 | `damn-reincarnation` | mangadex | `6e769716-df1e-4d66-89cc-32f3b46e17dc` | https://uploads.mangadex.org/covers/6e769716-df1e-4d66-89cc-32f3b46e17dc/d6613629-9df7-4cc0-89b2-e7b251b7a7e9.jpg | MangaDex API `GET /manga?title=Damn Reincarnation`, hasil pertama judul EN cocok + ongoing; GET cover 200 image/jpeg 389.141 byte | OK |
-| 4 | `sunshine-through-the-rain` | tmdb | `307853` | https://image.tmdb.org/t/p/w500/pG00jI2UCm0Q6U9SDonIlvy3M3i.jpg | TMDB ID 307853 dikonfirmasi 6 mirror (nabby/kinemaki/seasontracker/reely/wtmtv/flickpicker); poster hash dari halaman kinemaki (w780 = poster, lihat catatan kalibrasi); GET w500 200 image/jpeg 82.162 byte | OK |
-| 5 | `the-first-frost` | tmdb | `250060` | https://image.tmdb.org/t/p/w500/ywkwBd65CMvC33DDVFOQqr4mrVQ.jpg | TMDB ID 250060 dari URL halaman TMDB `/tv/250060/season/1/cast` + episode; poster hash dari halaman kinemaki (w780 = poster); GET w500 200 image/jpeg 56.274 byte | OK |
-| 6 | `never-ending-summer` | tmdb | `288603` | https://image.tmdb.org/t/p/w500/9bB4tJbjViEsQCMJ0qth7wuzpNA.jpg | Halaman utama TMDB `/tv/288603-xi-feng-xiang-wan` (Image 0, poster) → hash `9bB4tJbjViEsQCMJ0qth7wuzpNA.jpg`; GET w500 200 image/jpeg 114.999 byte | OK |
-| 7 | `love-for-you` | tmdb | `291392` | https://image.tmdb.org/t/p/w500/6mVIY9Y1g4nmhCIeU6mWaa5Kk1w.jpg | Halaman utama TMDB `/tv/291392` (Image 0, poster) → hash `6mVIY9Y1g4nmhCIeU6mWaa5Kk1w.jpg`; GET w500 200 image/jpeg 91.430 byte | OK |
-| 8 | `twelve-letters` | tmdb | `263292` | https://image.tmdb.org/t/p/w500/uNpoDw5rap6dpZBSKGDgv0NAtXn.jpg | TMDB ID 263292 dikonfirmasi 2 mirror (play.terbitfilm `n-a-263292`, monleytv `/tv/263292`); poster hash dari halaman kinemaki (w780 = poster); GET w500 200 image/jpeg 97.247 byte | OK |
-| 9 | `lighter-and-princess` | tmdb | `134331` | https://image.tmdb.org/t/p/w500/oFFlFjiMQrOns39k9VbWcrfvbLX.jpg | Halaman utama TMDB `/tv/134331` (Image 0, poster) → hash `oFFlFjiMQrOns39k9VbWcrfvbLX.jpg`; GET w500 200 image/jpeg 115.582 byte | OK |
-| 10 | `falling-into-your-smile` | tmdb | `95486` | https://image.tmdb.org/t/p/w500/tUZIA55rA44TazA11urdbHRtYJK.jpg | TMDB ID 95486 dari URL halaman TMDB `/tv/95486/season/1` + episode; poster hash dari halaman kinemaki (w780 = poster); GET w500 200 image/jpeg 49.369 byte | OK |
-| 11 | `eat-run-love` | tmdb | `255095` | https://image.tmdb.org/t/p/w500/cIkDWsUtnDYp71CcMMwdsaygApY.jpg | TMDB ID 255095 dikonfirmasi 5 mirror (good.film, play.terbitfilm, balasaur, moviexfilm, xfilmhd); poster hash dari halaman kinemaki (w780 = poster); GET w500 200 image/jpeg 88.235 byte | OK |
+| #   | Slug                                    | Sumber   | External ID                            | Cover URL                                                                                                         | Verifikasi                                                                                                                                                                                                   | Status |
+| --- | --------------------------------------- | -------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| 1   | `legendary-hero-academy-honors-student` | mangadex | `6cf34aaa-0799-48b6-a392-dcc5b1c9b8fc` | https://uploads.mangadex.org/covers/6cf34aaa-0799-48b6-a392-dcc5b1c9b8fc/21f20ccc-2cdf-4289-93ab-3f8834a0a6c6.jpg | MangaDex API `GET /manga?title=...` judul EN cocok + status ongoing; GET cover 200 image/jpeg 353.817 byte                                                                                                   | OK     |
+| 2   | `overgeared`                            | mangadex | `3fc308c9-4b00-4dc3-943e-1f39242bc708` | https://uploads.mangadex.org/covers/3fc308c9-4b00-4dc3-943e-1f39242bc708/2af0c6f7-cd3d-4c59-afee-a8ff471e0561.jpg | MangaDex API `GET /manga/<id>?includes[]=cover_art`, altTitle EN "Overgeared"; GET cover 200 image/jpeg 174.109 byte                                                                                         | OK     |
+| 3   | `damn-reincarnation`                    | mangadex | `6e769716-df1e-4d66-89cc-32f3b46e17dc` | https://uploads.mangadex.org/covers/6e769716-df1e-4d66-89cc-32f3b46e17dc/d6613629-9df7-4cc0-89b2-e7b251b7a7e9.jpg | MangaDex API `GET /manga?title=Damn Reincarnation`, hasil pertama judul EN cocok + ongoing; GET cover 200 image/jpeg 389.141 byte                                                                            | OK     |
+| 4   | `sunshine-through-the-rain`             | tmdb     | `307853`                               | https://image.tmdb.org/t/p/w500/pG00jI2UCm0Q6U9SDonIlvy3M3i.jpg                                                   | TMDB ID 307853 dikonfirmasi 6 mirror (nabby/kinemaki/seasontracker/reely/wtmtv/flickpicker); poster hash dari halaman kinemaki (w780 = poster, lihat catatan kalibrasi); GET w500 200 image/jpeg 82.162 byte | OK     |
+| 5   | `the-first-frost`                       | tmdb     | `250060`                               | https://image.tmdb.org/t/p/w500/ywkwBd65CMvC33DDVFOQqr4mrVQ.jpg                                                   | TMDB ID 250060 dari URL halaman TMDB `/tv/250060/season/1/cast` + episode; poster hash dari halaman kinemaki (w780 = poster); GET w500 200 image/jpeg 56.274 byte                                            | OK     |
+| 6   | `never-ending-summer`                   | tmdb     | `288603`                               | https://image.tmdb.org/t/p/w500/9bB4tJbjViEsQCMJ0qth7wuzpNA.jpg                                                   | Halaman utama TMDB `/tv/288603-xi-feng-xiang-wan` (Image 0, poster) → hash `9bB4tJbjViEsQCMJ0qth7wuzpNA.jpg`; GET w500 200 image/jpeg 114.999 byte                                                           | OK     |
+| 7   | `love-for-you`                          | tmdb     | `291392`                               | https://image.tmdb.org/t/p/w500/6mVIY9Y1g4nmhCIeU6mWaa5Kk1w.jpg                                                   | Halaman utama TMDB `/tv/291392` (Image 0, poster) → hash `6mVIY9Y1g4nmhCIeU6mWaa5Kk1w.jpg`; GET w500 200 image/jpeg 91.430 byte                                                                              | OK     |
+| 8   | `twelve-letters`                        | tmdb     | `263292`                               | https://image.tmdb.org/t/p/w500/uNpoDw5rap6dpZBSKGDgv0NAtXn.jpg                                                   | TMDB ID 263292 dikonfirmasi 2 mirror (play.terbitfilm `n-a-263292`, monleytv `/tv/263292`); poster hash dari halaman kinemaki (w780 = poster); GET w500 200 image/jpeg 97.247 byte                           | OK     |
+| 9   | `lighter-and-princess`                  | tmdb     | `134331`                               | https://image.tmdb.org/t/p/w500/oFFlFjiMQrOns39k9VbWcrfvbLX.jpg                                                   | Halaman utama TMDB `/tv/134331` (Image 0, poster) → hash `oFFlFjiMQrOns39k9VbWcrfvbLX.jpg`; GET w500 200 image/jpeg 115.582 byte                                                                             | OK     |
+| 10  | `falling-into-your-smile`               | tmdb     | `95486`                                | https://image.tmdb.org/t/p/w500/tUZIA55rA44TazA11urdbHRtYJK.jpg                                                   | TMDB ID 95486 dari URL halaman TMDB `/tv/95486/season/1` + episode; poster hash dari halaman kinemaki (w780 = poster); GET w500 200 image/jpeg 49.369 byte                                                   | OK     |
+| 11  | `eat-run-love`                          | tmdb     | `255095`                               | https://image.tmdb.org/t/p/w500/cIkDWsUtnDYp71CcMMwdsaygApY.jpg                                                   | TMDB ID 255095 dikonfirmasi 5 mirror (good.film, play.terbitfilm, balasaur, moviexfilm, xfilmhd); poster hash dari halaman kinemaki (w780 = poster); GET w500 200 image/jpeg 88.235 byte                     | OK     |
 
 ## Catatan penting
 

@@ -10,6 +10,7 @@ import {
 } from '../lib/knowledge';
 import { SpoilerBadge, SpoilerContent, VerificationBadge } from '../components/Spoiler';
 import { resolvePortraitSrc } from '../lib/covers';
+import { formatLabel } from '../lib/labels';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 
 export default function EventDetail() {
@@ -139,7 +140,7 @@ export default function EventDetail() {
                     <span className="block font-medium leading-snug">{name}</span>
                     {participant.role ? (
                       <span className="block text-sm text-[rgb(var(--color-text-muted))]">
-                        {participant.role}
+                        {formatLabel(participant.role)}
                       </span>
                     ) : null}
                   </span>

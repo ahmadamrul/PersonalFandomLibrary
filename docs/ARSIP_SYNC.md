@@ -34,13 +34,13 @@ Body (JSON):
 }
 ```
 
-| Field | Wajib | Keterangan |
-| --- | --- | --- |
-| `arsipComicId` | tidak* | ID komik di Arsip (`comics.id`). Sekali ter-link ke satu karya, push berikutnya dengan ID yang sama selalu ketemu karya itu walau judul kiriman berubah. |
-| `title` | tidak* | Judul komik di Arsip; dipakai kalau belum ada link. Cocok ke karya PFL pakai normalisasi yang sama dengan import Arsip (lowercase + NFKC + buang semua non-huruf/angka). |
-| `workId` / `slug` | tidak* | ID/slug karya PFL, kalau Arsip sudah menyimpannya. Paling diprioritaskan. |
-| `currentChapter` | ya | Chapter saat ini, integer ≥ 0. |
-| `updatedAt` | tidak | Waktu chapter berubah di Arsip, epoch milidetik. Dipakai untuk last-write-wins (di bawah). Kalau tidak dikirim, PFL pakai waktu server. |
+| Field             | Wajib  | Keterangan                                                                                                                                                               |
+| ----------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `arsipComicId`    | tidak* | ID komik di Arsip (`comics.id`). Sekali ter-link ke satu karya, push berikutnya dengan ID yang sama selalu ketemu karya itu walau judul kiriman berubah.                 |
+| `title`           | tidak* | Judul komik di Arsip; dipakai kalau belum ada link. Cocok ke karya PFL pakai normalisasi yang sama dengan import Arsip (lowercase + NFKC + buang semua non-huruf/angka). |
+| `workId` / `slug` | tidak* | ID/slug karya PFL, kalau Arsip sudah menyimpannya. Paling diprioritaskan.                                                                                                |
+| `currentChapter`  | ya     | Chapter saat ini, integer ≥ 0.                                                                                                                                           |
+| `updatedAt`       | tidak  | Waktu chapter berubah di Arsip, epoch milidetik. Dipakai untuk last-write-wins (di bawah). Kalau tidak dikirim, PFL pakai waktu server.                                  |
 
 \* Minimal satu dari `workId`, `slug`, `arsipComicId`, `title` harus
 ada; kalau tidak ada sama sekali → 400 `VALIDATION_ERROR`.
@@ -60,12 +60,12 @@ Respons sukses (200):
 
 Respons lain:
 
-| Status | Arti |
-| --- | --- |
-| `{ "applied": false, "reason": "stale" }` (200) | `updatedAt` kiriman tidak lebih baru dari yang tersimpan di PFL — tidak ada yang diubah, termasuk link. Kirim ulang hanya kalau ada perubahan yang lebih baru. |
-| 404 `NO_MATCH` | Tidak ada karya PFL yang cocok (ID/link/judul). **Tidak ada karya yang dibuat** — tambah karyanya dulu di PFL (manual atau via import), baru sync. |
-| 409 `CONFLICT` | `arsipComicId` ini sudah ter-link ke karya lain, atau karya ini sudah ter-link ke komik Arsip lain. Jangan kirim ulang dengan ID lain; perbaiki pemetaan di sisi Arsip. |
-| 400 `VALIDATION_ERROR` | Body tidak valid (mis. `currentChapter` negatif/desimal, atau tidak ada pengenal sama sekali). |
+| Status                                          | Arti                                                                                                                                                                    |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{ "applied": false, "reason": "stale" }` (200) | `updatedAt` kiriman tidak lebih baru dari yang tersimpan di PFL — tidak ada yang diubah, termasuk link. Kirim ulang hanya kalau ada perubahan yang lebih baru.          |
+| 404 `NO_MATCH`                                  | Tidak ada karya PFL yang cocok (ID/link/judul). **Tidak ada karya yang dibuat** — tambah karyanya dulu di PFL (manual atau via import), baru sync.                      |
+| 409 `CONFLICT`                                  | `arsipComicId` ini sudah ter-link ke karya lain, atau karya ini sudah ter-link ke komik Arsip lain. Jangan kirim ulang dengan ID lain; perbaiki pemetaan di sisi Arsip. |
+| 400 `VALIDATION_ERROR`                          | Body tidak valid (mis. `currentChapter` negatif/desimal, atau tidak ada pengenal sama sekali).                                                                          |
 
 Yang dilakukan PFL saat push diterapkan: upsert baris
 `reading_progress` karya itu (dibuat baru kalau belum ada — status

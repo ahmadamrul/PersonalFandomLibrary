@@ -61,13 +61,13 @@ Untuk tiap komik Arsip yang sudah ter-link ke PFL (via
 `arsip_sync_links` atau match judul ternormalisasi seperti
 `normalizeImportTitle`):
 
-| Kondisi | Hasil |
-|---|---|
-| chapter Arsip lebih tinggi **DAN** waktu Arsip lebih baru | proposal `update` |
+| Kondisi                                                     | Hasil                                        |
+| ----------------------------------------------------------- | -------------------------------------------- |
+| chapter Arsip lebih tinggi **DAN** waktu Arsip lebih baru   | proposal `update`                            |
 | chapter lebih tinggi tapi waktu lebih lama, atau sebaliknya | proposal `conflict` — user pilih sisi manual |
-| PFL lebih tinggi **dan** lebih baru | tidak ada proposal (PFL sudah menang) |
-| Komik Arsip tidak ada di PFL | proposal `add` |
-| PFL belum menyimpan chapter sama sekali | cek waktu dilewati |
+| PFL lebih tinggi **dan** lebih baru                         | tidak ada proposal (PFL sudah menang)        |
+| Komik Arsip tidak ada di PFL                                | proposal `add`                               |
+| PFL belum menyimpan chapter sama sekali                     | cek waktu dilewati                           |
 
 Aturan yang sama dipakai endpoint dorong chapter v1.5.0 (`POST
 /api/sync/arsip/chapter`): apply hanya jika chapter kiriman lebih
@@ -82,7 +82,7 @@ Arsip).
 
 - `POST /api/sync/arsip/refresh` — tanpa body; fetch katalog
   Supabase, bangun proposal, jawab `{ checked, added, updated,
-  conflicts, failures[] }`. `checked` menghitung semua baris katalog
+conflicts, failures[] }`. `checked` menghitung semua baris katalog
   yang diperiksa (termasuk baris yang di-skip, yang dilaporkan di
   `failures`). 503 `ARSIP_NOT_CONFIGURED` kalau belum dikonfigurasi;
   502 `UPSTREAM_ERROR` kalau Supabase gagal; judul duplikat di
@@ -145,14 +145,14 @@ v1.5.0).
 - Typecheck API + web: bersih.
 - Test API: **21 file / 257 test lolos** (v1.5.0: 21 file / 241 —
   tambah 1 file, 16 test baru: 1 kasus AND di `arsip-sync.test.ts`
-  + 15 di `arsip-refresh.test.ts`: refresh membangun add/update/
-  conflict dari katalog kalengan; dedupe refresh kedua; apply update
-  (chapter pindah + cover + riwayat); apply konflik sisi pfl (tidak
-  berubah) dan sisi arsip; apply add (work + link + progres + cover);
-  apply add saat cover gagal; apply ulang no-op; 404 id tak dikenal;
-  reject + re-reject no-op; parse chapter label; map status; fetch
-  katalog kalengan + UPSTREAM_ERROR; 503 tanpa config; mode public
-  404).
+  - 15 di `arsip-refresh.test.ts`: refresh membangun add/update/
+    conflict dari katalog kalengan; dedupe refresh kedua; apply update
+    (chapter pindah + cover + riwayat); apply konflik sisi pfl (tidak
+    berubah) dan sisi arsip; apply add (work + link + progres + cover);
+    apply add saat cover gagal; apply ulang no-op; 404 id tak dikenal;
+    reject + re-reject no-op; parse chapter label; map status; fetch
+    katalog kalengan + UPSTREAM_ERROR; 503 tanpa config; mode public
+    404).
 - Test web: **21 file / 157 test lolos** (v1.5.0: 21 file / 152 —
   tambah 1 file, 5 test baru di `sync-arsip.test.tsx`: daftar
   proposal + badge + diff; tombol pilih sisi di konflik; tombol
@@ -169,7 +169,7 @@ v1.5.0).
   127.0.0.1:3456 — **tanpa key asli**, script
   `/tmp/smoke160/smoke.mts`): **20/20 cek lolos** — 401 tanpa sesi,
   login 200 + cookie sesi, refresh `{checked: 5, added: 1, updated:
-  1, conflicts: 1, failures: 1}`, 3 proposal pending (Damn
+1, conflicts: 1, failures: 1}`, 3 proposal pending (Damn
   Reincarnation update 21→32, Overgeared konflik, Solo Leveling
   add), Legendary Hero tanpa proposal (chapter sama 1302), apply add
   membuat work + progres ch 179 reading, apply update terblokir

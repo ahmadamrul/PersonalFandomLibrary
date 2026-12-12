@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { confirmCast, fetchCastPreview } from '../lib/cast-admin';
 import type { CastPreview, CastPreviewMember } from '../lib/cast';
 import { Button, Card, Spinner } from './ui';
+import { formatCharacterRoleLabel } from '../lib/labels';
 
 /**
  * Panel pengambilan pemeran (v1.7.0) — PRIVAT, hanya dirender router
@@ -153,7 +154,7 @@ export default function CastFetchPanel({ workId }: { workId: string }) {
                   <div className="text-sm">
                     <p className="font-medium">{member.name}</p>
                     <p className="text-[rgb(var(--color-text-muted))]">
-                      sebagai {member.character} · {ROLE_LABEL[member.role] ?? member.role}
+                      sebagai {member.character} · {ROLE_LABEL[member.role] ?? formatCharacterRoleLabel(member.role)}
                     </p>
                   </div>
                 </li>

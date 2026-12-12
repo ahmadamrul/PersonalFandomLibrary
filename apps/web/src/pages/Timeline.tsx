@@ -10,6 +10,7 @@ import {
   useWorkOptions,
 } from '../lib/knowledge';
 import { resolvePortraitSrc } from '../lib/covers';
+import { formatLabel } from '../lib/labels';
 import { SpoilerBadge, SpoilerContent, VerificationBadge } from '../components/Spoiler';
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
 import Pagination from '../components/Pagination';
@@ -260,7 +261,7 @@ export default function Timeline() {
                                   {participant.role ? (
                                     <span className="text-[rgb(var(--color-text-muted))]">
                                       {' '}
-                                      · {participant.role}
+                                      · {formatLabel(participant.role)}
                                     </span>
                                   ) : null}
                                 </span>

@@ -12,7 +12,7 @@ import { IS_PUBLIC_BUILD } from '../lib/appMode';
 import { createWikiDraftFromData } from '../lib/wiki-draft';
 import { resolveCoverSrc, resolvePortraitSrc } from '../lib/covers';
 import { CoverImage } from './CoverImage';
-import { formatMediaTypeLabel, formatWorkStatusLabel } from '../lib/labels';
+import { formatLabel, formatMediaTypeLabel, formatWorkStatusLabel } from '../lib/labels';
 
 /**
  * Tab "Wiki" di WorkDetail — wiki per karya ala Fandom: infobox,
@@ -178,7 +178,7 @@ export default function WorkWikiTab({
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {work.genres.map((genre) => (
-                    <Badge key={genre}>{genre}</Badge>
+                    <Badge key={genre}>{formatLabel(genre)}</Badge>
                   ))}
                 </div>
               </div>

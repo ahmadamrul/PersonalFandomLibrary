@@ -70,9 +70,7 @@ describe('GET /api/settings and PUT /api/settings', () => {
         payload,
       });
       expect(res.statusCode).toBe(400);
-      expect((res.json() as { error: { code: string } }).error.code).toBe(
-        'VALIDATION_ERROR',
-      );
+      expect((res.json() as { error: { code: string } }).error.code).toBe('VALIDATION_ERROR');
     }
     // A rejected PUT changes nothing: the theme is still dark.
     expect((await getSettings(app)).body).toEqual({ theme: 'dark' });
@@ -128,7 +126,12 @@ describe('public mode (PFL_MODE=public)', () => {
 const passwordApps: FastifyInstance[] = [];
 
 async function buildPasswordApp(env: Record<string, string | undefined>): Promise<FastifyInstance> {
-  for (const key of ['PFL_MODE', 'PFL_PRIVATE_PASSWORD_HASH', 'PFL_AUTH_SECRET', 'PFL_COOKIE_SECURE']) {
+  for (const key of [
+    'PFL_MODE',
+    'PFL_PRIVATE_PASSWORD_HASH',
+    'PFL_AUTH_SECRET',
+    'PFL_COOKIE_SECURE',
+  ]) {
     delete process.env[key];
   }
   for (const [key, value] of Object.entries(env)) {

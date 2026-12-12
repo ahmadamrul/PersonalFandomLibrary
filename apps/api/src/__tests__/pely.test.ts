@@ -17,7 +17,13 @@ afterAll(async () => {
 
 interface ChatReply {
   conversationId: string;
-  message: { id: string; role: string; content: string; links: { label: string; href: string }[]; createdAt: number };
+  message: {
+    id: string;
+    role: string;
+    content: string;
+    links: { label: string; href: string }[];
+    createdAt: number;
+  };
   intent: string;
   pendingConfirmation?: { actionId: string; summary: string; danger: boolean };
 }
@@ -257,9 +263,7 @@ describe('pely: two-step mutations (confirm flow)', () => {
     });
     expect((before.json() as { total: number }).total).toBe(0);
 
-    const { status, body } = await chat(
-      'tambah catatan buat Overgeared: "Grid itu pandai besi"',
-    );
+    const { status, body } = await chat('tambah catatan buat Overgeared: "Grid itu pandai besi"');
     expect(status).toBe(200);
     expect(body.intent).toBe('CREATE_NOTE');
     expect(body.pendingConfirmation).toBeDefined();
@@ -296,9 +300,7 @@ describe('pely: two-step mutations (confirm flow)', () => {
     });
     expect((before.json() as { currentChapter: number }).currentChapter).toBe(21);
 
-    const { status, body } = await chat(
-      'update progress Damn Reincarnation sampai chapter 22',
-    );
+    const { status, body } = await chat('update progress Damn Reincarnation sampai chapter 22');
     expect(status).toBe(200);
     expect(body.intent).toBe('UPDATE_PROGRESS');
     expect(body.pendingConfirmation).toBeDefined();
@@ -459,9 +461,9 @@ describe('pely: relationship questions (GET_RELATIONSHIPS)', () => {
     expect(body.message.content).toContain('Marie Rose');
     expect(body.message.content).toContain('Yura');
     expect(body.message.content).toContain('Jishuka');
-    expect(
-      body.message.links.some((l) => l.href === '/characters/basara-ella-von-saharan'),
-    ).toBe(true);
+    expect(body.message.links.some((l) => l.href === '/characters/basara-ella-von-saharan')).toBe(
+      true,
+    );
   });
 
   it('"istri leo berapa" answers 0 wives but 2 lovers — never calls them wives', async () => {
@@ -480,9 +482,7 @@ describe('pely: relationship questions (GET_RELATIONSHIPS)', () => {
     expect(body.intent).toBe('GET_RELATIONSHIPS');
     expect(body.message.content).toContain('Lysinas');
     expect(body.message.content).toContain('Luna Rubinance');
-    expect(
-      body.message.links.some((l) => l.href === '/characters/lysinas'),
-    ).toBe(true);
+    expect(body.message.links.some((l) => l.href === '/characters/lysinas')).toBe(true);
   });
 
   it('"pasangan zheng yu siapa" lists the drama couple', async () => {

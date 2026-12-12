@@ -1,7 +1,7 @@
 import { cn } from '../lib/utils';
-import type { MediaFilterOption } from '../lib/personalList';
+import type { MediaFilterOption } from '../lib/mediaFilter';
 
-/** Chip filter media bersama Ranking + List Saya. */
+/** Chip filter media bersama Ranking + List Saya + Wiki + Karakter. */
 export default function MediaFilter({
   options,
   value,

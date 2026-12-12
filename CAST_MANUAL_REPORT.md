@@ -56,9 +56,9 @@ preview→konfirmasi v1.7.0 maupun rating/refresh.
   dipertahankan: baris disalin dulu, anak dikosongkan supaya DROP
   tidak memicu cascade, lalu disisipkan kembali. Cara ini
   terverifikasi (node:sqlite, FK ON): baris utuh, CHECK hilang, FK
-  + UNIQUE tetap ditegakkan. JANGAN ganti urutannya dengan RENAME
-  — RENAME menulis ulang referensi FK anak ke nama lama dan DROP
-  sesudahnya menghapus baris anak (terbukti di eksperimen).
+  - UNIQUE tetap ditegakkan. JANGAN ganti urutannya dengan RENAME
+    — RENAME menulis ulang referensi FK anak ke nama lama dan DROP
+    sesudahnya menghapus baris anak (terbukti di eksperimen).
 - `schema.ts` diperbarui sejalan (kolom `role`; komentar persons
   soal CHECK). Tidak ada drizzle-kit snapshot di repo (migrasi
   ditulis tangan), jadi tidak ada snapshot yang perlu di-generate.
@@ -100,11 +100,11 @@ preview→konfirmasi v1.7.0 maupun rating/refresh.
   muncul 4× dan itu sah: route + pemanggilan baca publik.)
   String `1.7.1` terkonfirmasi di bundle publik.
 - Smoke test live `~/workspace/smoke-pfl-v171/smoke.mts` (DB segar
-  + seed + stub foto, tanpa kunci asli): **16/16 lolos** — manual
-  lengkap, GET cast/person/portrait, upsert orang yang sama,
-  duplikat 409, tanpa mdlUrl, foto 403 → photoFailed, DELETE +
-  DELETE ulang 404, validasi 400/404. Migrasi 0017 ter-apply di DB
-  segar (17 migrasi).
+  - seed + stub foto, tanpa kunci asli): **16/16 lolos** — manual
+    lengkap, GET cast/person/portrait, upsert orang yang sama,
+    duplikat 409, tanpa mdlUrl, foto 403 → photoFailed, DELETE +
+    DELETE ulang 404, validasi 400/404. Migrasi 0017 ter-apply di DB
+    segar (17 migrasi).
 - Satu perbaikan parser ketemu saat tes: garis yang diawali dash
   ("— Tanpa Judul") kini dikenali sebagai judul kosong (dilewati),
   bukan disimpan sebagai judul "— Tanpa Judul".

@@ -25,9 +25,7 @@ describe('theories', () => {
     };
     expect(body.total).toBe(4);
     // Seeded statuses are left untouched by the API.
-    expect(body.items.filter((t) => t.status === 'unconfirmed').length).toBe(
-      3,
-    );
+    expect(body.items.filter((t) => t.status === 'unconfirmed').length).toBe(3);
     expect(body.items.filter((t) => t.status === 'open').length).toBe(1);
     expect(body.items.filter((t) => t.status === 'confirmed').length).toBe(0);
   });
@@ -58,9 +56,7 @@ describe('theories', () => {
       url: '/api/theories?status=bogus',
     });
     expect(res.statusCode).toBe(400);
-    expect((res.json() as { error: { code: string } }).error.code).toBe(
-      'VALIDATION_ERROR',
-    );
+    expect((res.json() as { error: { code: string } }).error.code).toBe('VALIDATION_ERROR');
   });
 
   it('GET /api/theories filters by workId and q', async () => {
@@ -105,10 +101,9 @@ describe('theories', () => {
     expect(filteredBody.items[0]?.id).toBe(id);
 
     // Clean up: delete it so the seeded counts stay intact for other tests.
-    expect(
-      (await app.inject({ method: 'DELETE', url: `/api/theories/${id}` }))
-        .statusCode,
-    ).toBe(204);
+    expect((await app.inject({ method: 'DELETE', url: `/api/theories/${id}` })).statusCode).toBe(
+      204,
+    );
   });
 
   it('POST defaults to status open; PATCH can change status explicitly', async () => {

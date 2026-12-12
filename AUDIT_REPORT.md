@@ -42,7 +42,7 @@ paralel dan TIDAK termasuk audit ini, kecuali dicatat di bawah.
 5. **CI merah 10/10 run terakhir** saat audit dimulai — gagal di step
    `pnpm/action-setup@v4`, typecheck/test/build tidak pernah jalan.
    Penyebab dari log run `48095043440`: `Error: Multiple versions of pnpm
-   specified: version 10 in the GitHub Action config` vs
+specified: version 10 in the GitHub Action config` vs
    `version pnpm@10.34.9 in the package.json with the key "packageManager"`.
    **Diperbaiki:** hapus input `version: 10` dari `.github/workflows/ci.yml`
    (commit `3f0372b`) — run berikutnya langsung hijau. Satu run sempat
@@ -120,11 +120,13 @@ paralel dan TIDAK termasuk audit ini, kecuali dicatat di bawah.
 ## Yang diperbaiki (file + commit)
 
 ### CI — koordinator, commit `3f0372b`
+
 - `.github/workflows/ci.yml`: hapus input `version: 10` di
   `pnpm/action-setup` (baca `packageManager` pnpm@10.34.9).
   Verifikasi: run CI berikutnya `success`.
 
 ### Backend — commit terakhir `79032e3` (migrasi 0008–0010)
+
 - **Search 10 tipe** (`apps/api/drizzle/0008_fts5_search_broad.sql`,
   `apps/api/src/routes/search.ts`): trigger FTS5 + backfill untuk
   universes, locations, organizations, discussions, events.
@@ -135,7 +137,7 @@ paralel dan TIDAK termasuk audit ini, kecuali dicatat di bawah.
   dan tanpa `type` pun default hanya tipe publik.
 - **Field total di works** (`0009_work_totals.sql`, `schema.ts`,
   `routes/works.ts`): `total_chapter/total_episode/total_volume/
-  total_season` (INTEGER NULL; NULL = belum diketahui, tanpa angka
+total_season` (INTEGER NULL; NULL = belum diketahui, tanpa angka
   karangan). `GET /api/progress/work/:workId` tambah turunan
   `progressPercent` (1 desimal, null bila tak ada total/0).
 - **Filter multi-type** (`routes/works.ts`): `?type=manga,manhwa,manhua`
@@ -152,6 +154,7 @@ paralel dan TIDAK termasuk audit ini, kecuali dicatat di bawah.
   `${WEB_ORIGIN:-http://localhost:5173}`.
 
 ### Frontend — commit terakhir `042ee91` (+ delete Placeholder `4084373`)
+
 - **Halaman Detail Event** (`apps/web/src/pages/EventDetail.tsx`,
   baru): judul, badge importance/spoiler/verifikasi, `dateText`,
   deskripsi, peserta (link karakter), badge karya + universe, tombol
@@ -162,21 +165,22 @@ paralel dan TIDAK termasuk audit ini, kecuali dicatat di bawah.
   (bukan `/timeline`).
 - **Progress %** (`lib/works.ts`, `lib/tracking.ts` helper
   `workProgressPercent`, `WorkDetail.tsx`, `Tracker.tsx`): "N% selesai"
-  + progress bar tipis; prioritas chapter → episode → volume → season;
-  null bila tak ada total/total 0 (anti bagi-nol).
+  - progress bar tipis; prioritas chapter → episode → volume → season;
+    null bila tak ada total/total 0 (anti bagi-nol).
 - **Library server-side** (`Library.tsx`): tab grup kini kirim `type`
   koma + paginasi server-side (`limit=12`); hitungan tab dari `total`
   response (`limit=1` per tab). `TAB_FETCH_LIMIT`/filter client dihapus.
 - **Graph** (`lib/graph.ts`): `computeLabelSides` 4 → 10 pass, estimasi
   lebar kotak 6,5 → 7 px/karakter; tambah export `countLabelOverlaps()`
-  + test. Estimasi test (45 node, posisi `layoutGraph`): 8 tabrakan awal
-  → 0 sesudah compute (estimator lama mendeteksi 6 → 0 juga; nilai
-  perbaikan ini adalah estimator lebih konservatif + pass ekstra).
+  - test. Estimasi test (45 node, posisi `layoutGraph`): 8 tabrakan awal
+    → 0 sesudah compute (estimator lama mendeteksi 6 → 0 juga; nilai
+    perbaikan ini adalah estimator lebih konservatif + pass ekstra).
 - **Bersih-bersih:** `Placeholder.tsx` dihapus; komentar kedaluwarsa di
   `Dashboard.tsx` dan `lib/insights.ts` diperbaiki; `IS_PRIVATE_BUILD`
   dan `getProvider()` web dihapus (typecheck + test tetap bersih).
 
 ### Dokumen — commit terakhir `c551625`
+
 - `docs/API.md`: route 95 → **104 privat / 25 dilayani di publik**;
   tambah `GET /api/works/:id/characters`; search 10 tipe + batasan
   publik; `?type=` koma + field total; `progressPercent`.
@@ -195,6 +199,7 @@ paralel dan TIDAK termasuk audit ini, kecuali dicatat di bawah.
   `GET /api/covers/:file` (kini pas 25).
 
 ### Koordinator (tambahan, commit `466d1d2`)
+
 - **Bug duplikasi fallback PELY** (`apps/api/src/lib/pely/service.ts`):
   setelah migrasi 0008, `fallbackSearch` masih menjalankan loop substring
   diskusi di samping FTS5 — satu diskusi bisa muncul 2x di jawaban PELY.
@@ -259,7 +264,7 @@ paralel dan TIDAK termasuk audit ini, kecuali dicatat di bawah.
 - `pnpm build` + `pnpm build:public`: bersih. JS publik 439,83 kB.
 - Smoke test DB fresh (migrate 0001–0010 + seed, server lokal):
   search `type=universe`/`event` ketemu; `GET /api/works?
-  type=manhwa,manga` total 3; field total Overgeared null semua;
+type=manhwa,manga` total 3; field total Overgeared null semua;
   deskripsi Sienna terisi.
 - Smoke test mode publik (`PFL_MODE=public`): search `type=note` → 400;
   search tanpa type hanya mengembalikan tipe publik (character, event,
@@ -277,7 +282,7 @@ paralel dan TIDAK termasuk audit ini, kecuali dicatat di bawah.
    ter-push, tapi belum bisa dibuka sampai route ditambah):
    - `apps/web/src/router.tsx` (privat):
      ```tsx
-     import EventDetail from "./pages/EventDetail";
+     import EventDetail from './pages/EventDetail';
      ```
      setelah `import Discussions from "./pages/Discussions";`, sebelum
      `import Graph from "./pages/Graph";`
@@ -287,7 +292,7 @@ paralel dan TIDAK termasuk audit ini, kecuali dicatat di bawah.
      tepat di bawah `{ path: "timeline", element: <Timeline /> },`
    - `apps/web/src/router-public.tsx` (publik — Timeline ada di publik):
      ```tsx
-     import EventDetail from "./pages/EventDetail";
+     import EventDetail from './pages/EventDetail';
      ```
      setelah `import Characters from "./pages/Characters";`, sebelum
      `import Graph from "./pages/Graph";`
@@ -301,7 +306,7 @@ paralel dan TIDAK termasuk audit ini, kecuali dicatat di bawah.
      di bawah route timeline di `publicRoutes`. Tes `REQUIRED_PUBLIC_PATHS`
      juga perlu `"/events/:id"` (16 → 17).
    - Opsional: tambah catch-all `{ path: "*", element: <Navigate to="/"
-     replace /> }` di router privat (saat ini hanya publik yang punya).
+replace /> }` di router privat (saat ini hanya publik yang punya).
 2. **Perbaiki README.md** (tidak disentuh malam ini karena agen import
    juga memakainya): baris 110 "(15 routes)" → 17; baris 156
    "19 intents" → 21; tabel migrasi tambah 0008–0010; angka test

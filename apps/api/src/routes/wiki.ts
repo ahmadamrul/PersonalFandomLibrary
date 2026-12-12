@@ -18,6 +18,8 @@ import {
   type WikiPage,
 } from '../db/schema.js';
 import { logEntityChange } from '../lib/activity.js';
+import { MEDIA_TYPE_VALUES } from '../lib/media-types.js';
+import { ORIGIN_COUNTRY_VALUES } from '../lib/origin-countries.js';
 import { formatZodError, isUniqueConstraintError, sendError } from '../lib/errors.js';
 import { paginatedResponse, parsePagination } from '../lib/pagination.js';
 
@@ -53,6 +55,30 @@ const spoilerFieldsSchema = z.object({
 const listQuerySchema = z.object({
   q: z.string().optional(),
   workId: z.string().optional(),
+  // v1.8.1: filter tipe media karya terkait (?mediaType=manhwa).
+  // Halaman tanpa karya tidak masuk chip spesifik, hanya "Semua".
+  mediaType: z
+    .enum(MEDIA_TYPE_VALUES, {
+      errorMap: () => ({
+        message: `mediaType tidak valid (pilihan: ${MEDIA_TYPE_VALUES.join(', ')})`,
+      }),
+    })
+    .optional(),
+  originCountry: z
+    .enum(ORIGIN_COUNTRY_VALUES, {
+      errorMap: () => ({
+        message: `originCountry tidak valid (pilihan: ${ORIGIN_COUNTRY_VALUES.join(', ')})`,
+      }),
+    })
+    .optional(),
+  // Alias web v1.8.1: ?country=china.
+  country: z
+    .enum(ORIGIN_COUNTRY_VALUES, {
+      errorMap: () => ({
+        message: `country tidak valid (pilihan: ${ORIGIN_COUNTRY_VALUES.join(', ')})`,
+      }),
+    })
+    .optional(),
   sort: z.enum(['newest', 'oldest', 'title']).optional(),
 });
 
@@ -84,18 +110,37 @@ async function findWikiPage(id: string): Promise<WikiPage | undefined> {
 export type WikiPageWithWork = WikiPage & {
   workTitle: string | null;
   workCoverPath: string | null;
+  /** Tipe media karya terkait (chip/filter web); null tanpa karya. */
+  mediaType: string | null;
+  workMediaType: string | null;
+  originCountry: string | null;
+  country: string | null;
 };
 
 async function findWikiPageWithWork(id: string): Promise<WikiPageWithWork | undefined> {
   const rows = await db
-    .select({ page: wikiPages, workTitle: works.title, workCoverPath: works.coverPath })
+    .select({
+      page: wikiPages,
+      workTitle: works.title,
+      workCoverPath: works.coverPath,
+      workMediaType: works.mediaType,
+      originCountry: works.originCountry,
+    })
     .from(wikiPages)
     .leftJoin(works, eq(wikiPages.workId, works.id))
     .where(eq(wikiPages.id, id))
     .limit(1);
   const row = rows[0];
   if (row === undefined) return undefined;
-  return { ...row.page, workTitle: row.workTitle, workCoverPath: row.workCoverPath };
+  return {
+    ...row.page,
+    workTitle: row.workTitle,
+    workCoverPath: row.workCoverPath,
+    mediaType: row.workMediaType,
+    workMediaType: row.workMediaType,
+    originCountry: row.originCountry,
+    country: row.originCountry,
+  };
 }
 
 export function wikiRoutes(app: FastifyInstance): void {
@@ -105,7 +150,8 @@ export function wikiRoutes(app: FastifyInstance): void {
       sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
       return;
     }
-    const { q, workId, sort } = parsed.data;
+    const { q, workId, mediaType, sort } = parsed.data;
+    const originCountry = parsed.data.originCountry ?? parsed.data.country;
     const { page, limit } = parsePagination(request.query);
 
     const conditions = [];
@@ -114,6 +160,10 @@ export function wikiRoutes(app: FastifyInstance): void {
       conditions.push(or(like(wikiPages.title, pattern), like(wikiPages.contentMarkdown, pattern)));
     }
     if (workId !== undefined) conditions.push(eq(wikiPages.workId, workId));
+    if (mediaType !== undefined) conditions.push(eq(works.mediaType, mediaType));
+    if (originCountry !== undefined) {
+      conditions.push(eq(works.originCountry, originCountry));
+    }
 
     const where = conditions.length > 0 ? and(...conditions) : undefined;
     const orderBy =
@@ -124,9 +174,19 @@ export function wikiRoutes(app: FastifyInstance): void {
           : desc(wikiPages.createdAt);
 
     const [totalRows, rows] = await Promise.all([
-      db.select({ value: count() }).from(wikiPages).where(where),
       db
-        .select({ page: wikiPages, workTitle: works.title, workCoverPath: works.coverPath })
+        .select({ value: count() })
+        .from(wikiPages)
+        .leftJoin(works, eq(wikiPages.workId, works.id))
+        .where(where),
+      db
+        .select({
+          page: wikiPages,
+          workTitle: works.title,
+          workCoverPath: works.coverPath,
+          workMediaType: works.mediaType,
+          originCountry: works.originCountry,
+        })
         .from(wikiPages)
         .leftJoin(works, eq(wikiPages.workId, works.id))
         .where(where)
@@ -139,6 +199,10 @@ export function wikiRoutes(app: FastifyInstance): void {
       ...row.page,
       workTitle: row.workTitle,
       workCoverPath: row.workCoverPath,
+      mediaType: row.workMediaType,
+      workMediaType: row.workMediaType,
+      originCountry: row.originCountry,
+      country: row.originCountry,
     }));
     return paginatedResponse(items, totalRows[0]?.value ?? 0, page, limit);
   });
@@ -348,6 +412,8 @@ export function wikiRoutes(app: FastifyInstance): void {
         title: work.title,
         originalTitle: work.originalTitle,
         mediaType: work.mediaType,
+        originCountry: work.originCountry,
+        country: work.originCountry,
         status: work.status,
         releaseYear: work.releaseYear,
         author: work.author,

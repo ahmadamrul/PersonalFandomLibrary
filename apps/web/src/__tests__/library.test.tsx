@@ -237,14 +237,17 @@ describe('Library — tab kategori media', () => {
       ['/library'],
     );
 
-    // samplePage: 1 novel + 1 manhwa.
+    // samplePage: 1 novel + 1 manhwa. Tab Manga/Manhwa/Manhua
+    // TERPISAH (v1.8.1): manhwa tidak lagi masuk hitungan Manga.
     expect(await screen.findByRole('tab', { name: 'Semua (2)' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Novel (1)' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Manga (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Manga (0)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Manhwa (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Manhua (0)' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Anime (0)' })).toBeInTheDocument();
   });
 
-  it('klik tab Manga mengirim type koma + paginasi server-side', async () => {
+  it('klik tab Manhwa mengirim type=manhwa saja + paginasi server-side', async () => {
     const fetchMock = mockFetchForWorks(samplePage);
     vi.stubGlobal('fetch', fetchMock);
     renderWithProviders(
@@ -255,7 +258,7 @@ describe('Library — tab kategori media', () => {
     );
 
     await screen.findByText('Overgeared');
-    fireEvent.click(screen.getByRole('tab', { name: /Manga/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Manhwa/ }));
 
     await waitFor(() => {
       const calls = fetchMock.mock.calls.map((call) => String(call[0]));
@@ -263,9 +266,8 @@ describe('Library — tab kategori media', () => {
         calls.some(
           (url) =>
             url.includes('/api/works') &&
-            url.includes('type=manga') &&
-            url.includes('manhwa') &&
-            url.includes('manhua') &&
+            url.includes('type=manhwa') &&
+            !url.includes('manhua') &&
             url.includes('limit=12'),
         ),
       ).toBe(true);
@@ -276,13 +278,13 @@ describe('Library — tab kategori media', () => {
       expect(
         calls.some(
           (url) =>
-            url.includes('/api/works') && url.includes('type=manga') && url.includes('limit=1'),
+            url.includes('/api/works') && url.includes('type=manhua') && url.includes('limit=1'),
         ),
       ).toBe(true);
     });
   });
 
-  it('klik tab Manga memfilter daftar ke manga/manhwa/manhua', async () => {
+  it('klik tab Manhwa memfilter daftar ke manhwa saja', async () => {
     vi.stubGlobal('fetch', mockFetchForWorks(samplePage));
     renderWithProviders(
       <Routes>
@@ -292,7 +294,7 @@ describe('Library — tab kategori media', () => {
     );
 
     await screen.findByText('Overgeared');
-    fireEvent.click(screen.getByRole('tab', { name: /Manga/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Manhwa/ }));
 
     // Tunggu hasil filter selesai dimuat (klik tab memicu refetch —
     // selama loading, daftar lama tetap tampil karena placeholderData,
@@ -303,7 +305,7 @@ describe('Library — tab kategori media', () => {
       expect(screen.getByText('Menampilkan 1–1 dari 1 karya')).toBeInTheDocument();
     });
     expect(screen.queryByText('Overgeared')).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Manga/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /Manhwa/ })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('klik tab Anime memakai filter server type=anime dan dropdown ikut berubah', async () => {
@@ -345,7 +347,7 @@ describe('Library — tab kategori media', () => {
     fireEvent.change(screen.getByLabelText('Filter tipe media'), {
       target: { value: 'manhwa' },
     });
-    expect(screen.getByRole('tab', { name: /Manga/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /Manhwa/ })).toHaveAttribute('aria-selected', 'true');
     await waitFor(() => {
       const calls = fetchMock.mock.calls.map((call) => String(call[0]));
       expect(calls.some((url) => url.includes('/api/works') && url.includes('type=manhwa'))).toBe(
@@ -359,7 +361,7 @@ describe('Library — tab kategori media', () => {
     expect(screen.getByRole('tab', { name: /Semua/ })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('?tab=manga di URL langsung mengaktifkan tab Manga', async () => {
+  it('?tab=manga lama = manga murni (manhwa tidak ikut tampil)', async () => {
     vi.stubGlobal('fetch', mockFetchForWorks(samplePage));
     renderWithProviders(
       <Routes>
@@ -368,10 +370,29 @@ describe('Library — tab kategori media', () => {
       ['/library?tab=manga'],
     );
 
-    // Tunggu data termuat dulu (sebelum itu spinner, Overgeared memang
-    // belum ada — jangan jadikan itu bukti filter bekerja).
+    expect(await screen.findByRole('tab', { name: /Manga/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    // samplePage tidak punya manga murni: daftar kosong, Solo
+    // Leveling (manhwa) TIDAK tampil di tab Manga lagi.
+    expect(
+      await screen.findByText('Tidak ada karya yang cocok dengan filter ini.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Solo Leveling')).not.toBeInTheDocument();
+  });
+
+  it('?tab=manhwa di URL langsung mengaktifkan tab Manhwa', async () => {
+    vi.stubGlobal('fetch', mockFetchForWorks(samplePage));
+    renderWithProviders(
+      <Routes>
+        <Route path="/library" element={<Library />} />
+      </Routes>,
+      ['/library?tab=manhwa'],
+    );
+
     expect(await screen.findByText('Solo Leveling')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Manga/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /Manhwa/ })).toHaveAttribute('aria-selected', 'true');
     await waitFor(() => {
       expect(screen.queryByText('Overgeared')).not.toBeInTheDocument();
     });
@@ -410,8 +431,240 @@ describe('WorkForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
 
     expect(await screen.findByText('Judul wajib diisi.')).toBeInTheDocument();
-    // Tidak ada request create yang dikirim saat validasi gagal.
-    expect(fetchMock).not.toHaveBeenCalled();
+    // Tipe media mandatory (v1.8.1): kosong untuk karya baru.
+    expect(screen.getByText('Tipe media wajib dipilih.')).toBeInTheDocument();
+    expect((screen.getByLabelText('Tipe media') as HTMLSelectElement).value).toBe('');
+    // Tidak ada request create yang dikirim saat validasi gagal
+    // (fetch genre/tag untuk dropdown boleh jalan).
+    expect(
+      fetchMock.mock.calls.some(
+        (call: unknown[]) => (call[1] as RequestInit | undefined)?.method === 'POST',
+      ),
+    ).toBe(false);
+  });
+
+  it('dropdown tipe/status label Title Case, ada Manhua', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([]) }),
+      ),
+    );
+    renderWithProviders(
+      <Routes>
+        <Route path="/library/new" element={<WorkForm />} />
+      </Routes>,
+      ['/library/new'],
+    );
+    const typeSelect = screen.getByLabelText('Tipe media');
+    const typeLabels = [...typeSelect.querySelectorAll('option')].map((o) => o.textContent);
+    expect(typeLabels).toContain('Pilih tipe media');
+    expect(typeLabels).toContain('Light Novel');
+    expect(typeLabels).toContain('Manga');
+    expect(typeLabels).toContain('Manhwa');
+    expect(typeLabels).toContain('Manhua');
+    expect(typeLabels).not.toContain('light novel');
+    const statusLabels = [...screen.getByLabelText('Status').querySelectorAll('option')].map(
+      (o) => o.textContent,
+    );
+    expect(statusLabels).toContain('Rencana');
+    expect(statusLabels).toContain('Lagi Dibaca');
+    expect(statusLabels).toContain('Selesai');
+    expect(statusLabels).not.toContain('planned');
+    expect(statusLabels).not.toContain('completed');
+  });
+
+  it('genre/tag multi-select: pilih beberapa, simpan, buka lagi tetap terpilih', async () => {
+    let savedBody: Record<string, unknown> | null = null;
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      const json = (data: unknown) =>
+        Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(data) });
+      if (url.includes('/api/genres')) return json([{ name: 'isekai', count: 3 }]);
+      if (url.includes('/api/tags')) return json([{ name: 'overpowered', count: 2 }]);
+      if (url.includes('/api/works') && init?.method === 'POST') {
+        savedBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+        return json({ id: 'baru-1', title: 'Judul Baru', mediaType: 'manhua', status: 'planned' });
+      }
+      if (url.includes('/api/works/baru-1')) {
+        return json({
+          id: 'baru-1',
+          title: 'Judul Baru',
+          mediaType: 'manhua',
+          status: 'planned',
+          genres: (savedBody?.genres as string[]) ?? [],
+          tags: (savedBody?.tags as string[]) ?? [],
+        });
+      }
+      return json({});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { unmount } = renderWithProviders(
+      <Routes>
+        <Route path="/library/new" element={<WorkForm />} />
+        <Route path="/library/:id" element={<div>Detail karya</div>} />
+      </Routes>,
+      ['/library/new'],
+    );
+
+    fireEvent.change(screen.getByPlaceholderText('Judul karya'), {
+      target: { value: 'Judul Baru' },
+    });
+    fireEvent.change(screen.getByLabelText('Tipe media'), { target: { value: 'manhua' } });
+
+    // Genre: buka dropdown, centang Action + Isekai (ejaan DB lama
+    // "isekai" dipertahankan supaya tidak dobel beda kapitalisasi).
+    fireEvent.click(screen.getByRole('button', { name: 'Genre' }));
+    fireEvent.click(await screen.findByLabelText('Action'));
+    fireEvent.click(screen.getByLabelText('Isekai'));
+    expect(screen.getByRole('button', { name: 'Hapus Action' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hapus Isekai' })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByLabelText('Cari genre'), { key: 'Escape' });
+
+    // Tag: centang Overpowered + tambah baru eksplisit.
+    fireEvent.click(screen.getByRole('button', { name: 'Tag' }));
+    fireEvent.click(await screen.findByLabelText('Overpowered'));
+    fireEvent.change(screen.getByLabelText('Cari tag'), { target: { value: 'dark fantasy' } });
+    fireEvent.click(await screen.findByRole('button', { name: /Tambah baru: Dark Fantasy/ }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
+    expect(await screen.findByText('Detail karya')).toBeInTheDocument();
+    expect((savedBody as Record<string, unknown> | null)?.mediaType).toBe('manhua');
+    expect((savedBody as Record<string, unknown> | null)?.genres).toEqual(['Action', 'isekai']);
+    expect((savedBody as Record<string, unknown> | null)?.tags).toEqual(['overpowered', 'Dark Fantasy']);
+    unmount();
+
+    // Buka lagi (edit): pilihan lama terbaca jadi chip terpilih.
+    renderWithProviders(
+      <Routes>
+        <Route path="/library/:id/edit" element={<WorkForm />} />
+      </Routes>,
+      ['/library/baru-1/edit'],
+    );
+    expect(await screen.findByRole('button', { name: 'Hapus Action' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hapus Isekai' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hapus Overpowered' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hapus Dark Fantasy' })).toBeInTheDocument();
+    expect((screen.getByLabelText('Tipe media') as HTMLSelectElement).value).toBe('manhua');
+  });
+});
+
+describe('Negara asal Drama/Series', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('simpan drama tanpa negara ditolak UI, dengan negara lolos', async () => {
+    const calls: Array<{ url: string; method?: string; body?: Record<string, unknown> }> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        calls.push({
+          url,
+          method: init?.method,
+          body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined,
+        });
+        const json = (data: unknown) =>
+          Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(data) });
+        if (url.includes('/api/genres') || url.includes('/api/tags')) return json([]);
+        if (init?.method === 'POST') return json({ id: 'd1', title: 'Drama Baru' });
+        return json({});
+      }),
+    );
+    renderWithProviders(
+      <Routes>
+        <Route path="/library/new" element={<WorkForm />} />
+        <Route path="/library/:id" element={<div>Detail karya</div>} />
+      </Routes>,
+      ['/library/new'],
+    );
+    fireEvent.change(screen.getByPlaceholderText('Judul karya'), {
+      target: { value: 'Drama Baru' },
+    });
+    fireEvent.change(screen.getByLabelText('Tipe media'), { target: { value: 'drama' } });
+    // Field ditandai wajib saat Drama dipilih.
+    expect(screen.getByText('Negara asal *')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
+    expect(
+      await screen.findByText('Negara asal wajib dipilih untuk Drama/Series.'),
+    ).toBeInTheDocument();
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+
+    fireEvent.change(screen.getByLabelText('Negara asal'), { target: { value: 'china' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
+    expect(await screen.findByText('Detail karya')).toBeInTheDocument();
+    const post = calls.find((c) => c.method === 'POST');
+    expect(post?.body?.mediaType).toBe('drama');
+    expect(post?.body?.country).toBe('china');
+  });
+
+  it('badge negara di kartu + filter negara Perpustakaan jalan', async () => {
+    const dramaPage: WorksPage = {
+      items: [
+        {
+          id: 'd1',
+          title: 'Drama China Satu',
+          description: '',
+          mediaType: 'drama',
+          status: 'watching',
+          author: '',
+          artist: '',
+          studio: '',
+          publisher: '',
+          country: 'china',
+        },
+        {
+          id: 'd2',
+          title: 'Drama Korea Satu',
+          description: '',
+          mediaType: 'drama',
+          status: 'planned',
+          author: '',
+          artist: '',
+          studio: '',
+          publisher: '',
+          country: 'south_korea',
+        },
+      ],
+      total: 2,
+      page: 1,
+      limit: 12,
+      totalPages: 1,
+    };
+    const fetchMock = vi.fn((url: string) => {
+      const json = (data: unknown) =>
+        Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(data) });
+      if (url.includes('/api/tags') || url.includes('/api/genres')) return json([]);
+      if (url.includes('/api/works')) {
+        const parsed = new URL(url, 'http://localhost');
+        const country = parsed.searchParams.get('country');
+        const type = parsed.searchParams.get('type');
+        let items = dramaPage.items;
+        if (country) items = items.filter((work) => work.country === country);
+        if (type) items = items.filter((work) => type.split(',').includes(work.mediaType));
+        return json({ ...dramaPage, items, total: items.length });
+      }
+      return json({});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderWithProviders(
+      <Routes>
+        <Route path="/library" element={<Library />} />
+      </Routes>,
+      ['/library'],
+    );
+    expect(await screen.findByText('Drama China Satu')).toBeInTheDocument();
+    expect(screen.getByText('Drama · China')).toBeInTheDocument();
+    expect(screen.getByText('Drama · Korea Selatan')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Filter negara asal'), {
+      target: { value: 'china' },
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('Drama Korea Satu')).not.toBeInTheDocument();
+    });
+    expect(
+      fetchMock.mock.calls.some((call) => String(call[0]).includes('country=china')),
+    ).toBe(true);
   });
 });
 
@@ -662,8 +915,8 @@ describe('Library — pagination adaptif (v1.7.5)', () => {
       expect(screen.getByText('Menampilkan 13–24 dari 25 karya')).toBeInTheDocument();
     });
 
-    // Pindah ke tab Manga: hanya 5 manhwa yang cocok, satu halaman.
-    fireEvent.click(screen.getByRole('tab', { name: /Manga/ }));
+    // Pindah ke tab Manhwa: hanya 5 manhwa yang cocok, satu halaman.
+    fireEvent.click(screen.getByRole('tab', { name: /Manhwa/ }));
     await waitFor(() => {
       expect(screen.getByText('Menampilkan 1–5 dari 5 karya')).toBeInTheDocument();
     });

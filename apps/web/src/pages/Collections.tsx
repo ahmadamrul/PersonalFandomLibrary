@@ -1,14 +1,30 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, FolderOpen, SearchX } from 'lucide-react';
-import { getCollection, listCollections, type CollectionItem } from '../lib/works';
-import { formatLabel, formatMediaTypeLabel, formatWorkStatusLabel } from '../lib/labels';
+import {
+  getCollection,
+  listCollections,
+  type Collection,
+  type CollectionItem,
+} from '../lib/works';
+import {
+  formatCharacterStatusLabel,
+  formatLabel,
+  formatMediaCountryLabel,
+  formatWorkStatusLabel,
+} from '../lib/labels';
 import { resolveCoverSrc, resolvePortraitSrc } from '../lib/covers';
 import { Button, Card, EmptyState, PageHeader } from '../components/ui';
 
 /**
- * Halaman Koleksi (v1.8.0) — daftar + detail.
+ * Halaman Koleksi (v1.8.0, upgrade tampilan v1.8.1) — daftar kartu
+ * kolase thumbnail + detail grid item.
+ *
+ * Halaman ini sendiri hanya-baca: kontrol CRUD (buat/edit/hapus
+ * koleksi, tambah/hapus/urutan item) di-inject router privat lewat
+ * prop `admin` (pola galeri), jadi kode admin tidak masuk bundle
+ * publik dan mode normal bersih tanpa kontrol hapus.
  *
  * Kontrak item dari API: {id (baris koleksi), entityType, entityId,
  * title, mediaType, status, coverPath, portraitPath, missing}.
@@ -76,6 +92,26 @@ const ENTITY_LABELS_ID: Record<string, string> = {
 const FOCUS_RING =
   'rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--color-background))]';
 
+export interface CollectionsAdminRenderers {
+  /** Aksi utama daftar (tombol Buat Koleksi + form-nya). */
+  renderListActions?: () => ReactNode;
+  /** Panel admin detail: toggle Edit, form edit/hapus, tambah item. */
+  renderDetailAdmin?: (props: {
+    collection: Collection;
+    items: CollectionItem[];
+    editMode: boolean;
+    setEditMode: (next: boolean) => void;
+  }) => ReactNode;
+  /** Aksi per item di mode Edit (hapus, naik/turun). */
+  renderItemActions?: (props: {
+    collection: Collection;
+    items: CollectionItem[];
+    item: CollectionItem;
+    index: number;
+    editMode: boolean;
+  }) => ReactNode;
+}
+
 function asText(value: unknown): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value : null;
 }
@@ -107,12 +143,16 @@ function itemSubtitle(item: CollectionItem): string {
   const entityType = asText(item.entityType);
   const status = asText(item.status);
   if (mediaType) {
-    parts.push(formatMediaTypeLabel(mediaType));
+    parts.push(formatMediaCountryLabel(mediaType, asText(item.country)));
   } else if (entityType) {
     parts.push(ENTITY_LABELS_ID[entityType] ?? formatLabel(entityType));
   }
   if (status) {
-    parts.push(formatWorkStatusLabel(status));
+    // Status karya (planned/completed/...) diterjemahkan; status
+    // karakter bebas (Hidup/alive) lewat helper karakter.
+    parts.push(
+      mediaType ? formatWorkStatusLabel(status) : formatCharacterStatusLabel(status),
+    );
   }
   return parts.join(' · ');
 }
@@ -129,7 +169,18 @@ function initials(title: string): string {
 
 /** Thumbnail kotak kecil: lazy-load, ukuran tetap (tanpa layout shift),
  *  alt bermakna, dan fallback inisial bila gambar gagal dimuat. */
-function ItemThumbnail({ item, title }: { item: CollectionItem; title: string }) {
+function ItemThumbnail({
+  item,
+  title,
+  className = 'h-16 w-16 shrink-0',
+  decorative = false,
+}: {
+  item: CollectionItem;
+  title: string;
+  className?: string;
+  /** Kolase kartu: gambar dekoratif (judul koleksi sudah terbaca). */
+  decorative?: boolean;
+}) {
   const [failed, setFailed] = useState(false);
   const src = resolveCoverSrc(asText(item.coverPath)) ?? resolvePortraitSrc(asText(item.portraitPath));
   const entityType = asText(item.entityType);
@@ -144,9 +195,10 @@ function ItemThumbnail({ item, title }: { item: CollectionItem; title: string })
   if (!src || failed) {
     return (
       <div
-        role="img"
-        aria-label={alt}
-        className="flex h-16 w-16 shrink-0 items-center justify-center rounded bg-muted text-lg font-bold text-[rgb(var(--color-text-muted))]"
+        role={decorative ? undefined : 'img'}
+        aria-label={decorative ? undefined : alt}
+        aria-hidden={decorative || undefined}
+        className={`flex items-center justify-center rounded bg-muted text-lg font-bold text-[rgb(var(--color-text-muted))] ${className}`}
       >
         {initials(title)}
       </div>
@@ -155,13 +207,13 @@ function ItemThumbnail({ item, title }: { item: CollectionItem; title: string })
   return (
     <img
       src={src}
-      alt={alt}
+      alt={decorative ? '' : alt}
       width={64}
       height={64}
       loading="lazy"
       decoding="async"
       onError={() => setFailed(true)}
-      className="h-16 w-16 shrink-0 rounded bg-muted object-cover"
+      className={`rounded bg-muted object-cover ${className}`}
     />
   );
 }
@@ -175,25 +227,23 @@ function CollectionItemCard({ item }: { item: CollectionItem }) {
     <Card
       className={
         href
-          ? 'h-full transition-shadow hover:shadow-md'
-          : 'h-full border-dashed opacity-80'
+          ? 'h-full overflow-hidden p-0 transition-shadow hover:shadow-md'
+          : 'h-full overflow-hidden border-dashed p-0 opacity-80'
       }
     >
-      <div className="flex items-center gap-3">
-        <ItemThumbnail item={item} title={title} />
-        <div className="min-w-0">
-          <p className="line-clamp-2 break-words font-medium">{title}</p>
-          {subtitle !== '' && (
-            <p className="mt-1 break-words text-sm text-[rgb(var(--color-text-muted))]">
-              {subtitle}
-            </p>
-          )}
-          {item.missing && (
-            <p className="mt-1 text-xs text-[rgb(var(--color-text-muted))]">
-              Sudah tidak ada di library.
-            </p>
-          )}
-        </div>
+      <ItemThumbnail item={item} title={title} className="aspect-square w-full" />
+      <div className="p-3">
+        <p className="line-clamp-2 break-words font-medium leading-snug">{title}</p>
+        {subtitle !== '' && (
+          <p className="mt-1 break-words text-sm text-[rgb(var(--color-text-muted))]">
+            {subtitle}
+          </p>
+        )}
+        {item.missing && (
+          <p className="mt-1 text-xs text-[rgb(var(--color-text-muted))]">
+            Sudah tidak ada di library.
+          </p>
+        )}
       </div>
     </Card>
   );
@@ -203,6 +253,58 @@ function CollectionItemCard({ item }: { item: CollectionItem }) {
     <Link to={href} className={`block h-full ${FOCUS_RING}`}>
       {card}
     </Link>
+  );
+}
+
+/** Item awal untuk kolase kartu daftar — defensif terhadap bentuk
+ *  API: thumbnails/previewItems/items, atau satu thumbnailPath. */
+function collageItems(collection: Collection): CollectionItem[] {
+  const candidates = [collection.thumbnails, collection.previewItems, collection.items];
+  for (const candidate of candidates) {
+    if (Array.isArray(candidate) && candidate.length > 0) {
+      return candidate
+        .filter((item): item is CollectionItem => item !== null && typeof item === 'object')
+        .slice(0, 4);
+    }
+  }
+  const single = asText(collection.thumbnailPath) ?? asText(collection.coverPath);
+  if (single) {
+    return [{ id: 'thumbnail', title: collection.name, coverPath: single }];
+  }
+  return [];
+}
+
+/** Kolase 2x2 cover item (kotak, lazy-load); slot kosong/ tanpa
+ *  cover jadi placeholder inisial judul koleksi. */
+function CollectionCollage({ collection, name }: { collection: Collection; name: string }) {
+  const items = collageItems(collection);
+  const slots: Array<CollectionItem | null> = [0, 1, 2, 3].map(
+    (index) => items[index] ?? null,
+  );
+  return (
+    <div
+      className="grid aspect-[2/1] grid-cols-4 gap-0.5 overflow-hidden rounded-t-lg bg-muted"
+      aria-hidden="true"
+    >
+      {slots.map((item, index) =>
+        item ? (
+          <ItemThumbnail
+            key={asText(item.id) ?? index}
+            item={item}
+            title={itemTitle(item)}
+            className="h-full w-full rounded-none"
+            decorative
+          />
+        ) : (
+          <div
+            key={`kosong-${index}`}
+            className="flex h-full w-full items-center justify-center bg-muted text-lg font-bold text-[rgb(var(--color-text-muted))]"
+          >
+            {index === 0 && items.length === 0 ? initials(name) : ''}
+          </div>
+        ),
+      )}
+    </div>
   );
 }
 
@@ -293,16 +395,19 @@ function CollectionList() {
               to={`/collections/${encodeURIComponent(String(collection.id ?? ''))}`}
               className={`block h-full ${FOCUS_RING}`}
             >
-              <Card className="h-full transition-shadow hover:shadow-md">
-                <p className="line-clamp-2 break-words font-medium">{name}</p>
-                {description && (
-                  <p className="mt-1 line-clamp-2 break-words text-sm text-[rgb(var(--color-text-muted))]">
-                    {description}
+              <Card className="h-full overflow-hidden p-0 transition-shadow hover:shadow-md">
+                <CollectionCollage collection={collection} name={name} />
+                <div className="p-4">
+                  <p className="line-clamp-2 break-words font-medium">{name}</p>
+                  {description && (
+                    <p className="mt-1 line-clamp-2 break-words text-sm text-[rgb(var(--color-text-muted))]">
+                      {description}
+                    </p>
+                  )}
+                  <p className="mt-3 text-sm text-[rgb(var(--color-text-muted))]">
+                    {itemCount} item
                   </p>
-                )}
-                <p className="mt-3 text-sm text-[rgb(var(--color-text-muted))]">
-                  {itemCount} item
-                </p>
+                </div>
               </Card>
             </Link>
           </li>
@@ -312,7 +417,14 @@ function CollectionList() {
   );
 }
 
-function CollectionDetail({ id }: { id: string }) {
+function CollectionDetail({
+  id,
+  admin,
+}: {
+  id: string;
+  admin?: CollectionsAdminRenderers;
+}) {
+  const [editMode, setEditMode] = useState(false);
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ['collection', id],
     queryFn: () => getCollection(id),
@@ -383,6 +495,21 @@ function CollectionDetail({ id }: { id: string }) {
           </Link>
         }
       />
+      <p className="-mt-2 mb-4 text-sm text-[rgb(var(--color-text-muted))]">
+        {items.length} item
+        {typeof data.itemCount === 'number' &&
+        Number.isFinite(data.itemCount) &&
+        data.itemCount !== items.length
+          ? ` dari ${data.itemCount} total`
+          : ''}
+      </p>
+
+      {admin?.renderDetailAdmin?.({
+        collection: data,
+        items,
+        editMode,
+        setEditMode,
+      })}
 
       {items.length === 0 ? (
         <EmptyState
@@ -391,7 +518,7 @@ function CollectionDetail({ id }: { id: string }) {
           description="Belum ada item di dalam koleksi ini."
         />
       ) : (
-        <ul className="grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid list-none gap-4 p-0 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
           {items.map((item, index) => (
             <li
               key={
@@ -400,33 +527,41 @@ function CollectionDetail({ id }: { id: string }) {
               }
             >
               <CollectionItemCard item={item} />
+              {editMode &&
+                admin?.renderItemActions?.({
+                  collection: data,
+                  items,
+                  item,
+                  index,
+                  editMode,
+                })}
             </li>
           ))}
         </ul>
       )}
 
-      <p className="mt-4 text-sm text-[rgb(var(--color-text-muted))]">
-        {items.length} item
-        {typeof data.itemCount === 'number' &&
-        Number.isFinite(data.itemCount) &&
-        data.itemCount !== items.length
-          ? ` dari ${data.itemCount} total`
-          : ''}
-      </p>
     </div>
   );
 }
 
-export default function Collections() {
+export default function Collections({
+  admin,
+}: {
+  admin?: CollectionsAdminRenderers;
+} = {}) {
   const { id } = useParams<{ id: string }>();
 
   if (id) {
-    return <CollectionDetail id={id} />;
+    return <CollectionDetail id={id} admin={admin} />;
   }
 
   return (
     <div>
-      <PageHeader title="Koleksi" description="Kumpulan judul yang kamu kurasi sendiri." />
+      <PageHeader
+        title="Koleksi"
+        description="Kumpulan judul yang kamu kurasi sendiri."
+        actions={admin?.renderListActions?.()}
+      />
       <CollectionList />
     </div>
   );

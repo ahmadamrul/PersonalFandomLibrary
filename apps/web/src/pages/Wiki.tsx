@@ -8,6 +8,10 @@ import { CoverImage } from '../components/CoverImage';
 import { Badge, Button, Card, EmptyState, Input, PageHeader } from '../components/ui';
 import Pagination from '../components/Pagination';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
+import { MEDIA_TYPES } from '@pfl/shared';
+import MediaFilter from '../components/MediaFilter';
+import { mediaFilterOptionsFromCounts } from '../lib/mediaFilter';
+import { COUNTRY_OPTIONS, formatMediaTypeLabel } from '../lib/labels';
 
 const PAGE_LIMIT = 12;
 
@@ -21,7 +25,12 @@ function excerpt(markdown: string, length = 160): string {
   const plain = markdown
     .replace(/[#*`>\[\]()]/g, '')
     .replace(/\s+/g, ' ')
-    .trim();
+    .trim()
+    // Ringkasan lama "Tipe: manhwa" tampil Title Case "Tipe: Manhwa"
+    // (bulk-fix markdown-nya sendiri dikerjakan sisi API).
+    .replace(/Tipe:\s*([a-z]+(?:_[a-z]+)*)/gi, (_match, type: string) =>
+      `Tipe: ${formatMediaTypeLabel(type.toLowerCase())}`,
+    );
   return plain.length > length ? `${plain.slice(0, length)}…` : plain;
 }
 
@@ -29,6 +38,8 @@ export default function Wiki() {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [workId, setWorkId] = useState('');
+  const [mediaType, setMediaType] = useState('');
+  const [country, setCountry] = useState('');
   const [sort, setSort] = useState<'newest' | 'oldest' | 'title'>('newest');
   const [page, setPage] = useState(1);
 
@@ -41,15 +52,34 @@ export default function Wiki() {
   }, [search]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: ['wiki', debouncedSearch, workId, sort, page],
+    queryKey: ['wiki', debouncedSearch, workId, mediaType, country, sort, page],
     queryFn: () =>
       listWikiPages({
         q: debouncedSearch || undefined,
         workId: workId || undefined,
+        mediaType: mediaType || undefined,
+        country: country || undefined,
         sort,
         page,
         limit: PAGE_LIMIT,
       }),
+  });
+
+  // Hitungan chip per tipe media: total API limit=1 per tipe (pola
+  // tab Library); chip hanya untuk tipe yang ada halaman wikinya.
+  const mediaCountsQuery = useQuery({
+    queryKey: ['wiki', 'media-counts'],
+    queryFn: async () => {
+      const entries = await Promise.all(
+        MEDIA_TYPES.map(async (type) => {
+          const result = await listWikiPages({ mediaType: type, limit: 1 });
+          return [type, result.total] as const;
+        }),
+      );
+      const all = await listWikiPages({ limit: 1 });
+      return { counts: new Map<string, number>(entries), total: all.total };
+    },
+    staleTime: 60_000,
   });
 
   const worksQuery = useWorkOptions();
@@ -70,6 +100,20 @@ export default function Wiki() {
           )
         }
       />
+
+      <div className="mb-4">
+        <MediaFilter
+          options={mediaFilterOptionsFromCounts(
+            mediaCountsQuery.data?.counts ?? new Map(),
+            mediaCountsQuery.data?.total,
+          )}
+          value={mediaType}
+          onChange={(next) => {
+            setMediaType(next);
+            setPage(1);
+          }}
+        />
+      </div>
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <div className="min-w-52 flex-1">
@@ -94,6 +138,22 @@ export default function Wiki() {
           {works.map((work) => (
             <option key={work.id} value={work.id}>
               {work.title}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Filter negara asal"
+          className={selectClass}
+          value={country}
+          onChange={(event) => {
+            setCountry(event.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">Semua negara</option>
+          {COUNTRY_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
             </option>
           ))}
         </select>
@@ -141,7 +201,7 @@ export default function Wiki() {
           icon={<BookOpen className="h-8 w-8" />}
           title="Belum ada halaman wiki"
           description={
-            debouncedSearch || workId
+            debouncedSearch || workId || mediaType || country
               ? 'Tidak ada halaman yang cocok dengan filter ini.'
               : IS_PUBLIC_BUILD
                 ? 'Belum ada halaman wiki.'

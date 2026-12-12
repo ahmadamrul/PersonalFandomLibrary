@@ -112,13 +112,13 @@ tetap baris database asli, bukan nama karangan.
 `parseWorkFilters(normalized)` membaca satu query sebagai kombinasi
 **media type + genre + status + progress**:
 
-| Sinyal | Contoh kata | Filter |
-| ------ | ----------- | ------ |
-| Media type | `manhwa`, `novel`, `drama`, `light novel` | `mediaTypes` |
-| Genre | `genre harem`, `fantasi`, `romance` | `genres` |
-| Status karya | `ongoing`, `masih jalan`, `belum tamat`, `sudah tamat`, `watchlist` | `workStatuses` (`reading`/`watching` untuk ongoing, `completed` untuk tamat, `planned` untuk watchlist) |
-| Progress | `lagi baca`, `lagi nonton`, `belum selesai`, `belum dibaca`, `sudah selesai dibaca` | `progressStatuses` / `notFinished` |
-| Rekomendasi | `rekomendasi …`, `minta saran` | `recommendation` (default: progress `planned`/`reading`/`watching`) |
+| Sinyal       | Contoh kata                                                                         | Filter                                                                                                  |
+| ------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Media type   | `manhwa`, `novel`, `drama`, `light novel`                                           | `mediaTypes`                                                                                            |
+| Genre        | `genre harem`, `fantasi`, `romance`                                                 | `genres`                                                                                                |
+| Status karya | `ongoing`, `masih jalan`, `belum tamat`, `sudah tamat`, `watchlist`                 | `workStatuses` (`reading`/`watching` untuk ongoing, `completed` untuk tamat, `planned` untuk watchlist) |
+| Progress     | `lagi baca`, `lagi nonton`, `belum selesai`, `belum dibaca`, `sudah selesai dibaca` | `progressStatuses` / `notFinished`                                                                      |
+| Rekomendasi  | `rekomendasi …`, `minta saran`                                                      | `recommendation` (default: progress `planned`/`reading`/`watching`)                                     |
 
 `detectIntent` memakai hasil parse ini bila pesannya membawa ≥ 2 sinyal
 independen, atau satu sinyal yang berdiri sendiri (genre, rekomendasi,
@@ -140,16 +140,16 @@ bukan karangan.
 
 Fungsi-fungsi utama:
 
-| Fungsi | Tugas |
-| ------ | ----- |
-| `detectIntent(rawMessage)` | Kembalikan `{ intent, query, quoted, filters?, titleQuery? }`; `query` = pesan setelah kata pengisi dibuang, `quoted` = frasa pertama dalam tanda kutip (subjek eksplisit pengguna). |
-| `normalizeText(text)` | Lowercase + buang tanda baca + rapikan spasi + perluas slang (`SLANG_MAP`). |
-| `extractQuoted(text)` | Ambil frasa `"..."` pertama, bila ada. |
-| `levenshtein(a, b)` / `fuzzyWordMatch(a, b)` | Jarak edit + kecocokan kata toleran typo (threshold proporsional panjang kata). |
-| `parseWorkFilters(normalized)` | Baca kombinasi media type + genre + status + progress dari satu pesan; kembalikan `{ filters, consumed, signals }`. |
-| `findMentioned(rows, text)` | Cocokkan baris yang namanya disebut dalam teks bebas (nama penuh, run 2+ kata, kata khas ≥ 5 huruf, atau fuzzy); nama terpanjang didahulukan. |
-| `searchByName(rows, query)` | Cari baris yang namanya mengandung query (atau semua kata query ada di nama, toleran typo). |
-| `searchByNameOrBody(rows, query)` | Sama, tapi nama **atau** isi (dipakai untuk catatan/teori/event). |
+| Fungsi                                       | Tugas                                                                                                                                                                                |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `detectIntent(rawMessage)`                   | Kembalikan `{ intent, query, quoted, filters?, titleQuery? }`; `query` = pesan setelah kata pengisi dibuang, `quoted` = frasa pertama dalam tanda kutip (subjek eksplisit pengguna). |
+| `normalizeText(text)`                        | Lowercase + buang tanda baca + rapikan spasi + perluas slang (`SLANG_MAP`).                                                                                                          |
+| `extractQuoted(text)`                        | Ambil frasa `"..."` pertama, bila ada.                                                                                                                                               |
+| `levenshtein(a, b)` / `fuzzyWordMatch(a, b)` | Jarak edit + kecocokan kata toleran typo (threshold proporsional panjang kata).                                                                                                      |
+| `parseWorkFilters(normalized)`               | Baca kombinasi media type + genre + status + progress dari satu pesan; kembalikan `{ filters, consumed, signals }`.                                                                  |
+| `findMentioned(rows, text)`                  | Cocokkan baris yang namanya disebut dalam teks bebas (nama penuh, run 2+ kata, kata khas ≥ 5 huruf, atau fuzzy); nama terpanjang didahulukan.                                        |
+| `searchByName(rows, query)`                  | Cari baris yang namanya mengandung query (atau semua kata query ada di nama, toleran typo).                                                                                          |
+| `searchByNameOrBody(rows, query)`            | Sama, tapi nama **atau** isi (dipakai untuk catatan/teori/event).                                                                                                                    |
 
 Intent engine tidak menyentuh database: pencocokan entitas adalah fungsi
 murni atas baris yang sudah dimuat service, jadi "cocok" selalu berarti
@@ -199,52 +199,52 @@ baris yang benar-benar ada.
 
 ### Routes (`apps/api/src/routes/pely.ts`)
 
-| Method & path | Deskripsi |
-| ------------- | --------- |
-| `POST /api/pely/chat` | Kirim pesan. Body `{ conversationId?, message }` (message 1–4000 karakter). Tanpa `conversationId`, percakapan baru dibuat; judulnya diambil dari 40 karakter pertama pesan. Balasan: `{ conversationId, message, intent, pendingConfirmation? }`. |
-| `POST /api/pely/chat/confirm` | Konfirmasi/batalkan usulan aksi. Body `{ conversationId, actionId, confirmed }`. `confirmed: true` → aksi dijalankan, status `executed`; `false` → status `cancelled`, tidak ada yang berubah. Aksi yang tidak `pending` lagi dijawab 404. |
-| `GET /api/pely/conversations` | Daftar percakapan, terbaru dulu. |
-| `GET /api/pely/conversations/:id` | Satu percakapan + semua pesannya (urut kronologis). |
-| `DELETE /api/pely/conversations/:id` | Hapus percakapan + pesannya (204). Pesan dan action log ikut terhapus lewat FK `ON DELETE CASCADE`. |
-| `GET /api/pely/provider` | Provider aktif: `{ provider: 'local', available: true }`. |
-| `PUT /api/pely/provider` | Ganti provider. Hanya `'local'` yang diterima; nilai lain → 400. |
+| Method & path                        | Deskripsi                                                                                                                                                                                                                                          |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/pely/chat`                | Kirim pesan. Body `{ conversationId?, message }` (message 1–4000 karakter). Tanpa `conversationId`, percakapan baru dibuat; judulnya diambil dari 40 karakter pertama pesan. Balasan: `{ conversationId, message, intent, pendingConfirmation? }`. |
+| `POST /api/pely/chat/confirm`        | Konfirmasi/batalkan usulan aksi. Body `{ conversationId, actionId, confirmed }`. `confirmed: true` → aksi dijalankan, status `executed`; `false` → status `cancelled`, tidak ada yang berubah. Aksi yang tidak `pending` lagi dijawab 404.         |
+| `GET /api/pely/conversations`        | Daftar percakapan, terbaru dulu.                                                                                                                                                                                                                   |
+| `GET /api/pely/conversations/:id`    | Satu percakapan + semua pesannya (urut kronologis).                                                                                                                                                                                                |
+| `DELETE /api/pely/conversations/:id` | Hapus percakapan + pesannya (204). Pesan dan action log ikut terhapus lewat FK `ON DELETE CASCADE`.                                                                                                                                                |
+| `GET /api/pely/provider`             | Provider aktif: `{ provider: 'local', available: true }`.                                                                                                                                                                                          |
+| `PUT /api/pely/provider`             | Ganti provider. Hanya `'local'` yang diterima; nilai lain → 400.                                                                                                                                                                                   |
 
 ### Tabel
 
 Lihat [docs/DATABASE.md](DATABASE.md) untuk detail kolom; ringkasnya:
 
-| Tabel | Isi |
-| ----- | --- |
-| `pely_conversations` | Satu baris per percakapan (`id`, `title`, `created_at`, `updated_at`). |
-| `pely_messages` | Pesan user (`role: 'user'`) dan PELY (`role: 'pely'`), dengan `content`, `links_json` (tautan `{ label, href }[]`), dan `intent` yang terdeteksi. FK ke percakapan, `ON DELETE CASCADE`. |
-| `pely_action_logs` | Audit trail + penyimpanan aksi pending: `action`, `summary`, `payload_json`, `status` (`pending` \| `executed` \| `cancelled`), `created_at`. FK ke percakapan, `ON DELETE CASCADE`. |
-| `application_settings` | Key/value generik; PELY memakai key `pely_provider`. |
+| Tabel                  | Isi                                                                                                                                                                                      |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pely_conversations`   | Satu baris per percakapan (`id`, `title`, `created_at`, `updated_at`).                                                                                                                   |
+| `pely_messages`        | Pesan user (`role: 'user'`) dan PELY (`role: 'pely'`), dengan `content`, `links_json` (tautan `{ label, href }[]`), dan `intent` yang terdeteksi. FK ke percakapan, `ON DELETE CASCADE`. |
+| `pely_action_logs`     | Audit trail + penyimpanan aksi pending: `action`, `summary`, `payload_json`, `status` (`pending` \| `executed` \| `cancelled`), `created_at`. FK ke percakapan, `ON DELETE CASCADE`.     |
+| `application_settings` | Key/value generik; PELY memakai key `pely_provider`.                                                                                                                                     |
 
 ## Daftar intent (21)
 
-| Intent | Yang dilakukan | Contoh pertanyaan |
-| ------ | -------------- | ----------------- |
-| `GET_RELATIONSHIPS` | Pasangan romantis karakter dari `character_relationships` (tipe `partner`); "istri" vs "pacar" dibedakan dari deskripsi relasi di data ("bukan istri" = pacar, "Istri …; nikah ch. …" = istri) — tidak ditebak | "istri Grid ada berapa?", "pacar Leo siapa?", "pasangan Zheng Yu siapa?" |
-| `SEARCH_WORK` | Cari karya berdasarkan judul/kata kunci, atau kombinasi filter media type + genre + status + progress | "cari novel Overgeared", "manhwa harem ongoing yang belum gue baca", "drama romance yang belum gue tonton" |
-| `SEARCH_FALLBACK` | Tidak ada intent yang cocok, tapi pencarian umum (FTS5) menemukan sesuatu — tampilkan sebagai "yang aku temukan" | "Grid", "1312" |
-| `SEARCH_CHARACTER` | Cari karakter berdasarkan nama | "siapa Grid?", "cari karakter Luna" |
-| `SEARCH_UNIVERSE` | Cari universe/semesta | "cari universe Astellia" |
-| `SEARCH_EVENT` | Cari event/timeline | "event apa aja di universe ini?", "kronologi perang besar" |
-| `SEARCH_NOTE` | Cari catatan | "cari catatan tentang Grid" |
-| `SEARCH_DISCUSSION` | Cari diskusi tersimpan | "diskusi tentang ending Overgeared" |
-| `SEARCH_THEORY` | Cari teori | "teori tentang identitas Yura" |
-| `GET_PROGRESS` | Progres baca/tonton aktif | "lagi baca apa?", "udah sampai chapter berapa?" |
-| `GET_LIBRARY_STATS` | Statistik library (jumlah karya, karakter, teori, …) | "ada berapa judul di library?", "statistik library" |
-| `FIND_INCOMPLETE_DATA` | Data yang belum lengkap (tanpa cover/deskripsi/rating, teori belum terjawab, …) | "karya apa yang belum ada cover?", "cek library, ada yang kurang?" |
-| `FIND_DUPLICATES` | Karya yang judulnya sama setelah dinormalisasi | "ada karya duplikat?" |
-| `CREATE_NOTE` | Usulkan catatan baru (mutasi, dua langkah) | "tambah catatan buat Grid" |
-| `UPDATE_PROGRESS` | Usulkan update chapter/episode/volume/season (mutasi, dua langkah) | "update chapter 120 buat Overgeared" |
-| `UPDATE_WORK_STATUS` | Usulkan ubah status baca/tonton (mutasi, dua langkah) | "tandai Overgeared selesai" |
-| `CREATE_THEORY` | Usulkan teori baru (mutasi, dua langkah) | "tambah teori soal Yura" |
-| `CREATE_DISCUSSION` | Usulkan diskusi baru (mutasi, dua langkah) | "mulai diskusi tentang endingnya" |
-| `ADD_TO_COLLECTION` | Usulkan tambah item ke koleksi (mutasi, dua langkah) | "masukin Grid ke koleksi favorit" |
-| `HELP` | Daftar kemampuan PELY | "bantu", "kamu bisa apa aja?" |
-| `UNKNOWN` | Tidak ada pola yang cocok **dan** pencarian umum (FTS5) juga kosong; PELY bilang belum paham + beri 2–3 contoh pertanyaan | (pesan apa pun di luar pola di atas dan di luar isi library) |
+| Intent                 | Yang dilakukan                                                                                                                                                                                                 | Contoh pertanyaan                                                                                          |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `GET_RELATIONSHIPS`    | Pasangan romantis karakter dari `character_relationships` (tipe `partner`); "istri" vs "pacar" dibedakan dari deskripsi relasi di data ("bukan istri" = pacar, "Istri …; nikah ch. …" = istri) — tidak ditebak | "istri Grid ada berapa?", "pacar Leo siapa?", "pasangan Zheng Yu siapa?"                                   |
+| `SEARCH_WORK`          | Cari karya berdasarkan judul/kata kunci, atau kombinasi filter media type + genre + status + progress                                                                                                          | "cari novel Overgeared", "manhwa harem ongoing yang belum gue baca", "drama romance yang belum gue tonton" |
+| `SEARCH_FALLBACK`      | Tidak ada intent yang cocok, tapi pencarian umum (FTS5) menemukan sesuatu — tampilkan sebagai "yang aku temukan"                                                                                               | "Grid", "1312"                                                                                             |
+| `SEARCH_CHARACTER`     | Cari karakter berdasarkan nama                                                                                                                                                                                 | "siapa Grid?", "cari karakter Luna"                                                                        |
+| `SEARCH_UNIVERSE`      | Cari universe/semesta                                                                                                                                                                                          | "cari universe Astellia"                                                                                   |
+| `SEARCH_EVENT`         | Cari event/timeline                                                                                                                                                                                            | "event apa aja di universe ini?", "kronologi perang besar"                                                 |
+| `SEARCH_NOTE`          | Cari catatan                                                                                                                                                                                                   | "cari catatan tentang Grid"                                                                                |
+| `SEARCH_DISCUSSION`    | Cari diskusi tersimpan                                                                                                                                                                                         | "diskusi tentang ending Overgeared"                                                                        |
+| `SEARCH_THEORY`        | Cari teori                                                                                                                                                                                                     | "teori tentang identitas Yura"                                                                             |
+| `GET_PROGRESS`         | Progres baca/tonton aktif                                                                                                                                                                                      | "lagi baca apa?", "udah sampai chapter berapa?"                                                            |
+| `GET_LIBRARY_STATS`    | Statistik library (jumlah karya, karakter, teori, …)                                                                                                                                                           | "ada berapa judul di library?", "statistik library"                                                        |
+| `FIND_INCOMPLETE_DATA` | Data yang belum lengkap (tanpa cover/deskripsi/rating, teori belum terjawab, …)                                                                                                                                | "karya apa yang belum ada cover?", "cek library, ada yang kurang?"                                         |
+| `FIND_DUPLICATES`      | Karya yang judulnya sama setelah dinormalisasi                                                                                                                                                                 | "ada karya duplikat?"                                                                                      |
+| `CREATE_NOTE`          | Usulkan catatan baru (mutasi, dua langkah)                                                                                                                                                                     | "tambah catatan buat Grid"                                                                                 |
+| `UPDATE_PROGRESS`      | Usulkan update chapter/episode/volume/season (mutasi, dua langkah)                                                                                                                                             | "update chapter 120 buat Overgeared"                                                                       |
+| `UPDATE_WORK_STATUS`   | Usulkan ubah status baca/tonton (mutasi, dua langkah)                                                                                                                                                          | "tandai Overgeared selesai"                                                                                |
+| `CREATE_THEORY`        | Usulkan teori baru (mutasi, dua langkah)                                                                                                                                                                       | "tambah teori soal Yura"                                                                                   |
+| `CREATE_DISCUSSION`    | Usulkan diskusi baru (mutasi, dua langkah)                                                                                                                                                                     | "mulai diskusi tentang endingnya"                                                                          |
+| `ADD_TO_COLLECTION`    | Usulkan tambah item ke koleksi (mutasi, dua langkah)                                                                                                                                                           | "masukin Grid ke koleksi favorit"                                                                          |
+| `HELP`                 | Daftar kemampuan PELY                                                                                                                                                                                          | "bantu", "kamu bisa apa aja?"                                                                              |
+| `UNKNOWN`              | Tidak ada pola yang cocok **dan** pencarian umum (FTS5) juga kosong; PELY bilang belum paham + beri 2–3 contoh pertanyaan                                                                                      | (pesan apa pun di luar pola di atas dan di luar isi library)                                               |
 
 Tips: sebut nama karya/karakter dengan jelas, atau pakai tanda kutip
 untuk subjeknya — mis. `cari teori tentang "Yura"` — supaya PELY

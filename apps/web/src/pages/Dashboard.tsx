@@ -1,75 +1,165 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import {
-  BookOpen,
-  CheckCircle2,
-  Globe,
-  Inbox,
-  Lightbulb,
-  MessagesSquare,
-  NotebookPen,
-  PlayCircle,
-  History,
-  Star,
-  Target,
-  Users,
-} from 'lucide-react';
+import { Inbox, Plus, Star } from 'lucide-react';
 import { getDashboard } from '../lib/api';
-import { getInsights, INSIGHT_CATEGORIES, totalInsights } from '../lib/insights';
-import { listCharacters, listWikiPages, useWorkOptions } from '../lib/knowledge';
+import { getInsights, totalInsights } from '../lib/insights';
+import { listCharacters, listWikiPages } from '../lib/knowledge';
+import { listNotes, progressStatusMeta, updateProgress, type Progress } from '../lib/tracking';
 import {
-  getProgressStats,
-  listNotes,
-  listProgress,
-  progressStatusMeta,
-  progressWorkTitle,
-} from '../lib/tracking';
-import { PROGRESS_STATUSES } from '@pfl/shared';
-import { Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
-import { MEDIA_TABS } from './Library';
-import { formatMediaTypeLabel } from '../lib/labels';
+  listAllProgress,
+  listAllWorks,
+  positionLabel,
+  positionPercent,
+  progressPositionField,
+} from '../lib/personalList';
+import { resolveCoverSrc } from '../lib/covers';
+import type { Work } from '../lib/works';
+import { CoverImage } from '../components/CoverImage';
+import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
+import {
+  formatMediaCountryLabel,
+  formatMediaTypeLabel,
+  formatWorkStatusLabel,
+} from '../lib/labels';
 
-const STAT_CARDS = [
-  { key: 'works', label: 'Karya', icon: BookOpen },
-  { key: 'characters', label: 'Karakter', icon: Users },
-  { key: 'wikiPages', label: 'Ensiklopedia (Wiki)', icon: BookOpen },
-  { key: 'universes', label: 'Semesta', icon: Globe },
-  { key: 'events', label: 'Peristiwa', icon: History },
-  { key: 'notes', label: 'Catatan', icon: NotebookPen },
-  { key: 'discussions', label: 'Diskusi', icon: MessagesSquare },
-  { key: 'theories', label: 'Teori', icon: Lightbulb },
-  { key: 'inProgress', label: 'Sedang Berjalan', icon: PlayCircle },
-  { key: 'completed', label: 'Selesai', icon: CheckCircle2 },
+/**
+ * Dasbor (redesain v1.8.1) — yang penting duluan, efektif tanpa
+ * scroll jauh:
+ * 1. Lanjut Baca/Tonton (progress aktif, urut terakhir update, +1 cepat)
+ * 2. Ringkasan status ringkas (klik -> List Saya terfilter)
+ * 3. Rencana Berikutnya (status Rencana siap dimulai)
+ * 4. Breakdown media terpisah + hitungan (klik -> Perpustakaan)
+ * 5. Mini: rating tertinggi, aktivitas terakhir, baru ditambahkan
+ * Statistik Karakter/Semesta/Peristiwa/dll bukan kartu besar lagi —
+ * satu baris ringkas kecil di paling bawah.
+ *
+ * Data dari endpoint yang ada: /dashboard (counts + recentlyAdded),
+ * /works + /progress (semua halaman, pola List Saya/Ranking).
+ * Halaman ini hanya ada di router privat — progress personal tidak
+ * masuk bundle/rute publik.
+ */
+
+const MEDIA_BREAKDOWN_ORDER = [
+  'manga',
+  'manhwa',
+  'manhua',
+  'light_novel',
+  'novel',
+  'drama',
+  'anime',
+  'movie',
+  'series',
+  'game',
+  'other',
 ] as const;
 
+/** Tab Perpustakaan untuk tiap tipe (light novel masuk tab Novel,
+ *  film/series masuk tab Drama & Film). */
+const LIBRARY_TAB_FOR_MEDIA: Record<string, string> = {
+  manga: 'manga',
+  manhwa: 'manhwa',
+  manhua: 'manhua',
+  light_novel: 'novel',
+  novel: 'novel',
+  drama: 'drama',
+  anime: 'anime',
+  movie: 'drama',
+  series: 'drama',
+  game: 'game',
+  other: 'other',
+};
+
+const STATUS_SUMMARY = [
+  'reading',
+  'watching',
+  'planned',
+  'completed',
+  'on_hold',
+  'dropped',
+] as const;
+
+function updatedTime(progress: Progress): number {
+  const value = progress.updatedAt ?? progress.createdAt;
+  if (!value) return 0;
+  const numeric = Number(value);
+  return Number.isFinite(numeric) && numeric > 0 ? numeric : Date.parse(value) || 0;
+}
+
+function updatedLabel(progress: Progress): string | null {
+  const time = updatedTime(progress);
+  if (!time) return null;
+  return new Date(time).toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function WorkRow({
+  work,
+  subtitle,
+  percent,
+  action,
+}: {
+  work: Work;
+  subtitle: string;
+  percent?: number | null;
+  action?: React.ReactNode;
+}) {
+  return (
+    <li className="flex items-center gap-3 px-3 py-2.5">
+      <Link to={`/library/${work.id}`} className="shrink-0" aria-hidden="true" tabIndex={-1}>
+        <CoverImage
+          src={resolveCoverSrc(work.coverPath)}
+          alt={`Cover ${work.title}`}
+          title={work.title}
+          className="aspect-[2/3] w-11 rounded object-cover"
+          placeholderClassName="flex aspect-[2/3] w-11 items-center justify-center rounded bg-muted text-xs font-semibold text-[rgb(var(--color-text-muted))]"
+        />
+      </Link>
+      <div className="min-w-0 flex-1">
+        <Link
+          to={`/library/${work.id}`}
+          className="block truncate font-medium leading-snug hover:underline"
+        >
+          {work.title}
+        </Link>
+        <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[rgb(var(--color-text-muted))]">
+          <Badge>{formatMediaCountryLabel(work.mediaType, work.country)}</Badge>
+          <span>{subtitle}</span>
+        </p>
+        {percent !== null && percent !== undefined ? (
+          <div
+            className="mt-1.5 h-1.5 max-w-56 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-valuenow={percent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={`Progress ${work.title} ${percent}%`}
+          >
+            <div className="h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
+          </div>
+        ) : null}
+      </div>
+      {action}
+    </li>
+  );
+}
+
 export default function Dashboard() {
+  const queryClient = useQueryClient();
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ['dashboard'],
     queryFn: getDashboard,
   });
-
-  // Statistik tracking (Fase 5) — query terpisah supaya dashboard yang lama
-  // tetap jalan walau statistik gagal dimuat (retry: false, fallback di bawah).
-  const progressStatsQuery = useQuery({
-    queryKey: ['progress-stats'],
-    queryFn: getProgressStats,
+  const worksQuery = useQuery({ queryKey: ['works', 'all'], queryFn: listAllWorks, retry: false });
+  const progressQuery = useQuery({
+    queryKey: ['progress', 'all'],
+    queryFn: listAllProgress,
     retry: false,
   });
-  const progressStats = progressStatsQuery.data;
 
-  // Lanjutkan: progress aktif terbaru (reading/watching) + judul karyanya.
-  const continueQuery = useQuery({
-    queryKey: ['progress', 'continue'],
-    queryFn: () => listProgress({ sort: 'newest', page: 1, limit: 12 }),
-    retry: false,
-  });
-  const worksQuery = useWorkOptions();
-  const works = worksQuery.data?.items ?? [];
-  const continuing = (continueQuery.data?.items ?? [])
-    .filter((item) => item.status === 'reading' || item.status === 'watching')
-    .slice(0, 5);
-
-  // Baru diperbarui: gabung karakter + wiki + note terbaru, urut updatedAt.
   const recentCharactersQuery = useQuery({
     queryKey: ['characters', 'recent'],
     queryFn: () => listCharacters({ page: 1, limit: 5 }),
@@ -85,6 +175,62 @@ export default function Dashboard() {
     queryFn: () => listNotes({ page: 1, limit: 5 }),
     retry: false,
   });
+  const insightsQuery = useQuery({ queryKey: ['insights'], queryFn: getInsights, retry: false });
+
+  const bumpMutation = useMutation({
+    mutationFn: ({ progress, work }: { progress: Progress; work: Work }) => {
+      const field = progressPositionField(progress, work);
+      return updateProgress(progress.id, { [field]: (progress[field] ?? 0) + 1 });
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['progress'] });
+    },
+  });
+
+  const works = useMemo(() => worksQuery.data ?? [], [worksQuery.data]);
+  const worksById = useMemo(() => new Map(works.map((work) => [work.id, work])), [works]);
+  const progresses = useMemo(() => progressQuery.data ?? [], [progressQuery.data]);
+
+  const continuing = useMemo(
+    () =>
+      progresses
+        .filter((item) => item.status === 'reading' || item.status === 'watching')
+        .filter((item) => worksById.has(item.workId))
+        .sort((a, b) => updatedTime(b) - updatedTime(a))
+        .slice(0, 6),
+    [progresses, worksById],
+  );
+  const planned = useMemo(
+    () =>
+      progresses
+        .filter((item) => item.status === 'planned')
+        .filter((item) => worksById.has(item.workId))
+        .sort((a, b) => updatedTime(b) - updatedTime(a))
+        .slice(0, 5),
+    [progresses, worksById],
+  );
+  const statusCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of progresses) {
+      const key = item.status === 'paused' ? 'on_hold' : item.status;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+  }, [progresses]);
+  const mediaCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const work of works) counts.set(work.mediaType, (counts.get(work.mediaType) ?? 0) + 1);
+    return counts;
+  }, [works]);
+  const topRated = useMemo(
+    () =>
+      works
+        .filter((work) => work.rating !== null && work.rating !== undefined && work.rating > 0)
+        .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || a.title.localeCompare(b.title, 'id'))
+        .slice(0, 5),
+    [works],
+  );
+
   const recentlyUpdated = [
     ...(recentCharactersQuery.data?.items ?? []).map((item) => ({
       id: item.id,
@@ -111,15 +257,7 @@ export default function Dashboard() {
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, 5);
 
-  // PELY Insights: temuan kualitas data dari API (disembunyikan bila
-  // query gagal — retry: false, seksi tidak dirender saat error).
-  const insightsQuery = useQuery({
-    queryKey: ['insights'],
-    queryFn: getInsights,
-    retry: false,
-  });
-  const insights = insightsQuery.data;
-  const insightsTotal = insights ? totalInsights(insights) : 0;
+  const insightsTotal = insightsQuery.data ? totalInsights(insightsQuery.data) : 0;
 
   if (isPending) {
     return (
@@ -129,7 +267,7 @@ export default function Dashboard() {
     );
   }
 
-  if (isError) {
+  if (isError || !data) {
     return (
       <div>
         <PageHeader title="Dasbor" description="Ringkasan perpustakaan kamu." />
@@ -144,239 +282,241 @@ export default function Dashboard() {
 
   return (
     <div>
-      <PageHeader title="Dasbor" description="Ringkasan perpustakaan kamu." />
+      <PageHeader title="Dasbor" description="Yang lagi kamu baca/tonton, dan berikutnya." />
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-3">
-        {STAT_CARDS.map(({ key, label, icon: Icon }) => (
-          <Card key={key}>
-            <div className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-muted))]">
-              <Icon className="h-4 w-4" />
-              {label}
-            </div>
-            <p className="mt-2 text-3xl font-bold tabular-nums">{data[key]}</p>
-          </Card>
-        ))}
-      </div>
-
-      <div className="mt-8">
-        <h2 className="mb-3 text-lg font-semibold">Perpustakaan berdasarkan media</h2>
-        <div className="flex flex-wrap gap-2">
-          {MEDIA_TABS.map((tabDef) => (
-            <Link
-              key={tabDef.id}
-              to={tabDef.id === 'all' ? '/library' : `/library?tab=${tabDef.id}`}
-              className="rounded-full border border-[rgb(var(--color-border))] bg-surface px-3 py-1.5 text-sm font-medium hover:bg-muted"
-            >
-              {tabDef.label}
-            </Link>
-          ))}
-        </div>
-      </div>
-
-      <div className="mt-8">
-        <h2 className="mb-3 text-lg font-semibold">Pelacakan</h2>
-        {progressStats ? (
-          <>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-              <Card>
-                <div className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-muted))]">
-                  <Target className="h-4 w-4" />
-                  Dilacak
-                </div>
-                <p className="mt-2 text-3xl font-bold tabular-nums">{progressStats.totalTracked}</p>
-              </Card>
-              <Card>
-                <div className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-muted))]">
-                  <BookOpen className="h-4 w-4" />
-                  Total chapter
-                </div>
-                <p className="mt-2 text-3xl font-bold tabular-nums">
-                  {progressStats.totalChapters.toLocaleString('id-ID')}
-                </p>
-              </Card>
-              <Card>
-                <div className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-muted))]">
-                  <PlayCircle className="h-4 w-4" />
-                  Total episode
-                </div>
-                <p className="mt-2 text-3xl font-bold tabular-nums">
-                  {progressStats.totalEpisodes.toLocaleString('id-ID')}
-                </p>
-              </Card>
-              <Card>
-                <div className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-muted))]">
-                  <Star className="h-4 w-4" />
-                  Rata-rata rating
-                </div>
-                <p className="mt-2 text-3xl font-bold tabular-nums">
-                  {progressStats.averageRating !== null
-                    ? `${progressStats.averageRating}/100`
-                    : '—'}
-                </p>
-              </Card>
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {PROGRESS_STATUSES.map((status) => {
-                const count = progressStats.byStatus[status] ?? 0;
-                if (count === 0) return null;
-                return (
-                  <span
-                    key={status}
-                    className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium"
-                  >
-                    {progressStatusMeta(status).label}: {count}
-                  </span>
-                );
-              })}
-              <Link to="/list" className="text-sm font-medium text-accent hover:underline">
-                Lihat List Saya →
-              </Link>
-            </div>
-          </>
-        ) : progressStatsQuery.isPending ? (
-          <div className="flex items-center py-4">
-            <Spinner className="h-6 w-6" />
-          </div>
-        ) : (
-          <p className="text-sm text-[rgb(var(--color-text-muted))]">
-            Statistik pelacakan belum tersedia.
-          </p>
-        )}
-      </div>
-
-      <div className="mt-8">
+      {/* 1. Lanjut Baca/Tonton */}
+      <section aria-label="Lanjut Baca/Tonton">
         <div className="mb-3 flex items-baseline justify-between gap-2">
-          <h2 className="text-lg font-semibold">Lanjutkan</h2>
+          <h2 className="text-lg font-semibold">Lanjut Baca/Tonton</h2>
           <Link to="/list" className="text-sm font-medium text-accent hover:underline">
-            Lihat List Saya →
+            List Saya →
           </Link>
         </div>
-        {continueQuery.isPending ? (
+        {progressQuery.isPending || worksQuery.isPending ? (
           <div className="flex items-center py-4">
             <Spinner className="h-6 w-6" />
           </div>
         ) : continuing.length === 0 ? (
-          <p className="text-sm text-[rgb(var(--color-text-muted))]">
-            Tidak ada bacaan/tontonan aktif — mulai dari Pelacak.
-          </p>
+          <Card>
+            <p className="text-sm text-[rgb(var(--color-text-muted))]">
+              Belum ada yang lagi dibaca/ditonton — mulai dari Rencana di bawah atau List Saya.
+            </p>
+          </Card>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {continuing.map((item) => {
-              const parts: string[] = [];
-              if (item.currentChapter !== null && item.currentChapter !== undefined) {
-                parts.push(`Ch. ${item.currentChapter}`);
-              }
-              if (item.currentEpisode !== null && item.currentEpisode !== undefined) {
-                parts.push(`Ep. ${item.currentEpisode}`);
-              }
-              if (item.currentVolume !== null && item.currentVolume !== undefined) {
-                parts.push(`Vol. ${item.currentVolume}`);
-              }
-              if (item.currentSeason !== null && item.currentSeason !== undefined) {
-                parts.push(`S${item.currentSeason}`);
-              }
-              return (
-                <Link key={item.id} to="/list">
-                  <Card className="h-full transition-shadow hover:shadow-md">
-                    <p className="font-medium">{progressWorkTitle(item, works)}</p>
-                    <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">
-                      {parts.length > 0 ? parts.join(' · ') : 'Belum mulai'}
-                      {` · ${progressStatusMeta(item.status).label}`}
-                    </p>
-                  </Card>
-                </Link>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      <div className="mt-8">
-        <h2 className="mb-3 text-lg font-semibold">Baru diperbarui</h2>
-        {recentlyUpdated.length === 0 ? (
-          <p className="text-sm text-[rgb(var(--color-text-muted))]">
-            Belum ada karakter, wiki, atau catatan terbaru.
-          </p>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {recentlyUpdated.map((item) => (
-              <Link key={`${item.kind}-${item.id}`} to={item.href}>
-                <Card className="h-full transition-shadow hover:shadow-md">
-                  <p className="text-xs uppercase tracking-wide text-[rgb(var(--color-text-muted))]">
-                    {item.kind}
-                  </p>
-                  <p className="mt-1 font-medium">{item.label}</p>
-                </Card>
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {insightsQuery.isError ? null : (
-        <div className="mt-8">
-          <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h2 className="text-lg font-semibold">Wawasan PELY</h2>
-            <Link to="/settings?tab=kesehatan" className="text-sm font-medium text-accent hover:underline">
-              Lihat Kualitas Data →
-            </Link>
-          </div>
-          {insightsQuery.isPending || !insights ? (
-            <div className="flex items-center py-4">
-              <Spinner className="h-6 w-6" />
-            </div>
-          ) : insightsTotal === 0 ? (
-            <Card>
-              <p className="text-sm">Data bersih — tidak ada temuan kualitas data.</p>
-            </Card>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {INSIGHT_CATEGORIES.map(({ key, label }) => {
-                const count = insights.counts[key] ?? 0;
-                if (count === 0) return null;
-                const first = insights.items[key]?.[0];
+          <Card className="p-0">
+            <ul className="divide-y divide-[rgb(var(--color-border))]">
+              {continuing.map((progress) => {
+                const work = worksById.get(progress.workId);
+                if (!work) return null;
+                const updated = updatedLabel(progress);
                 return (
-                  <Link key={key} to="/settings?tab=kesehatan">
-                    <Card className="h-full transition-shadow hover:shadow-md">
-                      <p className="text-sm text-[rgb(var(--color-text-muted))]">{label}</p>
-                      <p className="mt-1 text-3xl font-bold tabular-nums">{count}</p>
-                      {first ? (
-                        <p className="mt-1 truncate text-sm text-[rgb(var(--color-text-muted))]">
-                          contoh: {first.label}
-                        </p>
-                      ) : null}
-                    </Card>
-                  </Link>
+                  <WorkRow
+                    key={progress.id}
+                    work={work}
+                    subtitle={`${positionLabel(progress, work)} · ${progressStatusMeta(progress.status).label}${updated ? ` · update ${updated}` : ''}`}
+                    percent={positionPercent(progress, work)}
+                    action={
+                      <Button
+                        variant="ghost"
+                        className="min-h-11 shrink-0 px-3 py-2 text-xs"
+                        aria-label={`Tambah progress ${work.title} +1`}
+                        disabled={bumpMutation.isPending}
+                        onClick={() => bumpMutation.mutate({ progress, work })}
+                      >
+                        <Plus className="h-3 w-3" aria-hidden="true" /> +1
+                      </Button>
+                    }
+                  />
                 );
               })}
-            </div>
-          )}
-        </div>
+            </ul>
+          </Card>
+        )}
+        {bumpMutation.isError ? (
+          <p className="mt-2 text-sm text-red-600" role="alert">
+            Gagal memperbarui progress. Coba lagi.
+          </p>
+        ) : null}
+      </section>
+
+      {/* 2. Ringkasan status ringkas */}
+      <div className="mt-4 flex flex-wrap items-center gap-2" aria-label="Ringkasan status">
+        {STATUS_SUMMARY.map((status) => {
+          const count = statusCounts.get(status) ?? 0;
+          if (count === 0) return null;
+          return (
+            <Link
+              key={status}
+              to={`/list?status=${status}`}
+              className="inline-flex min-h-9 items-center rounded-full bg-muted px-3 py-1 text-xs font-medium hover:underline"
+            >
+              {formatWorkStatusLabel(status)}: {count}
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* 3. Rencana Berikutnya */}
+      {planned.length > 0 && (
+        <section aria-label="Rencana Berikutnya" className="mt-8">
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="text-lg font-semibold">Rencana Berikutnya</h2>
+            <Link
+              to="/list?status=planned"
+              className="text-sm font-medium text-accent hover:underline"
+            >
+              Semua Rencana →
+            </Link>
+          </div>
+          <Card className="p-0">
+            <ul className="divide-y divide-[rgb(var(--color-border))]">
+              {planned.map((progress) => {
+                const work = worksById.get(progress.workId);
+                if (!work) return null;
+                return (
+                  <WorkRow
+                    key={progress.id}
+                    work={work}
+                    subtitle={formatWorkStatusLabel('planned')}
+                  />
+                );
+              })}
+            </ul>
+          </Card>
+        </section>
       )}
 
-      <div className="mt-8">
-        <h2 className="mb-3 text-lg font-semibold">Baru ditambahkan</h2>
-        {data.recentlyAdded.length === 0 ? (
-          <EmptyState
-            icon={<Inbox className="h-8 w-8" />}
-            title="Belum ada judul — tambahkan dari Perpustakaan"
-            description="Judul yang baru kamu tambahkan akan muncul di sini."
-          />
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {data.recentlyAdded.slice(0, 5).map((item) => (
-              <Link key={item.id} to={`/library/${item.id}`}>
-                <Card className="h-full transition-shadow hover:shadow-md">
-                  <p className="font-medium">{item.title}</p>
-                  <p className="mt-1 text-sm capitalize text-[rgb(var(--color-text-muted))]">
-                    {formatMediaTypeLabel(item.mediaType)}
-                  </p>
-                </Card>
+      {/* 4. Breakdown media terpisah + hitungan */}
+      <section aria-label="Perpustakaan berdasarkan media" className="mt-8">
+        <h2 className="mb-3 text-lg font-semibold">Perpustakaan berdasarkan media</h2>
+        <div className="flex flex-wrap gap-2">
+          {MEDIA_BREAKDOWN_ORDER.map((type) => {
+            const count = mediaCounts.get(type) ?? 0;
+            if (count === 0) return null;
+            return (
+              <Link
+                key={type}
+                to={`/library?tab=${LIBRARY_TAB_FOR_MEDIA[type] ?? 'all'}`}
+                className="inline-flex min-h-9 items-center rounded-full border border-[rgb(var(--color-border))] bg-surface px-3 py-1.5 text-sm font-medium hover:bg-muted"
+              >
+                {formatMediaTypeLabel(type)} ({count})
               </Link>
-            ))}
-          </div>
+            );
+          })}
+          <Link
+            to="/library"
+            className="inline-flex min-h-9 items-center rounded-full border border-[rgb(var(--color-border))] bg-surface px-3 py-1.5 text-sm font-medium hover:bg-muted"
+          >
+            Semua ({works.length || data.works})
+          </Link>
+        </div>
+      </section>
+
+      {/* 5. Mini: rating tertinggi + aktivitas + baru ditambahkan */}
+      <div className="mt-8 grid gap-6 lg:grid-cols-3">
+        {topRated.length > 0 && (
+          <section aria-label="Rating tertinggi">
+            <div className="mb-3 flex items-baseline justify-between gap-2">
+              <h2 className="text-base font-semibold">Rating Tertinggi</h2>
+              <Link to="/ranking" className="text-sm font-medium text-accent hover:underline">
+                Ranking →
+              </Link>
+            </div>
+            <Card className="p-0">
+              <ul className="divide-y divide-[rgb(var(--color-border))]">
+                {topRated.map((work) => (
+                  <li key={work.id} className="flex items-center gap-2 px-3 py-2">
+                    <Link
+                      to={`/library/${work.id}`}
+                      className="min-w-0 flex-1 truncate text-sm font-medium hover:underline"
+                    >
+                      {work.title}
+                    </Link>
+                    <span className="flex shrink-0 items-center gap-1 text-sm text-[rgb(var(--color-text-muted))]">
+                      <Star className="h-3.5 w-3.5" aria-hidden="true" />
+                      {work.rating}/100
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </section>
         )}
+
+        <section aria-label="Aktivitas terakhir">
+          <h2 className="mb-3 text-base font-semibold">Aktivitas Terakhir</h2>
+          {recentlyUpdated.length === 0 ? (
+            <p className="text-sm text-[rgb(var(--color-text-muted))]">
+              Belum ada karakter, wiki, atau catatan terbaru.
+            </p>
+          ) : (
+            <Card className="p-0">
+              <ul className="divide-y divide-[rgb(var(--color-border))]">
+                {recentlyUpdated.map((item) => (
+                  <li key={`${item.kind}-${item.id}`} className="px-3 py-2">
+                    <Link to={item.href} className="block hover:underline">
+                      <span className="text-xs text-[rgb(var(--color-text-muted))]">
+                        {item.kind}
+                      </span>
+                      <span className="block truncate text-sm font-medium">{item.label}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+          {!insightsQuery.isError && insightsQuery.data ? (
+            <p className="mt-3 text-sm text-[rgb(var(--color-text-muted))]">
+              {insightsTotal === 0 ? (
+                'Data bersih — tidak ada temuan kualitas data.'
+              ) : (
+                <>
+                  Wawasan PELY: {insightsTotal} temuan kualitas data.{' '}
+                  <Link
+                    to="/settings?tab=kesehatan"
+                    className="font-medium text-accent hover:underline"
+                  >
+                    Lihat →
+                  </Link>
+                </>
+              )}
+            </p>
+          ) : null}
+        </section>
+
+        <section aria-label="Baru ditambahkan">
+          <h2 className="mb-3 text-base font-semibold">Baru Ditambahkan</h2>
+          {data.recentlyAdded.length === 0 ? (
+            <EmptyState
+              icon={<Inbox className="h-8 w-8" />}
+              title="Belum ada judul — tambahkan dari Perpustakaan"
+              description="Judul yang baru kamu tambahkan akan muncul di sini."
+            />
+          ) : (
+            <Card className="p-0">
+              <ul className="divide-y divide-[rgb(var(--color-border))]">
+                {data.recentlyAdded.slice(0, 5).map((item) => (
+                  <li key={item.id} className="px-3 py-2">
+                    <Link to={`/library/${item.id}`} className="block hover:underline">
+                      <span className="block truncate text-sm font-medium">{item.title}</span>
+                      <span className="text-xs text-[rgb(var(--color-text-muted))]">
+                        {formatMediaTypeLabel(item.mediaType)}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </section>
       </div>
+
+      {/* Statistik lain: satu baris ringkas kecil, bukan kartu besar. */}
+      <p className="mt-8 text-xs text-[rgb(var(--color-text-muted))]">
+        Karya {data.works} · Wiki {data.wikiPages} · Karakter {data.characters} · Semesta{' '}
+        {data.universes} · Peristiwa {data.events} · Catatan {data.notes} · Diskusi{' '}
+        {data.discussions} · Teori {data.theories}
+      </p>
     </div>
   );
 }
