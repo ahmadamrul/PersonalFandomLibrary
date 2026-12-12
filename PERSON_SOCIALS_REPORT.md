@@ -38,9 +38,9 @@ ini.
   `PUBLIC_GET_PREFIXES`, jadi tidak ada perubahan mode-guard.
   Orang tidak ada → 404.
 - `POST /api/persons/:id/socials` — body `{ platform*,
-  handle?, url*, verified? }` (Zod ketat: platform dari daftar
+handle?, url*, verified? }` (Zod ketat: platform dari daftar
   `instagram | weibo | douyin | xiaohongshu | x | tiktok | youtube
-  | other`; URL harus http(s)). Private-only: mode publik → 404
+| other`; URL harus http(s)). Private-only: mode publik → 404
   (guard global), mode privat tanpa sesi → 401. Duplikat (orang,
   platform, url) → 409 `CONFLICT`. Audit log `person_social_add`.
 - `DELETE /api/persons/:id/socials/:socialId` — hapus satu tautan.
@@ -146,15 +146,15 @@ ini.
   `CastManualPanel`, `CastDeleteButton`,
   `PersonSocialsPanel`, `PersonSocialDeleteButton`) semuanya 0.
 - Smoke test live `~/workspace/smoke-pfl-v174/smoke.mts` (DB segar
-  + seed, server API HTTP asli): **12/12 lolos** — 18 migrasi
-  ter-apply, tabel ada, GET kosong, POST instagram terverifikasi,
-  GET 1 item, duplikat 409, platform salah 400, url ftp 400,
-  DELETE + GET kosong + DELETE ulang 404, dan subproses
-  `smoke-auth.mts` 4/4 (POST tanpa sesi → 401, login → 200 +
-  cookie, POST dengan sesi → 200). Pelajaran dari subproses itu:
-  hash password HARUS sudah di env sebelum `config` diimpor
-  (config dibaca sekali saat import) — hash dihitung inline
-  dengan node:crypto, bukan lewat import `hashPassword` dulu.
+  - seed, server API HTTP asli): **12/12 lolos** — 18 migrasi
+    ter-apply, tabel ada, GET kosong, POST instagram terverifikasi,
+    GET 1 item, duplikat 409, platform salah 400, url ftp 400,
+    DELETE + GET kosong + DELETE ulang 404, dan subproses
+    `smoke-auth.mts` 4/4 (POST tanpa sesi → 401, login → 200 +
+    cookie, POST dengan sesi → 200). Pelajaran dari subproses itu:
+    hash password HARUS sudah di env sebelum `config` diimpor
+    (config dibaca sekali saat import) — hash dihitung inline
+    dengan node:crypto, bukan lewat import `hashPassword` dulu.
 
 ## File yang TIDAK ikut di-push (milik worker paralel)
 
@@ -170,12 +170,12 @@ BUKAN bagian v1.7.4 dan TIDAK di-push di sini:
   data bulk apply).
 
 Keputusan soal file-file itu (push terpisah / gabung ke v1.7.5 /
-  tidak jadi) diserahkan ke parent agent. Build v1.7.4 ini TIDAK
-  bergantung pada file-file itu: tidak ada impor dari/ke sana
-  (terverifikasi grep), dan pengisian tautan tetap manual lewat UI
-  setelah deploy. Perubahan `docker/api.Dockerfile` di workdir
-  juga TIDAK di-push — deploy homelab di bawah memakai pull dari
-  main seperti biasa.
+tidak jadi) diserahkan ke parent agent. Build v1.7.4 ini TIDAK
+bergantung pada file-file itu: tidak ada impor dari/ke sana
+(terverifikasi grep), dan pengisian tautan tetap manual lewat UI
+setelah deploy. Perubahan `docker/api.Dockerfile` di workdir
+juga TIDAK di-push — deploy homelab di bawah memakai pull dari
+main seperti biasa.
 
 ## Perintah deploy (untuk prompt Gemini)
 
