@@ -16,18 +16,16 @@
  * `pnpm build` tanpa env tetap berperilaku seperti sekarang.
  */
 
-export type AppMode = "public" | "private";
+export type AppMode = 'public' | 'private';
 
 /** Murni + teruji: ubah nilai env mentah menjadi varian build. */
 export function resolveAppMode(raw: string | undefined): AppMode {
-  return raw === "public" ? "public" : "private";
+  return raw === 'public' ? 'public' : 'private';
 }
 
 /** Varian build ini, di-inline Vite sebagai literal saat build. */
-export const APP_MODE: AppMode = resolveAppMode(
-  import.meta.env.VITE_APP_MODE,
-);
+export const APP_MODE: AppMode = resolveAppMode(import.meta.env.VITE_APP_MODE);
 
 /** True hanya di build publik. Dipakai halaman/nav bersama untuk
  *  menyembunyikan tombol tambah/edit/hapus dan query data personal. */
-export const IS_PUBLIC_BUILD = APP_MODE === "public";
+export const IS_PUBLIC_BUILD = APP_MODE === 'public';
