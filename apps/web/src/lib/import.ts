@@ -1,4 +1,4 @@
-import { request } from "./works";
+import { request } from './works';
 
 /**
  * Client Import + Auto-Metadata (round 4, UI saja).
@@ -14,7 +14,7 @@ import { request } from "./works";
  * asli API, supaya halaman bisa menampilkannya apa adanya.
  */
 
-export type MetadataProvider = "jikan" | "tmdb";
+export type MetadataProvider = 'jikan' | 'tmdb';
 
 /** Satu item Arsip Buku Gua (format JSON import). */
 export interface ArsipItem {
@@ -107,51 +107,51 @@ export function parseArsipJson(text: string): ArsipItem[] {
   try {
     parsed = JSON.parse(text) as unknown;
   } catch {
-    throw new Error("JSON tidak valid — periksa lagi isi file/teks.");
+    throw new Error('JSON tidak valid — periksa lagi isi file/teks.');
   }
   const rawItems = Array.isArray(parsed)
     ? parsed
     : parsed !== null &&
-        typeof parsed === "object" &&
+        typeof parsed === 'object' &&
         Array.isArray((parsed as { items?: unknown }).items)
       ? ((parsed as { items: unknown[] }).items as unknown[])
       : null;
   if (rawItems === null) {
     throw new Error(
-      "Format tidak dikenali — JSON harus berupa array item atau objek {items: [...]}.",
+      'Format tidak dikenali — JSON harus berupa array item atau objek {items: [...]}.',
     );
   }
   if (rawItems.length === 0) {
-    throw new Error("Tidak ada item untuk diimpor.");
+    throw new Error('Tidak ada item untuk diimpor.');
   }
   return rawItems as ArsipItem[];
 }
 
 /** Baca isi file sebagai teks (File.text() + fallback FileReader). */
 export function readFileText(file: File): Promise<string> {
-  if (typeof file.text === "function") return file.text();
+  if (typeof file.text === 'function') return file.text();
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(new Error("Gagal membaca file."));
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(new Error('Gagal membaca file.'));
     reader.readAsText(file);
   });
 }
 
 export function previewArsip(items: ArsipItem[]): Promise<ArsipPreviewResult> {
-  return request<ArsipPreviewResult>("/import/arsip/preview", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ source: "arsip", items }),
+  return request<ArsipPreviewResult>('/import/arsip/preview', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ source: 'arsip', items }),
   });
 }
 
 /** Varian multipart: kirim file JSON apa adanya ke endpoint preview. */
 export function previewArsipFile(file: File): Promise<ArsipPreviewResult> {
   const form = new FormData();
-  form.append("file", file);
-  return request<ArsipPreviewResult>("/import/arsip/preview", {
-    method: "POST",
+  form.append('file', file);
+  return request<ArsipPreviewResult>('/import/arsip/preview', {
+    method: 'POST',
     body: form,
   });
 }
@@ -160,9 +160,9 @@ export function confirmArsip(
   items: ArsipItem[],
   opts: { downloadCovers?: boolean; skipDuplicates?: boolean } = {},
 ): Promise<ArsipImportResult> {
-  return request<ArsipImportResult>("/import/arsip", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+  return request<ArsipImportResult>('/import/arsip', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       items,
       downloadCovers: opts.downloadCovers ?? true,
@@ -178,17 +178,14 @@ export function confirmArsip(
  * memakai "movie" bukan "film" — jadi tipe yang tidak berlaku
  * dihilangkan saja (API memakai default-nya: semua manga / TV).
  */
-function normalizeLookupType(
-  provider: MetadataProvider,
-  type?: string,
-): string | undefined {
+function normalizeLookupType(provider: MetadataProvider, type?: string): string | undefined {
   if (!type) return undefined;
-  if (provider === "jikan") {
-    if (type === "anime") return "anime";
-    if (["manga", "manhwa", "manhua", "novel"].includes(type)) return type;
+  if (provider === 'jikan') {
+    if (type === 'anime') return 'anime';
+    if (['manga', 'manhwa', 'manhua', 'novel'].includes(type)) return type;
     return undefined;
   }
-  if (type === "film") return "movie";
+  if (type === 'film') return 'movie';
   return undefined;
 }
 
@@ -199,9 +196,9 @@ export function lookupMetadata(
   limit?: number,
 ): Promise<MetadataLookupResult> {
   const apiType = normalizeLookupType(provider, type);
-  return request<MetadataLookupResult>("/import/lookup", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+  return request<MetadataLookupResult>('/import/lookup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       provider,
       query,
@@ -217,9 +214,9 @@ export function confirmMetadata(
   overrides?: { mediaType?: string; status?: string; title?: string },
   mediaTypeHint?: string,
 ): Promise<MetadataConfirmResult> {
-  return request<MetadataConfirmResult>("/import/confirm", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+  return request<MetadataConfirmResult>('/import/confirm', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       provider,
       externalId,
