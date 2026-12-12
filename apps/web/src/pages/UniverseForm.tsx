@@ -1,14 +1,14 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   createUniverse,
   getUniverse,
   updateUniverse,
   useWorkOptions,
   type UniverseInput,
-} from "../lib/knowledge";
-import { Button, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
+} from '../lib/knowledge';
+import { Button, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
 
 interface FormState {
   name: string;
@@ -16,13 +16,13 @@ interface FormState {
   workId: string;
 }
 
-const EMPTY_FORM: FormState = { name: "", description: "", workId: "" };
+const EMPTY_FORM: FormState = { name: '', description: '', workId: '' };
 
 const selectClass =
-  "w-full rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent";
+  'w-full rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent';
 
-const labelClass = "mb-1 block text-sm font-medium";
-const fieldClass = "mb-4";
+const labelClass = 'mb-1 block text-sm font-medium';
+const fieldClass = 'mb-4';
 
 export default function UniverseForm() {
   const { id } = useParams<{ id: string }>();
@@ -35,8 +35,8 @@ export default function UniverseForm() {
   const [loadedId, setLoadedId] = useState<string | null>(null);
 
   const { data: existing, isPending: isLoadingExisting } = useQuery({
-    queryKey: ["universe", id],
-    queryFn: () => getUniverse(id ?? ""),
+    queryKey: ['universe', id],
+    queryFn: () => getUniverse(id ?? ''),
     enabled: isEdit,
   });
 
@@ -48,7 +48,7 @@ export default function UniverseForm() {
       setForm({
         name: existing.name,
         description: existing.description,
-        workId: existing.workId ?? "",
+        workId: existing.workId ?? '',
       });
       setLoadedId(existing.id);
     }
@@ -56,9 +56,9 @@ export default function UniverseForm() {
 
   const mutation = useMutation({
     mutationFn: (input: UniverseInput) =>
-      isEdit ? updateUniverse(id ?? "", input) : createUniverse(input),
+      isEdit ? updateUniverse(id ?? '', input) : createUniverse(input),
     onSuccess: (saved) => {
-      void queryClient.invalidateQueries({ queryKey: ["universes"] });
+      void queryClient.invalidateQueries({ queryKey: ['universes'] });
       navigate(`/universes/${saved.id}`);
     },
   });
@@ -70,7 +70,7 @@ export default function UniverseForm() {
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const nextErrors: Record<string, string> = {};
-    if (!form.name.trim()) nextErrors.name = "Nama wajib diisi.";
+    if (!form.name.trim()) nextErrors.name = 'Nama wajib diisi.';
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
@@ -104,7 +104,7 @@ export default function UniverseForm() {
   return (
     <div>
       <PageHeader
-        title={isEdit ? "Edit Universe" : "Tambah Universe"}
+        title={isEdit ? 'Edit Universe' : 'Tambah Universe'}
         description="Nama dan deskripsi dunia beserta aturan dan lore-nya."
       />
       <form onSubmit={handleSubmit} className="max-w-3xl">
@@ -115,7 +115,7 @@ export default function UniverseForm() {
           <Input
             id="universe-name"
             value={form.name}
-            onChange={(event) => set("name")(event.target.value)}
+            onChange={(event) => set('name')(event.target.value)}
             placeholder="Nama universe"
           />
           {errors.name ? <p className="mt-1 text-sm text-red-600">{errors.name}</p> : null}
@@ -130,7 +130,7 @@ export default function UniverseForm() {
             aria-label="Karya terkait"
             className={selectClass}
             value={form.workId}
-            onChange={(event) => set("workId")(event.target.value)}
+            onChange={(event) => set('workId')(event.target.value)}
           >
             <option value="">Tanpa karya</option>
             {works.map((work) => (
@@ -149,7 +149,7 @@ export default function UniverseForm() {
             id="universe-description"
             rows={6}
             value={form.description}
-            onChange={(event) => set("description")(event.target.value)}
+            onChange={(event) => set('description')(event.target.value)}
             placeholder="Gambaran dunia ini…"
             className="w-full rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none placeholder:text-[rgb(var(--color-text-muted))] focus:ring-2 focus:ring-accent"
           />
@@ -157,17 +157,15 @@ export default function UniverseForm() {
 
         {mutation.isError ? (
           <p className="mb-4 text-sm text-red-600">
-            {mutation.error instanceof Error
-              ? mutation.error.message
-              : "Gagal menyimpan universe."}
+            {mutation.error instanceof Error ? mutation.error.message : 'Gagal menyimpan universe.'}
           </p>
         ) : null}
 
         <div className="flex gap-2">
           <Button type="submit" disabled={mutation.isPending}>
-            {mutation.isPending ? "Menyimpan…" : "Simpan"}
+            {mutation.isPending ? 'Menyimpan…' : 'Simpan'}
           </Button>
-          <Link to={isEdit ? `/universes/${id}` : "/universes"}>
+          <Link to={isEdit ? `/universes/${id}` : '/universes'}>
             <Button type="button" variant="ghost">
               Batal
             </Button>
