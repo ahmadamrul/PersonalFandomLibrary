@@ -211,10 +211,10 @@
       "title": "Contracted All Ancient Divine Weapons"
     },
     {
-      "evidence": "MangaDex API fetch failed, but the WatchDex MangaDex mirror lists Type Manhwa, original language Korean, author Mute, officially on Naver Webtoon (titleId 828880).",
+      "evidence": "MAL (ID 172974) mencantumkan Type: Manhwa, judul Korea 데이워커, serialisasi Naver Webtoon sejak 2 Agu 2024, oleh Sangwook/Nemodol (alias Mute); original webtoon di comic.naver.com titleId 828880. Terkonfirmasi manhwa.",
       "mediaType": "manhwa",
       "originCountry": "Korea",
-      "source": "https://manga.watchdex.cc/m/15501/day-walker",
+      "source": "https://myanimelist.net/manga/172974/Day_Walker",
       "title": "Day Walker"
     },
     {
@@ -239,10 +239,10 @@
       "title": "Global Beast Tamer: I Can See the Path of Evolution"
     },
     {
-      "evidence": "Shinigami API fetch for UUID 401f6add-7c09-408f-bd72-418980258145 failed, so the UUID could not be verified; MAL lists God's Gambit (synonym Gods' Gambit, Korean 신은 주사위 놀이를 하는가?) as Type: Manhwa, serialized on Naver Webtoon.",
+      "evidence": "MAL (ID 164179) mencantumkan Type: Manhwa, sinonim Gods' Gambit, judul Korea 신은 주사위 놀이를 하는가?, serialisasi Naver Webtoon, oleh Hwangdong/Bisamong, 56 chapter, tamat 11 Agu 2024. Terkonfirmasi manhwa.",
       "mediaType": "manhwa",
       "originCountry": "Korea",
-      "source": "https://mangatime.net/catalog/gods-gambit/",
+      "source": "https://myanimelist.net/manga/164179/Gods_Gambit",
       "title": "Gods' Gambit"
     },
     {
@@ -274,10 +274,10 @@
       "title": "Isekai de Cheat Skill wo te ni Shita ore wa, Genjitsu Sekai wo mo Musou Suru ~Level Up wa Jinsei wo Kaeta"
     },
     {
-      "evidence": "Shinigami API fetch for UUID 6915ddaf-380a-47d8-aa8a-c48ba8778db5 returned HTTP 502, so the UUID could not be verified; MAL lists Juvenile Detention Center (synonym Juvenile Prison, Korean 소년교도소) as Type: Manhwa, serialized on Naver Webtoon since Jun 2024.",
+      "evidence": "MAL (ID 171811, Juvenile Detention Center, sinonim Juvenile Prison, Korea 소년교도소) mencantumkan Type: Manhwa, serialisasi Naver Webtoon sejak 29 Jun 2024, oleh Cheongmin/Lee Soo-hyun, penerbit YLab. Terkonfirmasi manhwa.",
       "mediaType": "manhwa",
       "originCountry": "Korea",
-      "source": "https://Myanimelist.net/manga/171811/Juvenile_Detention_Center/news",
+      "source": "https://Myanimelist.net/manga/171811/Juvenile_Detention_Center",
       "title": "Juvenile Prison"
     },
     {
@@ -421,10 +421,10 @@
       "title": "Something as Simple as Reincarnation Can't Fill the Hole in My Heart"
     },
     {
-      "evidence": "Japanese original 百刃の覇者〜最強の流派を継ぐ者〜 (Hyakuha no Hasha) by NOZOMI Kyuuoka, published by SORAJIMA and listed as manga format; not found on MangaDex.",
+      "evidence": "Judul asli Jepang 百刃の覇者〜最強の流派を継ぐ者〜 (Hyakuha no Hasha) oleh NOZOMI Kyuuoka, art SORAJIMA; MangaBaka mencantumkan SORAJIMA sebagai publisher manga dan judul ini sebagai manga (format Manga, source Sorajima TOON). Catatan: judul resmi Inggris 'Heir to the Strongest Style' — judul PFL memakai varian 'Ultimate Style', judul entri dipertahankan agar cocok dengan DB.",
       "mediaType": "manga",
       "originCountry": "Jepang",
-      "source": "https://www.mangakakalot.gg/manga/sovereign-of-a-hundred-blades-heir-to-the-strongest-style",
+      "source": "https://mangabaka.org/publisher/2158/SORAJIMA",
       "title": "Sovereign of a Hundred Blades: Heir to the Ultimate Style"
     },
     {
@@ -470,10 +470,10 @@
       "title": "The Failed Hero Becomes the Great Evil King"
     },
     {
-      "evidence": "Listed as a webtoon on Manga District; its original webtoon is on Naver Series (Korean platform, R19), protagonist Jeongho; not found on MangaDex.",
+      "evidence": "Webtoon asli Korea di Naver Webtoon (titleId 812414) dan Naver Series (R19); protagonis Jeongho; katalog Manga District menempatkannya di Webtoons/Manhwa. Terkonfirmasi manhwa — bukan manga Jepang.",
       "mediaType": "manhwa",
       "originCountry": "Korea",
-      "source": "https://mangadistrict.com/series/the-giantess-who-unleashed-my-inner-monster/",
+      "source": "https://comic.naver.com/webtoon/list?titleId=812414",
       "title": "The Giantess Who Unleashed My Inner Monster"
     },
     {
@@ -484,10 +484,10 @@
       "title": "The Great Heavenly Demon Sovereign"
     },
     {
-      "evidence": "Chinese manhua 反派大师兄，师妹们全是病娇 by Pikapi, listed under the Manhua category; Shinigami API returned 502 twice so the UUID could not be verified.",
+      "evidence": "MangaPark mencantumkan tipe Manhua, diterjemahkan dari bahasa Cina, judul asli 反派大师兄，师妹们全是病娇, oleh Pikapi, ongoing sejak 2021. Terkonfirmasi manhua (Shinigami API 502 saat riset v1.8.2, kini diverifikasi lewat MangaPark).",
       "mediaType": "manhua",
       "originCountry": "Cina",
-      "source": "https://manhuarmtl.com/manga/the-great-villain-senior-brother-and-all-of-his-yandere-junior-sisters/",
+      "source": "https://mangapark.io/title/356792",
       "title": "The Great Villain Senior Brother and All of His Yandere Junior Sisters"
     },
     {
@@ -615,12 +615,26 @@
       "originCountry": "Jepang",
       "source": "https://api.mangadex.org/manga/07125c94-dc35-4064-a676-2cea158a55d6?includes[]=cover_art",
       "title": "Yuusha Party wo Oidasareta Kiyoubinbou ~Party Jijou de Fuyojutsushi wo Yatteita Kenshi, Bannou e to Itaru"
+    },
+    {
+      "evidence": "MAL (ID 147863) mencantumkan Type: Manhwa, judul Korea 나노마신, serialisasi Naver Webtoon sejak 10 Jun 2020, adaptasi web novel Hanjung Wolya, art Geumgang Bulgoe (REDICE Studio). Terlewat di v1.8.1/v1.8.2 — disebut di NANO_MACHINE_PFL_UPDATE.md (karakter Cheon Yeo-Woon dkk. diurus di homelab).",
+      "mediaType": "manhwa",
+      "originCountry": "Korea",
+      "source": "https://myanimelist.net/manga/147863/Nano_Machine",
+      "title": "Nano Machine"
+    },
+    {
+      "evidence": "Wikipedia: Japanese manga series oleh Eiichiro Oda, serialisasi Weekly Shōnen Jump (Shueisha) sejak 22 Jul 1997. Terlewat di v1.8.1/v1.8.2 — disebut di RATINGS_LOG_REPORT.md v1.7.6 sebagai contoh rating personal lama (One Piece 100/100). Keanggotaan di library disimpulkan dari contoh itu, belum terkonfirmasi dari dump DB; bila tidak ada di DB, script laporkan not-found.",
+      "mediaType": "manga",
+      "originCountry": "Jepang",
+      "source": "https://en.wikipedia.org/wiki/One_Piece",
+      "title": "One Piece"
     }
   ],
   "unclassified": [
     {
-      "title": "Restart Demon King!",
-      "reason": "English-language self-published WEBTOON Canvas series by creator Cheezemate; Canvas is global self-publishing and no Korean, Japanese, or Chinese origin (publisher/serialization country) could be verified, so it fits none of manga/manhwa/manhua."
+      "reason": "English-language self-published WEBTOON Canvas series by creator Cheezemate; Canvas is global self-publishing and no Korean, Japanese, or Chinese origin (publisher/serialization country) could be verified, so it fits none of manga/manhwa/manhua.",
+      "title": "Restart Demon King!"
     }
   ]
 }
