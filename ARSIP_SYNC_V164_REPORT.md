@@ -35,7 +35,7 @@ resolusi per komik:
 3. `cover_url` null/kosong → bucket di-LIST
    (`POST /storage/v1/object/list/covers`, body
    `{prefix, limit: 100, offset: 0, sortBy: {column: 'name',
-   order: 'asc'}}`, header apikey + Authorization Bearer
+order: 'asc'}}`, header apikey + Authorization Bearer
    service_role — bentuk endpoint + respons diverifikasi dari docs
    resmi Supabase: folder punya `id: null` + `metadata: null`,
    file punya `id` + `metadata {size, mimetype, ...}`).
@@ -104,17 +104,17 @@ untuk placeholder karakter dan di `WorkWikiTab.tsx` untuk
 
 ## Verifikasi
 
-| Cek | Hasil |
-| --- | --- |
-| Typecheck API (`tsc --noEmit`) | bersih |
-| Typecheck web | bersih |
-| Test API (`vitest run`) | **276 lolos** (269 lama + 7 baru: 6 resolusi cover + 1 statistik di `arsip-refresh.test.ts`) |
-| Test web | **184 lolos** (177 lama + 7 baru: 5 `CoverImage` di `cover-image.test.tsx`, 2 grid/clamp + onError di `library.test.tsx`) + 1 test banner refresh diperluas (`sync-arsip.test.tsx`) |
-| Build API (`tsc`) | bersih |
-| Build web privat | bersih (641 kB JS) |
-| Build web publik | bersih (456 kB JS) |
-| Grep bundle publik | **0** untuk "Sync Arsip", "arsip-sync", "apply-all", "Terapkan Semua", "lastError", "Gagal diterapkan", "Refresh dari Arsip", "coverStats", "fromStorageListing", "object/list". Catatan: "service_role" muncul 4x — semuanya di dalam teks changelog (v1.6.0–v1.6.4, "kunci service_role") yang memang tampil di halaman Log Update publik, bukan nilai kunci; sama seperti catatan changelog di laporan v1.6.3. |
-| Prettier | semua file yang diubah lolos |
+| Cek                                                      | Hasil                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck API (`tsc --noEmit`)                           | bersih                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Typecheck web                                            | bersih                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Test API (`vitest run`)                                  | **276 lolos** (269 lama + 7 baru: 6 resolusi cover + 1 statistik di `arsip-refresh.test.ts`)                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Test web                                                 | **184 lolos** (177 lama + 7 baru: 5 `CoverImage` di `cover-image.test.tsx`, 2 grid/clamp + onError di `library.test.tsx`) + 1 test banner refresh diperluas (`sync-arsip.test.tsx`)                                                                                                                                                                                                                                                                                                                      |
+| Build API (`tsc`)                                        | bersih                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Build web privat                                         | bersih (641 kB JS)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Build web publik                                         | bersih (456 kB JS)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Grep bundle publik                                       | **0** untuk "Sync Arsip", "arsip-sync", "apply-all", "Terapkan Semua", "lastError", "Gagal diterapkan", "Refresh dari Arsip", "coverStats", "fromStorageListing", "object/list". Catatan: "service_role" muncul 4x — semuanya di dalam teks changelog (v1.6.0–v1.6.4, "kunci service_role") yang memang tampil di halaman Log Update publik, bukan nilai kunci; sama seperti catatan changelog di laporan v1.6.3.                                                                                        |
+| Prettier                                                 | semua file yang diubah lolos                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Smoke test live (`~/workspace/smoke-pfl-v164/smoke.mts`) | **32/32 lolos** — DB segar + seed 11 karya, server API HTTP asli di 127.0.0.1:3102, stub Supabase di 127.0.0.1:3457, TANPA key asli. Termasuk cek baru: `coverStats {url 6, path 1, listing 1, missing 0}`, proposal Eat (cover dari listing Storage), proposal Relatif (cover dari path relatif + add chapter 12), apply update Eat gagal karena host stub (perilaku yang dirancang), apply-all {applied 2, failed 4, skipped 1, total 7}, refresh kedua {added 0, updated 7, conflicts 1} + 8 pending. |
 
 Keterbatasan smoke test (sama seperti v1.6.0–v1.6.3): host stub
@@ -191,9 +191,9 @@ fixture, bukan bug kode).
 2. **Refresh live setelah deploy** — tekan Refresh di halaman Sync
    Arsip, cek `coverStats` di ringkasan (harusnya `fromStorageListing`
    > 0 kalau banyak cover tadinya kosong) dan proposal Update
-   cover-only untuk karya yang cover-nya kini ketemu; Terapkan
-   seperti biasa. Listing bucket Storage asli belum terverifikasi
-   live (hanya mock di test + smoke test).
+   > cover-only untuk karya yang cover-nya kini ketemu; Terapkan
+   > seperti biasa. Listing bucket Storage asli belum terverifikasi
+   > live (hanya mock di test + smoke test).
 3. **Cek visual di browser** — grid Library seragam (judul 2 baris,
    kartu sama tinggi) + placeholder inisial saat cover gagal load
    (hanya bisa lewat browser user; LYNX tidak bisa membuka IP
