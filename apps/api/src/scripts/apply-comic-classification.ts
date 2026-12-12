@@ -1,16 +1,26 @@
-// Bulk apply klasifikasi manga/manhwa/manhua — sekali-pakai tapi
-// idempoten (v1.8.1). Pola yang sama seperti apply-detail-backfill.
+// Bulk apply klasifikasi manga/manhwa/manhua/webtoon — sekali-pakai
+// tapi idempoten (v1.8.1). Pola yang sama seperti apply-detail-backfill.
 //
 // Membaca apps/api/src/db/comic-classification.json (hasil riset
 // terverifikasi v1.8.1: 24 classified + 1 unclassified; v1.8.2:
-// 88 classified + 1 unclassified), lalu:
+// 88 classified + 1 unclassified; v1.8.3: 91 classified +
+// 6 unclassified (audit penuh: +Nano Machine, +One Piece; Restart
+// Demon King! pindah ke tipe baru 'webtoon'; 6 judul live baru
+// belum terverifikasi — lihat laporan; bukti 6 judul lemah v1.8.2
+// diperkuat, tipe tidak berubah), lalu:
 //   1. menerapkan label riset per judul ternormalisasi persis;
 //   2. mengklasifikasi karya komik lain dari bukti runtime
 //      watchlist + external_references (Shinigami/Komiku/MangaDex/
 //      AniList/Jikan), konsensus saja — konflik & link tak dikenal
 //      (ToonVerse dll) dilaporkan, tidak ditebak;
 //   3. melaporkan karya media_type kosong/tidak valid (tidak diubah);
-//   4. bulk-fix label "Tipe: <slug>" huruf kecil di wiki menjadi
+//   4. mengisi origin_country komik/novel yang masih kosong dari
+//      riset (prioritas) lalu dari tipe media saat ini
+//      (manga->Jepang, manhwa->Korea Selatan, manhua->China);
+//      novel/light_novel tanpa riset tidak ditebak, webtoon dibiarkan
+//      kosong (tanpa negara asal) — supaya filter negara berfungsi;
+//   5. mengisi origin_country 8 drama China (v1.8.1);
+//   6. bulk-fix label "Tipe: <slug>" huruf kecil di wiki menjadi
 //      Title Case ("Tipe: Manhwa").
 // Aturan lengkap di lib/comic-classification.ts.
 //
@@ -29,6 +39,7 @@ import { readFileSync } from 'node:fs';
 import { logActivity } from '../lib/activity.js';
 import {
   bulkApplyComicClassification,
+  bulkApplyComicOriginCountries,
   bulkApplyDramaOriginCountries,
   bulkFixWikiMediaTypeLabels,
   summarizeComicResults,
@@ -77,6 +88,28 @@ for (const unfilled of dramaOrigin.unfilled) {
   );
 }
 
+const comicOrigin = await bulkApplyComicOriginCountries(data, {
+  dryRun,
+  // Tipe pasca-klasifikasi supaya dry-run memantulkan hasil sebenarnya
+  // (karya yang baru dikoreksi tipenya, mis. Restart manga -> webtoon).
+  typeOverrides: new Map(
+    results
+      .filter((result) => result.workId !== null && result.to !== null)
+      .map((result) => [result.workId as string, result.to as string]),
+  ),
+});
+console.log(
+  `Negara asal komik/novel: ${comicOrigin.applied.length} diisi` +
+    (comicOrigin.applied.length > 0 ? ` (${comicOrigin.applied.join(', ')})` : '') +
+    `, ${comicOrigin.skipped.length} skipped, ${comicOrigin.noCountry.length} tanpa negara` +
+    (comicOrigin.noCountry.length > 0 ? ` (${comicOrigin.noCountry.join(', ')})` : ''),
+);
+for (const unfilled of comicOrigin.unfilled) {
+  console.log(
+    `unfilled      [${unfilled.mediaType}] ${unfilled.title} — origin_country belum diisi, isi manual (novel tanpa riset tidak ditebak)`,
+  );
+}
+
 const wiki = await bulkFixWikiMediaTypeLabels({ dryRun });
 console.log(
   `Wiki "Tipe:" Title Case: ${wiki.pagesChanged} halaman diubah (${wiki.replacements} label)` +
@@ -97,6 +130,8 @@ if (!dryRun) {
     wikiPagesChanged: wiki.pagesChanged,
     dramaOriginApplied: dramaOrigin.applied.length,
     dramaOriginUnfilled: dramaOrigin.unfilled.length,
+    comicOriginApplied: comicOrigin.applied.length,
+    comicOriginUnfilled: comicOrigin.unfilled.length,
   });
 }
 if (

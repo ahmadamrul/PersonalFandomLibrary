@@ -89,6 +89,7 @@ export type MediaTabId =
   | 'manga'
   | 'manhwa'
   | 'manhua'
+  | 'webtoon'
   | 'anime'
   | 'drama'
   | 'game'
@@ -110,6 +111,7 @@ export const MEDIA_TABS: ReadonlyArray<{
   { id: 'manga', label: 'Manga', types: ['manga'] },
   { id: 'manhwa', label: 'Manhwa', types: ['manhwa'] },
   { id: 'manhua', label: 'Manhua', types: ['manhua'] },
+  { id: 'webtoon', label: 'Webtoon', types: ['webtoon'] },
   { id: 'anime', label: 'Anime', types: ['anime'] },
   { id: 'drama', label: 'Drama & Film', types: ['drama', 'movie', 'series'] },
   { id: 'game', label: 'Game', types: ['game'] },
@@ -310,7 +312,20 @@ export default function Library() {
   // kembali ke halaman 1 (setPage(1) no-op kalau sudah di halaman 1).
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, serverType, status, tag, genre, country, minRating, year, sort, tab, pageSize, view]);
+  }, [
+    debouncedSearch,
+    serverType,
+    status,
+    tag,
+    genre,
+    country,
+    minRating,
+    year,
+    sort,
+    tab,
+    pageSize,
+    view,
+  ]);
 
   // Jepit halaman ke halaman terakhir kalau total menyusut (mis. data
   // berubah saat halaman ini masih tampil) — effect terpisah dari reset
@@ -625,7 +640,15 @@ export default function Library() {
           icon={<LibraryIcon className="h-8 w-8" />}
           title="Belum ada judul di perpustakaan"
           description={
-            debouncedSearch || type || tab !== 'all' || status || tag || genre || country || minRating || year
+            debouncedSearch ||
+            type ||
+            tab !== 'all' ||
+            status ||
+            tag ||
+            genre ||
+            country ||
+            minRating ||
+            year
               ? 'Tidak ada karya yang cocok dengan filter ini.'
               : IS_PUBLIC_BUILD
                 ? 'Belum ada judul di library.'

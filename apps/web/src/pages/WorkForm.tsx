@@ -14,6 +14,8 @@ import { Button, EmptyState, Input, PageHeader, Spinner } from '../components/ui
 import MultiSelect from '../components/MultiSelect';
 import {
   COUNTRY_OPTIONS,
+  countryForMediaType,
+  formatCountryLabel,
   formatMediaTypeLabel,
   formatWorkStatusLabel,
 } from '../lib/labels';
@@ -179,6 +181,21 @@ export default function WorkForm() {
     setForm((current) => ({ ...current, [key]: value }));
   };
 
+  /** Pilih tipe media: negara asal terisi otomatis dari tipe komik
+   *  (manga->Jepang, manhwa->Korea Selatan, manhua->China) bila
+   *  negara masih kosong; pilihan manual tidak pernah ditimpa.
+   *  Webtoon/novel/light_novel tidak punya negara tersirat. */
+  const handleMediaTypeChange = (value: MediaType | '') => {
+    setForm((current) => {
+      const derived = countryForMediaType(value);
+      return {
+        ...current,
+        mediaType: value,
+        country: current.country === '' && derived !== null ? derived : current.country,
+      };
+    });
+  };
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const errors = validate(form);
@@ -273,7 +290,7 @@ export default function WorkForm() {
               aria-label="Tipe media"
               aria-invalid={Boolean(fieldErrors.mediaType)}
               value={form.mediaType}
-              onChange={(event) => set('mediaType', event.target.value as MediaType | '')}
+              onChange={(event) => handleMediaTypeChange(event.target.value as MediaType | '')}
               className={selectClass}
             >
               <option value="">Pilih tipe media</option>
@@ -323,7 +340,9 @@ export default function WorkForm() {
             </select>,
             form.mediaType === 'drama' || form.mediaType === 'series'
               ? 'Wajib untuk Drama/Series.'
-              : undefined,
+              : form.country === '' && countryForMediaType(form.mediaType) !== null
+                ? `Otomatis terisi ${formatCountryLabel(countryForMediaType(form.mediaType))} dari tipe — bisa diubah.`
+                : undefined,
           )}
 
           {field(

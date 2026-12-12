@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   COUNTRY_OPTIONS,
+  countryForMediaType,
   formatCharacterRoleLabel,
   formatCountryLabel,
   formatMediaCountryLabel,
@@ -12,11 +13,7 @@ import {
   toTitleCase,
 } from '../lib/labels';
 import { mediaFilterOptions, mediaFilterOptionsFromCounts } from '../lib/mediaFilter';
-import {
-  canonicalOptionName,
-  mergeOptions,
-  STANDARD_GENRES,
-} from '../lib/genreTagOptions';
+import { canonicalOptionName, mergeOptions, STANDARD_GENRES } from '../lib/genreTagOptions';
 
 // Helper label bersama — satu-satunya tempat mengubah enum mentah
 // jadi tampilan. v1.8.1: SEMUA label tampil Title Case / Bahasa
@@ -57,6 +54,7 @@ describe('formatMediaTypeLabel', () => {
     expect(formatMediaTypeLabel('manga')).toBe('Manga');
     expect(formatMediaTypeLabel('manhwa')).toBe('Manhwa');
     expect(formatMediaTypeLabel('manhua')).toBe('Manhua');
+    expect(formatMediaTypeLabel('webtoon')).toBe('Webtoon');
     expect(formatMediaTypeLabel('anime')).toBe('Anime');
     expect(formatMediaTypeLabel('movie')).toBe('Film');
     expect(formatMediaTypeLabel('film')).toBe('Film');
@@ -70,6 +68,20 @@ describe('formatMediaTypeLabel', () => {
     expect(formatMediaTypeLabel('web_series')).toBe('Web Series');
     expect(formatMediaTypeLabel(undefined)).toBe('—');
     expect(formatMediaTypeLabel(null)).toBe('—');
+  });
+});
+
+describe('countryForMediaType', () => {
+  it('manga/manhwa/manhua tersirat negaranya; webtoon/novel tidak', () => {
+    expect(countryForMediaType('manga')).toBe('japan');
+    expect(countryForMediaType('manhwa')).toBe('south_korea');
+    expect(countryForMediaType('manhua')).toBe('china');
+    expect(countryForMediaType('webtoon')).toBeNull();
+    expect(countryForMediaType('novel')).toBeNull();
+    expect(countryForMediaType('light_novel')).toBeNull();
+    expect(countryForMediaType('drama')).toBeNull();
+    expect(countryForMediaType(undefined)).toBeNull();
+    expect(countryForMediaType('')).toBeNull();
   });
 });
 
@@ -133,6 +145,22 @@ describe('chip filter media (mediaFilterOptions)', () => {
     expect(options.find((option) => option.value === 'manhua')?.count).toBe(2);
   });
 
+  it('webtoon sejajar manhua, setelahnya di urutan chip', () => {
+    const options = mediaFilterOptions([
+      { mediaType: 'webtoon' },
+      { mediaType: 'webtoon' },
+      { mediaType: 'manhua' },
+      { mediaType: 'manga' },
+    ]);
+    expect(options.map((option) => option.label)).toEqual([
+      'Semua (4)',
+      'Manga (1)',
+      'Manhua (1)',
+      'Webtoon (2)',
+    ]);
+    expect(options.find((option) => option.value === 'webtoon')?.count).toBe(2);
+  });
+
   it('dari hitungan API: hanya tipe berisi, total Semua bisa override', () => {
     const options = mediaFilterOptionsFromCounts(
       new Map([
@@ -142,19 +170,13 @@ describe('chip filter media (mediaFilterOptions)', () => {
       ]),
       7,
     );
-    expect(options.map((option) => option.label)).toEqual([
-      'Semua (7)',
-      'Manhwa (3)',
-      'Novel (2)',
-    ]);
+    expect(options.map((option) => option.label)).toEqual(['Semua (7)', 'Manhwa (3)', 'Novel (2)']);
   });
 });
 
 describe('opsi genre/tag', () => {
   it('merge standar + DB dedupe case-insensitive, ejaan DB menang', () => {
-    const merged = mergeOptions(STANDARD_GENRES, ['isekai', 'Wuxia', 'Genre Baru'], [
-      'harem',
-    ]);
+    const merged = mergeOptions(STANDARD_GENRES, ['isekai', 'Wuxia', 'Genre Baru'], ['harem']);
     expect(merged.filter((name) => name.toLowerCase() === 'isekai')).toEqual(['isekai']);
     expect(merged).toContain('Genre Baru');
     expect(merged).toContain('Action');

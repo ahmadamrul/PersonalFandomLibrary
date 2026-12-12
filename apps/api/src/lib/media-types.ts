@@ -13,6 +13,9 @@ export const MEDIA_TYPE_VALUES = [
   'manga',
   'manhwa',
   'manhua',
+  // v1.8.3: komik web berbahasa Inggris/global tanpa asal JP/KR/CN
+  // (mis. WEBTOON Canvas self-published) — bukan manga/manhwa/manhua.
+  'webtoon',
   'anime',
   'movie',
   'series',
@@ -23,21 +26,21 @@ export const MEDIA_TYPE_VALUES = [
 
 export type MediaTypeValue = (typeof MEDIA_TYPE_VALUES)[number];
 
-/** Tipe komik yang dibedakan dari negara asal: Jepang/Korea/Cina. */
-export const COMIC_MEDIA_TYPES = ['manga', 'manhwa', 'manhua'] as const;
+/**
+ * Tipe komik yang dibedakan dari negara asal: Jepang/Korea/Cina,
+ * ditambah webtoon — komik web berbahasa Inggris/global yang
+ * asalnya tidak bisa dipetakan ke JP/KR/CN (WEBTOON Canvas).
+ */
+export const COMIC_MEDIA_TYPES = ['manga', 'manhwa', 'manhua', 'webtoon'] as const;
 
 export type ComicMediaType = (typeof COMIC_MEDIA_TYPES)[number];
 
 export function isMediaTypeValue(value: unknown): value is MediaTypeValue {
-  return (
-    typeof value === 'string' && (MEDIA_TYPE_VALUES as readonly string[]).includes(value)
-  );
+  return typeof value === 'string' && (MEDIA_TYPE_VALUES as readonly string[]).includes(value);
 }
 
 export function isComicMediaType(value: unknown): value is ComicMediaType {
-  return (
-    typeof value === 'string' && (COMIC_MEDIA_TYPES as readonly string[]).includes(value)
-  );
+  return typeof value === 'string' && (COMIC_MEDIA_TYPES as readonly string[]).includes(value);
 }
 
 /** Label tampil Title Case — jangan pernah tampilkan slug mentah ke user. */
@@ -47,6 +50,7 @@ export const MEDIA_TYPE_LABELS: Record<string, string> = {
   manga: 'Manga',
   manhwa: 'Manhwa',
   manhua: 'Manhua',
+  webtoon: 'Webtoon',
   anime: 'Anime',
   movie: 'Movie',
   series: 'Series',

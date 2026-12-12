@@ -36,10 +36,7 @@ export function toTitleCase(value: string): string {
  * `formatLabel('drama')` -> "Drama". Untuk tipe media / status karya
  * pakai helper spesifik di bawah (ada terjemahan Indonesianya).
  */
-export function formatLabel(
-  value: string | null | undefined,
-  fallback = '—',
-): string {
+export function formatLabel(value: string | null | undefined, fallback = '—'): string {
   if (value === null || value === undefined) return fallback;
   const text = value.replaceAll('_', ' ').trim();
   return text === '' ? fallback : toTitleCase(text);
@@ -51,6 +48,7 @@ const MEDIA_TYPE_LABELS: Record<string, string> = {
   manga: 'Manga',
   manhwa: 'Manhwa',
   manhua: 'Manhua',
+  webtoon: 'Webtoon',
   anime: 'Anime',
   movie: 'Film',
   film: 'Film',
@@ -62,10 +60,7 @@ const MEDIA_TYPE_LABELS: Record<string, string> = {
 
 /** Label Bahasa Indonesia untuk tipe media karya; nilai tak dikenal
  *  jatuh ke formatLabel (Title Case), kosong ke fallback. */
-export function formatMediaTypeLabel(
-  value: string | null | undefined,
-  fallback = '—',
-): string {
+export function formatMediaTypeLabel(value: string | null | undefined, fallback = '—'): string {
   if (value === null || value === undefined || value.trim() === '') {
     return fallback;
   }
@@ -85,10 +80,7 @@ const WORK_STATUS_LABELS: Record<string, string> = {
 /** Label Bahasa Indonesia untuk status karya/progress; status bebas
  *  (mis. status karakter "Hidup") diteruskan Title Case lewat
  *  formatLabel, kosong ke fallback. */
-export function formatWorkStatusLabel(
-  value: string | null | undefined,
-  fallback = '—',
-): string {
+export function formatWorkStatusLabel(value: string | null | undefined, fallback = '—'): string {
   if (value === null || value === undefined || value.trim() === '') {
     return fallback;
   }
@@ -150,14 +142,28 @@ const CHARACTER_ROLE_LABELS: Record<string, string> = {
 };
 
 /** Role karakter/pemeran: Utama/Pendukung/Tamu/NPC. */
-export function formatCharacterRoleLabel(
-  value: string | null | undefined,
-  fallback = '—',
-): string {
+export function formatCharacterRoleLabel(value: string | null | undefined, fallback = '—'): string {
   if (value === null || value === undefined || value.trim() === '') {
     return fallback;
   }
   return CHARACTER_ROLE_LABELS[value] ?? formatLabel(value, fallback);
+}
+
+/** Negara asal yang tersirat dari tipe komik (slug API): manga->
+ *  Jepang, manhwa->Korea Selatan, manhua->China. Novel/light_novel
+ *  dan webtoon tidak punya negara tersirat (webtoon global Inggris).
+ *  Dipakai form karya untuk mengisi otomatis negara asal saat tipe
+ *  dipilih, dan hanya bila negara masih kosong. */
+export const MEDIA_TYPE_COUNTRY: Record<string, string> = {
+  manga: 'japan',
+  manhwa: 'south_korea',
+  manhua: 'china',
+};
+
+/** Slug negara dari tipe media, atau null bila tidak tersirat. */
+export function countryForMediaType(value: string | null | undefined): string | null {
+  if (value === null || value === undefined || value.trim() === '') return null;
+  return MEDIA_TYPE_COUNTRY[value] ?? null;
 }
 
 /** Negara asal karya (slug API -> label Indonesia Title Case).
@@ -184,10 +190,7 @@ const COUNTRY_LABELS: Record<string, string> = Object.fromEntries(
 );
 
 /** Label negara asal; slug tak dikenal Title Case, kosong fallback. */
-export function formatCountryLabel(
-  value: string | null | undefined,
-  fallback = '—',
-): string {
+export function formatCountryLabel(value: string | null | undefined, fallback = '—'): string {
   if (value === null || value === undefined || value.trim() === '') {
     return fallback;
   }
@@ -200,7 +203,5 @@ export function formatMediaCountryLabel(
   country: string | null | undefined,
 ): string {
   const media = formatMediaTypeLabel(mediaType);
-  return country && country.trim() !== ''
-    ? `${media} · ${formatCountryLabel(country)}`
-    : media;
+  return country && country.trim() !== '' ? `${media} · ${formatCountryLabel(country)}` : media;
 }

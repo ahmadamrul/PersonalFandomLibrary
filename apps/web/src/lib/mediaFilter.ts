@@ -6,15 +6,16 @@ import { formatMediaTypeLabel } from './labels';
  * aman masuk bundle publik lewat halaman Wiki; lib/personalList.ts
  * yang privat mengimpor ulang dari sini.
  *
- * Urutan chip utama sejajar: Drama, Manga, Manhwa, Manhua, Novel,
- * Light Novel, Anime, Film, Series, Game. Chip hanya muncul bila ada
- * datanya; tipe lain yang ada di data ditambahkan di belakang.
+ * Urutan chip utama sejajar: Drama, Manga, Manhwa, Manhua, Webtoon,
+ * Novel, Light Novel, Anime, Film, Series, Game. Chip hanya muncul
+ * bila ada datanya; tipe lain yang ada di data ditambahkan di belakang.
  */
 export const PRIMARY_MEDIA_FILTERS = [
   'drama',
   'manga',
   'manhwa',
   'manhua',
+  'webtoon',
   'novel',
   'light_novel',
   'anime',
@@ -43,8 +44,7 @@ export function mediaFilterOptionsFromCounts(
    *  wiki tanpa karya terkait tidak masuk tipe mana pun). */
   totalOverride?: number,
 ): MediaFilterOption[] {
-  const total =
-    totalOverride ?? [...counts.values()].reduce((sum, count) => sum + count, 0);
+  const total = totalOverride ?? [...counts.values()].reduce((sum, count) => sum + count, 0);
   const options: MediaFilterOption[] = [{ value: '', label: `Semua (${total})`, count: total }];
   const seen = new Set<string>();
   for (const type of PRIMARY_MEDIA_FILTERS) {

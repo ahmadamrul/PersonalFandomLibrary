@@ -53,7 +53,9 @@ const classifierFetch = (async (input: unknown) => {
   }
   if (url.includes('graphql.anilist.co')) {
     return jsonResponse({
-      data: { Media: { title: { romaji: 'Mock AniList' }, countryOfOrigin: 'KR', status: 'RELEASING' } },
+      data: {
+        Media: { title: { romaji: 'Mock AniList' }, countryOfOrigin: 'KR', status: 'RELEASING' },
+      },
     });
   }
   if (url.includes('api.jikan.moe')) {
@@ -113,10 +115,20 @@ beforeAll(async () => {
     updatedAt: NOW,
   });
   await db.insert(schema.externalReferences).values([
-    ref('r1', 'works', 'w-shinigami', 'https://s1.shinigami.mx/series/123e4567-e89b-12d3-a456-426614174000'),
+    ref(
+      'r1',
+      'works',
+      'w-shinigami',
+      'https://s1.shinigami.mx/series/123e4567-e89b-12d3-a456-426614174000',
+    ),
     // entityType tunggal 'work' (data lama) harus ikut terbaca.
     ref('r2', 'work', 'w-komiku', 'https://komiku.org/manga/mock-komiku/'),
-    ref('r3', 'works', 'w-conflict', 'https://s1.shinigami.mx/series/123e4567-e89b-12d3-a456-426614174001'),
+    ref(
+      'r3',
+      'works',
+      'w-conflict',
+      'https://s1.shinigami.mx/series/123e4567-e89b-12d3-a456-426614174001',
+    ),
     ref('r4', 'works', 'w-conflict', 'https://komiku.org/manga/mock-komiku/'),
     ref('r5', 'works', 'w-toonverse', 'https://toonverse.net/series/sesuatu'),
     ref('r6', 'works', 'w-already', 'https://komiku.org/manga/mock-komiku/'),
@@ -157,8 +169,20 @@ beforeAll(async () => {
     },
   ]);
   await db.insert(schema.characters).values([
-    { id: 'char-manga', name: 'Karakter Manga', workId: 'manga-jp', createdAt: NOW, updatedAt: NOW },
-    { id: 'char-manhwa', name: 'Karakter Manhwa', workId: 'manhwa-kr', createdAt: NOW, updatedAt: NOW },
+    {
+      id: 'char-manga',
+      name: 'Karakter Manga',
+      workId: 'manga-jp',
+      createdAt: NOW,
+      updatedAt: NOW,
+    },
+    {
+      id: 'char-manhwa',
+      name: 'Karakter Manhwa',
+      workId: 'manhwa-kr',
+      createdAt: NOW,
+      updatedAt: NOW,
+    },
     { id: 'char-none', name: 'Karakter Bebas', workId: null, createdAt: NOW, updatedAt: NOW },
   ]);
   await db.insert(schema.readingProgress).values([
@@ -193,10 +217,18 @@ describe('snapshot mediaTypeHint (MangaDex/AniList/Jikan/Shinigami)', () => {
         jsonResponse({
           data: { attributes: { title: { en: 'X' }, originalLanguage: lang }, relationships: [] },
         })) as typeof fetch;
-    expect((await fetchSourceSnapshot('mangadex', 'a', 'manga', fetchFor('ja'))).mediaTypeHint).toBe('manga');
-    expect((await fetchSourceSnapshot('mangadex', 'a', 'manga', fetchFor('ko'))).mediaTypeHint).toBe('manhwa');
-    expect((await fetchSourceSnapshot('mangadex', 'a', 'manga', fetchFor('zh'))).mediaTypeHint).toBe('manhua');
-    expect((await fetchSourceSnapshot('mangadex', 'a', 'manga', fetchFor('zh-hk'))).mediaTypeHint).toBe('manhua');
+    expect(
+      (await fetchSourceSnapshot('mangadex', 'a', 'manga', fetchFor('ja'))).mediaTypeHint,
+    ).toBe('manga');
+    expect(
+      (await fetchSourceSnapshot('mangadex', 'a', 'manga', fetchFor('ko'))).mediaTypeHint,
+    ).toBe('manhwa');
+    expect(
+      (await fetchSourceSnapshot('mangadex', 'a', 'manga', fetchFor('zh'))).mediaTypeHint,
+    ).toBe('manhua');
+    expect(
+      (await fetchSourceSnapshot('mangadex', 'a', 'manga', fetchFor('zh-hk'))).mediaTypeHint,
+    ).toBe('manhua');
     const en = await fetchSourceSnapshot('mangadex', 'a', 'manga', fetchFor('en'));
     expect(en.mediaTypeHint).toBeUndefined();
     expect(en.mediaTypeEvidence).toBeUndefined();
@@ -207,35 +239,65 @@ describe('snapshot mediaTypeHint (MangaDex/AniList/Jikan/Shinigami)', () => {
     const fetchFor = (country: string) =>
       (async () =>
         jsonResponse({
-          data: { Media: { title: { romaji: 'X' }, countryOfOrigin: country, status: 'RELEASING' } },
+          data: {
+            Media: { title: { romaji: 'X' }, countryOfOrigin: country, status: 'RELEASING' },
+          },
         })) as typeof fetch;
-    expect((await fetchSourceSnapshot('anilist', '1', 'manga', fetchFor('JP'))).mediaTypeHint).toBe('manga');
-    expect((await fetchSourceSnapshot('anilist', '1', 'manga', fetchFor('KR'))).mediaTypeHint).toBe('manhwa');
-    expect((await fetchSourceSnapshot('anilist', '1', 'manga', fetchFor('CN'))).mediaTypeHint).toBe('manhua');
+    expect((await fetchSourceSnapshot('anilist', '1', 'manga', fetchFor('JP'))).mediaTypeHint).toBe(
+      'manga',
+    );
+    expect((await fetchSourceSnapshot('anilist', '1', 'manga', fetchFor('KR'))).mediaTypeHint).toBe(
+      'manhwa',
+    );
+    expect((await fetchSourceSnapshot('anilist', '1', 'manga', fetchFor('CN'))).mediaTypeHint).toBe(
+      'manhua',
+    );
     const tw = await fetchSourceSnapshot('anilist', '1', 'manga', fetchFor('TW'));
     expect(tw.mediaTypeHint).toBe('manhua');
     expect(tw.mediaTypeEvidence).toContain('TW');
-    expect((await fetchSourceSnapshot('anilist', '1', 'anime', fetchFor('KR'))).mediaTypeHint).toBeUndefined();
+    expect(
+      (await fetchSourceSnapshot('anilist', '1', 'anime', fetchFor('KR'))).mediaTypeHint,
+    ).toBeUndefined();
   });
 
   it('Jikan type Manhwa/Manhua/Novel, type kosong tanpa hint, anime tanpa hint', async () => {
     const { fetchSourceSnapshot } = await import('../lib/sources.js');
     const fetchFor = (type?: string) =>
       (async () =>
-        jsonResponse({ data: { title: 'X', status: 'Publishing', ...(type ? { type } : {}) } })) as typeof fetch;
-    expect((await fetchSourceSnapshot('jikan', '1', 'manga', fetchFor('Manhwa'))).mediaTypeHint).toBe('manhwa');
-    expect((await fetchSourceSnapshot('jikan', '1', 'manga', fetchFor('Manhua'))).mediaTypeHint).toBe('manhua');
-    expect((await fetchSourceSnapshot('jikan', '1', 'manga', fetchFor('Manga'))).mediaTypeHint).toBe('manga');
-    expect((await fetchSourceSnapshot('jikan', '1', 'manga', fetchFor('Novel'))).mediaTypeHint).toBe('novel');
-    expect((await fetchSourceSnapshot('jikan', '1', 'manga', fetchFor())).mediaTypeHint).toBeUndefined();
-    expect((await fetchSourceSnapshot('jikan', '1', 'anime', fetchFor('TV'))).mediaTypeHint).toBeUndefined();
+        jsonResponse({
+          data: { title: 'X', status: 'Publishing', ...(type ? { type } : {}) },
+        })) as typeof fetch;
+    expect(
+      (await fetchSourceSnapshot('jikan', '1', 'manga', fetchFor('Manhwa'))).mediaTypeHint,
+    ).toBe('manhwa');
+    expect(
+      (await fetchSourceSnapshot('jikan', '1', 'manga', fetchFor('Manhua'))).mediaTypeHint,
+    ).toBe('manhua');
+    expect(
+      (await fetchSourceSnapshot('jikan', '1', 'manga', fetchFor('Manga'))).mediaTypeHint,
+    ).toBe('manga');
+    expect(
+      (await fetchSourceSnapshot('jikan', '1', 'manga', fetchFor('Novel'))).mediaTypeHint,
+    ).toBe('novel');
+    expect(
+      (await fetchSourceSnapshot('jikan', '1', 'manga', fetchFor())).mediaTypeHint,
+    ).toBeUndefined();
+    expect(
+      (await fetchSourceSnapshot('jikan', '1', 'anime', fetchFor('TV'))).mediaTypeHint,
+    ).toBeUndefined();
   });
 });
 
 describe('classifier bulk-apply (JSON + runtime, dry-run, idempoten)', () => {
   const data = {
     classified: [
-      { title: 'Solo Leveling', mediaType: 'manhwa', originCountry: 'Korea', evidence: 'riset', source: 'x' },
+      {
+        title: 'Solo Leveling',
+        mediaType: 'manhwa',
+        originCountry: 'Korea',
+        evidence: 'riset',
+        source: 'x',
+      },
       { title: 'Dobel Judul', mediaType: 'manhwa', evidence: 'riset' },
       { title: 'Drama Json', mediaType: 'manhwa', evidence: 'riset' },
       { title: 'Judul Tidak Ada', mediaType: 'manga', evidence: 'riset' },
@@ -244,10 +306,12 @@ describe('classifier bulk-apply (JSON + runtime, dry-run, idempoten)', () => {
   };
 
   it('dry-run tidak menulis, run nyata menerapkan, run kedua idempoten', async () => {
-    const { bulkApplyComicClassification, summarizeComicResults } = await import(
-      '../lib/comic-classification.js'
-    );
-    const dry = await bulkApplyComicClassification(data, { dryRun: true, fetchImpl: classifierFetch });
+    const { bulkApplyComicClassification, summarizeComicResults } =
+      await import('../lib/comic-classification.js');
+    const dry = await bulkApplyComicClassification(data, {
+      dryRun: true,
+      fetchImpl: classifierFetch,
+    });
     expect(summarizeComicResults(dry).applied).toBeGreaterThan(0);
     expect(await workMediaType('w-json')).toBe('manga');
     expect(await workMediaType('w-shinigami')).toBe('manga');
@@ -287,9 +351,8 @@ describe('classifier bulk-apply (JSON + runtime, dry-run, idempoten)', () => {
   });
 
   it('wiki Tipe Title Case idempoten, isi lain tidak diubah', async () => {
-    const { bulkFixWikiMediaTypeLabels, fixWikiTipeLabels } = await import(
-      '../lib/comic-classification.js'
-    );
+    const { bulkFixWikiMediaTypeLabels, fixWikiTipeLabels } =
+      await import('../lib/comic-classification.js');
     expect(fixWikiTipeLabels('Tipe: manhwa, genre manhwa').content).toBe(
       'Tipe: Manhwa, genre manhwa',
     );
@@ -316,7 +379,11 @@ describe('works mediaType wajib enum valid', () => {
       const res = await app.inject({
         method: 'POST',
         url: '/api/works',
-        payload: { title: 'Tes Validasi', status: 'planned', ...(mediaType !== undefined ? { mediaType } : {}) },
+        payload: {
+          title: 'Tes Validasi',
+          status: 'planned',
+          ...(mediaType !== undefined ? { mediaType } : {}),
+        },
       });
       expect(res.statusCode).toBe(400);
       expect(JSON.stringify(res.json())).toContain('mediaType');
@@ -331,7 +398,7 @@ describe('works mediaType wajib enum valid', () => {
     const badPatch = await app.inject({
       method: 'PATCH',
       url: `/api/works/${id}`,
-      payload: { mediaType: 'webtoon' },
+      payload: { mediaType: 'komik' },
     });
     expect(badPatch.statusCode).toBe(400);
     const goodPatch = await app.inject({
@@ -378,10 +445,16 @@ describe('create-from-link + arsip apply inferensi manhwa', () => {
     });
     await db.insert(arsipSyncProposals).values([
       proposal('prop-shinigami', 'Arsip Shinigami Baru', [
-        { label: 'Shinigami', url: 'https://s1.shinigami.mx/series/123e4567-e89b-12d3-a456-426614174010' },
+        {
+          label: 'Shinigami',
+          url: 'https://s1.shinigami.mx/series/123e4567-e89b-12d3-a456-426614174010',
+        },
       ]),
       proposal('prop-konflik', 'Arsip Konflik Baru', [
-        { label: 'Shinigami', url: 'https://s1.shinigami.mx/series/123e4567-e89b-12d3-a456-426614174011' },
+        {
+          label: 'Shinigami',
+          url: 'https://s1.shinigami.mx/series/123e4567-e89b-12d3-a456-426614174011',
+        },
         { label: 'ToonVerse', url: 'https://toonverse.net/series/x' },
       ]),
     ]);
@@ -423,7 +496,7 @@ describe('filter media Wiki + Karakter', () => {
 
     const combo = await app.inject({ method: 'GET', url: '/api/wiki?mediaType=manga&q=Jepang' });
     expect((combo.json() as { total: number }).total).toBe(1);
-    const bad = await app.inject({ method: 'GET', url: '/api/wiki?mediaType=webtoon' });
+    const bad = await app.inject({ method: 'GET', url: '/api/wiki?mediaType=komik' });
     expect(bad.statusCode).toBe(400);
   });
 
@@ -437,7 +510,7 @@ describe('filter media Wiki + Karakter', () => {
     const all = await app.inject({ method: 'GET', url: '/api/characters' });
     const allBody = all.json() as { items: { id: string; mediaType: string | null }[] };
     expect(allBody.items.find((i) => i.id === 'char-none')?.mediaType).toBeNull();
-    const bad = await app.inject({ method: 'GET', url: '/api/characters?mediaType=webtoon' });
+    const bad = await app.inject({ method: 'GET', url: '/api/characters?mediaType=komik' });
     expect(bad.statusCode).toBe(400);
   });
 });
@@ -450,7 +523,12 @@ describe('Koleksi CRUD + item + reorder + thumbnails', () => {
       payload: { title: 'Koleksi Tes', description: 'buat tes' },
     });
     expect(created.statusCode).toBe(201);
-    const collection = created.json() as { id: string; title: string; name: string; itemCount: number };
+    const collection = created.json() as {
+      id: string;
+      title: string;
+      name: string;
+      itemCount: number;
+    };
     expect(collection.title).toBe('Koleksi Tes');
     expect(collection.name).toBe('Koleksi Tes');
     const cid = collection.id;
@@ -503,9 +581,15 @@ describe('Koleksi CRUD + item + reorder + thumbnails', () => {
 
     // List: thumbnails kolase + itemCount + deskripsi.
     const list = await app.inject({ method: 'GET', url: '/api/collections' });
-    const listed = (list.json() as { id: string; itemCount: number; description: string; thumbnails: { imagePath: string }[]; coverPaths: string[] }[]).find(
-      (c) => c.id === cid,
-    );
+    const listed = (
+      list.json() as {
+        id: string;
+        itemCount: number;
+        description: string;
+        thumbnails: { imagePath: string }[];
+        coverPaths: string[];
+      }[]
+    ).find((c) => c.id === cid);
     expect(listed?.itemCount).toBe(2);
     expect(listed?.description).toBe('buat tes');
     expect(listed?.coverPaths).toContain('covers/manhwa-kr.webp');
@@ -717,9 +801,9 @@ describe('negara asal drama/series (origin_country)', () => {
       url: '/api/works?country=china&type=drama&limit=50',
     });
     expect((aliasFilter.json() as { total: number }).total).toBe(8);
-    expect(
-      (aliasFilter.json() as { items: { country: string }[] }).items[0]?.country,
-    ).toBe('china');
+    expect((aliasFilter.json() as { items: { country: string }[] }).items[0]?.country).toBe(
+      'china',
+    );
     const aliasPost = await app.inject({
       method: 'POST',
       url: '/api/works',

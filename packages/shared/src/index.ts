@@ -10,6 +10,8 @@ export const MEDIA_TYPES = [
   'manga',
   'manhwa',
   'manhua',
+  // v1.8.3: komik web Inggris/global tanpa asal JP/KR/CN (WEBTOON Canvas).
+  'webtoon',
   'anime',
   'movie',
   'series',
