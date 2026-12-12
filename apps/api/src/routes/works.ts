@@ -17,6 +17,12 @@ import {
   type Work,
 } from '../db/schema.js';
 import { logActivity, logEntityChange } from '../lib/activity.js';
+import { MEDIA_TYPE_VALUES } from '../lib/media-types.js';
+import {
+  ORIGIN_COUNTRY_VALUES,
+  isOriginCountry,
+  requiresOriginCountry,
+} from '../lib/origin-countries.js';
 import { formatZodError, sendError } from '../lib/errors.js';
 import { paginatedResponse, parsePagination } from '../lib/pagination.js';
 import { logRatingChange } from '../lib/ratings.js';
@@ -36,26 +42,22 @@ type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export type WorksTransaction = Transaction;
 
-// Media-type vocabulary for the ?type= filter — kept in sync with
-// MEDIA_TYPES in packages/shared/src/index.ts (the API does not depend
-// on @pfl/shared, so the list is mirrored here; update both together).
-const MEDIA_TYPE_VALUES = [
-  'novel',
-  'light_novel',
-  'manga',
-  'manhwa',
-  'manhua',
-  'anime',
-  'movie',
-  'series',
-  'drama',
-  'game',
-  'other',
-] as const;
+// Media-type vocabulary: lib/media-types.ts (cermin MEDIA_TYPES di
+// packages/shared; API tidak depend ke @pfl/shared).
+
+const originCountrySchema = z.enum(ORIGIN_COUNTRY_VALUES, {
+  errorMap: () => ({
+    message: `originCountry tidak valid (pilihan: ${ORIGIN_COUNTRY_VALUES.join(', ')})`,
+  }),
+});
 
 const listQuerySchema = z.object({
   q: z.string().optional(),
   type: z.string().optional(),
+  // v1.8.1: filter negara asal (?originCountry=china).
+  originCountry: originCountrySchema.optional(),
+  // Alias web v1.8.1: ?country=china (sama dengan originCountry).
+  country: originCountrySchema.optional(),
   status: z.string().optional(),
   tag: z.string().optional(),
   genre: z.string().optional(),
@@ -69,8 +71,22 @@ const workInputSchema = z.object({
   originalTitle: z.string().nullable().optional(),
   altTitles: z.array(z.string()).optional(),
   description: z.string().optional(),
-  mediaType: z.string().min(1),
+  // v1.8.1: mediaType wajib enum valid — kosong/tidak dikenal ditolak
+  // 400 jelas, tidak lagi tersimpan sebagai slug bebas. Jalur internal
+  // (impor/Arsip/seed/create-from-link) insert langsung ke DB dan
+  // tidak melewati skema ini, jadi tidak ikut rusak.
+  mediaType: z.enum(MEDIA_TYPE_VALUES, {
+    errorMap: () => ({
+      message: `mediaType tidak valid (pilihan: ${MEDIA_TYPE_VALUES.join(', ')})`,
+    }),
+  }),
   status: z.string().min(1),
+  // Negara asal (v1.8.1): wajib valid untuk drama/series (dicek di
+  // handler POST/PATCH karena PATCH perlu nilai efektif), opsional
+  // untuk media lain; bila diisi harus slug yang dikenal.
+  originCountry: originCountrySchema.nullable().optional(),
+  // Alias web v1.8.1: input `country` = originCountry.
+  country: originCountrySchema.nullable().optional(),
   releaseYear: z.number().int().nullable().optional(),
   author: z.string().optional(),
   artist: z.string().optional(),
@@ -209,6 +225,7 @@ export function worksRoutes(app: FastifyInstance): void {
       return;
     }
     const { q, type, status, tag, genre, minRating, year, sort } = parsed.data;
+    const originCountry = parsed.data.originCountry ?? parsed.data.country;
     const { page, limit } = parsePagination(request.query);
 
     const conditions = [];
@@ -239,6 +256,9 @@ export function worksRoutes(app: FastifyInstance): void {
         return;
       }
       conditions.push(inArray(works.mediaType, [...new Set(requested)]));
+    }
+    if (originCountry !== undefined) {
+      conditions.push(eq(works.originCountry, originCountry));
     }
     if (status !== undefined) conditions.push(eq(works.status, status));
     if (minRating !== undefined) {
@@ -287,7 +307,12 @@ export function worksRoutes(app: FastifyInstance): void {
         .offset((page - 1) * limit),
     ]);
 
-    return paginatedResponse(rows, totalRows[0]?.value ?? 0, page, limit);
+    return paginatedResponse(
+      rows.map((row) => ({ ...row, country: row.originCountry })),
+      totalRows[0]?.value ?? 0,
+      page,
+      limit,
+    );
   });
 
   app.get('/api/works/:id', async (request, reply) => {
@@ -299,6 +324,7 @@ export function worksRoutes(app: FastifyInstance): void {
     }
     return {
       ...work,
+      country: work.originCountry,
       tags: await findWorkTags(id),
       genres: await findWorkGenres(id),
     };
@@ -347,6 +373,16 @@ export function worksRoutes(app: FastifyInstance): void {
       return;
     }
     const data: WorkInput = parsed.data;
+    const originCountry = data.originCountry ?? data.country ?? null;
+    if (requiresOriginCountry(data.mediaType) && !isOriginCountry(originCountry)) {
+      sendError(
+        reply,
+        400,
+        'VALIDATION_ERROR',
+        `originCountry wajib diisi untuk ${data.mediaType} (pilihan: ${ORIGIN_COUNTRY_VALUES.join(', ')})`,
+      );
+      return;
+    }
     const now = Date.now();
     const id = randomUUID();
 
@@ -359,6 +395,7 @@ export function worksRoutes(app: FastifyInstance): void {
           altTitles: data.altTitles ?? null,
           description: data.description ?? '',
           mediaType: data.mediaType,
+          originCountry,
           status: data.status,
           releaseYear: data.releaseYear ?? null,
           author: data.author ?? '',
@@ -412,6 +449,7 @@ export function worksRoutes(app: FastifyInstance): void {
     }
     return reply.status(201).send({
       ...created,
+      country: created.originCountry,
       tags: await findWorkTags(id),
       genres: await findWorkGenres(id),
     });
@@ -430,6 +468,26 @@ export function worksRoutes(app: FastifyInstance): void {
       return;
     }
     const data = parsed.data;
+    // Negara asal wajib untuk drama/series pada keadaan akhir PATCH:
+    // mengubah tipe jadi drama/series tanpa negara ditolak, dan
+    // drama/series lama yang belum bernegara harus diisi saat diedit.
+    const effectiveMediaType = data.mediaType ?? existing.mediaType;
+    const patchOriginCountry =
+      data.originCountry !== undefined ? data.originCountry : data.country;
+    const effectiveOriginCountry =
+      patchOriginCountry !== undefined ? patchOriginCountry : existing.originCountry;
+    if (
+      requiresOriginCountry(effectiveMediaType) &&
+      !isOriginCountry(effectiveOriginCountry)
+    ) {
+      sendError(
+        reply,
+        400,
+        'VALIDATION_ERROR',
+        `originCountry wajib diisi untuk ${effectiveMediaType} (pilihan: ${ORIGIN_COUNTRY_VALUES.join(', ')})`,
+      );
+      return;
+    }
     const now = Date.now();
 
     const patch: Partial<NewWork> = { updatedAt: now };
@@ -442,6 +500,7 @@ export function worksRoutes(app: FastifyInstance): void {
     }
     if (data.description !== undefined) patch.description = data.description;
     if (data.mediaType !== undefined) patch.mediaType = data.mediaType;
+    if (patchOriginCountry !== undefined) patch.originCountry = patchOriginCountry;
     if (data.status !== undefined) patch.status = data.status;
     if (data.releaseYear !== undefined) patch.releaseYear = data.releaseYear;
     if (data.author !== undefined) patch.author = data.author;
@@ -506,7 +565,12 @@ export function worksRoutes(app: FastifyInstance): void {
         actor: 'pengguna',
       });
     }
-    return { ...updated, tags: await findWorkTags(id), genres: await findWorkGenres(id) };
+    return {
+      ...updated,
+      country: updated.originCountry,
+      tags: await findWorkTags(id),
+      genres: await findWorkGenres(id),
+    };
   });
 
   app.delete('/api/works/:id', async (request, reply) => {
