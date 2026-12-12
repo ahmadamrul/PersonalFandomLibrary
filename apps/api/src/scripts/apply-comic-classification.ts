@@ -3,7 +3,9 @@
 //
 // Membaca apps/api/src/db/comic-classification.json (hasil riset
 // terverifikasi v1.8.1: 24 classified + 1 unclassified; v1.8.2:
-// 88 classified + 1 unclassified), lalu:
+// 88 classified + 1 unclassified; v1.8.3: 90 classified +
+// 1 unclassified (audit penuh: +Nano Machine, +One Piece;
+// bukti 6 judul lemah v1.8.2 diperkuat, tipe tidak berubah), lalu:
 //   1. menerapkan label riset per judul ternormalisasi persis;
 //   2. mengklasifikasi karya komik lain dari bukti runtime
 //      watchlist + external_references (Shinigami/Komiku/MangaDex/
