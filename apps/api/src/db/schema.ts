@@ -59,6 +59,9 @@ export const works = sqliteTable(
     altTitles: text('alt_titles', { mode: 'json' }).$type<string[] | null>(),
     description: text('description').notNull().default(''),
     mediaType: text('media_type').notNull(),
+    // Negara asal (v1.8.1, migrasi 0023): slug lib/origin-countries.ts,
+    // wajib untuk drama/series (validasi route), NULL = belum diisi.
+    originCountry: text('origin_country'),
     status: text('status').notNull(),
     releaseYear: integer('release_year'),
     author: text('author').notNull().default(''),
@@ -411,6 +414,8 @@ export const collectionItems = sqliteTable(
     // Polymorphic member: entityType + entityId, no FK by design.
     entityType: text('entity_type').notNull(),
     entityId: text('entity_id').notNull(),
+    // Urutan tampil item (v1.8.1, migrasi 0022): naik/turun dari UI.
+    sortOrder: integer('sort_order').notNull().default(0),
     createdAt: integer('created_at').notNull(),
   },
   (t) => [
