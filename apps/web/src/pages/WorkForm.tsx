@@ -2,22 +2,30 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { MEDIA_TYPES, WORK_STATUSES, type MediaType, type WorkStatus } from '@pfl/shared';
-import { createWork, getWork, updateWork, type WorkInput } from '../lib/works';
+import {
+  createWork,
+  getWork,
+  listGenres,
+  listTags,
+  updateWork,
+  type WorkInput,
+} from '../lib/works';
 import { Button, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
-import { formatLabel } from '../lib/labels';
-
-function parseList(value: string): string[] {
-  return value
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
+import MultiSelect from '../components/MultiSelect';
+import {
+  COUNTRY_OPTIONS,
+  formatMediaTypeLabel,
+  formatWorkStatusLabel,
+} from '../lib/labels';
+import { mergeOptions, STANDARD_GENRES, STANDARD_TAGS } from '../lib/genreTagOptions';
 
 interface FormState {
   title: string;
   originalTitle: string;
   description: string;
-  mediaType: MediaType;
+  /** '' = belum dipilih (karya baru) — tipe media WAJIB, tidak bisa
+   *  simpan sebelum dipilih. Karya lama terisi nilainya sendiri. */
+  mediaType: MediaType | '';
   status: WorkStatus;
   releaseYear: string;
   author: string;
@@ -25,15 +33,16 @@ interface FormState {
   studio: string;
   publisher: string;
   rating: string;
-  genres: string;
-  tags: string;
+  country: string;
+  genres: string[];
+  tags: string[];
 }
 
 const EMPTY_FORM: FormState = {
   title: '',
   originalTitle: '',
   description: '',
-  mediaType: 'novel',
+  mediaType: '',
   status: 'planned',
   releaseYear: '',
   author: '',
@@ -41,14 +50,21 @@ const EMPTY_FORM: FormState = {
   studio: '',
   publisher: '',
   rating: '',
-  genres: '',
-  tags: '',
+  country: '',
+  genres: [],
+  tags: [],
 };
 
 function validate(form: FormState): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!form.title.trim()) {
     errors.title = 'Judul wajib diisi.';
+  }
+  if (!form.mediaType) {
+    errors.mediaType = 'Tipe media wajib dipilih.';
+  }
+  if ((form.mediaType === 'drama' || form.mediaType === 'series') && !form.country) {
+    errors.country = 'Negara asal wajib dipilih untuk Drama/Series.';
   }
   if (form.rating.trim() !== '') {
     const rating = Number(form.rating);
@@ -68,7 +84,8 @@ function validate(form: FormState): Record<string, string> {
 function toInput(form: FormState): WorkInput {
   const input: WorkInput = {
     title: form.title.trim(),
-    mediaType: form.mediaType,
+    // validate() menjamin mediaType terisi sebelum sampai sini.
+    mediaType: form.mediaType as MediaType,
     status: form.status,
   };
   if (form.originalTitle.trim()) input.originalTitle = form.originalTitle.trim();
@@ -79,10 +96,9 @@ function toInput(form: FormState): WorkInput {
   if (form.studio.trim()) input.studio = form.studio.trim();
   if (form.publisher.trim()) input.publisher = form.publisher.trim();
   if (form.rating.trim()) input.rating = Number(form.rating);
-  const genres = parseList(form.genres);
-  if (genres.length > 0) input.genres = genres;
-  const tags = parseList(form.tags);
-  if (tags.length > 0) input.tags = tags;
+  input.country = form.country || null;
+  if (form.genres.length > 0) input.genres = form.genres;
+  if (form.tags.length > 0) input.tags = form.tags;
   return input;
 }
 
@@ -118,12 +134,28 @@ export default function WorkForm() {
         studio: work.studio ?? '',
         publisher: work.publisher ?? '',
         rating: work.rating !== undefined && work.rating !== null ? String(work.rating) : '',
-        genres: (work.genres ?? []).join(', '),
-        tags: (work.tags ?? []).join(', '),
+        country: work.country ?? '',
+        // Data lama (array dari API, dulu diedit pisah koma) terbaca
+        // jadi chip terpilih di multi-select.
+        genres: work.genres ?? [],
+        tags: work.tags ?? [],
       });
       setPrefilled(true);
     }
   }, [isEdit, existingQuery.data, prefilled]);
+
+  const genresQuery = useQuery({ queryKey: ['genres'], queryFn: listGenres });
+  const tagsQuery = useQuery({ queryKey: ['tags'], queryFn: listTags });
+  const genreOptions = mergeOptions(
+    STANDARD_GENRES,
+    (genresQuery.data ?? []).map((genre) => genre.name),
+    form.genres,
+  );
+  const tagOptions = mergeOptions(
+    STANDARD_TAGS,
+    (tagsQuery.data ?? []).map((tag) => tag.name),
+    form.tags,
+  );
 
   const saveMutation = useMutation({
     mutationFn: async (input: WorkInput) => {
@@ -235,16 +267,19 @@ export default function WorkForm() {
 
         <div className="grid gap-5 sm:grid-cols-2">
           {field(
-            'Tipe media',
+            'Tipe media *',
             'mediaType',
             <select
+              aria-label="Tipe media"
+              aria-invalid={Boolean(fieldErrors.mediaType)}
               value={form.mediaType}
-              onChange={(event) => set('mediaType', event.target.value as MediaType)}
+              onChange={(event) => set('mediaType', event.target.value as MediaType | '')}
               className={selectClass}
             >
+              <option value="">Pilih tipe media</option>
               {MEDIA_TYPES.map((mediaType) => (
                 <option key={mediaType} value={mediaType}>
-                  {formatLabel(mediaType)}
+                  {formatMediaTypeLabel(mediaType)}
                 </option>
               ))}
             </select>,
@@ -254,16 +289,41 @@ export default function WorkForm() {
             'Status',
             'status',
             <select
+              aria-label="Status"
               value={form.status}
               onChange={(event) => set('status', event.target.value as WorkStatus)}
               className={selectClass}
             >
               {WORK_STATUSES.map((workStatus) => (
                 <option key={workStatus} value={workStatus}>
-                  {formatLabel(workStatus)}
+                  {formatWorkStatusLabel(workStatus)}
                 </option>
               ))}
             </select>,
+          )}
+
+          {field(
+            form.mediaType === 'drama' || form.mediaType === 'series'
+              ? 'Negara asal *'
+              : 'Negara asal',
+            'country',
+            <select
+              aria-label="Negara asal"
+              aria-invalid={Boolean(fieldErrors.country)}
+              value={form.country}
+              onChange={(event) => set('country', event.target.value)}
+              className={selectClass}
+            >
+              <option value="">Pilih negara asal</option>
+              {COUNTRY_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>,
+            form.mediaType === 'drama' || form.mediaType === 'series'
+              ? 'Wajib untuk Drama/Series.'
+              : undefined,
           )}
 
           {field(
@@ -336,23 +396,27 @@ export default function WorkForm() {
         {field(
           'Genre',
           'genres',
-          <Input
+          <MultiSelect
+            label="Genre"
             value={form.genres}
-            onChange={(event) => set('genres', event.target.value)}
-            placeholder="Fantasy, Romance, Action"
+            options={genreOptions}
+            onChange={(next) => set('genres', next)}
+            placeholder="Pilih genre"
           />,
-          'Pisahkan dengan koma.',
+          'Klik untuk memilih, bisa lebih dari satu.',
         )}
 
         {field(
           'Tag',
           'tags',
-          <Input
+          <MultiSelect
+            label="Tag"
             value={form.tags}
-            onChange={(event) => set('tags', event.target.value)}
-            placeholder="isekai, overpowered"
+            options={tagOptions}
+            onChange={(next) => set('tags', next)}
+            placeholder="Pilih tag"
           />,
-          'Pisahkan dengan koma.',
+          'Klik untuk memilih, bisa lebih dari satu.',
         )}
 
         {apiError && (
