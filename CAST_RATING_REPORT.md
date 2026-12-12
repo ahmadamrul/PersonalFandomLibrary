@@ -118,16 +118,16 @@
 
 ## ID drama terverifikasi (dipakai backfill migrasi 0016)
 
-| Drama | TMDB ID | MDL externalId |
-| --- | --- | --- |
-| Sunshine Through the Rain | 307853 | 760711-solar-rain-today |
-| The First Frost | 250060 | 722171-first-frost |
-| Never Ending Summer | 288603 | 767383-zhui-luo |
-| Love For You | 291392 | 760407-ye-gou-gu-tou |
-| Twelve Letters | 263292 | 754413-hou-hui-you-qi |
-| Lighter and Princess | 134331 | 68429-the-lighter-and-the-princess-gown |
-| Falling Into Your Smile | 95486 | 49241-falling-into-your-smile |
-| Eat Run Love | 255095 | 767813-chi-fan-pao-bu-he-lian-ai |
+| Drama                     | TMDB ID | MDL externalId                          |
+| ------------------------- | ------- | --------------------------------------- |
+| Sunshine Through the Rain | 307853  | 760711-solar-rain-today                 |
+| The First Frost           | 250060  | 722171-first-frost                      |
+| Never Ending Summer       | 288603  | 767383-zhui-luo                         |
+| Love For You              | 291392  | 760407-ye-gou-gu-tou                    |
+| Twelve Letters            | 263292  | 754413-hou-hui-you-qi                   |
+| Lighter and Princess      | 134331  | 68429-the-lighter-and-the-princess-gown |
+| Falling Into Your Smile   | 95486   | 49241-falling-into-your-smile           |
+| Eat Run Love              | 255095  | 767813-chi-fan-pao-bu-he-lian-ai        |
 
 Host gambar MDL yang dipakai: `i.mydramalist.com` (foto orang
 `…_5c.jpg`, thumbnail cast `…_5s.jpg`, poster `…_4s.jpg`/`…_4t.jpg`).
