@@ -5,7 +5,7 @@ import { BookOpen, Images, Layers, Pencil, Trash2 } from 'lucide-react';
 import { deleteWikiPage, getWikiPage, linkedWorkTitle, useWorkOptions } from '../lib/knowledge';
 import { getWikiGallery, type WikiGalleryWork } from '../lib/gallery';
 import { resolveCoverSrc } from '../lib/covers';
-import { formatMediaTypeLabel, formatWorkStatusLabel } from '../lib/labels';
+import { formatLabel, formatMediaTypeLabel, formatWorkStatusLabel } from '../lib/labels';
 import { SourceInfo, SpoilerBadge, SpoilerContent } from '../components/Spoiler';
 import Markdown from '../components/Markdown';
 import { CoverImage } from '../components/CoverImage';
@@ -25,7 +25,7 @@ function infoboxRows(work: WikiGalleryWork): Array<[string, string]> {
   if (work.artist) rows.push(['Artis', work.artist]);
   if (work.studio) rows.push(['Studio', work.studio]);
   if (work.publisher) rows.push(['Penerbit / Platform', work.publisher]);
-  if (work.genres.length > 0) rows.push(['Genre', work.genres.join(', ')]);
+  if (work.genres.length > 0) rows.push(['Genre', work.genres.map((genre) => formatLabel(genre)).join(', ')]);
   // Rating personal hanya mode privat (API pun mengosongkannya di
   // mode publik; ini penjaga kedua di sisi tampilan).
   if (!IS_PUBLIC_BUILD && work.rating !== null && work.rating !== undefined) {
