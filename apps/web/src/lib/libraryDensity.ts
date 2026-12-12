@@ -31,7 +31,7 @@ export const DENSITY_STEPS = 6;
 /** Langkah default = tampilan sekarang. */
 export const DEFAULT_DENSITY_STEP = 0;
 
-export const DENSITY_STORAGE_KEY = "pfl-library-density";
+export const DENSITY_STORAGE_KEY = 'pfl-library-density';
 
 /** Jarak antar kartu grid (Tailwind `gap-4`). */
 export const GRID_GAP_PX = 16;
@@ -44,9 +44,7 @@ export const GRID_MAX_COLUMNS = 9;
  * Dihitung supaya di desktop 1920 (lebar konten ~1616px) langkah 0..5
  * menghasilkan 4..9 kolom — lihat densityStepColumns().
  */
-export const GRID_MIN_WIDTHS_PX: readonly number[] = [
-  320, 275, 235, 205, 178, 155,
-];
+export const GRID_MIN_WIDTHS_PX: readonly number[] = [320, 275, 235, 205, 178, 155];
 
 /** Skala ukuran baris list per langkah (% dari ukuran sekarang). */
 export const LIST_SCALES_PERCENT: readonly number[] = [100, 85, 70, 55, 40, 25];
@@ -57,15 +55,13 @@ const LIST_TEXT_SCALES: readonly number[] = [1, 0.95, 0.9, 0.85, 0.8, 0.75];
 /** Nilai apa pun (localStorage, event) → langkah valid 0..5. */
 export function clampDensityStep(value: unknown): number {
   const parsed =
-    typeof value === "number"
-      ? Math.floor(value)
-      : Number.parseInt(String(value ?? ""), 10);
+    typeof value === 'number' ? Math.floor(value) : Number.parseInt(String(value ?? ''), 10);
   if (!Number.isFinite(parsed)) return DEFAULT_DENSITY_STEP;
   return Math.min(DENSITY_STEPS - 1, Math.max(0, parsed));
 }
 
 export function loadDensityStep(): number {
-  if (typeof window === "undefined") return DEFAULT_DENSITY_STEP;
+  if (typeof window === 'undefined') return DEFAULT_DENSITY_STEP;
   try {
     return clampDensityStep(window.localStorage.getItem(DENSITY_STORAGE_KEY));
   } catch {
@@ -74,12 +70,9 @@ export function loadDensityStep(): number {
 }
 
 export function saveDensityStep(step: number): void {
-  if (typeof window === "undefined") return;
+  if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(
-      DENSITY_STORAGE_KEY,
-      String(clampDensityStep(step)),
-    );
+    window.localStorage.setItem(DENSITY_STORAGE_KEY, String(clampDensityStep(step)));
   } catch {
     // localStorage penuh / diblokir — kepadatan tetap jalan di sesi ini.
   }
@@ -98,10 +91,7 @@ export function gridTemplateColumns(step: number): string {
  * di layar sangat lebar (auto-fill saja tidak membatasi jumlah kolom).
  */
 export function gridMaxWidthPx(step: number): number {
-  return (
-    GRID_MAX_COLUMNS * gridMinWidthPx(step) +
-    (GRID_MAX_COLUMNS - 1) * GRID_GAP_PX
-  );
+  return GRID_MAX_COLUMNS * gridMinWidthPx(step) + (GRID_MAX_COLUMNS - 1) * GRID_GAP_PX;
 }
 
 /**
@@ -109,18 +99,12 @@ export function gridMaxWidthPx(step: number): number {
  * efektif dibatasi gridMaxWidthPx() — jadi di layar berapa pun lebarnya,
  * hasilnya mentok 9 kolom.
  */
-export function densityStepColumns(
-  step: number,
-  contentWidthPx: number,
-): number {
+export function densityStepColumns(step: number, contentWidthPx: number): number {
   const min = gridMinWidthPx(step);
   const effective = Math.min(contentWidthPx, gridMaxWidthPx(step));
   return Math.max(
     1,
-    Math.min(
-      GRID_MAX_COLUMNS,
-      Math.floor((effective + GRID_GAP_PX) / (min + GRID_GAP_PX)),
-    ),
+    Math.min(GRID_MAX_COLUMNS, Math.floor((effective + GRID_GAP_PX) / (min + GRID_GAP_PX))),
   );
 }
 
