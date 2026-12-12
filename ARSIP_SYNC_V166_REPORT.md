@@ -19,7 +19,12 @@ parameter route. `GET /api/covers/:file` dengan nama file > 100
 karakter langsung ditolak dengan HTTP 414 sebelum masuk handler:
 
 ```json
-{"error":"Bad Request","code":"FST_ERR_MAX_PARAM_LENGTH","message":"'/api/covers/84110e97-...webp' is exceeding the max param length","statusCode":414}
+{
+  "error": "Bad Request",
+  "code": "FST_ERR_MAX_PARAM_LENGTH",
+  "message": "'/api/covers/84110e97-...webp' is exceeding the max param length",
+  "statusCode": 414
+}
 ```
 
 Sebanyak **46 dari 137 karya** punya nama file cover 101–122
@@ -53,8 +58,7 @@ ikut hilang.
 `Fastify({ ..., routerOptions: { maxParamLength: 255 } })`.
 
 Verifikasi versi dulu (bukan asal tempel): repo memakai Fastify
-**5.12.8**. `maxParamLength` ada sebagai opsi top-level (default
-100) DAN di dalam `routerOptions` — tetapi pemakaian top-level di
+**5.12.8**. `maxParamLength` ada sebagai opsi top-level (default 100) DAN di dalam `routerOptions` — tetapi pemakaian top-level di
 v5 memicu peringatan depresiasi (FSTDEP022), jadi penempatan
 `routerOptions` yang dipakai. Validator konfigurasi Fastify
 menerima `routerOptions.maxParamLength` integer. 255 memberi ruang
