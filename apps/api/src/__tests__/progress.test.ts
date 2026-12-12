@@ -451,6 +451,7 @@ describe('progress: progressPercent (migration 0009)', () => {
       payload: {
         title: 'Drama Persen Tes',
         mediaType: 'drama',
+        originCountry: 'china',
         status: 'watching',
         totalEpisode: 16,
       },
