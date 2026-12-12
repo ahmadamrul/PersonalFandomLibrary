@@ -1,20 +1,20 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   createWikiPage,
   getWikiPage,
   updateWikiPage,
   useWorkOptions,
   type WikiInput,
-} from "../lib/knowledge";
+} from '../lib/knowledge';
 import {
   SOURCE_VERIFICATIONS,
   SPOILER_LEVELS,
   spoilerLabel,
   verificationLabel,
-} from "../lib/spoiler";
-import { Button, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
+} from '../lib/spoiler';
+import { Button, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
 
 interface FormState {
   title: string;
@@ -28,21 +28,21 @@ interface FormState {
 }
 
 const EMPTY_FORM: FormState = {
-  title: "",
-  contentMarkdown: "",
-  workId: "",
-  spoilerLevel: "none",
-  sourceChapter: "",
-  sourceEpisode: "",
-  sourceUrl: "",
-  sourceVerification: "unverified",
+  title: '',
+  contentMarkdown: '',
+  workId: '',
+  spoilerLevel: 'none',
+  sourceChapter: '',
+  sourceEpisode: '',
+  sourceUrl: '',
+  sourceVerification: 'unverified',
 };
 
 const selectClass =
-  "w-full rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent";
+  'w-full rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent';
 
-const labelClass = "mb-1 block text-sm font-medium";
-const fieldClass = "mb-4";
+const labelClass = 'mb-1 block text-sm font-medium';
+const fieldClass = 'mb-4';
 
 export default function WikiForm() {
   const { id } = useParams<{ id: string }>();
@@ -55,8 +55,8 @@ export default function WikiForm() {
   const [loadedId, setLoadedId] = useState<string | null>(null);
 
   const { data: existing, isPending: isLoadingExisting } = useQuery({
-    queryKey: ["wiki", id],
-    queryFn: () => getWikiPage(id ?? ""),
+    queryKey: ['wiki', id],
+    queryFn: () => getWikiPage(id ?? ''),
     enabled: isEdit,
   });
 
@@ -68,12 +68,12 @@ export default function WikiForm() {
       setForm({
         title: existing.title,
         contentMarkdown: existing.contentMarkdown,
-        workId: existing.workId ?? "",
-        spoilerLevel: existing.spoilerLevel ?? "none",
-        sourceChapter: existing.sourceChapter ?? "",
-        sourceEpisode: existing.sourceEpisode ?? "",
-        sourceUrl: existing.sourceUrl ?? "",
-        sourceVerification: existing.sourceVerification ?? "unverified",
+        workId: existing.workId ?? '',
+        spoilerLevel: existing.spoilerLevel ?? 'none',
+        sourceChapter: existing.sourceChapter ?? '',
+        sourceEpisode: existing.sourceEpisode ?? '',
+        sourceUrl: existing.sourceUrl ?? '',
+        sourceVerification: existing.sourceVerification ?? 'unverified',
       });
       setLoadedId(existing.id);
     }
@@ -81,9 +81,9 @@ export default function WikiForm() {
 
   const mutation = useMutation({
     mutationFn: (input: WikiInput) =>
-      isEdit ? updateWikiPage(id ?? "", input) : createWikiPage(input),
+      isEdit ? updateWikiPage(id ?? '', input) : createWikiPage(input),
     onSuccess: (saved) => {
-      void queryClient.invalidateQueries({ queryKey: ["wiki"] });
+      void queryClient.invalidateQueries({ queryKey: ['wiki'] });
       navigate(`/wiki/${saved.id}`);
     },
   });
@@ -95,9 +95,9 @@ export default function WikiForm() {
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const nextErrors: Record<string, string> = {};
-    if (!form.title.trim()) nextErrors.title = "Judul wajib diisi.";
+    if (!form.title.trim()) nextErrors.title = 'Judul wajib diisi.';
     if (!form.contentMarkdown.trim()) {
-      nextErrors.contentMarkdown = "Isi wajib diisi.";
+      nextErrors.contentMarkdown = 'Isi wajib diisi.';
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
@@ -139,7 +139,7 @@ export default function WikiForm() {
   return (
     <div>
       <PageHeader
-        title={isEdit ? "Edit Halaman Wiki" : "Tambah Halaman Wiki"}
+        title={isEdit ? 'Edit Halaman Wiki' : 'Tambah Halaman Wiki'}
         description="Tulis konten dalam Markdown — heading, list, bold, dan link."
       />
       <form onSubmit={handleSubmit} className="max-w-3xl">
@@ -150,7 +150,7 @@ export default function WikiForm() {
           <Input
             id="wiki-title"
             value={form.title}
-            onChange={(event) => set("title")(event.target.value)}
+            onChange={(event) => set('title')(event.target.value)}
             placeholder="Judul halaman wiki"
           />
           {errors.title ? <p className="mt-1 text-sm text-red-600">{errors.title}</p> : null}
@@ -165,7 +165,7 @@ export default function WikiForm() {
             aria-label="Karya terkait"
             className={selectClass}
             value={form.workId}
-            onChange={(event) => set("workId")(event.target.value)}
+            onChange={(event) => set('workId')(event.target.value)}
           >
             <option value="">Tanpa karya</option>
             {works.map((work) => (
@@ -184,8 +184,8 @@ export default function WikiForm() {
             id="wiki-content"
             rows={16}
             value={form.contentMarkdown}
-            onChange={(event) => set("contentMarkdown")(event.target.value)}
-            placeholder={"# Heading\n\nParagraf penjelasan…\n\n- poin satu\n- poin dua"}
+            onChange={(event) => set('contentMarkdown')(event.target.value)}
+            placeholder={'# Heading\n\nParagraf penjelasan…\n\n- poin satu\n- poin dua'}
             className="w-full rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 font-mono text-sm outline-none placeholder:text-[rgb(var(--color-text-muted))] focus:ring-2 focus:ring-accent"
           />
           {errors.contentMarkdown ? (
@@ -203,7 +203,7 @@ export default function WikiForm() {
               aria-label="Level spoiler"
               className={selectClass}
               value={form.spoilerLevel}
-              onChange={(event) => set("spoilerLevel")(event.target.value)}
+              onChange={(event) => set('spoilerLevel')(event.target.value)}
             >
               {SPOILER_LEVELS.map((level) => (
                 <option key={level} value={level}>
@@ -224,7 +224,7 @@ export default function WikiForm() {
               aria-label="Status verifikasi sumber"
               className={selectClass}
               value={form.sourceVerification}
-              onChange={(event) => set("sourceVerification")(event.target.value)}
+              onChange={(event) => set('sourceVerification')(event.target.value)}
             >
               {SOURCE_VERIFICATIONS.map((verification) => (
                 <option key={verification} value={verification}>
@@ -243,7 +243,7 @@ export default function WikiForm() {
             <Input
               id="wiki-source-chapter"
               value={form.sourceChapter}
-              onChange={(event) => set("sourceChapter")(event.target.value)}
+              onChange={(event) => set('sourceChapter')(event.target.value)}
               placeholder="mis. ch. 1262"
             />
           </div>
@@ -254,7 +254,7 @@ export default function WikiForm() {
             <Input
               id="wiki-source-episode"
               value={form.sourceEpisode}
-              onChange={(event) => set("sourceEpisode")(event.target.value)}
+              onChange={(event) => set('sourceEpisode')(event.target.value)}
               placeholder="mis. ep. 12"
             />
           </div>
@@ -265,7 +265,7 @@ export default function WikiForm() {
             <Input
               id="wiki-source-url"
               value={form.sourceUrl}
-              onChange={(event) => set("sourceUrl")(event.target.value)}
+              onChange={(event) => set('sourceUrl')(event.target.value)}
               placeholder="https://…"
             />
           </div>
@@ -275,15 +275,15 @@ export default function WikiForm() {
           <p className="mb-4 text-sm text-red-600">
             {mutation.error instanceof Error
               ? mutation.error.message
-              : "Gagal menyimpan halaman wiki."}
+              : 'Gagal menyimpan halaman wiki.'}
           </p>
         ) : null}
 
         <div className="flex gap-2">
           <Button type="submit" disabled={mutation.isPending}>
-            {mutation.isPending ? "Menyimpan…" : "Simpan"}
+            {mutation.isPending ? 'Menyimpan…' : 'Simpan'}
           </Button>
-          <Link to={isEdit ? `/wiki/${id}` : "/wiki"}>
+          <Link to={isEdit ? `/wiki/${id}` : '/wiki'}>
             <Button type="button" variant="ghost">
               Batal
             </Button>
