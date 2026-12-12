@@ -26,7 +26,7 @@ import {
 } from '../lib/updates';
 import { getWork, listWorks, type Work } from '../lib/works';
 import { addWorkReference, linkHealthLabel, type LinkHealth } from '../lib/references';
-import { formatLabel } from '../lib/labels';
+import { formatLabel, formatWorkStatusLabel } from '../lib/labels';
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -51,6 +51,15 @@ const SOURCE_LABELS: Record<string, string> = {
 
 function formatValue(value: string | null | undefined): string {
   return formatLabel(value);
+}
+
+/** Nilai proposal: field status diterjemahkan (completed -> Selesai),
+ *  field lain Title Case/apa adanya. */
+function formatProposalValue(
+  field: string,
+  value: string | null | undefined,
+): string {
+  return field === 'status' ? formatWorkStatusLabel(value) : formatValue(value);
 }
 
 function formatDate(value: string | number): string {
@@ -154,12 +163,12 @@ function ProposalCard({
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div className="rounded-md bg-muted px-3 py-2">
             <p className="text-xs font-medium text-[rgb(var(--color-text-muted))]">Lama</p>
-            <p className="mt-0.5 break-words font-medium">{formatValue(proposal.oldValue)}</p>
+            <p className="mt-0.5 break-words font-medium">{formatProposalValue(proposal.field, proposal.oldValue)}</p>
           </div>
           <div className="rounded-md bg-emerald-100 px-3 py-2 dark:bg-emerald-900/50">
             <p className="text-xs font-medium text-emerald-800 dark:text-emerald-300">Baru</p>
             <p className="mt-0.5 break-words font-medium text-emerald-800 dark:text-emerald-200">
-              {formatValue(proposal.newValue)}
+              {formatProposalValue(proposal.field, proposal.newValue)}
             </p>
           </div>
         </div>
@@ -532,7 +541,7 @@ export default function Updates({ embedded = false }: { embedded?: boolean }) {
   // Ringkasan snapshot hasil resolve (status / chapter terbaru kalau ada).
   const resolveSummary = resolveResult
     ? [
-        resolveResult.status ? `Status: ${formatValue(resolveResult.status)}` : null,
+        resolveResult.status ? `Status: ${formatWorkStatusLabel(resolveResult.status)}` : null,
         resolveResult.latestChapter != null
           ? `Chapter terbaru: ${resolveResult.latestChapter}`
           : null,
@@ -970,7 +979,7 @@ export default function Updates({ embedded = false }: { embedded?: boolean }) {
                       {appliedHistory.map((item) => (
                         <li key={item.id}>
                           {item.workTitle} — {FIELD_LABELS[item.field] ?? item.field}:{' '}
-                          {formatValue(item.oldValue)} → {formatValue(item.newValue)}
+                          {formatProposalValue(item.field, item.oldValue)} → {formatProposalValue(item.field, item.newValue)}
                           <span className="text-[rgb(var(--color-text-muted))]">
                             {' '}
                             · {formatDate(item.detectedAt)}
@@ -989,7 +998,7 @@ export default function Updates({ embedded = false }: { embedded?: boolean }) {
                       {rejectedHistory.map((item) => (
                         <li key={item.id}>
                           {item.workTitle} — {FIELD_LABELS[item.field] ?? item.field}:{' '}
-                          {formatValue(item.oldValue)} → {formatValue(item.newValue)}
+                          {formatProposalValue(item.field, item.oldValue)} → {formatProposalValue(item.field, item.newValue)}
                           <span className="text-[rgb(var(--color-text-muted))]">
                             {' '}
                             · {formatDate(item.detectedAt)}
