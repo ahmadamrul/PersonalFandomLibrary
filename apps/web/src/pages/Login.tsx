@@ -1,9 +1,9 @@
-import { useState } from "react";
-import type { FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
-import { Lock } from "lucide-react";
-import { Button, Card, Input } from "../components/ui";
-import { login } from "../lib/auth";
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Lock } from 'lucide-react';
+import { Button, Card, Input } from '../components/ui';
+import { login } from '../lib/auth';
 
 /* ------------------------------------------------------------------ */
 /* Login — private mode (round 3).                                     */
@@ -16,7 +16,7 @@ import { login } from "../lib/auth";
 
 export default function Login() {
   const navigate = useNavigate();
-  const [password, setPassword] = useState("");
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -28,12 +28,12 @@ export default function Login() {
     try {
       const ok = await login(password);
       if (!ok) {
-        setError("Password salah. Coba lagi.");
+        setError('Password salah. Coba lagi.');
         return;
       }
-      navigate("/", { replace: true });
+      navigate('/', { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Login gagal. Coba lagi.");
+      setError(err instanceof Error ? err.message : 'Login gagal. Coba lagi.');
     } finally {
       setBusy(false);
     }
@@ -73,7 +73,7 @@ export default function Login() {
             </p>
           ) : null}
           <Button type="submit" className="w-full" disabled={busy || password.length === 0}>
-            {busy ? "Memeriksa…" : "Masuk"}
+            {busy ? 'Memeriksa…' : 'Masuk'}
           </Button>
         </form>
       </Card>
