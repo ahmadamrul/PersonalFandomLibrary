@@ -298,7 +298,7 @@ describe('Dashboard progress stats', () => {
     vi.unstubAllGlobals();
   });
 
-  it('menampilkan kartu ringkasan tracking', async () => {
+  it('dasbor redesain: ringkasan status ringkas, tanpa kartu Pelacakan besar', async () => {
     const dashboardStats: DashboardStats = {
       works: 2,
       characters: 0,
@@ -312,20 +312,31 @@ describe('Dashboard progress stats', () => {
       completed: 1,
       recentlyAdded: [],
     };
-    const stats: ProgressStats = {
-      totalTracked: 11,
-      byStatus: { reading: 2, completed: 3, planned: 6 },
-      totalChapters: 3382,
-      totalEpisodes: 24,
-      ratedCount: 2,
-      averageRating: 90,
-    };
+    const works = [
+      { id: 'w1', title: 'Alpha', mediaType: 'novel', status: 'reading', rating: 90 },
+      { id: 'w2', title: 'Beta', mediaType: 'drama', status: 'completed', rating: null },
+    ];
+    const progresses = [
+      { id: 'p1', workId: 'w1', status: 'reading', currentChapter: 10 },
+      { id: 'p2', workId: 'w1', status: 'reading', currentChapter: 3 },
+      { id: 'p3', workId: 'w2', status: 'completed', currentEpisode: 16 },
+      { id: 'p4', workId: 'w2', status: 'planned' },
+    ];
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) => {
-        if (url.includes('/api/progress/stats')) return jsonResponse(stats);
         if (url.includes('/api/dashboard')) return jsonResponse(dashboardStats);
-        return jsonResponse({});
+        if (url.includes('/api/works'))
+          return jsonResponse({ items: works, total: works.length, page: 1, limit: 100, totalPages: 1 });
+        if (url.includes('/api/progress'))
+          return jsonResponse({
+            items: progresses,
+            total: progresses.length,
+            page: 1,
+            limit: 100,
+            totalPages: 1,
+          });
+        return jsonResponse({ items: [], total: 0, page: 1, limit: 5 });
       }),
     );
     renderWithProviders(
@@ -335,12 +346,12 @@ describe('Dashboard progress stats', () => {
       ['/'],
     );
 
-    expect(await screen.findByText('Pelacakan')).toBeInTheDocument();
-    expect(screen.getByText('Dilacak')).toBeInTheDocument();
-    expect(screen.getByText('Ensiklopedia (Wiki)')).toBeInTheDocument();
-    expect(screen.getAllByText('11').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText('90/100')).toBeInTheDocument();
-    expect(screen.getByText(/Lagi Dibaca: 2/i)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Lanjut Baca/Tonton' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Lagi Dibaca: 2' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Selesai: 1' })).toBeInTheDocument();
+    expect(screen.queryByText('Pelacakan')).not.toBeInTheDocument();
+    expect(screen.queryByText('Dilacak')).not.toBeInTheDocument();
+    expect(screen.getByText(/Karya 2 · Wiki 11/)).toBeInTheDocument();
   });
 });
 
