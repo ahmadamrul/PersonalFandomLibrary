@@ -112,6 +112,7 @@ const EXPORT_TABLES: ExportTable[] = [
       c('altTitles', undefined, true),
       c('description'),
       c('mediaType'),
+      c('originCountry'),
       c('status'),
       c('releaseYear'),
       c('author'),
@@ -160,7 +161,14 @@ const EXPORT_TABLES: ExportTable[] = [
     key: 'characterAppearances',
     table: characterAppearances,
     tableName: 'character_appearances',
-    columns: [c('id'), c('characterId'), c('workId'), c('role'), c('firstAppearance'), c('createdAt')],
+    columns: [
+      c('id'),
+      c('characterId'),
+      c('workId'),
+      c('role'),
+      c('firstAppearance'),
+      c('createdAt'),
+    ],
   },
   {
     key: 'universes',
@@ -273,7 +281,7 @@ const EXPORT_TABLES: ExportTable[] = [
     key: 'collectionItems',
     table: collectionItems,
     tableName: 'collection_items',
-    columns: [c('id'), c('collectionId'), c('entityType'), c('entityId'), c('createdAt')],
+    columns: [c('id'), c('collectionId'), c('entityType'), c('entityId'), c('sortOrder'), c('createdAt')],
   },
   {
     key: 'attachments',
@@ -322,8 +330,7 @@ function insertRowIgnore(table: ExportTable, row: RowObject, now: number): boole
     let value = row[col.js];
     if (value === undefined) {
       // created_at / updated_at default to import time when absent.
-      value =
-        col.js === 'createdAt' || col.js === 'updatedAt' ? now : null;
+      value = col.js === 'createdAt' || col.js === 'updatedAt' ? now : null;
     }
     if (col.json === true && value !== null) {
       if (typeof value === 'string') {
@@ -349,9 +356,7 @@ function insertRowIgnore(table: ExportTable, row: RowObject, now: number): boole
   // Values are driver-compatible by construction (strings, numbers,
   // null, or JSON-stringified values); anything else throws inside
   // run() and is treated as a failed row by the caller.
-  const info = sqlite
-    .prepare(sql)
-    .run(...(values as (string | number | bigint | Buffer | null)[]));
+  const info = sqlite.prepare(sql).run(...(values as (string | number | bigint | Buffer | null)[]));
   return info.changes > 0;
 }
 
@@ -365,10 +370,7 @@ export function backupRoutes(app: FastifyInstance): void {
     }
     const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
     return reply
-      .header(
-        'Content-Disposition',
-        `attachment; filename="pfl-export-${stamp}.json"`,
-      )
+      .header('Content-Disposition', `attachment; filename="pfl-export-${stamp}.json"`)
       .type('application/json')
       .send({
         version: EXPORT_VERSION,
@@ -389,9 +391,7 @@ export function backupRoutes(app: FastifyInstance): void {
       return;
     }
     const { data } = parsed.data;
-    const unknownKeys = Object.keys(data).filter(
-      (key) => !EXPORT_TABLE_BY_KEY.has(key),
-    );
+    const unknownKeys = Object.keys(data).filter((key) => !EXPORT_TABLE_BY_KEY.has(key));
     if (unknownKeys.length > 0) {
       sendError(
         reply,
@@ -405,12 +405,7 @@ export function backupRoutes(app: FastifyInstance): void {
     // payload fails fast with a clear message.
     for (const [key, rows] of Object.entries(data)) {
       if (!Array.isArray(rows)) {
-        sendError(
-          reply,
-          400,
-          'VALIDATION_ERROR',
-          `import data.${key} must be an array of rows`,
-        );
+        sendError(reply, 400, 'VALIDATION_ERROR', `import data.${key} must be an array of rows`);
         return;
       }
       for (const row of rows) {
@@ -445,11 +440,9 @@ export function backupRoutes(app: FastifyInstance): void {
         if (rows === undefined) continue;
         const typedRows = rows as RowObject[];
         const existing = new Set<string>(
-          (
-            sqlite
-              .prepare(`SELECT id FROM "${table.tableName}"`)
-              .all() as { id: string }[]
-          ).map((r) => r.id),
+          (sqlite.prepare(`SELECT id FROM "${table.tableName}"`).all() as { id: string }[]).map(
+            (r) => r.id,
+          ),
         );
         imported[table.key] = 0;
         skipped[table.key] = 0;
@@ -533,9 +526,7 @@ export function backupRoutes(app: FastifyInstance): void {
       // by construction. Single quotes in the path are escaped the
       // SQLite way (doubled) — the path itself is generated here,
       // never taken from the client.
-      sqlite.exec(
-        `VACUUM INTO '${tmpPath.replace(/'/g, "''")}'`,
-      );
+      sqlite.exec(`VACUUM INTO '${tmpPath.replace(/'/g, "''")}'`);
     } catch (err) {
       sendError(
         reply,
@@ -559,10 +550,7 @@ export function backupRoutes(app: FastifyInstance): void {
       }
     });
     return reply
-      .header(
-        'Content-Disposition',
-        `attachment; filename="pfl-backup-${stamp}.db"`,
-      )
+      .header('Content-Disposition', `attachment; filename="pfl-backup-${stamp}.db"`)
       .type('application/x-sqlite3')
       .send(stream);
   });
