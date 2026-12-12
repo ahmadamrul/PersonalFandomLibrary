@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ListChecks, Minus, Plus } from 'lucide-react';
 import type { ProgressStatus } from '@pfl/shared';
 import {
@@ -26,6 +26,7 @@ import type { Work } from '../lib/works';
 import { CoverImage } from '../components/CoverImage';
 import GoalsPanel from '../components/GoalsPanel';
 import MediaFilter from '../components/MediaFilter';
+import { COUNTRY_OPTIONS, formatMediaCountryLabel } from '../lib/labels';
 import StarRating from '../components/StarRating';
 import { Button, Card, EmptyState, PageHeader } from '../components/ui';
 
@@ -42,7 +43,12 @@ const selectClass =
   'min-h-11 rounded-md border border-[rgb(var(--color-border))] bg-surface px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-accent';
 
 export default function ListSaya() {
-  const [media, setMedia] = useState('');
+  // Filter awal dari URL (klik ringkasan status/media di Dasbor):
+  // /list?status=reading, /list?media=manhwa.
+  const [searchParams] = useSearchParams();
+  const [media, setMedia] = useState(searchParams.get('media') ?? '');
+  const statusFilter = searchParams.get('status') ?? '';
+  const [country, setCountry] = useState(searchParams.get('country') ?? '');
   const queryClient = useQueryClient();
 
   const worksQuery = useQuery({
@@ -56,10 +62,15 @@ export default function ListSaya() {
 
   const works = useMemo(() => worksQuery.data ?? [], [worksQuery.data]);
   const worksById = useMemo(() => new Map(works.map((work) => [work.id, work])), [works]);
-  const groups = useMemo(
-    () => groupProgressByStatus(progressQuery.data ?? [], worksById, media),
-    [progressQuery.data, worksById, media],
-  );
+  const groups = useMemo(() => {
+    const source = country
+      ? (progressQuery.data ?? []).filter(
+          (progress) => worksById.get(progress.workId)?.country === country,
+        )
+      : (progressQuery.data ?? []);
+    const all = groupProgressByStatus(source, worksById, media);
+    return statusFilter ? all.filter((group) => group.key === statusFilter) : all;
+  }, [progressQuery.data, worksById, media, statusFilter, country]);
   const trackedCount = progressQuery.data?.length ?? 0;
 
   const invalidateProgress = () => {
@@ -107,8 +118,21 @@ export default function ListSaya() {
         }
       />
 
-      <div className="mb-6">
+      <div className="mb-6 flex flex-wrap items-center gap-3">
         <MediaFilter options={mediaFilterOptions(works)} value={media} onChange={setMedia} />
+        <select
+          aria-label="Filter negara asal"
+          className={selectClass}
+          value={country}
+          onChange={(event) => setCountry(event.target.value)}
+        >
+          <option value="">Semua negara</option>
+          {COUNTRY_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
       </div>
 
       {mutationError ? (
@@ -214,7 +238,7 @@ export default function ListSaya() {
                             {work.title}
                           </Link>
                           <p className="mt-0.5 text-xs text-[rgb(var(--color-text-muted))]">
-                            {mediaTypeLabel(work.mediaType)} · {positionLabel(progress, work)}
+                            {formatMediaCountryLabel(work.mediaType, work.country)} · {positionLabel(progress, work)}
                             {percent !== null ? ` · ${percent}%` : ''}
                           </p>
                           {percent !== null ? (
