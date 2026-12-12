@@ -51,6 +51,11 @@ import PersonDetailAdmin from './components/PersonDetailAdmin';
 import CastBackfillPanel from './components/CastBackfillPanel';
 import CharacterRelationshipAdmin from './components/CharacterRelationshipAdmin';
 import GalleryAdmin from './components/GalleryAdmin';
+import {
+  CollectionCreateButton,
+  CollectionDetailAdmin,
+  CollectionItemActions,
+} from './components/CollectionsAdmin';
 import RatingsPanel from './components/RatingsPanel';
 import WorkLinksSection from './components/WorkLinksSection';
 import Ranking from './pages/Ranking';
@@ -192,8 +197,25 @@ export const privateRoutes: RouteObject[] = [
       { path: 'discussions/new', element: <DiscussionForm /> },
       { path: 'discussions/:id', element: <DiscussionDetail /> },
       { path: 'discussions/:id/edit', element: <DiscussionForm /> },
-      { path: 'collections', element: <Collections /> },
-      { path: 'collections/:id', element: <Collections /> },
+      {
+        path: 'collections',
+        element: (
+          <Collections
+            admin={{ renderListActions: () => <CollectionCreateButton /> }}
+          />
+        ),
+      },
+      {
+        path: 'collections/:id',
+        element: (
+          <Collections
+            admin={{
+              renderDetailAdmin: (props) => <CollectionDetailAdmin {...props} />,
+              renderItemActions: (props) => <CollectionItemActions {...props} />,
+            }}
+          />
+        ),
+      },
       { path: 'search', element: <Search /> },
       { path: 'graph', element: <Graph /> },
       { path: 'health', element: <LegacyRedirect to="/settings" tab="kesehatan" /> },
