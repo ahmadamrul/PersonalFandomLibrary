@@ -95,13 +95,13 @@ from inside a built app. Full detail:
 [BUILD_MODES.md](BUILD_MODES.md) (web builds) and
 [PRIVATE_AUTH.md](PRIVATE_AUTH.md) (API modes + password).
 
-| | Private (default) | Public |
-| --- | --- | --- |
-| Web flag | `VITE_APP_MODE=private` or unset | `VITE_APP_MODE=public` |
-| API mode | `PFL_MODE=private` or unset | `PFL_MODE=public` |
-| Content | Full app: tracker, notes, theories, discussions, collections, PELY, settings, health, activity, `/login` | Read-only wiki only: Home, Library, Wiki, Characters, Universes, Locations, Organizations, Timeline, Graph, Search (17 routes — keadaan yang dituju; 16 terdaftar + `/events/:id` menyusul edit router, lihat [BUILD_MODES.md](BUILD_MODES.md)) |
-| API | Every endpoint | Only `GET` on the public read-only endpoints; everything else answers `404` (mutations, notes, theories, discussions, collections, progress, PELY, activity, insights, attachments, backup/export/import, `/api/auth/login`, `/api/auth/logout`) |
-| Password | Optional (see below) | No meaning — public mode ignores any password hash |
+|          | Private (default)                                                                                        | Public                                                                                                                                                                                                                                           |
+| -------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Web flag | `VITE_APP_MODE=private` or unset                                                                         | `VITE_APP_MODE=public`                                                                                                                                                                                                                           |
+| API mode | `PFL_MODE=private` or unset                                                                              | `PFL_MODE=public`                                                                                                                                                                                                                                |
+| Content  | Full app: tracker, notes, theories, discussions, collections, PELY, settings, health, activity, `/login` | Read-only wiki only: Home, Library, Wiki, Characters, Universes, Locations, Organizations, Timeline, Graph, Search (17 routes — keadaan yang dituju; 16 terdaftar + `/events/:id` menyusul edit router, lihat [BUILD_MODES.md](BUILD_MODES.md))  |
+| API      | Every endpoint                                                                                           | Only `GET` on the public read-only endpoints; everything else answers `404` (mutations, notes, theories, discussions, collections, progress, PELY, activity, insights, attachments, backup/export/import, `/api/auth/login`, `/api/auth/logout`) |
+| Password | Optional (see below)                                                                                     | No meaning — public mode ignores any password hash                                                                                                                                                                                               |
 
 **Always pair matching variants**: public web + public API, private
 web + private API. A public web build against a private API would
@@ -225,7 +225,7 @@ private buttons and personal queries.
   They are inert: personal queries are disabled in the public build
   (`enabled: false`, never fetched), Search filters personal result
   types, no private route is registered, and the public API answers
-  404 for those endpoints. What is *not* in the public bundle: private
+  404 for those endpoints. What is _not_ in the public bundle: private
   page components, private routes, add/edit/delete buttons, PELY, and
   login (verified by grepping the built JS — see
   [BUILD_MODES.md](BUILD_MODES.md)).
@@ -362,20 +362,20 @@ See `.env.example`. In Docker, the variables that matter are set in
 For bare metal, put them in the systemd `EnvironmentFile` or export
 them before starting node.
 
-| Variable | Default | Notes |
-| --------------------------- | ----------------------- | ----------------------------------------------------- |
-| `NODE_ENV` | `development` | Set `production` in Docker (already set in the image) |
-| `API_HOST` | `127.0.0.1` | `0.0.0.0` in Docker / bare metal |
-| `API_PORT` | `3001` | |
-| `DATABASE_PATH` | `data/database/pfl.db` | Absolute in Docker: `/data/database/pfl.db` |
-| `STORAGE_ROOT` | `data/storage` | Absolute in Docker: `/data/storage` |
-| `WEB_ORIGIN` | `http://localhost:5173` | CORS allow-list (single origin). Di `docker-compose.yml`: `${WEB_ORIGIN:-http://localhost:5173}` — bisa di-override lewat `.env` deployment (mis. IP LAN homelab) tanpa mengedit compose file. |
-| `MAX_UPLOAD_BYTES` | `10485760` (10 MiB) | Upload cap; nginx allows 12 MB |
-| `PFL_MODE` | `private` | `public` = read-only wiki API (see "Variants & password") |
-| `PFL_PRIVATE_PASSWORD_HASH` | (unset = no password) | `scrypt:<salt-hex>:<hash-hex>` from `pnpm --filter @pfl/api auth:hash-password`; private mode only |
-| `PFL_AUTH_SECRET` | (derived from hash) | Long random string; signs session tokens |
-| `PFL_COOKIE_SECURE` | (unset = off) | Set `1` when served over HTTPS |
-| `VITE_APP_MODE` | `private` | Build-time only (web): `public` = read-only wiki build; passed as a Docker build arg in compose |
+| Variable                    | Default                 | Notes                                                                                                                                                                                          |
+| --------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                  | `development`           | Set `production` in Docker (already set in the image)                                                                                                                                          |
+| `API_HOST`                  | `127.0.0.1`             | `0.0.0.0` in Docker / bare metal                                                                                                                                                               |
+| `API_PORT`                  | `3001`                  |                                                                                                                                                                                                |
+| `DATABASE_PATH`             | `data/database/pfl.db`  | Absolute in Docker: `/data/database/pfl.db`                                                                                                                                                    |
+| `STORAGE_ROOT`              | `data/storage`          | Absolute in Docker: `/data/storage`                                                                                                                                                            |
+| `WEB_ORIGIN`                | `http://localhost:5173` | CORS allow-list (single origin). Di `docker-compose.yml`: `${WEB_ORIGIN:-http://localhost:5173}` — bisa di-override lewat `.env` deployment (mis. IP LAN homelab) tanpa mengedit compose file. |
+| `MAX_UPLOAD_BYTES`          | `10485760` (10 MiB)     | Upload cap; nginx allows 12 MB                                                                                                                                                                 |
+| `PFL_MODE`                  | `private`               | `public` = read-only wiki API (see "Variants & password")                                                                                                                                      |
+| `PFL_PRIVATE_PASSWORD_HASH` | (unset = no password)   | `scrypt:<salt-hex>:<hash-hex>` from `pnpm --filter @pfl/api auth:hash-password`; private mode only                                                                                             |
+| `PFL_AUTH_SECRET`           | (derived from hash)     | Long random string; signs session tokens                                                                                                                                                       |
+| `PFL_COOKIE_SECURE`         | (unset = off)           | Set `1` when served over HTTPS                                                                                                                                                                 |
+| `VITE_APP_MODE`             | `private`               | Build-time only (web): `public` = read-only wiki build; passed as a Docker build arg in compose                                                                                                |
 
 ## Notes
 
@@ -413,7 +413,7 @@ Be honest about this before calling the deployment "done":
   yang dicek saat itu belum lengkap); tiga run berikutnya di atas
   kode yang sama + docs sudah hijau berturut-turut, jadi bukan
   masalah kode. Tetap jalankan `pnpm typecheck && pnpm test &&
-  pnpm build` secara lokal sebelum setiap push.
+pnpm build` secara lokal sebelum setiap push.
 - **Uploads above 10 MB were never tested live**, and the 12 MB nginx
   limit is sized from the config default, not from a live test.
 - **The systemd bare-metal path has no shipped unit file** and has
