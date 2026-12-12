@@ -264,7 +264,7 @@ export default function PublicHome() {
               <Link key={item.id} to={`/library/${item.id}`}>
                 <Card className="h-full transition-shadow hover:shadow-md">
                   <p className="font-medium leading-snug">{item.title}</p>
-                  <p className="mt-1 text-sm capitalize text-[rgb(var(--color-text-muted))]">
+                  <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">
                     {formatMediaTypeLabel(item.mediaType)}
                   </p>
                 </Card>
