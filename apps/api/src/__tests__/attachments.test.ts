@@ -18,10 +18,7 @@ const PNG_1X1 = Buffer.from(
   'base64',
 );
 
-const PDF_MINIMAL = Buffer.from(
-  '%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n',
-  'utf8',
-);
+const PDF_MINIMAL = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n', 'utf8');
 
 interface AttachmentBody {
   id: string;
@@ -102,7 +99,12 @@ describe('attachments', () => {
       payload: multipartBody(
         BOUNDARY,
         { entityType: 'character', entityId: 'grid' },
-        { fieldname: 'file', filename: 'notes.pdf', mimeType: 'application/pdf', bytes: PDF_MINIMAL },
+        {
+          fieldname: 'file',
+          filename: 'notes.pdf',
+          mimeType: 'application/pdf',
+          bytes: PDF_MINIMAL,
+        },
       ),
     });
     expect(pdf.statusCode).toBe(201);
