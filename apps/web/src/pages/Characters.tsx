@@ -22,6 +22,9 @@ import {
 import Pagination from '../components/Pagination';
 import { resolvePortraitSrc } from '../lib/covers';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
+import { MEDIA_TYPES } from '@pfl/shared';
+import MediaFilter from '../components/MediaFilter';
+import { mediaFilterOptionsFromCounts } from '../lib/mediaFilter';
 
 const PAGE_LIMIT = 12;
 
@@ -46,6 +49,7 @@ export default function Characters() {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [workId, setWorkId] = useState('');
+  const [mediaType, setMediaType] = useState('');
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -57,11 +61,12 @@ export default function Characters() {
   }, [search]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: ['characters', debouncedSearch, workId, page],
+    queryKey: ['characters', debouncedSearch, workId, mediaType, page],
     queryFn: () =>
       listCharacters({
         q: debouncedSearch || undefined,
         workId: workId || undefined,
+        mediaType: mediaType || undefined,
         page,
         limit: PAGE_LIMIT,
       }),
@@ -99,6 +104,32 @@ export default function Characters() {
     );
   }
 
+  // Hitungan chip per tipe media karya asal: total API limit=1 per
+  // tipe; chip hanya untuk tipe yang ada karakternya.
+  const mediaCountsQuery = useQuery({
+    queryKey: ['characters', 'media-counts'],
+    queryFn: async () => {
+      const entries = await Promise.all(
+        MEDIA_TYPES.map(async (type) => {
+          const result = await listCharacters({ mediaType: type, limit: 1 });
+          return [type, result.total] as const;
+        }),
+      );
+      const all = await listCharacters({ limit: 1 });
+      return { counts: new Map<string, number>(entries), total: all.total };
+    },
+    staleTime: 60_000,
+  });
+
+  const hasActiveFilter = Boolean(debouncedSearch || workId || mediaType);
+  function resetFilters() {
+    setSearch('');
+    setDebouncedSearch('');
+    setWorkId('');
+    setMediaType('');
+    setPage(1);
+  }
+
   const worksQuery = useWorkOptions();
   const works = worksQuery.data?.items ?? [];
 
@@ -124,6 +155,20 @@ export default function Characters() {
           )
         }
       />
+
+      <div className="mb-4">
+        <MediaFilter
+          options={mediaFilterOptionsFromCounts(
+            mediaCountsQuery.data?.counts ?? new Map(),
+            mediaCountsQuery.data?.total,
+          )}
+          value={mediaType}
+          onChange={(next) => {
+            setMediaType(next);
+            setPage(1);
+          }}
+        />
+      </div>
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <div className="min-w-52 flex-1">
@@ -151,6 +196,16 @@ export default function Characters() {
             </option>
           ))}
         </select>
+        {hasActiveFilter && (
+          <Button variant="ghost" onClick={resetFilters}>
+            Reset filter
+          </Button>
+        )}
+        {data && !isPending && (
+          <p className="text-sm text-[rgb(var(--color-text-muted))]" role="status">
+            {data.total} karakter
+          </p>
+        )}
       </div>
 
       {isPending ? (
@@ -166,8 +221,8 @@ export default function Characters() {
           icon={<Users className="h-8 w-8" />}
           title="Belum ada karakter"
           description={
-            debouncedSearch || workId
-              ? 'Tidak ada karakter yang cocok dengan filter ini.'
+            hasActiveFilter
+              ? 'Tidak ada karakter yang cocok dengan filter ini. Coba reset filter.'
               : IS_PUBLIC_BUILD
                 ? 'Belum ada karakter tercatat.'
                 : 'Tambahkan karakter pertama kamu dari tombol Tambah Karakter.'
@@ -210,9 +265,9 @@ export default function Characters() {
                       {portraitSrc ? (
                         <img
                           src={portraitSrc}
-                          alt={`Potret ${character.name}
+                          alt={`Potret ${character.name}`}
                           loading="lazy"
-                          decoding="async"`}
+                          decoding="async"
                           className="aspect-[3/4] w-16 shrink-0 rounded-xl border border-[rgb(var(--color-border))] object-cover object-top"
                         />
                       ) : (
