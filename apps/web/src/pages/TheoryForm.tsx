@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { THEORY_STATUSES, type TheoryStatus } from "@pfl/shared";
+import { useEffect, useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { THEORY_STATUSES, type TheoryStatus } from '@pfl/shared';
 import {
   createTheory,
   getTheory,
@@ -9,14 +9,14 @@ import {
   updateTheory,
   useWorkOptions,
   type TheoryInput,
-} from "../lib/knowledge";
+} from '../lib/knowledge';
 import {
   SOURCE_VERIFICATIONS,
   SPOILER_LEVELS,
   spoilerLabel,
   verificationLabel,
-} from "../lib/spoiler";
-import { Button, EmptyState, Input, PageHeader, Spinner } from "../components/ui";
+} from '../lib/spoiler';
+import { Button, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
 
 interface FormState {
   title: string;
@@ -33,26 +33,26 @@ interface FormState {
 }
 
 const EMPTY_FORM: FormState = {
-  title: "",
-  body: "",
-  status: "open",
-  workId: "",
-  evidence: "",
-  counterarguments: "",
-  spoilerLevel: "none",
-  sourceChapter: "",
-  sourceEpisode: "",
-  sourceUrl: "",
-  sourceVerification: "unverified",
+  title: '',
+  body: '',
+  status: 'open',
+  workId: '',
+  evidence: '',
+  counterarguments: '',
+  spoilerLevel: 'none',
+  sourceChapter: '',
+  sourceEpisode: '',
+  sourceUrl: '',
+  sourceVerification: 'unverified',
 };
 
 const selectClass =
-  "w-full rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent";
+  'w-full rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent';
 
-const labelClass = "mb-1 block text-sm font-medium";
-const fieldClass = "mb-4";
+const labelClass = 'mb-1 block text-sm font-medium';
+const fieldClass = 'mb-4';
 const textareaClass =
-  "w-full rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none placeholder:text-[rgb(var(--color-text-muted))] focus:ring-2 focus:ring-accent";
+  'w-full rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none placeholder:text-[rgb(var(--color-text-muted))] focus:ring-2 focus:ring-accent';
 
 export default function TheoryForm() {
   const { id } = useParams<{ id: string }>();
@@ -65,8 +65,8 @@ export default function TheoryForm() {
   const [loadedId, setLoadedId] = useState<string | null>(null);
 
   const { data: existing, isPending: isLoadingExisting } = useQuery({
-    queryKey: ["theory", id],
-    queryFn: () => getTheory(id ?? ""),
+    queryKey: ['theory', id],
+    queryFn: () => getTheory(id ?? ''),
     enabled: isEdit,
   });
 
@@ -79,14 +79,14 @@ export default function TheoryForm() {
         title: existing.title,
         body: existing.body,
         status: existing.status,
-        workId: existing.workId ?? "",
-        evidence: existing.evidence ?? "",
-        counterarguments: existing.counterarguments ?? "",
-        spoilerLevel: existing.spoilerLevel ?? "none",
-        sourceChapter: existing.sourceChapter ?? "",
-        sourceEpisode: existing.sourceEpisode ?? "",
-        sourceUrl: existing.sourceUrl ?? "",
-        sourceVerification: existing.sourceVerification ?? "unverified",
+        workId: existing.workId ?? '',
+        evidence: existing.evidence ?? '',
+        counterarguments: existing.counterarguments ?? '',
+        spoilerLevel: existing.spoilerLevel ?? 'none',
+        sourceChapter: existing.sourceChapter ?? '',
+        sourceEpisode: existing.sourceEpisode ?? '',
+        sourceUrl: existing.sourceUrl ?? '',
+        sourceVerification: existing.sourceVerification ?? 'unverified',
       });
       setLoadedId(existing.id);
     }
@@ -94,9 +94,9 @@ export default function TheoryForm() {
 
   const mutation = useMutation({
     mutationFn: (input: TheoryInput) =>
-      isEdit ? updateTheory(id ?? "", input) : createTheory(input),
+      isEdit ? updateTheory(id ?? '', input) : createTheory(input),
     onSuccess: (saved) => {
-      void queryClient.invalidateQueries({ queryKey: ["theories"] });
+      void queryClient.invalidateQueries({ queryKey: ['theories'] });
       navigate(`/theories/${saved.id}`);
     },
   });
@@ -108,8 +108,8 @@ export default function TheoryForm() {
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const nextErrors: Record<string, string> = {};
-    if (!form.title.trim()) nextErrors.title = "Judul wajib diisi.";
-    if (!form.body.trim()) nextErrors.body = "Isi teori wajib diisi.";
+    if (!form.title.trim()) nextErrors.title = 'Judul wajib diisi.';
+    if (!form.body.trim()) nextErrors.body = 'Isi teori wajib diisi.';
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
@@ -155,7 +155,7 @@ export default function TheoryForm() {
   return (
     <div>
       <PageHeader
-        title={isEdit ? "Edit Teori" : "Tambah Teori"}
+        title={isEdit ? 'Edit Teori' : 'Tambah Teori'}
         description="Tulis teorinya beserta bukti dan argumen penentang — statusnya jujur: spekulasi tetap spekulasi."
       />
       <form onSubmit={handleSubmit} className="max-w-3xl">
@@ -166,7 +166,7 @@ export default function TheoryForm() {
           <Input
             id="theory-title"
             value={form.title}
-            onChange={(event) => set("title")(event.target.value)}
+            onChange={(event) => set('title')(event.target.value)}
             placeholder="Judul teori"
           />
           {errors.title ? <p className="mt-1 text-sm text-red-600">{errors.title}</p> : null}
@@ -182,7 +182,7 @@ export default function TheoryForm() {
               aria-label="Karya terkait"
               className={selectClass}
               value={form.workId}
-              onChange={(event) => set("workId")(event.target.value)}
+              onChange={(event) => set('workId')(event.target.value)}
             >
               <option value="">Tanpa karya</option>
               {works.map((work) => (
@@ -201,7 +201,7 @@ export default function TheoryForm() {
               aria-label="Status teori"
               className={selectClass}
               value={form.status}
-              onChange={(event) => set("status")(event.target.value as TheoryStatus)}
+              onChange={(event) => set('status')(event.target.value as TheoryStatus)}
             >
               {THEORY_STATUSES.map((theoryStatus) => (
                 <option key={theoryStatus} value={theoryStatus}>
@@ -220,7 +220,7 @@ export default function TheoryForm() {
             id="theory-body"
             rows={6}
             value={form.body}
-            onChange={(event) => set("body")(event.target.value)}
+            onChange={(event) => set('body')(event.target.value)}
             placeholder="Apa teorinya…"
             className={textareaClass}
           />
@@ -235,7 +235,7 @@ export default function TheoryForm() {
             id="theory-evidence"
             rows={4}
             value={form.evidence}
-            onChange={(event) => set("evidence")(event.target.value)}
+            onChange={(event) => set('evidence')(event.target.value)}
             placeholder="Bukti yang mendukung teori ini…"
             className={textareaClass}
           />
@@ -249,7 +249,7 @@ export default function TheoryForm() {
             id="theory-counterarguments"
             rows={4}
             value={form.counterarguments}
-            onChange={(event) => set("counterarguments")(event.target.value)}
+            onChange={(event) => set('counterarguments')(event.target.value)}
             placeholder="Apa yang melemahkan teori ini…"
             className={textareaClass}
           />
@@ -265,7 +265,7 @@ export default function TheoryForm() {
               aria-label="Level spoiler"
               className={selectClass}
               value={form.spoilerLevel}
-              onChange={(event) => set("spoilerLevel")(event.target.value)}
+              onChange={(event) => set('spoilerLevel')(event.target.value)}
             >
               {SPOILER_LEVELS.map((level) => (
                 <option key={level} value={level}>
@@ -286,7 +286,7 @@ export default function TheoryForm() {
               aria-label="Status verifikasi sumber"
               className={selectClass}
               value={form.sourceVerification}
-              onChange={(event) => set("sourceVerification")(event.target.value)}
+              onChange={(event) => set('sourceVerification')(event.target.value)}
             >
               {SOURCE_VERIFICATIONS.map((verification) => (
                 <option key={verification} value={verification}>
@@ -295,8 +295,7 @@ export default function TheoryForm() {
               ))}
             </select>
             <p className="mt-1 text-xs text-[rgb(var(--color-text-muted))]">
-              Spekulasi tetap spekulasi — jangan tandai sebagai canon kalau belum
-              terbukti.
+              Spekulasi tetap spekulasi — jangan tandai sebagai canon kalau belum terbukti.
             </p>
           </div>
         </div>
@@ -309,7 +308,7 @@ export default function TheoryForm() {
             <Input
               id="theory-source-chapter"
               value={form.sourceChapter}
-              onChange={(event) => set("sourceChapter")(event.target.value)}
+              onChange={(event) => set('sourceChapter')(event.target.value)}
               placeholder="mis. ch. 1262"
             />
           </div>
@@ -320,7 +319,7 @@ export default function TheoryForm() {
             <Input
               id="theory-source-episode"
               value={form.sourceEpisode}
-              onChange={(event) => set("sourceEpisode")(event.target.value)}
+              onChange={(event) => set('sourceEpisode')(event.target.value)}
               placeholder="mis. ep. 12"
             />
           </div>
@@ -331,7 +330,7 @@ export default function TheoryForm() {
             <Input
               id="theory-source-url"
               value={form.sourceUrl}
-              onChange={(event) => set("sourceUrl")(event.target.value)}
+              onChange={(event) => set('sourceUrl')(event.target.value)}
               placeholder="https://…"
             />
           </div>
@@ -339,17 +338,15 @@ export default function TheoryForm() {
 
         {mutation.isError ? (
           <p className="mb-4 text-sm text-red-600">
-            {mutation.error instanceof Error
-              ? mutation.error.message
-              : "Gagal menyimpan teori."}
+            {mutation.error instanceof Error ? mutation.error.message : 'Gagal menyimpan teori.'}
           </p>
         ) : null}
 
         <div className="flex gap-2">
           <Button type="submit" disabled={mutation.isPending}>
-            {mutation.isPending ? "Menyimpan…" : "Simpan"}
+            {mutation.isPending ? 'Menyimpan…' : 'Simpan'}
           </Button>
-          <Link to={isEdit ? `/theories/${id}` : "/theories"}>
+          <Link to={isEdit ? `/theories/${id}` : '/theories'}>
             <Button type="button" variant="ghost">
               Batal
             </Button>
