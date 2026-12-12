@@ -92,6 +92,10 @@ export interface WikiInput {
 export function listWikiPages(params: {
   q?: string;
   workId?: string;
+  /** Filter tipe media karya terkait (v1.8.1, API ?mediaType=). */
+  mediaType?: string;
+  /** Filter negara asal karya terkait (API ?country=). */
+  country?: string;
   sort?: 'newest' | 'oldest' | 'title';
   page?: number;
   limit?: number;
@@ -240,6 +244,8 @@ export function isCharacterClickable(character: {
 export function listCharacters(params: {
   q?: string;
   workId?: string;
+  /** Filter tipe media karya asal (v1.8.1, API ?mediaType=). */
+  mediaType?: string;
   page?: number;
   limit?: number;
 }): Promise<ListPage<Character>> {
