@@ -44,6 +44,8 @@ import {
   type Work,
 } from '../../db/schema.js';
 import { logActivity } from '../activity.js';
+import { mediaTypeLabel } from '../media-types.js';
+import { originCountryLabel } from '../origin-countries.js';
 import { syncWorkStatusFromProgress } from '../work-status.js';
 import {
   inverseLabel,
@@ -331,7 +333,13 @@ async function proposeAction(
 function describeFilters(filters: WorkFilters): string {
   const bits: string[] = [];
   if (filters.mediaTypes !== undefined && filters.mediaTypes.length > 0) {
-    bits.push(filters.mediaTypes.join('/'));
+    // Label Title Case (Manga/Manhwa/Manhua), bukan slug mentah.
+    bits.push(filters.mediaTypes.map((m) => mediaTypeLabel(m)).join('/'));
+  }
+  if (filters.originCountries !== undefined && filters.originCountries.length > 0) {
+    bits.push(
+      `dari ${filters.originCountries.map((c) => originCountryLabel(c)).join('/')}`,
+    );
   }
   if (filters.genres !== undefined && filters.genres.length > 0) {
     bits.push(`bergenre ${filters.genres.join(', ')}`);
@@ -389,6 +397,14 @@ async function searchWorksFiltered(detected: DetectedIntent, all: Work[]): Promi
     ) {
       return false;
     }
+    if (
+      filters.originCountries !== undefined &&
+      filters.originCountries.length > 0 &&
+      (work.originCountry === null ||
+        !filters.originCountries.includes(work.originCountry))
+    ) {
+      return false;
+    }
     if (filters.genres !== undefined && filters.genres.length > 0) {
       const names = (genresByWork.get(work.id) ?? []).map((g) => g.toLowerCase());
       if (!filters.genres.some((g) => names.includes(g.toLowerCase()))) {
@@ -437,7 +453,7 @@ async function searchWorksFiltered(detected: DetectedIntent, all: Work[]): Promi
     const progress = progressByWork.get(work.id);
     const lines = [
       `${work.title}`,
-      `${work.mediaType} · status ${work.status}` +
+      `${mediaTypeLabel(work.mediaType)} · status ${STATUS_LABEL[work.status as ProgressStatus] ?? work.status}` +
         (work.releaseYear !== null ? ` · ${work.releaseYear}` : '') +
         (work.author !== '' ? ` · ${work.author}` : '') +
         (work.rating !== null ? ` · rating ${work.rating}/100` : ''),
@@ -503,7 +519,7 @@ async function searchWorks(detected: DetectedIntent): Promise<IntentResult> {
     const progress = progressRows[0];
     const lines = [
       `${work.title}`,
-      `${work.mediaType} · status ${work.status}` +
+      `${mediaTypeLabel(work.mediaType)} · status ${STATUS_LABEL[work.status as ProgressStatus] ?? work.status}` +
         (work.releaseYear !== null ? ` · ${work.releaseYear}` : '') +
         (work.author !== '' ? ` · ${work.author}` : '') +
         (work.rating !== null ? ` · rating ${work.rating}/100` : ''),
