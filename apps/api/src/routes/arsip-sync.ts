@@ -22,6 +22,7 @@ import {
   type ReadingProgress,
 } from '../db/schema.js';
 import { logActivity } from '../lib/activity.js';
+import { classifyComicFromLinks } from '../lib/comic-classification.js';
 import {
   fetchArsipCatalog,
   resolveCoverFromStorageForComic,
@@ -1029,6 +1030,11 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
     coverError?: string;
     /** True when the cover came from the Storage fallback (v1.6.5). */
     coverFromStorageFallback?: boolean;
+    /** Tipe komik hasil inferensi link saat apply 'add' (v1.8.1). */
+    mediaType?: string;
+    mediaTypeEvidence?: string;
+    /** Konflik/gagal inferensi — apply tetap jalan, fallback manga. */
+    mediaTypeWarning?: string;
   }
 
   // v1.6.3 — persistent apply errors: a failed apply stores its
@@ -1152,13 +1158,51 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
       // same shape the Arsip import stores (external_references).
       const newGenres = parseJsonStringList(proposal.newGenres);
       const newLinks = parseJsonLinks(proposal.newLinks);
+      // v1.8.1: inferensi manga/manhwa/manhua dari link baca Arsip
+      // (classifier yang sama dengan bulk-apply; Shinigami tanpa
+      // fetch = manhwa). Dulu hardcode 'manga' — akar salah label.
+      // Inferensi TIDAK PERNAH menggagalkan apply: konflik/tak
+      // dikenali/fetch gagal -> fallback 'manga' + warning di hasil
+      // dan activity log, karya tetap dibuat.
+      let inferredMediaType = 'manga';
+      let mediaTypeEvidence: string | undefined;
+      let mediaTypeWarning: string | undefined;
+      try {
+        const classification = await classifyComicFromLinks(
+          (newLinks ?? []).map((link) => link.url),
+        );
+        if (classification.mediaType !== null) {
+          inferredMediaType = classification.mediaType;
+          mediaTypeEvidence = classification.evidence
+            .map((item) => `${item.mediaType} (${item.evidence})`)
+            .join('; ');
+        } else if (classification.conflict) {
+          mediaTypeWarning =
+            'bukti link bertentangan (' +
+            classification.evidence
+              .map((item) => `${item.mediaType} (${item.evidence})`)
+              .join('; ') +
+            ') — disimpan sebagai manga, cek manual';
+        } else if ((newLinks ?? []).length > 0) {
+          const reasons = [
+            ...classification.unknownLinks.map((url) => `link tak dikenal: ${url}`),
+            ...classification.failures,
+          ];
+          mediaTypeWarning =
+            'asal komik tidak terbukti dari link' +
+            (reasons.length > 0 ? ` (${reasons.join('; ')})` : '') +
+            ' — disimpan sebagai manga, cek manual';
+        }
+      } catch (err) {
+        mediaTypeWarning = `inferensi tipe komik gagal (${err instanceof Error ? err.message : 'unknown error'}) — disimpan sebagai manga`;
+      }
       const workValues: NewWork = {
         id: workId,
         title: proposal.title,
         originalTitle: null,
         altTitles: null,
         description: proposal.newDescription ?? '',
-        mediaType: 'manga',
+        mediaType: inferredMediaType,
         status: workStatus,
         releaseYear: null,
         author: '',
@@ -1250,6 +1294,9 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
         proposalId: proposal.id,
         kind: 'add',
         title: proposal.title,
+        mediaType: inferredMediaType,
+        ...(mediaTypeEvidence !== undefined ? { mediaTypeEvidence } : {}),
+        ...(mediaTypeWarning !== undefined ? { mediaTypeWarning } : {}),
         ...(coverError !== undefined ? { coverError } : {}),
         ...(usedStorageFallback ? { coverFromStorageFallback: true } : {}),
       });
@@ -1271,6 +1318,9 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
         proposalId: proposal.id,
         workId,
         kind: 'add',
+        mediaType: inferredMediaType,
+        ...(mediaTypeEvidence !== undefined ? { mediaTypeEvidence } : {}),
+        ...(mediaTypeWarning !== undefined ? { mediaTypeWarning } : {}),
         ...(coverError !== undefined ? { coverError } : {}),
         ...(usedStorageFallback ? { coverFromStorageFallback: true } : {}),
       };
