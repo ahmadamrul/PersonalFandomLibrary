@@ -19,6 +19,9 @@ import {
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
 import {
+  COUNTRY_OPTIONS,
+  formatLabel,
+  formatMediaCountryLabel,
   formatMediaTypeLabel,
   formatWorkStatusLabel,
 } from '../lib/labels';
@@ -73,12 +76,23 @@ function pageNumbers(current: number, total: number): Array<number | '…'> {
 /* Tab kategori media                                                  */
 /* ------------------------------------------------------------------ */
 
-// API GET /api/works menerima `type` koma (mis. "manga,manhwa,manhua"),
-// jadi grup multi-tipe (Novel, Manga, Drama & Film) difilter + dipaginasi
+// API GET /api/works menerima `type` koma (mis. "novel,light_novel"),
+// jadi grup multi-tipe (Novel, Drama & Film) difilter + dipaginasi
 // server-side seperti tab tunggal — tidak ada lagi fetch 100 + filter
 // client. Hitungan tab memakai `total` dari response limit=1 per tab.
+// v1.8.1: Manga/Manhwa/Manhua tab TERPISAH (user minta pisah);
+// ?tab=manga lama sekarang manga murni, bukan gabungan bertiga.
 
-export type MediaTabId = 'all' | 'novel' | 'manga' | 'anime' | 'drama' | 'game' | 'other';
+export type MediaTabId =
+  | 'all'
+  | 'novel'
+  | 'manga'
+  | 'manhwa'
+  | 'manhua'
+  | 'anime'
+  | 'drama'
+  | 'game'
+  | 'other';
 
 const ALL_TAB: {
   id: MediaTabId;
@@ -93,7 +107,9 @@ export const MEDIA_TABS: ReadonlyArray<{
 }> = [
   ALL_TAB,
   { id: 'novel', label: 'Novel', types: ['novel', 'light_novel'] },
-  { id: 'manga', label: 'Manga', types: ['manga', 'manhwa', 'manhua'] },
+  { id: 'manga', label: 'Manga', types: ['manga'] },
+  { id: 'manhwa', label: 'Manhwa', types: ['manhwa'] },
+  { id: 'manhua', label: 'Manhua', types: ['manhua'] },
   { id: 'anime', label: 'Anime', types: ['anime'] },
   { id: 'drama', label: 'Drama & Film', types: ['drama', 'movie', 'series'] },
   { id: 'game', label: 'Game', types: ['game'] },
@@ -126,6 +142,7 @@ export default function Library() {
   const [status, setStatus] = useState('');
   const [tag, setTag] = useState('');
   const [genre, setGenre] = useState('');
+  const [country, setCountry] = useState('');
   const [minRating, setMinRating] = useState('');
   const [year, setYear] = useState('');
   const [sort, setSort] = useState<ListWorksParams['sort']>('newest');
@@ -262,6 +279,7 @@ export default function Library() {
     status,
     tag,
     genre,
+    country,
     minRating,
     year,
     sort,
@@ -278,6 +296,7 @@ export default function Library() {
         status: status || undefined,
         tag: tag || undefined,
         genre: genre || undefined,
+        country: country || undefined,
         minRating: minRating ? Number(minRating) : undefined,
         year: year ? Number(year) : undefined,
         sort,
@@ -291,7 +310,7 @@ export default function Library() {
   // kembali ke halaman 1 (setPage(1) no-op kalau sudah di halaman 1).
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, serverType, status, tag, genre, minRating, year, sort, tab, pageSize, view]);
+  }, [debouncedSearch, serverType, status, tag, genre, country, minRating, year, sort, tab, pageSize, view]);
 
   // Jepit halaman ke halaman terakhir kalau total menyusut (mis. data
   // berubah saat halaman ini masih tampil) — effect terpisah dari reset
@@ -443,7 +462,7 @@ export default function Library() {
           <option value="">Semua tag</option>
           {(tagsQuery.data ?? []).map((tagItem) => (
             <option key={tagItem.name} value={tagItem.name}>
-              {tagItem.name} ({tagItem.count})
+              {formatLabel(tagItem.name)} ({tagItem.count})
             </option>
           ))}
         </select>
@@ -458,7 +477,22 @@ export default function Library() {
           <option value="">Semua genre</option>
           {(genresQuery.data ?? []).map((genreItem) => (
             <option key={genreItem.name} value={genreItem.name}>
-              {genreItem.name} ({genreItem.count})
+              {formatLabel(genreItem.name)} ({genreItem.count})
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Filter negara asal"
+          className={selectClass}
+          value={country}
+          onChange={(event) => {
+            setCountry(event.target.value);
+          }}
+        >
+          <option value="">Semua negara</option>
+          {COUNTRY_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
             </option>
           ))}
         </select>
@@ -591,7 +625,7 @@ export default function Library() {
           icon={<LibraryIcon className="h-8 w-8" />}
           title="Belum ada judul di perpustakaan"
           description={
-            debouncedSearch || type || tab !== 'all' || status || tag || genre || minRating || year
+            debouncedSearch || type || tab !== 'all' || status || tag || genre || country || minRating || year
               ? 'Tidak ada karya yang cocok dengan filter ini.'
               : IS_PUBLIC_BUILD
                 ? 'Belum ada judul di library.'
@@ -642,7 +676,7 @@ export default function Library() {
                         {work.title}
                       </p>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        <Badge>{formatMediaTypeLabel(work.mediaType)}</Badge>
+                        <Badge>{formatMediaCountryLabel(work.mediaType, work.country)}</Badge>
                         <Badge>{formatWorkStatusLabel(work.status)}</Badge>
                       </div>
                       <p
@@ -693,7 +727,7 @@ export default function Library() {
                         {work.title}
                       </p>
                       <div className="mt-2 flex flex-wrap gap-1.5">
-                        <Badge>{formatMediaTypeLabel(work.mediaType)}</Badge>
+                        <Badge>{formatMediaCountryLabel(work.mediaType, work.country)}</Badge>
                         <Badge>{formatWorkStatusLabel(work.status)}</Badge>
                       </div>
                       <p className="mt-2 text-sm text-[rgb(var(--color-text-muted))]">
