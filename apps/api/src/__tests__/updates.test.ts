@@ -680,6 +680,8 @@ describe('source snapshot mapping (direct lib tests, injected fetch)', () => {
       latestChapter: 6,
       totalChapter: 6,
       coverUrl: 'https://cdn.shinigami.gg/thumbnail/cover/banner_1796223061895_6qyr9j.jpg',
+      mediaTypeHint: 'manhwa',
+      mediaTypeEvidence: 'Shinigami (katalog manhwa)',
     });
     // Detail already gave a valid chapter — the chapter list is not fetched.
     expect(calls).toHaveLength(1);
@@ -701,7 +703,13 @@ describe('source snapshot mapping (direct lib tests, injected fetch)', () => {
         'manhwa',
         detailFetch(2, 222),
       ),
-    ).toEqual({ status: 'completed', latestChapter: 222, totalChapter: 222 });
+    ).toEqual({
+      status: 'completed',
+      latestChapter: 222,
+      totalChapter: 222,
+      mediaTypeHint: 'manhwa',
+      mediaTypeEvidence: 'Shinigami (katalog manhwa)',
+    });
     // Mercenary Enrollment, live 9 Dec 2026: status 3, latest 280.
     expect(
       await fetchSourceSnapshot(
@@ -710,7 +718,13 @@ describe('source snapshot mapping (direct lib tests, injected fetch)', () => {
         'manhwa',
         detailFetch(3, 280),
       ),
-    ).toEqual({ status: 'reading', latestChapter: 280, totalChapter: 280 });
+    ).toEqual({
+      status: 'reading',
+      latestChapter: 280,
+      totalChapter: 280,
+      mediaTypeHint: 'manhwa',
+      mediaTypeEvidence: 'Shinigami (katalog manhwa)',
+    });
   });
 
   it('Shinigami: retcode != 0 and HTTP errors throw SourceError', async () => {
@@ -761,6 +775,8 @@ describe('source snapshot mapping (direct lib tests, injected fetch)', () => {
       status: 'reading',
       latestChapter: 12,
       totalChapter: 113,
+      mediaTypeHint: 'manhwa',
+      mediaTypeEvidence: 'Shinigami (katalog manhwa)',
     });
     expect(calls).toHaveLength(3);
     expect(calls[1]).toContain('/chapter/some-uuid/list');
@@ -780,7 +796,12 @@ describe('source snapshot mapping (direct lib tests, injected fetch)', () => {
       return jsonResponse({ retcode: 0, meta: { has_next: false, limit: 12 }, data: [] });
     }) as typeof fetch;
     const snapshot = await fetchSourceSnapshot('shinigami', 'some-uuid', 'manhwa', fetchImpl);
-    expect(snapshot).toEqual({ status: 'reading', totalChapter: 113 });
+    expect(snapshot).toEqual({
+      status: 'reading',
+      totalChapter: 113,
+      mediaTypeHint: 'manhwa',
+      mediaTypeEvidence: 'Shinigami (katalog manhwa)',
+    });
     expect(snapshot.latestChapter).toBeUndefined();
   });
 
@@ -1009,6 +1030,7 @@ describe('source snapshot titles (link-only flow)', () => {
       status: 'reading',
       title: 'Fake Manhwa Title',
       mediaTypeHint: 'manhwa',
+      mediaTypeEvidence: 'Komiku Tipe: Manhwa',
     });
   });
 
