@@ -291,7 +291,10 @@ describe('Halaman Ranking', () => {
     expect(screen.getByText('Delta')).toBeInTheDocument();
     expect(screen.getByText('5/5 · 100/100')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Drama' }));
+    // Chip membawa hitungan (v1.8.1): Drama ada 2 karya di fixture.
+    expect(screen.getByRole('button', { name: 'Semua (4)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Manhwa (1)' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Drama (2)' }));
     await waitFor(() => expect(screen.queryByText('Beta')).toBeNull());
     expect(screen.getByText('Alpha')).toBeInTheDocument();
     expect(screen.getByText('Gamma')).toBeInTheDocument();
