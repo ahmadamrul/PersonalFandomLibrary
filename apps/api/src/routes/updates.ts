@@ -13,6 +13,11 @@ import {
   type Work,
 } from '../db/schema.js';
 import { logActivity } from '../lib/activity.js';
+import { MEDIA_TYPE_VALUES } from '../lib/media-types.js';
+import {
+  ORIGIN_COUNTRY_VALUES,
+  requiresOriginCountry,
+} from '../lib/origin-countries.js';
 import { fetchArsipComicLinks } from '../lib/arsip-supabase.js';
 import { formatZodError, isUniqueConstraintError, sendError } from '../lib/errors.js';
 import { checkLinksHealth } from '../lib/link-health.js';
@@ -85,22 +90,8 @@ const proposalIdsBodySchema = z.object({
   proposalIds: z.array(z.string().min(1)),
 });
 
-// Media-type vocabulary — mirrored from MEDIA_TYPES in
-// packages/shared/src/index.ts (the API does not depend on
-// @pfl/shared; see the same mirror in routes/works.ts).
-const MEDIA_TYPE_VALUES = [
-  'novel',
-  'light_novel',
-  'manga',
-  'manhwa',
-  'manhua',
-  'anime',
-  'movie',
-  'series',
-  'drama',
-  'game',
-  'other',
-] as const;
+// Media-type vocabulary: lib/media-types.ts (cermin MEDIA_TYPES di
+// packages/shared; API tidak depend ke @pfl/shared).
 
 const WORK_STATUS_VALUES = [
   'planned',
@@ -119,6 +110,10 @@ const resolveBodySchema = z.object({
 const createFromLinkBodySchema = z.object({
   sourceUrl: z.string().url(),
   mediaType: z.enum(MEDIA_TYPE_VALUES).optional(),
+  // Negara asal (wajib drama/series di form karya; di jalur link ini
+  // opsional supaya tempel link MDL tidak gagal — bila kosong karya
+  // tetap dibuat dan respons membawa originCountryWarning).
+  originCountry: z.enum(ORIGIN_COUNTRY_VALUES).optional(),
 });
 
 function toWatchlistItem(
@@ -336,8 +331,16 @@ async function resolveLink(sourceUrl: string): Promise<ResolveLinkResult> {
       message: `${parsed.source} did not return a title for ${parsed.externalId}`,
     };
   }
+  // v1.8.1: hint asal dari snapshot dipakai untuk SEMUA sumber komik
+  // (MangaDex originalLanguage, AniList countryOfOrigin, Jikan type,
+  // Shinigami manhwa, Komiku Tipe) — dulu hanya Komiku, sisanya
+  // selalu 'manga' sehingga manhwa/manhua salah label. Anime/drama
+  // tidak pernah ditimpa hint komik; override user di create-from-link
+  // tetap menang di atas ini.
   const mediaType =
-    parsed.source === 'komiku' ? (snapshot.mediaTypeHint ?? 'manga') : fetchMediaType;
+    fetchMediaType === 'anime' || fetchMediaType === 'drama'
+      ? fetchMediaType
+      : (snapshot.mediaTypeHint ?? fetchMediaType);
   return {
     ok: true,
     resolved: {
@@ -808,6 +811,16 @@ export function updatesRoutes(app: FastifyInstance): void {
         : {}),
       ...(resolved.snapshot.coverUrl !== undefined ? { coverUrl: resolved.snapshot.coverUrl } : {}),
       mediaType: resolved.mediaType,
+      originCountry: null,
+      ...(requiresOriginCountry(resolved.mediaType)
+        ? {
+            originCountryWarning:
+              'negara asal wajib untuk drama/series — pilih saat membuat karya',
+          }
+        : {}),
+      ...(resolved.snapshot.mediaTypeEvidence !== undefined
+        ? { mediaTypeEvidence: resolved.snapshot.mediaTypeEvidence }
+        : {}),
       match:
         match === null ? null : { workId: match.workId, title: match.title, score: match.score },
       // v1.7.6: link baca Arsip karya yang cocok (null = karya belum
@@ -885,6 +898,7 @@ export function updatesRoutes(app: FastifyInstance): void {
             altTitles: null,
             description: '',
             mediaType,
+            originCountry: parsed.data.originCountry ?? null,
             status,
             releaseYear: null,
             author: '',
@@ -946,6 +960,7 @@ export function updatesRoutes(app: FastifyInstance): void {
         id,
         title: resolved.title,
         mediaType,
+        originCountry: parsed.data.originCountry ?? null,
         status,
         coverPath,
         latestChapter,
@@ -954,6 +969,12 @@ export function updatesRoutes(app: FastifyInstance): void {
         totalEpisode,
       },
       watchlist: toWatchlistItem(createdWatchlist, resolved.title),
+      ...(requiresOriginCountry(mediaType) && parsed.data.originCountry === undefined
+        ? {
+            originCountryWarning:
+              'negara asal belum diisi (wajib untuk drama/series) — isi di form karya',
+          }
+        : {}),
       ...(coverError !== undefined ? { coverError } : {}),
     });
   });
