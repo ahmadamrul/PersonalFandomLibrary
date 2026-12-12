@@ -20,17 +20,17 @@ di file per drama (bukan ditebak).
 
 ### Per drama (file riset, sebelum merge)
 
-| Drama | Total | Ada sosmed | Tautan | Terverifikasi |
-|---|---|---|---|---|
-| Sunshine Through the Rain | 18 | 13 | 18 | 7 |
-| The First Frost | 36 | 11 | 18 | 9 |
-| Never Ending Summer | 20 | 12 | 17 | 6 |
-| Love For You | 21 | 13 | 21 | 9 |
-| Twelve Letters | 23 | 10 | 14 | 14 |
-| Lighter and Princess | 42 | 19 | 29 | 9 |
-| Falling Into Your Smile | 13 | 8 | 16 | 15 |
-| Eat Run Love | 32 | 13 | 19 | 5 |
-| **Total mentah** | **205** | **99** | **152** | **74** |
+| Drama                     | Total   | Ada sosmed | Tautan  | Terverifikasi |
+| ------------------------- | ------- | ---------- | ------- | ------------- |
+| Sunshine Through the Rain | 18      | 13         | 18      | 7             |
+| The First Frost           | 36      | 11         | 18      | 9             |
+| Never Ending Summer       | 20      | 12         | 17      | 6             |
+| Love For You              | 21      | 13         | 21      | 9             |
+| Twelve Letters            | 23      | 10         | 14      | 14            |
+| Lighter and Princess      | 42      | 19         | 29      | 9             |
+| Falling Into Your Smile   | 13      | 8          | 16      | 15            |
+| Eat Run Love              | 32      | 13         | 19      | 5             |
+| **Total mentah**          | **205** | **99**     | **152** | **74**        |
 
 Merge ke `person-socials.json`: 99 pasangan orang-drama → 94 orang
 unik (5 orang main di 2 drama: Arthur Chen, Zhang Jing Yi,
@@ -44,22 +44,22 @@ Semua dicek ulang lewat riset leads (`leads-socials-research.md`,
 11 Des 2026 ~08:03 WIB — cek badge langsung di platform +
 cdramatracker) dan direkonsiliasi. Total: **48 tautan, 47 terverifikasi.**
 
-| Orang | Instagram | Weibo | Douyin | Xiaohongshu |
-|---|---|---|---|---|
-| Yang Chaoyue | @yang_cyyyyyy_ ✓ | 杨超越 ✓ | 杨超越 ✓ | — (belum terkonfirmasi) |
-| Winwin / Dong Sicheng | @wwiinn_7 ✓ | 董思成WINWIN ✓ | 董思成 ✓ | 董思成Winwin ✓ |
-| Zhang Ruonan | @zhangruonannan ✓ | 章若楠 ✓ | 章若楠 ✓ | 章若楠 ✓ |
-| Bai Jingting | @baijingting ✓ | 白敬亭 ✓ | 白敬亭 ✓ | — |
-| Bao Shang En | — (tidak ada) | 包上恩 ✓ | 包上恩 ✓ | 包上恩 ✓ |
-| Daniel Zhou | — (tidak ada) | 周柯宇 ✓ | 周柯宇 ✓ | 周柯宇 ✓ |
-| Song Wei Long | @songsongswl ✓ | 宋威龙99 ✓ | 宋威龙 ✓ | 宋威龙 ✓ |
-| Zhang Jing Yi | @zzhangjoy ✓ | 张婧仪 ✓ | 张婧仪 ✓ | 张婧仪 ✓ |
-| Zhou Yi Ran | — (tidak ada) | 周翊然Tz ✓ | 周翊然 ✓ | 周翊然Tz ✓ |
-| Wang Ying Lu | @wangyinglu_ ✓ | 王影璐_ ✓ | 王影璐_ ✓ | — (belum terkonfirmasi) |
-| Arthur Chen | @thechenarthur (resmi, badge belum terkonfirmasi) | 陈飞宇Arthur ✓ | 陈飞宇Arthur ✓ | — (tidak ada) |
-| Xu Kai | @sosoalive7 ✓ | 许凯soso ✓ | 许凯 ✓ | 许凯soso ✓ |
-| Cheng Xiao | @chengxiao_0715 ✓ | 程潇 ✓ | 程潇 ✓ | 程潇 ✓ |
-| Sabrina Zhuang | @sssabrinazhuang ✓ | 庄达菲 ✓ | 庄达菲 ✓ | — |
+| Orang                 | Instagram                                         | Weibo          | Douyin         | Xiaohongshu             |
+| --------------------- | ------------------------------------------------- | -------------- | -------------- | ----------------------- |
+| Yang Chaoyue          | @yang_cyyyyyy_ ✓                                  | 杨超越 ✓       | 杨超越 ✓       | — (belum terkonfirmasi) |
+| Winwin / Dong Sicheng | @wwiinn_7 ✓                                       | 董思成WINWIN ✓ | 董思成 ✓       | 董思成Winwin ✓          |
+| Zhang Ruonan          | @zhangruonannan ✓                                 | 章若楠 ✓       | 章若楠 ✓       | 章若楠 ✓                |
+| Bai Jingting          | @baijingting ✓                                    | 白敬亭 ✓       | 白敬亭 ✓       | —                       |
+| Bao Shang En          | — (tidak ada)                                     | 包上恩 ✓       | 包上恩 ✓       | 包上恩 ✓                |
+| Daniel Zhou           | — (tidak ada)                                     | 周柯宇 ✓       | 周柯宇 ✓       | 周柯宇 ✓                |
+| Song Wei Long         | @songsongswl ✓                                    | 宋威龙99 ✓     | 宋威龙 ✓       | 宋威龙 ✓                |
+| Zhang Jing Yi         | @zzhangjoy ✓                                      | 张婧仪 ✓       | 张婧仪 ✓       | 张婧仪 ✓                |
+| Zhou Yi Ran           | — (tidak ada)                                     | 周翊然Tz ✓     | 周翊然 ✓       | 周翊然Tz ✓              |
+| Wang Ying Lu          | @wangyinglu_ ✓                                    | 王影璐_ ✓      | 王影璐_ ✓      | — (belum terkonfirmasi) |
+| Arthur Chen           | @thechenarthur (resmi, badge belum terkonfirmasi) | 陈飞宇Arthur ✓ | 陈飞宇Arthur ✓ | — (tidak ada)           |
+| Xu Kai                | @sosoalive7 ✓                                     | 许凯soso ✓     | 许凯 ✓         | 许凯soso ✓              |
+| Cheng Xiao            | @chengxiao_0715 ✓                                 | 程潇 ✓         | 程潇 ✓         | 程潇 ✓                  |
+| Sabrina Zhuang        | @sssabrinazhuang ✓                                | 庄达菲 ✓       | 庄达菲 ✓       | —                       |
 
 URL lengkap tiap akun ada di `apps/api/src/db/person-socials.json`
 dan file `*-socials.json` per drama (field `source` = bukti
@@ -214,8 +214,8 @@ kemungkinan dikelola keluarga/agensi.
 >    halaman Log Update menampilkan entri v1.7.4 dengan butir
 >    bulk apply; buka halaman orang Arthur Chen, Zhang Jing Yi,
 >    dan Yang Chaoyue — seksi Media Sosial tampil dengan tautan
->    + badge Terverifikasi (Instagram Arthur Chen tanpa badge,
->    sesuai data); cek satu orang pendukung, mis. Winwin/Dong
->    Sicheng — tautannya ikut terisi.
+>    - badge Terverifikasi (Instagram Arthur Chen tanpa badge,
+>      sesuai data); cek satu orang pendukung, mis. Winwin/Dong
+>      Sicheng — tautannya ikut terisi.
 > 6. Jangan tulis apa pun ke Supabase; jangan ubah data cast/foto
 >    yang sudah ada.
