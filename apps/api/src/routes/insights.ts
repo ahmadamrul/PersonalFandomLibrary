@@ -108,16 +108,36 @@ export function insightsRoutes(app: FastifyInstance): void {
 
     const [noCoverCount, noDescCount, noMetaCount, noRelCount, unresolvedCount, noProgressCount] =
       await Promise.all([
-        db.select({ value: count() }).from(works).where(sql`${works.coverPath} IS NULL OR ${works.coverPath} = ''`),
-        db.select({ value: count() }).from(works).where(sql`${works.description} IS NULL OR ${works.description} = ''`),
-        db.select({ value: count() }).from(works).where(sql`(${works.author} IS NULL OR ${works.author} = '') AND ${works.releaseYear} IS NULL`),
-        db.select({ value: count() }).from(characters).where(
-          sql`NOT EXISTS (SELECT 1 FROM ${characterRelationships} WHERE ${characterRelationships.fromId} = ${characters.id} OR ${characterRelationships.toId} = ${characters.id})`,
-        ),
-        db.select({ value: count() }).from(theories).where(sql`${theories.status} IN ('open', 'unconfirmed')`),
-        db.select({ value: count() }).from(works).where(
-          sql`NOT EXISTS (SELECT 1 FROM ${readingProgress} WHERE ${readingProgress.workId} = ${works.id})`,
-        ),
+        db
+          .select({ value: count() })
+          .from(works)
+          .where(sql`${works.coverPath} IS NULL OR ${works.coverPath} = ''`),
+        db
+          .select({ value: count() })
+          .from(works)
+          .where(sql`${works.description} IS NULL OR ${works.description} = ''`),
+        db
+          .select({ value: count() })
+          .from(works)
+          .where(
+            sql`(${works.author} IS NULL OR ${works.author} = '') AND ${works.releaseYear} IS NULL`,
+          ),
+        db
+          .select({ value: count() })
+          .from(characters)
+          .where(
+            sql`NOT EXISTS (SELECT 1 FROM ${characterRelationships} WHERE ${characterRelationships.fromId} = ${characters.id} OR ${characterRelationships.toId} = ${characters.id})`,
+          ),
+        db
+          .select({ value: count() })
+          .from(theories)
+          .where(sql`${theories.status} IN ('open', 'unconfirmed')`),
+        db
+          .select({ value: count() })
+          .from(works)
+          .where(
+            sql`NOT EXISTS (SELECT 1 FROM ${readingProgress} WHERE ${readingProgress.workId} = ${works.id})`,
+          ),
       ]);
 
     // Potential duplicates: group by normalized title, keep groups > 1.
