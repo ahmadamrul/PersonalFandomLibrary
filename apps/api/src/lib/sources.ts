@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import { mapJikanMangaType } from './media-types.js';
 
 // ---------------------------------------------------------------------------
 // External sources for "Pembaruan" v1 — snapshot fetchers (free, no key)
@@ -94,10 +95,16 @@ export interface SourceSnapshot {
   // yang API-nya memang membawa rating; sumber lain membiarkannya
   // kosong (tidak pernah dikarang).
   rating?: { value: number; scale: number };
-  // Komiku-only: the "Tipe:" value from the info table, mapped to a
-  // PFL media type (manga | manhwa | manhua). Other sources leave it
-  // unset; resolve decides the default media type per source.
+  // Tipe media menurut sumbernya sendiri (v1.8.1, digeneralisasi dari
+  // yang dulu hanya Komiku): MangaDex originalLanguage, AniList
+  // countryOfOrigin, Jikan type, Shinigami (manhwa), Komiku "Tipe:".
+  // Nilai manga | manhwa | manhua (Jikan Novel/Light Novel -> novel).
+  // Sumber yang tidak melaporkan asal (MyDramaList, anime) membiarkan
+  // kosong — tidak pernah ditebak; resolve yang memutuskan default.
   mediaTypeHint?: string;
+  // Bukti di balik mediaTypeHint, mis. "MangaDex originalLanguage=ko".
+  // Dipakai classifier komik + log supaya keputusan bisa diaudit.
+  mediaTypeEvidence?: string;
 }
 
 export class SourceError extends Error {
@@ -258,6 +265,22 @@ function fetchMangadexSnapshot(externalId: string, fetchImpl: FetchImpl): Promis
       else if (status === 'hiatus') snapshot.status = 'reading';
       const lastChapter = parseCount(attrs.lastChapter);
       if (lastChapter !== undefined) snapshot.latestChapter = lastChapter;
+      // Asal komik dari bahasa asli (v1.8.1): ja=manga (Jepang),
+      // ko=manhwa (Korea), zh/zh-hk=manhua (Cina/Hong Kong). Bahasa
+      // lain tidak dipetakan — hint kosong, bukan tebakan.
+      const originalLanguage = strField(attrs, 'originalLanguage')?.toLowerCase();
+      const mangadexHint =
+        originalLanguage === 'ja'
+          ? 'manga'
+          : originalLanguage === 'ko'
+            ? 'manhwa'
+            : originalLanguage === 'zh' || originalLanguage === 'zh-hk'
+              ? 'manhua'
+              : undefined;
+      if (mangadexHint !== undefined) {
+        snapshot.mediaTypeHint = mangadexHint;
+        snapshot.mediaTypeEvidence = `MangaDex originalLanguage=${originalLanguage}`;
+      }
     }
     if (manga !== null && Array.isArray(manga.relationships)) {
       for (const rel of manga.relationships) {
@@ -329,6 +352,17 @@ async function fetchJikanSnapshot(
   // Rating MAL (skala 0–10); null/0 = belum ada rating, tidak dibawa.
   const score = numField(item, 'score');
   if (score !== undefined && score > 0) snapshot.rating = { value: score, scale: 10 };
+  // Tipe komik dari field type MAL (v1.8.1) — logika yang sama dengan
+  // impor Jikan (mapJikanMangaType di lib/media-types.ts). Hanya untuk
+  // endpoint manga dan hanya bila type memang dilaporkan: type kosong
+  // tidak menghasilkan hint (default 'manga' dari mapper bukan bukti).
+  if (!isAnime) {
+    const jikanType = strField(item, 'type');
+    if (jikanType !== undefined) {
+      snapshot.mediaTypeHint = mapJikanMangaType(jikanType);
+      snapshot.mediaTypeEvidence = `Jikan type=${jikanType}`;
+    }
+  }
   return snapshot;
 }
 
@@ -340,6 +374,7 @@ const ANILIST_QUERY = `
   query ($id: Int, $type: MediaType) {
     Media(id: $id, type: $type) {
       title { romaji english native }
+      countryOfOrigin
       status
       chapters
       episodes
@@ -411,6 +446,30 @@ async function fetchAnilistSnapshot(
   const averageScore = numField(item, 'averageScore');
   if (averageScore !== undefined && averageScore > 0) {
     snapshot.rating = { value: averageScore, scale: 100 };
+  }
+  // Asal komik dari countryOfOrigin (v1.8.1): JP=manga, KR=manhwa,
+  // CN=manhua. Keputusan TW: Taiwan -> manhua, karena komik Taiwan
+  // berbahasa Mandarin dan di katalog Indonesia/AniList digolongkan
+  // manhua; evidence-nya menyebut TW secara eksplisit supaya bisa
+  // diaudit/dibalik manual. HK diperlakukan sama. Hanya endpoint
+  // MANGA — anime tidak pernah ditimpa hint komik.
+  if (workMediaType !== 'anime') {
+    const country = strField(item, 'countryOfOrigin')?.toUpperCase();
+    const anilistHint =
+      country === 'JP'
+        ? 'manga'
+        : country === 'KR'
+          ? 'manhwa'
+          : country === 'CN' || country === 'TW' || country === 'HK'
+            ? 'manhua'
+            : undefined;
+    if (anilistHint !== undefined) {
+      snapshot.mediaTypeHint = anilistHint;
+      snapshot.mediaTypeEvidence =
+        country === 'TW'
+          ? 'AniList countryOfOrigin=TW (Taiwan, komik Mandarin -> manhua)'
+          : `AniList countryOfOrigin=${country}`;
+    }
   }
   return snapshot;
 }
@@ -528,6 +587,9 @@ async function fetchShinigamiSnapshot(
   if (totalChapter !== undefined) snapshot.totalChapter = totalChapter;
   const coverUrl = strField(detail, 'cover_image_url');
   if (coverUrl !== undefined) snapshot.coverUrl = coverUrl;
+  // Shinigami katalognya manhwa (v1.8.1) — hint selalu manhwa.
+  snapshot.mediaTypeHint = 'manhwa';
+  snapshot.mediaTypeEvidence = 'Shinigami (katalog manhwa)';
   return snapshot;
 }
 
@@ -693,7 +755,10 @@ async function fetchKomikuSnapshot(
   const title = parseKomikuTitle(html);
   if (title !== undefined) snapshot.title = title;
   const mediaTypeHint = parseKomikuMediaTypeHint(html);
-  if (mediaTypeHint !== undefined) snapshot.mediaTypeHint = mediaTypeHint;
+  if (mediaTypeHint !== undefined) {
+    snapshot.mediaTypeHint = mediaTypeHint;
+    snapshot.mediaTypeEvidence = `Komiku Tipe: ${mediaTypeHint[0]?.toUpperCase()}${mediaTypeHint.slice(1)}`;
+  }
   // No coverUrl: no og:image evidence — never assumed (see header).
   return snapshot;
 }
