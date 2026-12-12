@@ -5,12 +5,7 @@ import { sqlite } from './index.js';
 
 // The drizzle/ folder sits next to src/ (and next to dist/ after build),
 // so it is two levels up from this file in both layouts.
-const migrationsDir = resolve(
-  fileURLToPath(new URL('.', import.meta.url)),
-  '..',
-  '..',
-  'drizzle',
-);
+const migrationsDir = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..', 'drizzle');
 
 function isMainModule(): boolean {
   const entry = process.argv[1];
@@ -37,9 +32,9 @@ export function migrate(): void {
   );
 
   const applied = new Set<string>(
-    (
-      sqlite.prepare('SELECT version FROM _migrations').all() as { version: string }[]
-    ).map((row) => row.version),
+    (sqlite.prepare('SELECT version FROM _migrations').all() as { version: string }[]).map(
+      (row) => row.version,
+    ),
   );
 
   const files = readdirSync(migrationsDir)
@@ -64,9 +59,7 @@ export function migrate(): void {
     console.log(`migrate: applied ${file}`);
   }
 
-  console.log(
-    `migrate: done (${pending.length} newly applied, ${applied.size} already applied)`,
-  );
+  console.log(`migrate: done (${pending.length} newly applied, ${applied.size} already applied)`);
 }
 
 if (isMainModule()) {
