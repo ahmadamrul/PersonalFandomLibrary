@@ -21,10 +21,8 @@ export function parsePagination(query: unknown): PaginationParams {
   const q = (query ?? {}) as Record<string, unknown>;
   const rawPage = Number(q.page);
   const rawLimit = Number(q.limit);
-  const page =
-    Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : DEFAULT_PAGE;
-  let limit =
-    Number.isFinite(rawLimit) && rawLimit > 0 ? Math.floor(rawLimit) : DEFAULT_LIMIT;
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : DEFAULT_PAGE;
+  let limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.floor(rawLimit) : DEFAULT_LIMIT;
   if (limit > MAX_LIMIT) limit = MAX_LIMIT;
   return { page, limit };
 }
