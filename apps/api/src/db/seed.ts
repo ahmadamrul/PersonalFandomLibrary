@@ -70,6 +70,7 @@ interface SeedWork {
   altTitles: string[];
   description: string;
   mediaType: string;
+  originCountry?: string | null;
   status: string;
   releaseYear: number | null;
   author: string;
@@ -321,6 +322,7 @@ export function seed(): void {
           altTitles: work.altTitles,
           description: work.description,
           mediaType: work.mediaType,
+          originCountry: work.originCountry ?? null,
           status: work.status,
           releaseYear: work.releaseYear,
           author: work.author,
