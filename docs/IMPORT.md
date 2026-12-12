@@ -107,42 +107,40 @@ Satu item (contoh):
   "ratingScale": 10,
   "description": "Sung Jinwoo, hunter terlemah...",
   "coverUrl": "https://xyz.supabase.co/storage/v1/object/public/covers/solo-leveling.jpg",
-  "readingLinks": [
-    { "label": "Komiku", "url": "https://komiku.id/solo-leveling" }
-  ]
+  "readingLinks": [{ "label": "Komiku", "url": "https://komiku.id/solo-leveling" }]
 }
 ```
 
 Nama field toleran (yang pertama ditemukan dipakai):
 
-| Makna | Field yang diterima |
-| --- | --- |
-| Judul | `title`, `name` |
-| Tipe media | `type`, `mediaType` |
-| Status | `status` |
-| Chapter saat ini | `currentChapter`, `chapter` |
-| Episode saat ini | `currentEpisode`, `episode` |
-| Penulis / artis | `author`, `artist` |
-| Genre / tag | `genres`, `tags` (array string, atau string dipisah koma) |
-| Rating | `rating` + `ratingScale` (lihat bawah) |
-| Deskripsi | `description`, `notes` |
-| Cover | `coverUrl`, `cover` |
-| Link baca | `readingLinks`, `sources`, `links` (array `{label, url}` atau string URL) |
+| Makna            | Field yang diterima                                                       |
+| ---------------- | ------------------------------------------------------------------------- |
+| Judul            | `title`, `name`                                                           |
+| Tipe media       | `type`, `mediaType`                                                       |
+| Status           | `status`                                                                  |
+| Chapter saat ini | `currentChapter`, `chapter`                                               |
+| Episode saat ini | `currentEpisode`, `episode`                                               |
+| Penulis / artis  | `author`, `artist`                                                        |
+| Genre / tag      | `genres`, `tags` (array string, atau string dipisah koma)                 |
+| Rating           | `rating` + `ratingScale` (lihat bawah)                                    |
+| Deskripsi        | `description`, `notes`                                                    |
+| Cover            | `coverUrl`, `cover`                                                       |
+| Link baca        | `readingLinks`, `sources`, `links` (array `{label, url}` atau string URL) |
 
 `totalChapters` / `totalEpisodes` diterima tapi **tidak disimpan**:
 skema tidak punya kolom total chapter/episode.
 
 ### Mapping status Arsip → PFL
 
-| Arsip | PFL (`works.status` / progress) |
-| --- | --- |
-| Ingin dibaca | `planned` |
-| Sedang dibaca | `reading` |
-| Sedang ditonton | `watching` |
-| Selesai / Tamat | `completed` |
-| Dihentikan | `dropped` |
-| Dijeda | `paused` |
-| Ditunda | `on_hold` |
+| Arsip           | PFL (`works.status` / progress) |
+| --------------- | ------------------------------- |
+| Ingin dibaca    | `planned`                       |
+| Sedang dibaca   | `reading`                       |
+| Sedang ditonton | `watching`                      |
+| Selesai / Tamat | `completed`                     |
+| Dihentikan      | `dropped`                       |
+| Dijeda          | `paused`                        |
+| Ditunda         | `on_hold`                       |
 
 **Jujur soal verifikasi:** dari data Arsip nyata, hanya `"Ingin
 dibaca"` yang terverifikasi pemetaannya. Status Arsip lain di atas
@@ -251,7 +249,13 @@ Response (201):
 
 ```json
 {
-  "work": { "id": "test-manga-en", "title": "Test Manga EN", "mediaType": "manga", "status": "completed", "coverPath": "covers/....jpg" },
+  "work": {
+    "id": "test-manga-en",
+    "title": "Test Manga EN",
+    "mediaType": "manga",
+    "status": "completed",
+    "coverPath": "covers/....jpg"
+  },
   "coverDownloaded": true
 }
 ```
