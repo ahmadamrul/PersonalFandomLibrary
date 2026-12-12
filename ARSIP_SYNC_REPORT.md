@@ -26,7 +26,7 @@ mendarat di karya yang sama walau judul kirimannya berubah.
 ### Route baru `apps/api/src/routes/arsip-sync.ts` (daftar di `routes/index.ts`)
 
 - `POST /api/sync/arsip/chapter` — body `{ arsipComicId?, title?,
-  workId?, slug?, currentChapter: int >= 0, updatedAt? }` (ms epoch).
+workId?, slug?, currentChapter: int >= 0, updatedAt? }` (ms epoch).
   Resolusi karya berurutan: `workId`/`slug` langsung → link
   `arsipComicId` yang tersimpan → judul ternormalisasi pakai
   `normalizeImportTitle` dari `routes/imports.ts` (tidak ada normalizer
@@ -49,7 +49,7 @@ mendarat di karya yang sama walau judul kirimannya berubah.
 - `GET /api/sync/arsip/chapters` — arah tarik PFL → Arsip: array semua
   work yang punya `reading_progress`, urut judul:
   `[{ workId, slug, title, arsipComicId (atau null), currentChapter,
-  currentEpisode, updatedAt }]`.
+currentEpisode, updatedAt }]`.
 
 ### Auth/mode — tanpa guard baru
 
