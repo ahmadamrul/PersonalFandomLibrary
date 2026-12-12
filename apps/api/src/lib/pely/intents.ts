@@ -45,6 +45,8 @@ export type PelyIntent =
 export interface WorkFilters {
   /** Media types as stored in works.media_type, e.g. 'manhwa'. */
   mediaTypes?: string[];
+  /** Negara asal slug (works.origin_country), mis. 'china'. */
+  originCountries?: string[];
   /** Genre names as the user wrote them (canonicalised when known). */
   genres?: string[];
   /** Work statuses, e.g. ['reading', 'watching'] for "ongoing". */
@@ -115,9 +117,14 @@ const FILLER_WORDS = new Set([
   'buku',
   'komik',
   'novel',
+  // v1.8.1: 'manga' dulu hilang dari stopwords — "ada manga apa aja"
+  // mencari judul berisi kata manga, bukan filter tipe Manga.
+  'manga',
   'manhwa',
   'manhua',
   'drama',
+  'dracin',
+  'drakor',
   'anime',
   'film',
   'karakter',
@@ -422,9 +429,12 @@ const LATE_RULES: { intent: PelyIntent; patterns: RegExp[] }[] = [
       /\bbuku\b/,
       /\bkomik\b/,
       /\bnovel\b/,
+      /\bmanga\b/,
       /\bmanhwa\b/,
       /\bmanhua\b/,
       /\bdrama\b/,
+      /\bdracin\b/,
+      /\bdrakor\b/,
       /\banime\b/,
       /\bfilm\b/,
       /\bada\b/,
@@ -446,7 +456,9 @@ export const SLANG_MAP: Record<string, string> = {
   // Media / genre typos.
   mahwa: 'manhwa',
   manwha: 'manhwa',
+  manhwaa: 'manhwa',
   manhuaa: 'manhua',
+  mangaa: 'manga',
   anmie: 'anime',
   // Negation / completion.
   blum: 'belum',
@@ -653,6 +665,54 @@ export function parseWorkFilters(normalized: string): {
     }
   }
 
+  // Negara asal drama/series (v1.8.1): dracin=drama China,
+  // drakor=drama Korea Selatan, "drama china/korea/jepang/indo/...".
+  // Kata negara hanya dikonsumsi dalam konteks drama/series/dracin/
+  // drakor supaya judul yang mengandung nama negara tidak rusak.
+  const COUNTRY_WORDS: Record<string, string> = {
+    china: 'china',
+    cina: 'china',
+    tiongkok: 'china',
+    'korea selatan': 'south_korea',
+    korea: 'south_korea',
+    jepang: 'japan',
+    indonesia: 'indonesia',
+    indo: 'indonesia',
+    thailand: 'thailand',
+    taiwan: 'taiwan',
+    'hong kong': 'hong_kong',
+    amerika: 'united_states',
+    inggris: 'united_kingdom',
+    india: 'india',
+    filipina: 'philippines',
+    vietnam: 'vietnam',
+    malaysia: 'malaysia',
+  };
+  const addCountry = (slug: string) => {
+    filters.originCountries = [...new Set([...(filters.originCountries ?? []), slug])];
+  };
+  if (take('dracin')) {
+    filters.mediaTypes = [...new Set([...(filters.mediaTypes ?? []), 'drama'])];
+    addCountry('china');
+    signals += 2;
+  }
+  if (take('drakor')) {
+    filters.mediaTypes = [...new Set([...(filters.mediaTypes ?? []), 'drama'])];
+    addCountry('south_korea');
+    signals += 2;
+  }
+  const wantsDramaCountry =
+    (filters.mediaTypes ?? []).some((m) => m === 'drama' || m === 'series') ||
+    (filters.originCountries?.length ?? 0) > 0;
+  if (wantsDramaCountry) {
+    for (const [word, slug] of Object.entries(COUNTRY_WORDS)) {
+      if (take(word)) {
+        addCountry(slug);
+        signals += 1;
+      }
+    }
+  }
+
   // Genre — explicit "genre X" first (any word counts, even one not in
   // the alias map; the service matches it against real genre names), then
   // known genre words standing alone. Only a phrase that is itself a
@@ -818,12 +878,19 @@ export function detectIntent(rawMessage: string): DetectedIntent {
       filters.recommendation === true ||
       filters.notFinished === true ||
       (filters.workStatuses?.length ?? 0) > 0;
-    if (signals >= 2 || hasStandaloneSignal) {
-      let titleRest = normalized;
-      for (const phrase of consumed) {
-        titleRest = removePhrase(titleRest, phrase, []);
-      }
-      const titleQuery = stripFiller(titleRest);
+    let titleRest = normalized;
+    for (const phrase of consumed) {
+      titleRest = removePhrase(titleRest, phrase, []);
+    }
+    const titleQuery = stripFiller(titleRest);
+    // v1.8.1: satu sinyal tipe media saja cukup bila tidak ada sisa
+    // judul — "ada manga apa aja" / "ada manhwa apa aja" / "manhua
+    // apa aja" harus beda hasil (filter tipe), bukan daftar semua
+    // karya atau cari judul. "cari novel Overgeared" tetap pencarian
+    // judul karena sisa judulnya tidak kosong.
+    const mediaOnlySignal =
+      (filters.mediaTypes?.length ?? 0) > 0 && titleQuery === '' && quoted === null;
+    if (signals >= 2 || hasStandaloneSignal || mediaOnlySignal) {
       return {
         intent: 'SEARCH_WORK',
         ...base,
