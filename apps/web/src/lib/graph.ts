@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { listUniverses, useWorkOptions } from './knowledge';
 import { request } from './works';
+import { formatLabel } from './labels';
 
 /**
  * Tipe + API client Fase 7 (Knowledge Graph).
@@ -126,7 +127,7 @@ export function graphNodeColor(type: string): string {
 }
 
 export function graphNodeTypeLabel(type: string): string {
-  return (GRAPH_NODE_TYPE_LABELS as Record<string, string>)[type] ?? type;
+  return (GRAPH_NODE_TYPE_LABELS as Record<string, string>)[type] ?? formatLabel(type);
 }
 
 const GRAPH_EDGE_TYPE_LABELS: Record<string, string> = {
@@ -142,7 +143,7 @@ const GRAPH_EDGE_TYPE_LABELS: Record<string, string> = {
 /** Label Bahasa Indonesia untuk tipe relasi graph; nilai tak dikenal
  *  diteruskan dengan underscore jadi spasi (tidak mentah). */
 export function graphEdgeTypeLabel(type: string): string {
-  return GRAPH_EDGE_TYPE_LABELS[type] ?? type.replaceAll('_', ' ');
+  return GRAPH_EDGE_TYPE_LABELS[type] ?? formatLabel(type);
 }
 
 /** Route halaman detail untuk sebuah node, bila tipenya punya halaman. */
