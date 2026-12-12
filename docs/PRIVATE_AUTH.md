@@ -10,10 +10,10 @@ for any of this — everything is env-driven.
 
 ## Modes: `PFL_MODE`
 
-| Mode | `PFL_MODE` | Behaviour |
-| --- | --- | --- |
+| Mode              | `PFL_MODE`                             | Behaviour                           |
+| ----------------- | -------------------------------------- | ----------------------------------- |
 | Private (default) | `private` (or unset / any other value) | Full app: every endpoint as before. |
-| Public | `public` | Read-only wiki only. |
+| Public            | `public`                               | Read-only wiki only.                |
 
 ### Public mode — endpoints that still work
 
@@ -103,7 +103,7 @@ sessions keep working until they expire (30 days).
   the private build). Session lasts 30 days.
 - API: `POST /api/auth/login { "password": "..." }` → `200` + HttpOnly
   cookie `pfl_session` (SameSite=Lax, Path=/). Wrong password → `401
-  { "error": "unauthorized" }`.
+{ "error": "unauthorized" }`.
 - Logout: `POST /api/auth/logout` clears the cookie.
 - Status: `GET /api/auth/status` →
   `{ "authenticated": true, "passwordEnabled": true }`.
@@ -123,7 +123,7 @@ private API is behind the login, not just mutations.
   audit trail of who did what.
 - **Brute-force protection is basic.** There is a simple in-memory
   limiter: max 5 failed logins per IP per 60 seconds → `429
-  { "error": "too_many_requests" }`; a successful login clears the
+{ "error": "too_many_requests" }`; a successful login clears the
   counter. It resets on API restart, is per-process only (no shared
   state across replicas), and does not slow down distributed guessing.
   Do not expose the private API to the open internet without a
