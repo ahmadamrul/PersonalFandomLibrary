@@ -7,7 +7,10 @@
 // bukti, tanpa menebak:
 //   (a) data riset terverifikasi di db/comic-classification.json,
 //       dicocokkan per judul ternormalisasi persis (exact normalized
-//       match; ambigu -> skip + lapor);
+//       match; ambigu -> skip + lapor). Sejak v1.8.2, entri riset
+//       boleh juga novel/light_novel: karya yang selama ini
+//       dilabeli manga padahal bentuknya novel dikoreksi ke
+//       novel/light_novel (hanya bila karya sekarang komik);
 //   (b) bukti runtime dari link yang sudah tersimpan: watchlist
 //       (source + externalId) dan external_references entityType
 //       'works' DAN 'work' (data lama tidak konsisten soal itu),
@@ -39,7 +42,28 @@ import {
   isMediaTypeValue,
   mediaTypeLabel,
   type ComicMediaType,
+  type MediaTypeValue,
 } from './media-types.js';
+
+/**
+ * Media type yang boleh dipakai entri riset JSON: tiga tipe komik,
+ * ditambah novel/light_novel untuk karya yang selama ini dilabeli
+ * manga padahal bentuknya novel. Tipe lain (anime/drama/dll) bukan
+ * urusan script klasifikasi komik — ditolak sebagai failed.
+ */
+export const RESEARCH_MEDIA_TYPES = [
+  'manga',
+  'manhwa',
+  'manhua',
+  'novel',
+  'light_novel',
+] as const;
+
+export function isResearchMediaType(value: unknown): value is MediaTypeValue {
+  return (
+    typeof value === 'string' && (RESEARCH_MEDIA_TYPES as readonly string[]).includes(value)
+  );
+}
 import { normalizeTitle, parseSourceUrl } from './resolve.js';
 import { fetchSourceSnapshot, type UpdateSource } from './sources.js';
 
@@ -291,7 +315,7 @@ export interface BulkApplyComicOptions {
 
 async function applyMediaTypeChange(
   work: Work,
-  to: ComicMediaType,
+  to: MediaTypeValue,
   _detail: string,
   dryRun: boolean,
 ): Promise<void> {
@@ -356,10 +380,10 @@ export async function bulkApplyComicClassification(
       to: null,
       detail: null,
     };
-    if (!isComicMediaType(entry.mediaType)) {
+    if (!isResearchMediaType(entry.mediaType)) {
       results.push({
         ...base,
-        detail: `mediaType riset '${entry.mediaType}' bukan manga/manhwa/manhua`,
+        detail: `mediaType riset '${entry.mediaType}' bukan manga/manhwa/manhua/novel/light_novel`,
       });
       continue;
     }
@@ -379,16 +403,6 @@ export async function bulkApplyComicClassification(
     const work = matches[0] as Work;
     handledWorkIds.add(work.id);
     const evidenceText = entry.evidence ?? entry.source ?? 'data riset';
-    if (!isComicMediaType(work.mediaType)) {
-      results.push({
-        ...base,
-        workId: work.id,
-        status: 'skipped',
-        from: work.mediaType,
-        detail: `karya sekarang '${work.mediaType}' (non-komik/invalid) — tidak disentuh; riset: ${entry.mediaType}`,
-      });
-      continue;
-    }
     if (work.mediaType === entry.mediaType) {
       results.push({
         ...base,
@@ -397,6 +411,16 @@ export async function bulkApplyComicClassification(
         from: work.mediaType,
         to: entry.mediaType,
         detail: `sudah ${entry.mediaType} (${evidenceText})`,
+      });
+      continue;
+    }
+    if (!isComicMediaType(work.mediaType)) {
+      results.push({
+        ...base,
+        workId: work.id,
+        status: 'skipped',
+        from: work.mediaType,
+        detail: `karya sekarang '${work.mediaType}' (non-komik/invalid) — tidak disentuh; riset: ${entry.mediaType}`,
       });
       continue;
     }

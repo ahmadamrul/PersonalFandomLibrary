@@ -4,6 +4,12 @@ Riwayat perubahan aplikasi. Data yang sama juga tampil di halaman
 **Log Update** (`/changelog`) di aplikasi — kedua sumber ini harus
 dijaga sinkron.
 
+## v1.8.2 — 12 Des 2026
+
+- Klasifikasi sisa 65 judul selesai diriset per judul (MangaDex originalLanguage, AniList countryOfOrigin, Jikan type, Shinigami, Komiku, NovelUpdates, Naver/Kakao, MAL/Wikipedia): 16 Manga Jepang, 28 Manhwa Korea, 10 Manhua Cina, 5 Novel, 5 Light Novel, 1 belum terklasifikasi. Total di comic-classification.json kini 88 terklasifikasi + 1 belum (Restart Demon King! — seri Canvas self-published berbahasa Inggris tanpa asal JP/KR/CN yang bisa diverifikasi). Setelah deploy jalankan script apply-comic-classification sekali di container API (dry-run dulu bila mau); di database homelab sebagian besar judul akan diterapkan, sisanya dilaporkan not-found bila judul di DB berbeda.
+- Entri riset novel/light_novel kini boleh mengoreksi karya yang selama ini dilabeli manga padahal bentuknya novel (mis. City Of Witches, i who command a thousand swords..., the extra of the bad ending game) — script hanya mengubah media_type, tidak menyentuh field lain; karya non-komik dilewati, tipe riset di luar manga/manhwa/manhua/novel/light_novel ditolak. Judul yang judulnya sama dengan novel tapi adaptasi komiknya ada dicatat di laporan supaya user bisa membalik bila yang dibaca justru adaptasinya.
+- Tanpa migrasi database baru (total tetap 23) dan tanpa perubahan tampilan. Batasan jujur: tiga judul berisiko salah arah novel-vs-komik (Something as Simple as Reincarnation…, The Failed Hero Becomes the Great Evil King, worthless profession dragon tamer) — entri PFL-nya menaut ke novelnya, adaptasi komiknya ada dengan judul berbeda; dua judul bukti terlemah (Sovereign of a Hundred Blades, The Giantess Who Unleashed My Inner Monster — tidak ketemu di MangaDex) dan satu Shinigami 502 saat riset (The Great Villain Senior Brother…), semua dicatat di MANHUA_CLASSIFICATION_REPORT.md.
+
 ## v1.8.1 — 12 Des 2026
 
 - Manga, Manhwa, dan Manhua dipisah beneran lewat field Tipe media yang sudah ada: tab Perpustakaan terpisah per tipe, chip filter List Saya/Ranking/Wiki/Karakter ada Manhua sejajar dengan hitungan, filter media di Wiki dan Karakter, PELY membedakan manga/manhwa/manhua. Tipe media sekarang mandatory: form tidak bisa disimpan tanpa tipe dan API menolak tipe kosong/tidak dikenal.
