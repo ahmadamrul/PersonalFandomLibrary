@@ -74,8 +74,7 @@ export const config = {
   // PFL_MODE: 'private' (default, full app) or 'public' (read-only wiki).
   // Any value other than 'public' is treated as 'private'.
   pflMode: (process.env.PFL_MODE?.trim().toLowerCase() === 'public' ? 'public' : 'private') as
-    | 'public'
-    | 'private',
+    'public' | 'private',
   // scrypt hash of the private-mode password, format
   // `scrypt:<salt-hex>:<hash-hex>` (see `pnpm --filter @pfl/api
   // auth:hash-password`). Empty/unset = password auth disabled and the
