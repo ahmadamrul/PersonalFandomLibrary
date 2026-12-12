@@ -6,6 +6,7 @@ import { deleteNote, getNote, noteBody, noteEntityLabel, noteWorkId } from '../l
 import { useWorkOptions } from '../lib/knowledge';
 import Markdown from '../components/Markdown';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
+import { formatLabel } from '../lib/labels';
 
 export default function NoteDetail() {
   const { id } = useParams<{ id: string }>();
@@ -128,7 +129,7 @@ export default function NoteDetail() {
           </Link>
         ) : null}
         {note.tags?.map((tag) => (
-          <Badge key={tag}>{tag}</Badge>
+          <Badge key={tag}>{formatLabel(tag)}</Badge>
         ))}
       </div>
 
