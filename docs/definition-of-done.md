@@ -394,6 +394,14 @@ terlihat dari file lokal — verifikasi akhir tetap dari DB live/dump.
 | 17 | **Sutradara/penulis Sweet Games kosong** | Konflik antar sumber — sengaja tidak dimasukkan. Skema `works` juga tidak punya kolom sutradara/penulis (hanya author/artist/studio/publisher). |
 | 18 | **Link MDL A Journey to Love tanpa slug** | Halaman MDL mengembalikan 500 saat verifikasi, jadi slug tidak terkonfirmasi — link memakai ID polos `mydramalist.com/731967`. |
 
+### v1.8.8 (13 Des 2026) — gap baru + koreksi
+
+| # | Gap | Detail |
+|---|---|---|
+| 19 | **Galeri karakter belum lengkap** | Yu Qianqian 2 foto (kurang 1), Fan Changning 1 foto (kurang 2 — tidak ketemu still tambahan dari sumber yang dibolehkan; postingan resmi WeTV/iQIYI Malaysia belum diekstrak direct image URL-nya), Marie Rose 2 foto (gallery Fandom habis), Leo Plove 2 foto (kurang 1), 8 karakter The Legendary Hero — Lysinas, Luna Rubinance, Chelsea Lewellin, Chen Xia, Chloe Mueller, Elena Zeron, Melina, Celia Zerdinger — tetap 1 foto (halaman daftar Namu hanya me-rotate token URL yang sama; halaman individu tiap karakter belum dicek), Wen Yifan, Sang Yan, Zheng Yu, Chen Yanzhou tetap 1 foto (tidak ketemu still tambahan; TMDB/Wikipedia/MDL News belum berhasil). Xie Zheng "probable" (`JBr0lo_2f.png`) sengaja tidak dipakai — belum 100% pasti. |
+| 20 | **Sutradara Sweet Games terverifikasi tapi belum tersimpan** | Ma Shanshan terverifikasi 13 Des 2026 (CPOP HOME; situs review lain yang menyebut Zhang Xiaomeng/Zhang Lei adalah farm konten AI, tidak dipakai). Skema `works` tidak punya kolom sutradara — butuh migrasi + form + API + tampil bila mau disimpan. Gap #17 (v1.8.7) diperbarui: konfliknya sudah terjawab, yang kurang tinggal kolomnya. |
+| 21 | **Filmografi eksternal live masih kosong sampai apply-person-credits jalan** | Akar masalah v1.8.6 (Dockerfile tidak menyalin `person-credits.json`) sudah diperbaiki di v1.8.8 (pola wildcard), tapi script `apply-person-credits` sendiri terlewat di deploy v1.8.6/v1.8.7 — tabel `person_credits` live masih kosong sampai script itu dijalankan setelah deploy v1.8.8 (dry-run dulu). Yang tampil selama ini hanya 1 judul dari `work_cast`. |
+
 ### Prioritas 3 — tidak bisa diaudit dari file lokal
 
 - **Sampul & total episode/chapter karya tidak bisa dihitung dari file

@@ -267,6 +267,9 @@ export default function PersonDetail({
         </div>
       ) : null}
 
+      {/* Filmografi compact (v1.8.8): satu daftar baris dalam satu
+          kartu, bukan kartu besar per judul — jumlah kredit TIDAK
+          dipotong; poster/alt tetap dipertahankan. */}
       <div className="mt-6">
         <h2 className="mb-3 text-lg font-semibold">Filmografi ({person.credits.length})</h2>
         {person.credits.length === 0 ? (
@@ -274,54 +277,58 @@ export default function PersonDetail({
             Belum ada data drama/film yang pernah dimainkan.
           </p>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {person.credits.map((credit) => {
-              const posterSrc = resolveCoverSrc(credit.posterPath);
-              const ratingsText = formatCreditRatings(credit.ratings);
-              return (
-                <Card key={credit.id} className="overflow-hidden p-0">
-                  {posterSrc ? (
-                    <img
-                      src={posterSrc}
-                      alt={`Poster ${credit.title}`}
-                      className="aspect-[2/3] w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex aspect-[2/3] w-full items-center justify-center bg-muted text-4xl font-bold text-[rgb(var(--color-text-muted))]">
-                      {credit.title.charAt(0).toUpperCase()}
-                    </div>
-                  )}
-                  <div className="p-3">
-                    <p className="text-sm font-medium">
-                      {credit.workId ? (
-                        <Link
-                          to={`/library/${credit.workId}`}
-                          className="text-accent hover:underline"
-                        >
-                          {credit.title}
-                        </Link>
-                      ) : (
-                        credit.title
-                      )}
-                    </p>
-                    <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">
-                      {credit.character ? `sebagai ${credit.character}` : '—'}
-                      {credit.year ? ` · ${credit.year}` : ''}
-                    </p>
-                    {ratingsText && (
-                      <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">
-                        {ratingsText}
-                      </p>
+          <Card className="p-0">
+            <ul className="divide-y divide-[rgb(var(--color-border))]">
+              {person.credits.map((credit) => {
+                const posterSrc = resolveCoverSrc(credit.posterPath);
+                const ratingsText = formatCreditRatings(credit.ratings);
+                return (
+                  <li key={credit.id} className="flex items-center gap-3 px-3 py-2.5">
+                    {posterSrc ? (
+                      <img
+                        src={posterSrc}
+                        alt={`Poster ${credit.title}`}
+                        loading="lazy"
+                        decoding="async"
+                        className="aspect-[2/3] w-11 shrink-0 rounded object-cover"
+                      />
+                    ) : (
+                      <div className="flex aspect-[2/3] w-11 shrink-0 items-center justify-center rounded bg-muted text-lg font-bold text-[rgb(var(--color-text-muted))]">
+                        {credit.title.charAt(0).toUpperCase()}
+                      </div>
                     )}
-                    <div className="mt-2 flex gap-1.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">
+                        {credit.workId ? (
+                          <Link
+                            to={`/library/${credit.workId}`}
+                            className="text-accent hover:underline"
+                          >
+                            {credit.title}
+                          </Link>
+                        ) : (
+                          credit.title
+                        )}
+                      </p>
+                      <p className="mt-0.5 text-xs text-[rgb(var(--color-text-muted))]">
+                        {credit.character ? `sebagai ${credit.character}` : '—'}
+                        {credit.year ? ` · ${credit.year}` : ''}
+                      </p>
+                      {ratingsText && (
+                        <p className="mt-0.5 text-xs text-[rgb(var(--color-text-muted))]">
+                          {ratingsText}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 gap-1.5">
                       <Badge>{credit.mediaType === 'movie' ? 'Film' : 'Drama'}</Badge>
                       <Badge>{creditSourceLabel(credit.source)}</Badge>
                     </div>
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
         )}
       </div>
     </div>

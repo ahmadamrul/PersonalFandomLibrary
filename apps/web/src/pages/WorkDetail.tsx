@@ -356,6 +356,51 @@ export default function WorkDetail({
     },
   ];
 
+  // Rating + Terkait berdampingan dua kolom (v1.8.8): Rating di kiri,
+  // Terkait di kanan. Di build publik renderRatingsSection tidak ada —
+  // Terkait tampil full-width seperti sebelumnya. renderRatingsSection
+  // dipanggil sekali di sini supaya tidak dirender dua kali; rating
+  // progress TIDAK lagi ditampilkan di kartu Pribadi (rating personal
+  // sudah ada di seksi Rating).
+  const ratingsSection = renderRatingsSection?.(work.id, editMode) ?? null;
+  const terkaitSection = (
+    <div className="min-w-0">
+      <h2 className="mb-3 text-lg font-semibold">Terkait</h2>
+      {relatedGroups.every((group) => group.items.length === 0) ? (
+        <p className="text-sm text-[rgb(var(--color-text-muted))]">
+          {IS_PUBLIC_BUILD
+            ? 'Belum ada karakter, wiki, event, lokasi, atau organisasi yang terkait dengan karya ini.'
+            : 'Belum ada karakter, wiki, event, teori, note, diskusi, lokasi, atau organisasi yang terkait dengan karya ini.'}
+        </p>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {relatedGroups
+            .filter((group) => group.items.length > 0)
+            .map((group) => (
+              <Card key={group.label}>
+                <h3 className="mb-2 text-sm font-semibold">
+                  {group.label} ({group.items.length})
+                </h3>
+                <ul className="space-y-1">
+                  {group.items.map((item) => (
+                    <li key={item.id} className="text-sm">
+                      {item.href ? (
+                        <Link to={item.href} className="text-accent hover:underline">
+                          {item.label}
+                        </Link>
+                      ) : (
+                        <span>{item.label}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="mx-auto w-full min-w-0 max-w-6xl">
       <PageHeader
@@ -600,14 +645,6 @@ export default function WorkDetail({
                       : 'belum dinilai'}
                   </span>
                 </p>
-                <p className="mt-1 text-sm">
-                  Rating progress:{' '}
-                  <span className="font-medium">
-                    {progress?.rating !== null && progress?.rating !== undefined
-                      ? `${progress.rating}/100`
-                      : 'belum dinilai'}
-                  </span>
-                </p>
                 {progress?.notes ? (
                   <p className="mt-3 whitespace-pre-line text-sm leading-relaxed">
                     {progress.notes}
@@ -625,41 +662,16 @@ export default function WorkDetail({
             </div>
           )}
 
-          <div className="mt-6">
-            <h2 className="mb-3 text-lg font-semibold">Terkait</h2>
-            {relatedGroups.every((group) => group.items.length === 0) ? (
-              <p className="text-sm text-[rgb(var(--color-text-muted))]">
-                {IS_PUBLIC_BUILD
-                  ? 'Belum ada karakter, wiki, event, lokasi, atau organisasi yang terkait dengan karya ini.'
-                  : 'Belum ada karakter, wiki, event, teori, note, diskusi, lokasi, atau organisasi yang terkait dengan karya ini.'}
-              </p>
-            ) : (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {relatedGroups
-                  .filter((group) => group.items.length > 0)
-                  .map((group) => (
-                    <Card key={group.label}>
-                      <h3 className="mb-2 text-sm font-semibold">
-                        {group.label} ({group.items.length})
-                      </h3>
-                      <ul className="space-y-1">
-                        {group.items.map((item) => (
-                          <li key={item.id} className="text-sm">
-                            {item.href ? (
-                              <Link to={item.href} className="text-accent hover:underline">
-                                {item.label}
-                              </Link>
-                            ) : (
-                              <span>{item.label}</span>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </Card>
-                  ))}
-              </div>
-            )}
-          </div>
+          {/* Rating multi-sumber (privat) + Terkait — dua kolom di layar
+              lebar (v1.8.8); di build publik hanya Terkait full-width. */}
+          {ratingsSection !== null ? (
+            <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
+              {ratingsSection}
+              {terkaitSection}
+            </div>
+          ) : (
+            <div className="mt-6">{terkaitSection}</div>
+          )}
 
           {/* Pemeran (v1.7.0) — read-only di kedua mode. Panel
               pengambilan (fetch preview + konfirmasi) hanya dirender
@@ -738,9 +750,9 @@ export default function WorkDetail({
             {editMode && renderCastAdmin?.(work.id)}
           </div>
 
-          {/* Rating multi-sumber + Link baca (v1.7.6) — privat,
-              disuntik router privat lewat prop. */}
-          {renderRatingsSection?.(work.id, editMode)}
+          {/* Link baca (v1.7.6) — privat, disuntik router privat lewat
+              prop. Rating sudah dipindah ke atas, sejajar Terkait
+              (v1.8.8). */}
           {renderLinksSection?.(work.id, editMode)}
 
           {!IS_PUBLIC_BUILD && (

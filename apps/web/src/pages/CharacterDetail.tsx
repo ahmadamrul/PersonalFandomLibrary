@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { GitBranch, Heart, Pencil, Trash2, Users } from 'lucide-react';
 import AttachmentsSection from '../components/AttachmentsSection';
 import Gallery from '../components/Gallery';
-import type { GalleryEntityType } from '../lib/gallery';
+import type { GalleryEntityType, GalleryImage } from '../lib/gallery';
 import {
   appearanceWorkTitle,
   deleteCharacter,
@@ -591,12 +591,29 @@ export default function CharacterDetail({
       </div>
 
       {/* Galeri foto karakter ala Fandom (v1.8.0): portrait utama +
-          foto lampiran; unggah/hapus hanya mode Edit (admin privat). */}
+          foto galeri (v1.8.8, dari endpoint detail — stills/art
+          resmi) + foto lampiran; unggah/hapus hanya mode Edit
+          (admin privat). */}
       <div className="mt-4">
         <Gallery
           entityType="character"
           entityId={character.id}
           primaryImage={{ path: character.portraitPath, caption: character.name }}
+          extraImages={(character.gallery ?? [])
+            .map((image): GalleryImage | null => {
+              const src = resolvePortraitSrc(image.imagePath);
+              if (!src) return null;
+              return {
+                id: `gallery-${image.id}`,
+                kind: 'character',
+                caption: image.caption ?? character.name,
+                subcaption: null,
+                src,
+                href: null,
+                attachmentId: null,
+              };
+            })
+            .filter((image): image is GalleryImage => image !== null)}
           editMode={editMode}
           renderAdmin={renderGalleryAdmin}
         />

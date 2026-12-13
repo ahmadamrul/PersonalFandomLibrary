@@ -209,6 +209,15 @@ export interface Character {
   work?: LinkedWork | null;
   relationships?: CharacterRelationship[];
   appearances?: CharacterAppearance[];
+  /** Foto galeri tambahan (v1.8.8, tabel character_gallery_images) —
+   *  foto resmi selain portrait utama; aset lokal, aman publik. */
+  gallery?: {
+    id: string;
+    imagePath: string;
+    sourceUrl?: string | null;
+    caption?: string | null;
+    sortOrder?: number;
+  }[];
   createdAt?: string;
   updatedAt?: string;
 }

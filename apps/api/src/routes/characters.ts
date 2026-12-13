@@ -13,6 +13,7 @@ import {
   type NewCharacterAppearance,
 } from '../db/schema.js';
 import { logEntityChange } from '../lib/activity.js';
+import { listCharacterGallery } from '../lib/character-galleries.js';
 import { MEDIA_TYPE_VALUES } from '../lib/media-types.js';
 import { ORIGIN_COUNTRY_VALUES } from '../lib/origin-countries.js';
 import { formatZodError, isUniqueConstraintError, sendError } from '../lib/errors.js';
@@ -383,12 +384,15 @@ export function charactersRoutes(app: FastifyInstance): void {
       sendError(reply, 404, 'NOT_FOUND', `character ${id} not found`);
       return;
     }
-    const [work, relationships, appearances] = await Promise.all([
+    const [work, relationships, appearances, gallery] = await Promise.all([
       findWorkTitle(character.workId),
       findRelationships(id),
       findAppearances(id),
+      // Galeri foto karakter (v1.8.8, tabel character_gallery_images):
+      // foto tambahan selain portrait utama — aset lokal, aman publik.
+      listCharacterGallery(id),
     ]);
-    const detail = { ...character, work, relationships, appearances };
+    const detail = { ...character, work, relationships, appearances, gallery };
     return config.pflMode === 'public' ? stripFavorite(detail) : detail;
   });
 

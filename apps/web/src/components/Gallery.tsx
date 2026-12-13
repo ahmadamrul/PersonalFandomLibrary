@@ -184,6 +184,12 @@ export interface GalleryProps {
   entityId: string;
   /** Foto utama (portrait/profile/cover) — tampil pertama bila ada. */
   primaryImage?: GalleryPrimaryImage | null;
+  /**
+   * Foto tambahan dari sumber baca-saja lain (v1.8.8: galeri karakter
+   * dari endpoint detail — tabel character_gallery_images). Tampil
+   * setelah foto utama, sebelum lampiran. Aset lokal, aman publik.
+   */
+  extraImages?: GalleryImage[];
   /** Mode Edit halaman induk; diteruskan ke renderAdmin. */
   editMode?: boolean;
   title?: string;
@@ -203,6 +209,7 @@ export default function Gallery({
   entityType,
   entityId,
   primaryImage,
+  extraImages,
   editMode = false,
   title = 'Galeri',
   renderAdmin,
@@ -216,7 +223,11 @@ export default function Gallery({
     enabled: !IS_PUBLIC_BUILD,
   });
 
-  const images: GalleryImage[] = [...(primary ? [primary] : []), ...(attachmentsQuery.data ?? [])];
+  const images: GalleryImage[] = [
+    ...(primary ? [primary] : []),
+    ...(extraImages ?? []),
+    ...(attachmentsQuery.data ?? []),
+  ];
 
   return (
     <Card>

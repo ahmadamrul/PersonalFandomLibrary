@@ -168,7 +168,7 @@ export default function RatingsPanel({
   }
 
   return (
-    <div className="mt-6">
+    <div className="min-w-0">
       <h2 className="mb-3 text-lg font-semibold">Rating</h2>
       <Card>
         {/* Rating personal (bintang 1–5, disimpan ×20 sebagai 0–100). */}
@@ -209,25 +209,25 @@ export default function RatingsPanel({
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <p className="text-sm font-medium">Rating eksternal</p>
           {editable && (
-          <>
-          <Button
-            variant="ghost"
-            disabled={refreshMutation.isPending}
-            onClick={() => refreshMutation.mutate()}
-          >
-            <RefreshCw className="mr-1 inline h-4 w-4" />
-            {refreshMutation.isPending ? 'Mengambil…' : 'Refresh rating otomatis'}
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setEditingId(null);
-              setFormOpen((open) => !open);
-            }}
-          >
-            Tambah rating manual
-          </Button>
-          </>
+            <>
+              <Button
+                variant="ghost"
+                disabled={refreshMutation.isPending}
+                onClick={() => refreshMutation.mutate()}
+              >
+                <RefreshCw className="mr-1 inline h-4 w-4" />
+                {refreshMutation.isPending ? 'Mengambil…' : 'Refresh rating otomatis'}
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setEditingId(null);
+                  setFormOpen((open) => !open);
+                }}
+              >
+                Tambah rating manual
+              </Button>
+            </>
           )}
         </div>
         <p className="mt-1 text-xs text-[rgb(var(--color-text-muted))]">

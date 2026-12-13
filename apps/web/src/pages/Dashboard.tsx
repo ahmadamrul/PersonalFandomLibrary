@@ -32,13 +32,14 @@ import {
 } from '../lib/labels';
 
 /**
- * Dasbor (redesain v1.8.1, seksi lanjut dipecah v1.8.6) — yang penting
- * duluan, efektif tanpa scroll jauh:
- * 1. Lanjut Baca/Tonton (2 progress aktif terbaru, +1 cepat)
+ * Dasbor (redesain v1.8.1, seksi lanjut dipecah v1.8.6, dua kolom
+ * v1.8.8) — yang penting duluan, efektif tanpa scroll jauh:
+ * 1. Lanjut Baca/Tonton (2 progress aktif terbaru, +1 cepat) — di
+ *    kolom kiri, berdampingan dengan seksi 2 di layar lebar
  * 2. Sedang Dibaca/Ditonton (sisa progress aktif, maks 4, +1 cepat) —
- *    bila tidak ada sisa, seksi ini jadi Rencana Berikutnya (maks 3,
- *    tombol Mulai Baca/Tonton) dan seksi Rencana lama tidak tampil
- *    lagi supaya Rencana tidak muncul dua kali
+ *    kolom kanan; bila tidak ada sisa, seksi ini jadi Rencana
+ *    Berikutnya (maks 3, tombol Mulai Baca/Tonton) dan seksi Rencana
+ *    lama tidak tampil lagi supaya Rencana tidak muncul dua kali
  * 3. Ringkasan status ringkas (klik -> List Saya terfilter)
  * 4. Rencana Berikutnya (status Rencana siap dimulai, tombol mulai) —
  *    hanya bila seksi 2 menampilkan sisa progress aktif
@@ -365,140 +366,146 @@ export default function Dashboard() {
     <div>
       <PageHeader title="Dasbor" description="Yang lagi kamu baca/tonton, dan berikutnya." />
 
-      {/* 1. Lanjut Baca/Tonton */}
-      <section aria-label="Lanjut Baca/Tonton">
-        <div className="mb-3 flex items-baseline justify-between gap-2">
-          <h2 className="text-lg font-semibold">Lanjut Baca/Tonton</h2>
-          <Link to="/list" className="text-sm font-medium text-accent hover:underline">
-            List Saya →
-          </Link>
-        </div>
-        {progressQuery.isPending || worksQuery.isPending ? (
-          <div className="flex items-center py-4">
-            <Spinner className="h-6 w-6" />
-          </div>
-        ) : continuing.length === 0 ? (
-          <Card>
-            <p className="text-sm text-[rgb(var(--color-text-muted))]">
-              Belum ada yang lagi dibaca/ditonton — mulai dari Rencana di bawah atau List Saya.
-            </p>
-          </Card>
-        ) : (
-          <Card className="p-0">
-            <ul className="divide-y divide-[rgb(var(--color-border))]">
-              {continuingTop.map((progress) => {
-                const work = worksById.get(progress.workId);
-                if (!work) return null;
-                const updated = updatedLabel(progress);
-                return (
-                  <WorkRow
-                    key={progress.id}
-                    work={work}
-                    subtitle={`${positionLabel(progress, work)} · ${progressStatusMeta(progress.status).label}${updated ? ` · update ${updated}` : ''}`}
-                    percent={positionPercent(progress, work)}
-                    action={
-                      <Button
-                        variant="ghost"
-                        className="min-h-11 shrink-0 px-3 py-2 text-xs"
-                        aria-label={`Tambah progress ${work.title} +1`}
-                        disabled={bumpMutation.isPending}
-                        onClick={() => bumpMutation.mutate({ progress, work })}
-                      >
-                        <Plus className="h-3 w-3" aria-hidden="true" /> +1
-                      </Button>
-                    }
-                  />
-                );
-              })}
-            </ul>
-          </Card>
-        )}
-        {bumpMutation.isError ? (
-          <p className="mt-2 text-sm text-red-600" role="alert">
-            Gagal memperbarui progress. Coba lagi.
-          </p>
-        ) : null}
-      </section>
-
-      {/* 2. Sedang Dibaca/Ditonton (sisa) — atau Rencana Berikutnya
-          sebagai fallback bila tidak ada sisa. */}
-      {!progressQuery.isPending && !worksQuery.isPending && continuingRest.length > 0 ? (
-        <section aria-label="Sedang Dibaca/Ditonton" className="mt-8">
+      {/* 1+2. Lanjut + Sedang — dua kolom berdampingan di layar lebar
+          (v1.8.8). Urutan DOM tetap (Lanjut dulu, Sedang sesudahnya)
+          dan logika slice tidak berubah: seksi 1 maks 2, seksi 2
+          sisanya maks 4. */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* 1. Lanjut Baca/Tonton */}
+        <section aria-label="Lanjut Baca/Tonton" className="min-w-0">
           <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h2 className="text-lg font-semibold">Sedang Dibaca/Ditonton</h2>
+            <h2 className="text-lg font-semibold">Lanjut Baca/Tonton</h2>
             <Link to="/list" className="text-sm font-medium text-accent hover:underline">
               List Saya →
             </Link>
           </div>
-          <Card className="p-0">
-            <ul className="divide-y divide-[rgb(var(--color-border))]">
-              {continuingRest.map((progress) => {
-                const work = worksById.get(progress.workId);
-                if (!work) return null;
-                const updated = updatedLabel(progress);
-                return (
-                  <WorkRow
-                    key={progress.id}
-                    work={work}
-                    subtitle={`${positionLabel(progress, work)} · ${progressStatusMeta(progress.status).label}${updated ? ` · update ${updated}` : ''}`}
-                    percent={positionPercent(progress, work)}
-                    action={
-                      <Button
-                        variant="ghost"
-                        className="min-h-11 shrink-0 px-3 py-2 text-xs"
-                        aria-label={`Tambah progress ${work.title} +1`}
-                        disabled={bumpMutation.isPending}
-                        onClick={() => bumpMutation.mutate({ progress, work })}
-                      >
-                        <Plus className="h-3 w-3" aria-hidden="true" /> +1
-                      </Button>
-                    }
-                  />
-                );
-              })}
-            </ul>
-          </Card>
+          {progressQuery.isPending || worksQuery.isPending ? (
+            <div className="flex items-center py-4">
+              <Spinner className="h-6 w-6" />
+            </div>
+          ) : continuing.length === 0 ? (
+            <Card>
+              <p className="text-sm text-[rgb(var(--color-text-muted))]">
+                Belum ada yang lagi dibaca/ditonton — mulai dari Rencana di bawah atau List Saya.
+              </p>
+            </Card>
+          ) : (
+            <Card className="p-0">
+              <ul className="divide-y divide-[rgb(var(--color-border))]">
+                {continuingTop.map((progress) => {
+                  const work = worksById.get(progress.workId);
+                  if (!work) return null;
+                  const updated = updatedLabel(progress);
+                  return (
+                    <WorkRow
+                      key={progress.id}
+                      work={work}
+                      subtitle={`${positionLabel(progress, work)} · ${progressStatusMeta(progress.status).label}${updated ? ` · update ${updated}` : ''}`}
+                      percent={positionPercent(progress, work)}
+                      action={
+                        <Button
+                          variant="ghost"
+                          className="min-h-11 shrink-0 px-3 py-2 text-xs"
+                          aria-label={`Tambah progress ${work.title} +1`}
+                          disabled={bumpMutation.isPending}
+                          onClick={() => bumpMutation.mutate({ progress, work })}
+                        >
+                          <Plus className="h-3 w-3" aria-hidden="true" /> +1
+                        </Button>
+                      }
+                    />
+                  );
+                })}
+              </ul>
+            </Card>
+          )}
           {bumpMutation.isError ? (
             <p className="mt-2 text-sm text-red-600" role="alert">
               Gagal memperbarui progress. Coba lagi.
             </p>
           ) : null}
         </section>
-      ) : !progressQuery.isPending && !worksQuery.isPending && planned.length > 0 ? (
-        <section aria-label="Rencana Berikutnya" className="mt-8">
-          <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h2 className="text-lg font-semibold">Rencana Berikutnya</h2>
-            <Link
-              to="/list?status=planned"
-              className="text-sm font-medium text-accent hover:underline"
-            >
-              Semua Rencana →
-            </Link>
-          </div>
-          <Card className="p-0">
-            <ul className="divide-y divide-[rgb(var(--color-border))]">
-              {planned.slice(0, 3).map((progress) => {
-                const work = worksById.get(progress.workId);
-                if (!work) return null;
-                return (
-                  <PlannedRow
-                    key={progress.id}
-                    progress={progress}
-                    work={work}
-                    disabled={startMutation.isPending}
-                    onStart={(item, status) => startMutation.mutate({ progress: item, status })}
-                  />
-                );
-              })}
-            </ul>
-          </Card>
-          {startMutation.isError ? (
-            <p className="mt-2 text-sm text-red-600" role="alert">
-              Gagal memulai. Coba lagi.
-            </p>
-          ) : null}
-        </section>
-      ) : null}
+
+        {/* 2. Sedang Dibaca/Ditonton (sisa) — atau Rencana Berikutnya
+          sebagai fallback bila tidak ada sisa. */}
+        {!progressQuery.isPending && !worksQuery.isPending && continuingRest.length > 0 ? (
+          <section aria-label="Sedang Dibaca/Ditonton" className="min-w-0">
+            <div className="mb-3 flex items-baseline justify-between gap-2">
+              <h2 className="text-lg font-semibold">Sedang Dibaca/Ditonton</h2>
+              <Link to="/list" className="text-sm font-medium text-accent hover:underline">
+                List Saya →
+              </Link>
+            </div>
+            <Card className="p-0">
+              <ul className="divide-y divide-[rgb(var(--color-border))]">
+                {continuingRest.map((progress) => {
+                  const work = worksById.get(progress.workId);
+                  if (!work) return null;
+                  const updated = updatedLabel(progress);
+                  return (
+                    <WorkRow
+                      key={progress.id}
+                      work={work}
+                      subtitle={`${positionLabel(progress, work)} · ${progressStatusMeta(progress.status).label}${updated ? ` · update ${updated}` : ''}`}
+                      percent={positionPercent(progress, work)}
+                      action={
+                        <Button
+                          variant="ghost"
+                          className="min-h-11 shrink-0 px-3 py-2 text-xs"
+                          aria-label={`Tambah progress ${work.title} +1`}
+                          disabled={bumpMutation.isPending}
+                          onClick={() => bumpMutation.mutate({ progress, work })}
+                        >
+                          <Plus className="h-3 w-3" aria-hidden="true" /> +1
+                        </Button>
+                      }
+                    />
+                  );
+                })}
+              </ul>
+            </Card>
+            {bumpMutation.isError ? (
+              <p className="mt-2 text-sm text-red-600" role="alert">
+                Gagal memperbarui progress. Coba lagi.
+              </p>
+            ) : null}
+          </section>
+        ) : !progressQuery.isPending && !worksQuery.isPending && planned.length > 0 ? (
+          <section aria-label="Rencana Berikutnya" className="min-w-0">
+            <div className="mb-3 flex items-baseline justify-between gap-2">
+              <h2 className="text-lg font-semibold">Rencana Berikutnya</h2>
+              <Link
+                to="/list?status=planned"
+                className="text-sm font-medium text-accent hover:underline"
+              >
+                Semua Rencana →
+              </Link>
+            </div>
+            <Card className="p-0">
+              <ul className="divide-y divide-[rgb(var(--color-border))]">
+                {planned.slice(0, 3).map((progress) => {
+                  const work = worksById.get(progress.workId);
+                  if (!work) return null;
+                  return (
+                    <PlannedRow
+                      key={progress.id}
+                      progress={progress}
+                      work={work}
+                      disabled={startMutation.isPending}
+                      onStart={(item, status) => startMutation.mutate({ progress: item, status })}
+                    />
+                  );
+                })}
+              </ul>
+            </Card>
+            {startMutation.isError ? (
+              <p className="mt-2 text-sm text-red-600" role="alert">
+                Gagal memulai. Coba lagi.
+              </p>
+            ) : null}
+          </section>
+        ) : null}
+      </div>
 
       {/* 3. Ringkasan status ringkas */}
       <div className="mt-4 flex flex-wrap items-center gap-2" aria-label="Ringkasan status">

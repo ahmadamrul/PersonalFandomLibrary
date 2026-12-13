@@ -168,6 +168,30 @@ export const characters = sqliteTable(
   (t) => [index('characters_work_id_idx').on(t.workId), index('characters_name_idx').on(t.name)],
 );
 
+// Galeri foto karakter (v1.8.8, migrasi 0027): foto tambahan selain
+// portrait utama (characters.portrait_path). Satu baris per foto;
+// image_path = path lokal "portraits/<file>" hasil unduhan dari URL
+// resmi lewat script apply-character-galleries — TIDAK pernah
+// hotlink. source_url = URL halaman sumber, caption = deskripsi
+// singkat, sort_order = urutan tampil.
+export const characterGalleryImages = sqliteTable(
+  'character_gallery_images',
+  {
+    id: text('id').primaryKey(),
+    characterId: text('character_id')
+      .notNull()
+      .references(() => characters.id, { onDelete: 'cascade' }),
+    imagePath: text('image_path').notNull(),
+    sourceUrl: text('source_url'),
+    /** URL gambar asli — kunci idempoten (lihat migrasi 0027). */
+    sourceImageUrl: text('source_image_url'),
+    caption: text('caption'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('character_gallery_images_character_id_idx').on(t.characterId)],
+);
+
 export const characterRelationships = sqliteTable(
   'character_relationships',
   {
@@ -1035,6 +1059,8 @@ export type WorkCast = typeof workCast.$inferSelect;
 export type NewWorkCast = typeof workCast.$inferInsert;
 export type PersonCredit = typeof personCredits.$inferSelect;
 export type NewPersonCredit = typeof personCredits.$inferInsert;
+export type CharacterGalleryImage = typeof characterGalleryImages.$inferSelect;
+export type NewCharacterGalleryImage = typeof characterGalleryImages.$inferInsert;
 export type WorkExternalRating = typeof workExternalRatings.$inferSelect;
 export type NewWorkExternalRating = typeof workExternalRatings.$inferInsert;
 export type RatingHistory = typeof ratingHistory.$inferSelect;

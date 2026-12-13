@@ -6,7 +6,8 @@
     "work": "Pursuit of Jade"
   },
   {
-    "coverUrl": "https://i.mydramalist.com/7r3nEj_1f.jpg",
+    "coverUrl": "https://image.tmdb.org/t/p/w500/ZvlfjoGWYyKECjA0G3q9sN0L96.jpg",
+    "fallbackCoverUrl": "https://i.mydramalist.com/QJnp66_4f.jpg",
     "sourceUrl": "https://mydramalist.com/731369-25-hours-of-love",
     "work": "Sweet Games"
   },

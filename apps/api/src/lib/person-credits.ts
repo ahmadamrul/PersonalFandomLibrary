@@ -92,6 +92,17 @@ export interface PersonCreditResult {
   /** Kegagalan non-fatal per kredit (mis. poster gagal diunduh). */
   warnings: string[];
   error: string | null;
+  /** Rekonsiliasi per orang (v1.8.8): kredit yang diharapkan dari
+   *  data riset, yang berhasil dicocokkan ke baris di DB (baru
+   *  disisip + sudah ada sebelumnya), dan yang dilewati (judul
+   *  kosong atau filmografi sudah penuh) — expected = matched +
+   *  skipped. */
+  expected: number;
+  matched: number;
+  skipped: number;
+  /** Jalur pencocokan orang: 'mdlId' bila cocok by mdlId, 'name'
+   *  bila cocok by nama, null bila orang tidak ketemu/ambigu. */
+  matchPath: 'mdlId' | 'name' | null;
 }
 
 export interface ApplyPersonCreditsOptions {
@@ -126,19 +137,35 @@ function ratingsJson(ratings: CreditRating[]): string | null {
   return ratings.length > 0 ? JSON.stringify(ratings) : null;
 }
 
-function findPerson(
+// Diekspor untuk test unit (v1.8.8): cabang ambigu-mdlId tidak
+// bisa dicapai lewat DB — persons.mdl_id UNIQUE — jadi diuji
+// langsung dengan array buatan, bukan lewat insert.
+export function findPerson(
   allPersons: { id: string; name: string; mdlId: number | null }[],
   entry: PersonCreditsPerson,
-): { id: string; name: string } | 'ambiguous' | null {
+):
+  | { person: { id: string; name: string }; matchPath: 'mdlId' | 'name' }
+  | { ambiguous: 'mdlId' | 'name' }
+  | null {
   if (entry.mdlId !== undefined && entry.mdlId !== null) {
-    const byMdl = allPersons.find((row) => row.mdlId === entry.mdlId);
-    if (byMdl !== undefined) return byMdl;
+    // Samakan dengan person-photos.ts (v1.8.7): mdlId yang cocok ke
+    // LEBIH DARI SATU baris = ambigu, bukan ambil yang pertama —
+    // kalau tidak, kredit bisa jatuh ke orang yang salah.
+    const byMdl = allPersons.filter((row) => row.mdlId === entry.mdlId);
+    if (byMdl.length === 1) {
+      const found = byMdl[0];
+      if (found !== undefined) return { person: found, matchPath: 'mdlId' };
+    }
+    if (byMdl.length > 1) return { ambiguous: 'mdlId' };
   }
   const needle = normalizeTitle(entry.person);
   if (needle === '') return null;
   const sameName = allPersons.filter((row) => normalizeTitle(row.name) === needle);
-  if (sameName.length === 1) return sameName[0] as { id: string; name: string };
-  if (sameName.length > 1) return 'ambiguous';
+  if (sameName.length === 1) {
+    const found = sameName[0];
+    if (found !== undefined) return { person: found, matchPath: 'name' };
+  }
+  if (sameName.length > 1) return { ambiguous: 'name' };
   return null;
 }
 
@@ -180,19 +207,27 @@ export async function applyPersonCredits(
       enriched: [],
       warnings: [],
       error: null,
+      expected: entry.credits?.length ?? 0,
+      matched: 0,
+      skipped: 0,
+      matchPath: null,
     };
-    const person = findPerson(allPersons, entry);
-    if (person === null || person === 'ambiguous') {
+    const found = findPerson(allPersons, entry);
+    if (found === null || 'ambiguous' in found) {
       results.push({
         ...base,
         status: 'not-found',
         error:
-          person === 'ambiguous'
-            ? 'nama orang ambigu di DB'
+          found !== null
+            ? found.ambiguous === 'mdlId'
+              ? `mdlId ${entry.mdlId} cocok ke lebih dari satu orang (ambigu)`
+              : 'nama orang ambigu di DB'
             : `person tidak ketemu: ${entry.person}`,
       });
       continue;
     }
+    const person = found.person;
+    const matchPath = found.matchPath;
     try {
       const existing = await db
         .select({
@@ -214,6 +249,7 @@ export async function applyPersonCredits(
       }[] = [];
       const enrichedTitles: string[] = [];
       let skipped = 0;
+      let alreadyThere = 0;
       for (const credit of entry.credits ?? []) {
         const title = credit.title.trim();
         if (title === '') {
@@ -254,8 +290,9 @@ export async function applyPersonCredits(
         }
         // Sudah ada (mis. 8 kredit manual Zhang Ruonan): lewati
         // sisip, tapi PERKAYA baris lama bila poster/ratingnya
-        // masih kosong dan data riset menyediakannya.
-        skipped += 1;
+        // masih kosong dan data riset menyediakannya. Kredit yang
+        // sudah ada tetap terhitung "cocok" di rekonsiliasi.
+        alreadyThere += 1;
         const row = byShowId.get(showId);
         if (row === undefined) continue;
         const patch: { posterLocalPath?: string | null; ratingsJson?: string | null } = {};
@@ -296,9 +333,13 @@ export async function applyPersonCredits(
         filled: fresh.map((row) => row.title),
         enriched: dryRun ? [] : enrichedTitles,
         warnings: personWarnings,
+        expected: entry.credits?.length ?? 0,
+        matched: fresh.length + alreadyThere,
+        skipped,
+        matchPath,
         error:
           skipped > 0
-            ? `${skipped} kredit dilewati (sudah ada atau filmografi sudah ${MAX_MANUAL_CREDITS_PER_PERSON} kredit)`
+            ? `${skipped} kredit dilewati (judul kosong atau filmografi sudah ${MAX_MANUAL_CREDITS_PER_PERSON} kredit)`
             : null,
       });
     } catch (error) {
@@ -316,11 +357,18 @@ export function summarizePersonCreditResults(results: PersonCreditResult[]): {
   skipped: number;
   notFound: number;
   failed: number;
+  /** Rekonsiliasi total (v1.8.8): expected = matched + skippedCredits. */
+  expected: number;
+  matched: number;
+  skippedCredits: number;
 } {
   return {
     applied: results.reduce((sum, r) => sum + r.filled.length, 0),
     skipped: results.filter((r) => r.status === 'skipped').length,
     notFound: results.filter((r) => r.status === 'not-found').length,
     failed: results.filter((r) => r.status === 'failed').length,
+    expected: results.reduce((sum, r) => sum + r.expected, 0),
+    matched: results.reduce((sum, r) => sum + r.matched, 0),
+    skippedCredits: results.reduce((sum, r) => sum + r.skipped, 0),
   };
 }

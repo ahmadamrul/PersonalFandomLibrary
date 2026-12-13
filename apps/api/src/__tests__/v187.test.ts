@@ -384,7 +384,16 @@ describe('person-photos + cover-fill — foto 28 pemeran + 4 sampul (v1.8.7)', (
     const covers = coverFillEntries.filter((e) => NEW_TITLES.includes(e.work));
     expect(covers.length).toBe(4);
     const byWork = new Map(covers.map((e) => [e.work, e]));
-    expect(byWork.get('Sweet Games')?.coverUrl).toBe('https://i.mydramalist.com/7r3nEj_1f.jpg');
+    // v1.8.8: sampul Sweet Games v1.8.7 SALAH — 7r3nEj_1f.jpg ternyata
+    // foto wanita di pantai saat matahari terbenam, BUKAN poster
+    // drama (dicek visual 13 Des 2026). Poster resmi TMDB w500 jadi
+    // utama, MDL QJnp66_4f (poster resmi penuh 900x1600) cadangan.
+    expect(byWork.get('Sweet Games')?.coverUrl).toBe(
+      'https://image.tmdb.org/t/p/w500/ZvlfjoGWYyKECjA0G3q9sN0L96.jpg',
+    );
+    expect(byWork.get('Sweet Games')?.fallbackCoverUrl).toBe(
+      'https://i.mydramalist.com/QJnp66_4f.jpg',
+    );
     expect(byWork.get('The Early Spring')?.coverUrl).toBe(
       'https://image.tmdb.org/t/p/w500/lGFngmJWMO4HTPcI0sUGKBAFqMe.jpg',
     );
