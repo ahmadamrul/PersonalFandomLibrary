@@ -83,6 +83,9 @@ const listQuerySchema = z.object({
     })
     .optional(),
   sort: z.enum(['name', 'newest', 'oldest']).optional(),
+  // v1.8.4: hanya karakter favorit (?favorite=true). Tampilan
+  // privat — di mode publik endpoint ini 404 (lihat handler).
+  favorite: z.enum(['true', 'false']).optional(),
 });
 
 const characterInputSchema = z.object({
@@ -103,6 +106,10 @@ const characterInputSchema = z.object({
   species: z.string().max(200).nullable().optional(),
   occupationTitle: z.string().max(300).nullable().optional(),
   detailImportant: z.boolean().optional(),
+  // Karakter favorit (v1.8.4): toggle cepat sekali klik, bukan
+  // bagian form edit — tapi lewat PATCH yang sama seperti
+  // detailImportant (pola setCharacterImportance di web).
+  isFavorite: z.boolean().optional(),
 });
 
 const relationshipInputSchema = z.object({
@@ -254,6 +261,13 @@ const portraitUrlSchema = z.object({
   url: z.string().min(1),
 });
 
+/** Favorit tidak pernah keluar dari API publik (data pribadi user). */
+function stripFavorite<T extends { isFavorite?: number }>(row: T): Omit<T, 'isFavorite'> {
+  const { isFavorite: _isFavorite, ...rest } = row;
+  void _isFavorite;
+  return rest;
+}
+
 export function charactersRoutes(app: FastifyInstance): void {
   app.get('/api/characters', async (request, reply) => {
     const parsed = listQuerySchema.safeParse(request.query);
@@ -261,9 +275,16 @@ export function charactersRoutes(app: FastifyInstance): void {
       sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
       return;
     }
-    const { q, workId, mediaType, sort } = parsed.data;
+    const { q, workId, mediaType, sort, favorite } = parsed.data;
     const originCountry = parsed.data.originCountry ?? parsed.data.country;
     const { page, limit } = parsePagination(request.query);
+
+    // Favorit itu data pribadi: di mode publik filter ini tidak ada
+    // (404, preseden /api/ratings/* di routes/ratings.ts).
+    if (favorite === 'true' && config.pflMode === 'public') {
+      sendError(reply, 404, 'NOT_FOUND', 'not found');
+      return;
+    }
 
     const conditions = [];
     if (q !== undefined && q !== '') {
@@ -275,6 +296,7 @@ export function charactersRoutes(app: FastifyInstance): void {
     if (originCountry !== undefined) {
       conditions.push(eq(works.originCountry, originCountry));
     }
+    if (favorite === 'true') conditions.push(eq(characters.isFavorite, 1));
 
     const where = conditions.length > 0 ? and(...conditions) : undefined;
     const orderBy =
@@ -342,7 +364,13 @@ export function charactersRoutes(app: FastifyInstance): void {
       country: row.originCountry,
       workTitle: row.workTitle,
     }));
-    return paginatedResponse(items, totalRows[0]?.value ?? 0, page, limit);
+    const isPublic = config.pflMode === 'public';
+    return paginatedResponse(
+      isPublic ? items.map(stripFavorite) : items,
+      totalRows[0]?.value ?? 0,
+      page,
+      limit,
+    );
   });
 
   // Detail: the character row + its primary work + relationships (both
@@ -360,7 +388,8 @@ export function charactersRoutes(app: FastifyInstance): void {
       findRelationships(id),
       findAppearances(id),
     ]);
-    return { ...character, work, relationships, appearances };
+    const detail = { ...character, work, relationships, appearances };
+    return config.pflMode === 'public' ? stripFavorite(detail) : detail;
   });
 
   app.get('/api/characters/:id/relationships', async (request, reply) => {
@@ -403,6 +432,7 @@ export function charactersRoutes(app: FastifyInstance): void {
       // Karakter yang ditambah manual default penting (bisa diklik);
       // form bisa menandai pendukung tidak terlalu penting.
       detailImportant: data.detailImportant === false ? 0 : 1,
+      isFavorite: data.isFavorite === true ? 1 : 0,
       createdAt: now,
       updatedAt: now,
     };
@@ -471,6 +501,9 @@ export function charactersRoutes(app: FastifyInstance): void {
     }
     if (data.detailImportant !== undefined) {
       patch.detailImportant = data.detailImportant ? 1 : 0;
+    }
+    if (data.isFavorite !== undefined) {
+      patch.isFavorite = data.isFavorite ? 1 : 0;
     }
 
     await db.update(characters).set(patch).where(eq(characters.id, id));
@@ -735,8 +768,7 @@ export function charactersRoutes(app: FastifyInstance): void {
     if (parsed.data.label !== undefined) {
       // Label yang dikirim UI adalah dari sudut pandang karakter yang
       // dibuka; baris incoming harus disimpan terbalik.
-      const stored =
-        row.fromId === id ? parsed.data.label : inverseLabel(parsed.data.label);
+      const stored = row.fromId === id ? parsed.data.label : inverseLabel(parsed.data.label);
       patch['label'] = stored;
       patch['type'] = typeForLabel(stored);
     }
@@ -746,10 +778,7 @@ export function charactersRoutes(app: FastifyInstance): void {
           ? null
           : parsed.data.description.trim();
     }
-    await db
-      .update(characterRelationships)
-      .set(patch)
-      .where(eq(characterRelationships.id, relId));
+    await db.update(characterRelationships).set(patch).where(eq(characterRelationships.id, relId));
     return { id: relId, updated: true };
   });
 

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Plus, Users } from 'lucide-react';
+import { Heart, Plus, Users } from 'lucide-react';
 import {
   isCharacterClickable,
   listCharacters,
   linkedWorkTitle,
+  setCharacterFavorite,
   setCharacterImportance,
   useWorkOptions,
   type Character,
@@ -50,6 +51,8 @@ export default function Characters() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [workId, setWorkId] = useState('');
   const [mediaType, setMediaType] = useState('');
+  // Filter Favorit (v1.8.4, privat saja).
+  const [favoriteOnly, setFavoriteOnly] = useState(false);
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -61,12 +64,13 @@ export default function Characters() {
   }, [search]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
-    queryKey: ['characters', debouncedSearch, workId, mediaType, page],
+    queryKey: ['characters', debouncedSearch, workId, mediaType, favoriteOnly, page],
     queryFn: () =>
       listCharacters({
         q: debouncedSearch || undefined,
         workId: workId || undefined,
         mediaType: mediaType || undefined,
+        favorite: favoriteOnly || undefined,
         page,
         limit: PAGE_LIMIT,
       }),
@@ -104,6 +108,44 @@ export default function Characters() {
     );
   }
 
+  // Toggle favorit (v1.8.4): sekali klik, TANPA mode Edit — seperti
+  // tombol +1 progress (v1.7.8). Privat saja; di build publik tombol
+  // ini tidak dirender dan API tidak mengirim isFavorite.
+  async function handleToggleFavorite(character: Character): Promise<void> {
+    setTogglingId(character.id);
+    try {
+      await setCharacterFavorite(character.id, character.isFavorite !== 1);
+      await queryClient.invalidateQueries({ queryKey: ['characters'] });
+    } finally {
+      setTogglingId(null);
+    }
+  }
+
+  function favoriteToggle(character: Character) {
+    if (IS_PUBLIC_BUILD) return null;
+    const favorite = character.isFavorite === 1;
+    return (
+      <Button
+        variant="ghost"
+        className="mt-2 px-2 py-1 text-xs"
+        aria-label={
+          favorite
+            ? `Hapus ${character.name} dari favorit`
+            : `Tandai ${character.name} sebagai favorit`
+        }
+        aria-pressed={favorite}
+        disabled={togglingId === character.id}
+        onClick={(event) => {
+          event.preventDefault();
+          void handleToggleFavorite(character);
+        }}
+      >
+        <Heart className="h-4 w-4" fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
+        {togglingId === character.id ? 'Menyimpan…' : favorite ? 'Favorit' : 'Favoritkan'}
+      </Button>
+    );
+  }
+
   // Hitungan chip per tipe media karya asal: total API limit=1 per
   // tipe; chip hanya untuk tipe yang ada karakternya.
   const mediaCountsQuery = useQuery({
@@ -121,12 +163,13 @@ export default function Characters() {
     staleTime: 60_000,
   });
 
-  const hasActiveFilter = Boolean(debouncedSearch || workId || mediaType);
+  const hasActiveFilter = Boolean(debouncedSearch || workId || mediaType || favoriteOnly);
   function resetFilters() {
     setSearch('');
     setDebouncedSearch('');
     setWorkId('');
     setMediaType('');
+    setFavoriteOnly(false);
     setPage(1);
   }
 
@@ -196,6 +239,23 @@ export default function Characters() {
             </option>
           ))}
         </select>
+        {!IS_PUBLIC_BUILD && (
+          <Button
+            variant={favoriteOnly ? 'primary' : 'ghost'}
+            aria-pressed={favoriteOnly}
+            onClick={() => {
+              setFavoriteOnly((v) => !v);
+              setPage(1);
+            }}
+          >
+            <Heart
+              className="h-4 w-4"
+              fill={favoriteOnly ? 'currentColor' : 'none'}
+              aria-hidden="true"
+            />
+            Favorit
+          </Button>
+        )}
         {hasActiveFilter && (
           <Button variant="ghost" onClick={resetFilters}>
             Reset filter
@@ -254,6 +314,7 @@ export default function Characters() {
                         <Badge>{workTitle}</Badge>
                       </div>
                     ) : null}
+                    {favoriteToggle(character)}
                     {importanceToggle(character)}
                   </Card>
                 );
@@ -292,6 +353,7 @@ export default function Characters() {
                     <p className="mt-2 line-clamp-3 text-sm text-[rgb(var(--color-text-muted))]">
                       {character.description || 'Belum ada deskripsi.'}
                     </p>
+                    {favoriteToggle(character)}
                     {importanceToggle(character)}
                   </Card>
                 </Link>

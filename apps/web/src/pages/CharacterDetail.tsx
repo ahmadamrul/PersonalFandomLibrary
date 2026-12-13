@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { GitBranch, Pencil, Trash2, Users } from 'lucide-react';
+import { GitBranch, Heart, Pencil, Trash2, Users } from 'lucide-react';
 import AttachmentsSection from '../components/AttachmentsSection';
 import Gallery from '../components/Gallery';
 import type { GalleryEntityType } from '../lib/gallery';
@@ -12,6 +12,7 @@ import {
   linkedWorkTitle,
   relationshipTarget,
   removeCharacterPortrait,
+  setCharacterFavorite,
   setCharacterPortraitFromUrl,
   uploadCharacterPortrait,
   useWorkOptions,
@@ -85,6 +86,16 @@ export default function CharacterDetail({
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['characters'] });
       navigate('/characters');
+    },
+  });
+
+  // Toggle favorit (v1.8.4): sekali klik, tanpa mode Edit — seperti
+  // tombol +1 progress. Privat saja.
+  const favoriteMutation = useMutation({
+    mutationFn: (favorite: boolean) => setCharacterFavorite(id ?? '', favorite),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['character', id] });
+      void queryClient.invalidateQueries({ queryKey: ['characters'] });
     },
   });
 
@@ -228,6 +239,31 @@ export default function CharacterDetail({
                 <GitBranch className="h-4 w-4" /> Lihat Grafik
               </Button>
             </Link>
+            {/* Favorit (v1.8.4): sekali klik, tanpa mode Edit. Privat saja. */}
+            {!IS_PUBLIC_BUILD && (
+              <Button
+                variant="ghost"
+                aria-label={
+                  character.isFavorite === 1
+                    ? `Hapus ${character.name} dari favorit`
+                    : `Tandai ${character.name} sebagai favorit`
+                }
+                aria-pressed={character.isFavorite === 1}
+                disabled={favoriteMutation.isPending}
+                onClick={() => favoriteMutation.mutate(character.isFavorite !== 1)}
+              >
+                <Heart
+                  className="h-4 w-4"
+                  fill={character.isFavorite === 1 ? 'currentColor' : 'none'}
+                  aria-hidden="true"
+                />
+                {favoriteMutation.isPending
+                  ? 'Menyimpan…'
+                  : character.isFavorite === 1
+                    ? 'Favorit'
+                    : 'Favoritkan'}
+              </Button>
+            )}
             {/* Mode publik: tidak ada tombol Edit/Hapus. */}
             {!IS_PUBLIC_BUILD && !editMode && (
               <Button variant="ghost" onClick={() => setEditMode(true)}>

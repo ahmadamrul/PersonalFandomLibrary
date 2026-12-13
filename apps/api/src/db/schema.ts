@@ -159,6 +159,10 @@ export const characters = sqliteTable(
     species: text('species'),
     occupationTitle: text('occupation_title'),
     detailImportant: integer('detail_important').notNull().default(0),
+    // Karakter favorit (v1.8.4, migrasi 0024): 1 = favorit user,
+    // 0 = bukan. Data pribadi — API tidak mengirimkannya di mode
+    // publik dan UI favorit hanya ada di build private.
+    isFavorite: integer('is_favorite').notNull().default(0),
     ...timestamps(),
   },
   (t) => [index('characters_work_id_idx').on(t.workId), index('characters_name_idx').on(t.name)],

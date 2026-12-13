@@ -41,6 +41,10 @@ COPY --from=build /app/apps/api/src/db/detail-backfill.json apps/api/dist/db/det
 # sekali setelah deploy lewat `docker compose exec api node
 # apps/api/dist/scripts/apply-comic-classification.js` (--dry-run dulu).
 COPY --from=build /app/apps/api/src/db/comic-classification.json apps/api/dist/db/comic-classification.json
+# v1.8.4: script tambah karya baru + datanya — dijalankan sekali
+# setelah deploy lewat `docker compose exec api node
+# apps/api/dist/scripts/apply-work-additions.js` (--dry-run dulu).
+COPY --from=build /app/apps/api/src/db/work-additions.json apps/api/dist/db/work-additions.json
 RUN mkdir -p /data/database /data/storage
 EXPOSE 3001
 CMD ["node", "apps/api/dist/index.js"]

@@ -1,0 +1,238 @@
+{
+  "cast": [
+    {
+      "characterName": "Fan Changyu",
+      "orderIndex": 0,
+      "person": "Tian Xiwei",
+      "role": "main",
+      "source": "https://www.themoviedb.org/tv/279388",
+      "workTitle": "Pursuit of Jade"
+    },
+    {
+      "characterName": "Xie Zheng",
+      "orderIndex": 1,
+      "person": "Zhang Linghe",
+      "role": "main",
+      "source": "https://www.themoviedb.org/tv/279388",
+      "workTitle": "Pursuit of Jade"
+    },
+    {
+      "characterName": "Yu Qianqian",
+      "orderIndex": 2,
+      "person": "Kong Xue'er",
+      "role": "support",
+      "source": "https://www.themoviedb.org/tv/279388",
+      "workTitle": "Pursuit of Jade"
+    },
+    {
+      "characterName": "Qi Min",
+      "orderIndex": 3,
+      "person": "Deng Kai",
+      "role": "support",
+      "source": "https://www.themoviedb.org/tv/279388",
+      "workTitle": "Pursuit of Jade"
+    },
+    {
+      "characterName": "Fan Changning",
+      "orderIndex": 4,
+      "person": "Cao Yanning",
+      "role": "support",
+      "source": "https://www.themoviedb.org/tv/279388",
+      "workTitle": "Pursuit of Jade"
+    }
+  ],
+  "characters": [
+    {
+      "description": "Putri tukang daging dari Lin'an yang tangguh, berkemauan keras, dan pandai bertarung. Ia menjadi tulang punggung keluarga dan merawat adiknya, Fan Changning.",
+      "detailImportant": true,
+      "gender": "Perempuan",
+      "name": "Fan Changyu",
+      "occupationTitle": "Tukang daging",
+      "personality": "Tangguh dan pantang menyerah.",
+      "role": "main",
+      "source": "https://en.wikipedia.org/wiki/Pursuit_of_Jade; https://mydramalist.com/760409-zhu-yu",
+      "species": "Manusia",
+      "status": "Hidup",
+      "workTitle": "Pursuit of Jade"
+    },
+    {
+      "altNames": ["Yan Zheng"],
+      "description": "Bangsawan yang jatuh dan menyembunyikan identitas aslinya sebagai Marquis of Wu'an. Ia menyamar sambil mencari keadilan atas dendam keluarganya.",
+      "detailImportant": true,
+      "gender": "Laki-laki",
+      "name": "Xie Zheng",
+      "occupationTitle": "Marquis of Wu'an",
+      "personality": "Tenang dan pendiam.",
+      "role": "main",
+      "source": "https://en.wikipedia.org/wiki/Pursuit_of_Jade; https://mydramalist.com/760409-zhu-yu",
+      "species": "Manusia",
+      "status": "Hidup",
+      "workTitle": "Pursuit of Jade"
+    },
+    {
+      "description": "Pemilik dan pengelola restoran Yixiang di Lin'an — mandiri, tegas, dan tidak mudah diatur orang lain.",
+      "detailImportant": true,
+      "gender": "Perempuan",
+      "name": "Yu Qianqian",
+      "occupationTitle": "Pemilik restoran Yixiang",
+      "personality": "Mandiri dan tegas.",
+      "role": "supporting",
+      "source": "https://en.wikipedia.org/wiki/Pursuit_of_Jade",
+      "species": "Manusia",
+      "status": "Hidup",
+      "workTitle": "Pursuit of Jade"
+    },
+    {
+      "altNames": ["Sui Yuanhuai"],
+      "description": "Seorang pedagang yang tenang dan sopan.",
+      "detailImportant": true,
+      "gender": "Laki-laki",
+      "name": "Qi Min",
+      "occupationTitle": "Pedagang",
+      "personality": "Sopan dan tenang.",
+      "role": "supporting",
+      "source": "https://en.wikipedia.org/wiki/Pursuit_of_Jade",
+      "species": "Manusia",
+      "status": "Hidup",
+      "workTitle": "Pursuit of Jade"
+    },
+    {
+      "description": "Adik perempuan Fan Changyu yang ia rawat dan lindungi.",
+      "detailImportant": true,
+      "gender": "Perempuan",
+      "name": "Fan Changning",
+      "occupationTitle": "Adik Fan Changyu",
+      "role": "supporting",
+      "source": "https://en.wikipedia.org/wiki/Pursuit_of_Jade",
+      "species": "Manusia",
+      "status": "Hidup",
+      "workTitle": "Pursuit of Jade"
+    }
+  ],
+  "externalRatings": [
+    {
+      "manual": true,
+      "scale": 10,
+      "source": "MyDramaList",
+      "url": "https://mydramalist.com/760409-zhu-yu",
+      "value": 9.1,
+      "workTitle": "Pursuit of Jade"
+    }
+  ],
+  "externalReferences": [
+    {
+      "label": "MyDramaList",
+      "url": "https://mydramalist.com/760409-zhu-yu",
+      "workTitle": "Pursuit of Jade"
+    },
+    {
+      "label": "TMDB",
+      "url": "https://www.themoviedb.org/tv/279388",
+      "workTitle": "Pursuit of Jade"
+    },
+    {
+      "label": "Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Pursuit_of_Jade",
+      "workTitle": "Pursuit of Jade"
+    }
+  ],
+  "notes": [
+    {
+      "bodyMarkdown": "Catatan user: suka banget chemistry ML-FL dan suka sikap FL-nya.",
+      "source": "catatan user, 13 Des 2026",
+      "title": "Rating pribadi: 10/10",
+      "workTitle": "Pursuit of Jade"
+    }
+  ],
+  "persons": [
+    {
+      "aliases": ["Zhang Jiawei", "张凌赫"],
+      "biography": "Zhang Linghe (nama lahir Zhang Jiawei) lahir di Wuxi, Jiangsu. Lulusan teknik elektro Nanjing Normal University, ia debut akting tahun 2020 lewat Maiden Holmes, lalu dikenal lewat Love Between Fairy and Devil, Story of Kunning Palace, dan The Best Thing. Di Pursuit of Jade ia berperan sebagai Xie Zheng.",
+      "birthDate": "1997-12-30",
+      "birthPlace": "Wuxi, Jiangsu, Tiongkok",
+      "mdlId": 34991,
+      "nationality": "Tiongkok",
+      "occupation": "Aktor",
+      "person": "Zhang Linghe",
+      "source": "https://en.wikipedia.org/wiki/Zhang_Linghe; https://mydramalist.com/people/34991-zhang-ling-he"
+    },
+    {
+      "aliases": ["田曦薇", "Vivian"],
+      "biography": "Tian Xiwei lahir di Tongliang, Chongqing. Lulusan Shanghai Theatre Academy, ia debut akting tahun 2018 dan dikenal lewat New Life Begins (2022), Guardians of the Dafeng (2024), dan Moonlit Reunion (2025). Di Pursuit of Jade ia berperan sebagai Fan Changyu.",
+      "birthDate": "1997-10-14",
+      "birthPlace": "Tongliang, Chongqing, Tiongkok",
+      "nationality": "Tiongkok",
+      "occupation": "Aktris",
+      "person": "Tian Xiwei",
+      "source": "https://en.wikipedia.org/wiki/Tian_Xiwei"
+    },
+    {
+      "aliases": ["Kong Xueer", "孔雪儿", "Snow Kong"],
+      "occupation": "Aktris",
+      "person": "Kong Xue'er",
+      "source": "https://en.wikipedia.org/wiki/Pursuit_of_Jade"
+    },
+    {
+      "aliases": ["邓凯"],
+      "occupation": "Aktor",
+      "person": "Deng Kai",
+      "source": "https://en.wikipedia.org/wiki/Pursuit_of_Jade"
+    },
+    {
+      "aliases": ["Cao Yan Ning", "曹晏宁"],
+      "occupation": "Aktor",
+      "person": "Cao Yanning",
+      "source": "https://en.wikipedia.org/wiki/Pursuit_of_Jade"
+    }
+  ],
+  "progress": [
+    {
+      "currentEpisode": 40,
+      "source": "sudah tamat 26 Mar 2026",
+      "status": "completed",
+      "workTitle": "Pursuit of Jade"
+    }
+  ],
+  "relationships": [
+    {
+      "description": "Menikah — awalnya pernikahan palsu karena alasan masing-masing, lalu menjadi sungguhan.",
+      "fromName": "Fan Changyu",
+      "label": "husband",
+      "source": "https://en.wikipedia.org/wiki/Pursuit_of_Jade",
+      "toName": "Xie Zheng",
+      "type": "partner",
+      "workTitle": "Pursuit of Jade"
+    },
+    {
+      "description": "Adik perempuan yang ia rawat.",
+      "fromName": "Fan Changyu",
+      "label": "sister",
+      "source": "https://en.wikipedia.org/wiki/Pursuit_of_Jade",
+      "toName": "Fan Changning",
+      "type": "family",
+      "workTitle": "Pursuit of Jade"
+    }
+  ],
+  "works": [
+    {
+      "altTitles": ["Zhu Yu", "Chasing Jade"],
+      "artist": "",
+      "author": "Tuanzi Laixi (团子来袭)",
+      "description": "Fan Changyu, putri tukang daging yang tangguh, menyelamatkan Xie Zheng — bangsawan jatuh yang menyembunyikan identitas aslinya dan mencari balas dendam. Keduanya menjalani pernikahan palsu karena alasan masing-masing, lalu perasaan tumbuh di antara mereka di tengah konflik dan perang.",
+      "genres": ["Romance", "Historical", "Drama", "Action & Adventure"],
+      "mediaType": "drama",
+      "originCountry": "china",
+      "originalTitle": "逐玉",
+      "publisher": "Tencent Video & iQIYI",
+      "rating": 100,
+      "releaseYear": 2026,
+      "source": "https://en.wikipedia.org/wiki/Pursuit_of_Jade; https://mydramalist.com/760409-zhu-yu; https://www.themoviedb.org/tv/279388",
+      "status": "completed",
+      "studio": "",
+      "tags": [],
+      "title": "Pursuit of Jade",
+      "totalEpisode": 40,
+      "totalSeason": 1
+    }
+  ]
+}

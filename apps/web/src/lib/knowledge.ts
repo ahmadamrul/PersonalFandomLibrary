@@ -201,6 +201,8 @@ export interface Character {
   occupationTitle?: string | null;
   /** 1 = karakter penting (detail + bisa diklik); 0 = pendukung tidak terlalu penting. */
   detailImportant?: number;
+  /** 1 = karakter favorit user (v1.8.4, privat saja); 0/absen = bukan. */
+  isFavorite?: number;
   /** Role terkuat dari appearances (list endpoint, v1.7.8). */
   role?: string;
   workTitle?: string | null;
@@ -246,10 +248,14 @@ export function listCharacters(params: {
   workId?: string;
   /** Filter tipe media karya asal (v1.8.1, API ?mediaType=). */
   mediaType?: string;
+  /** Hanya karakter favorit (v1.8.4, API ?favorite=true, privat saja). */
+  favorite?: boolean;
   page?: number;
   limit?: number;
 }): Promise<ListPage<Character>> {
-  return list<Character>(`/characters${buildQuery(params)}`);
+  return list<Character>(
+    `/characters${buildQuery({ ...params, favorite: params.favorite === true ? 'true' : undefined })}`,
+  );
 }
 
 export function getCharacter(id: string): Promise<Character> {
@@ -278,14 +284,24 @@ export function updateCharacter(id: string, input: CharacterInput): Promise<Char
  * bisa diklik; tidak penting = nama teks biasa. Koreksi user ini
  * tidak ditimpa backfill otomatis (migrasi sekali jalan).
  */
-export function setCharacterImportance(
-  id: string,
-  detailImportant: boolean,
-): Promise<Character> {
+export function setCharacterImportance(id: string, detailImportant: boolean): Promise<Character> {
   return request<Character>(`/characters/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ detailImportant }),
+  });
+}
+
+/**
+ * Toggle favorit (v1.8.4): sekali klik, tanpa mode Edit — seperti
+ * tombol +1 progress (v1.7.8). Privat saja: di build publik tombolnya
+ * tidak dirender, dan API publik tidak mengirim isFavorite.
+ */
+export function setCharacterFavorite(id: string, isFavorite: boolean): Promise<Character> {
+  return request<Character>(`/characters/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ isFavorite }),
   });
 }
 
@@ -354,8 +370,7 @@ export function relationshipTarget(
     return {
       id: endpoint.id,
       title: name ?? endpoint.id,
-      detailImportant:
-        'detailImportant' in endpoint ? endpoint.detailImportant : undefined,
+      detailImportant: 'detailImportant' in endpoint ? endpoint.detailImportant : undefined,
       portraitPath: 'portraitPath' in endpoint ? endpoint.portraitPath : undefined,
     };
   };

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Inbox, Plus, Star } from 'lucide-react';
+import { Heart, Inbox, Plus, Star } from 'lucide-react';
 import { getDashboard } from '../lib/api';
 import { getInsights, totalInsights } from '../lib/insights';
 import { listCharacters, listWikiPages } from '../lib/knowledge';
@@ -30,7 +30,8 @@ import {
  * 2. Ringkasan status ringkas (klik -> List Saya terfilter)
  * 3. Rencana Berikutnya (status Rencana siap dimulai)
  * 4. Breakdown media terpisah + hitungan (klik -> Perpustakaan)
- * 5. Mini: rating tertinggi, aktivitas terakhir, baru ditambahkan
+ * 5. Karakter Favorit (v1.8.4) — hanya bila ada yang difavoritkan
+ * 6. Mini: rating tertinggi, aktivitas terakhir, baru ditambahkan
  * Statistik Karakter/Semesta/Peristiwa/dll bukan kartu besar lagi —
  * satu baris ringkas kecil di paling bawah.
  *
@@ -165,6 +166,14 @@ export default function Dashboard() {
   const recentCharactersQuery = useQuery({
     queryKey: ['characters', 'recent'],
     queryFn: () => listCharacters({ page: 1, limit: 5 }),
+    retry: false,
+  });
+  // Karakter favorit (v1.8.4): seksi kecil, hanya bila ada favorit.
+  // Halaman ini hanya ada di router privat — favorit tidak masuk
+  // bundle/rute publik.
+  const favoritesQuery = useQuery({
+    queryKey: ['characters', 'favorites'],
+    queryFn: () => listCharacters({ favorite: true, page: 1, limit: 8 }),
     retry: false,
   });
   const recentWikiQuery = useQuery({
@@ -414,7 +423,38 @@ export default function Dashboard() {
         </div>
       </section>
 
-      {/* 5. Mini: rating tertinggi + aktivitas + baru ditambahkan */}
+      {/* 5. Karakter Favorit (v1.8.4) — hanya bila ada yang difavoritkan. */}
+      {(favoritesQuery.data?.items ?? []).length > 0 && (
+        <section aria-label="Karakter Favorit" className="mt-8">
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
+              <Heart className="h-5 w-5" fill="currentColor" aria-hidden="true" />
+              Karakter Favorit
+            </h2>
+            <Link to="/characters" className="text-sm font-medium text-accent hover:underline">
+              Semua Karakter →
+            </Link>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(favoritesQuery.data?.items ?? []).map((character) => (
+              <Link
+                key={character.id}
+                to={`/characters/${character.id}`}
+                className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[rgb(var(--color-border))] bg-surface px-3 py-1.5 text-sm font-medium hover:bg-muted"
+              >
+                {character.name}
+                {character.workTitle ? (
+                  <span className="text-xs text-[rgb(var(--color-text-muted))]">
+                    {character.workTitle}
+                  </span>
+                ) : null}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 6. Mini: rating tertinggi + aktivitas + baru ditambahkan */}
       <div className="mt-8 grid gap-6 lg:grid-cols-3">
         {topRated.length > 0 && (
           <section aria-label="Rating tertinggi">

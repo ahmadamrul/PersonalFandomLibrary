@@ -15,6 +15,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.8.4',
+    date: '2026-12-13',
+    changes: [
+      'Drama China baru: Pursuit of Jade (逐玉, Zhu Yu) — 40 episode, 1 season, tayang 6–26 Mar 2026 di Tencent Video & iQIYI (juga Netflix), sutradara Zeng Qingjie, adaptasi novel JJWXC "Zhu Yu" karya Tuanzi Laixi. Status tamat, rating pribadi 10/10 (100/100), genre Romance, Historical, Drama, Action & Adventure. Pemeran utama Zhang Linghe sebagai Xie Zheng dan Tian Xiwei sebagai Fan Changyu; pendukung Kong Xue\'er (Yu Qianqian), Deng Kai (Qi Min), Cao Yanning (Fan Changning). Karakter Fan Changyu dan Xie Zheng (pasangan suami-istri) plus Yu Qianqian, Qi Min, Fan Changning. Data masuk lewat pola baru work-additions.json + script apply-work-additions (idempoten, ada --dry-run): karya dibuat bila belum ada, orang dicocokkan by mdlId/varian nama sehingga Tian Xiwei yang sudah ada di DB tidak diduplikat. Setelah deploy jalankan script sekali di container API (dry-run dulu bila mau).',
+      'Karakter Favorit: tiap karakter bisa ditandai favorit sekali klik (ikon hati) dari daftar Karakter dan halaman karakter — tanpa mode Edit, seperti tombol +1 progress. Filter "Favorit" di halaman Karakter dan seksi kecil "Karakter Favorit" di Dasbor (hanya muncul bila ada favorit). Favorit itu data pribadi: hanya di build private — API mode publik tidak mengirim isFavorite, filter ?favorite=true 404 di publik, dan tidak ada tombol favorit di build publik. Migrasi 0024 (kolom characters.is_favorite, total migrasi 24).',
+      'Audit menyeluruh PFL (UI/UX, fitur, alur, banding Fandom/MyDramaList/AniList) — hanya rekomendasi, tidak dibangun di rilis ini; daftar terprioritasi ada di laporan v1.8.4.',
+    ],
+  },
+  {
     version: '1.8.3',
     date: '2026-12-12',
     changes: [
