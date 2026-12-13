@@ -1,8 +1,10 @@
-// Bulk apply portrait karakter — sekali-pakai (v1.7.3).
+// Bulk apply portrait karakter — sekali-pakai (v1.7.3, ditambah
+// v1.8.6: 5 karakter Pursuit of Jade).
 //
-// Membaca apps/api/src/db/character-portraits.json (23 entri art resmi
-// yang user setujui 10 Des 2026), mencocokkan karakter by nama persis,
-// mengunduh tiap portrait ke storage/portraits/ lewat helper yang sama
+// Membaca apps/api/src/db/character-portraits.json (28 entri: 23 art
+// resmi yang user setujui 10 Des 2026 + 5 stills resmi Pursuit of
+// Jade — Fan Changyu, Xie Zheng, Yu Qianqian, Qi Min, Fan Changning),
+// mencocokkan karakter by nama persis, mengunduh tiap portrait ke
 // dengan endpoint, lalu set characters.portraitPath. Idempotent: boleh
 // dijalankan ulang — yang portrait-nya sudah terisi dilewati.
 //

@@ -1,0 +1,1307 @@
+{
+  "_comment": "Filmografi EKSTERNAL lengkap 5 pemeran Pursuit of Jade + Zhang Ruonan (v1.8.6) — dibaca script apply-person-credits.ts menjadi kredit 'manual' di person_credits (pola yang sama seperti 8 judul Zhang Ruonan), lengkap dengan posterUrl + ratings per judul. Sumber: halaman orang MDL (rating + thumbnail poster i.mydramalist.com, diakses 13 Des 2026) + halaman orang FlickLedger (rating TMDB, diakses 13 Des 2026) + tabel filmografi Wikipedia (EN, 13 Des 2026) untuk judul/peran. TMDB_API_KEY belum diatur + fetch MDL diblokir Cloudflare dari homelab, jadi tidak ada fetch otomatis — data riset manual ini yang jadi sumbernya. Aturan: hanya peran akting layar yang sudah tayang + bertanggal; variety show / penampilan sebagai diri sendiri / dubbing / judul TBA / judul mendatang / special / re-cut TIDAK dimasukkan (mis. variety Zhang Linghe, dubbing Howl's Moving Castle Tian Xiwei, film Lady Bees Kong Xue'er, The Road to Glory Cao Yanning, I Live in Your Time + Spring Banquet Zhang Ruonan yang masih TBA). Pursuit of Jade ikut dimasukkan di sini — di API ia tampil sekali saja (entri library dari work_cast menang atas kredit manual berjudul sama, jadi judulnya tetap bisa diklik). Karakter multi-peran disingkat ke nama pertama (mis. Xie Zheng, bukan Xie Zheng / Yan Zheng) supaya sama dengan nama karakter di PFL. mdlId terverifikasi (Zhang Ruonan 21425 dari pencarian MDL 13 Des 2026). Poster _4t adalah thumbnail kecil halaman orang MDL (bukan poster utama halaman drama) — kualitas terbatas, itu batas sumber yang tersedia. Catatan: My Friend An Delie — MDL tahun 2024, TMDB tahun 2026 (dipakai 2024, sumber MDL); Guardians of the Dafeng — MDL/Wikipedia 2024, TMDB 2025 (dipakai 2024).",
+  "persons": [
+    {
+      "credits": [
+        {
+          "character": "Luo Xi",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/E8x0Wt.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.0 }],
+          "title": "Waiting for You in a Long Time",
+          "year": 2018
+        },
+        {
+          "character": "Xi Shan",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/Qj6P7t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.5 },
+            { "source": "TMDB", "value": 6.7 }
+          ],
+          "title": "My True Friend",
+          "year": 2019
+        },
+        {
+          "character": "Lu Wan",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/g0kEjP_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.8 }],
+          "title": "The Song of Glory",
+          "year": 2020
+        },
+        {
+          "character": "Huang Chengzi",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/xw8J3_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.5 },
+            { "source": "TMDB", "value": 8.0 }
+          ],
+          "title": "Lovely Us",
+          "year": 2020
+        },
+        {
+          "character": "Su Xiaohe",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/wkPJg_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.8 },
+            { "source": "TMDB", "value": 6.7 }
+          ],
+          "title": "Be My Cat",
+          "year": 2021
+        },
+        {
+          "character": "Li Tian",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/dnLeA_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.2 },
+            { "source": "TMDB", "value": 5.8 }
+          ],
+          "title": "My Fated Boy",
+          "year": 2021
+        },
+        {
+          "character": "Shangguan Ya",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/48Rnw_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.7 },
+            { "source": "TMDB", "value": 5.8 }
+          ],
+          "title": "Ms. Cupid in Love",
+          "year": 2022
+        },
+        {
+          "character": "You Qian",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/j5plv_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.5 }],
+          "title": "Guo's Summer",
+          "year": 2022
+        },
+        {
+          "character": "Li Wei",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/Px1gR0_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.6 },
+            { "source": "TMDB", "value": 7.1 }
+          ],
+          "title": "New Life Begins",
+          "year": 2022
+        },
+        {
+          "character": "Lu Wanwan",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/klwor_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.8 },
+            { "source": "TMDB", "value": 5.9 }
+          ],
+          "title": "First Love",
+          "year": 2022
+        },
+        {
+          "character": "Li Yuhu",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/RBe3eP_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.9 },
+            { "source": "TMDB", "value": 7.2 }
+          ],
+          "title": "Wrong Carriage, Right Groom",
+          "year": 2023
+        },
+        {
+          "character": "Lian Maner",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/vXQ6QD_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.1 },
+            { "source": "TMDB", "value": 7.3 }
+          ],
+          "title": "Romance on the Farm",
+          "year": 2023
+        },
+        {
+          "character": "Lin An",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/VXYzl0_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.6 },
+            { "source": "TMDB", "value": 7.9 }
+          ],
+          "title": "Guardians of the Dafeng",
+          "year": 2024
+        },
+        {
+          "character": "He Zhinan",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/3o27dd_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.6 },
+            { "source": "TMDB", "value": 6.0 }
+          ],
+          "title": "In Between",
+          "year": 2024
+        },
+        {
+          "character": "Wu Zhen",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/5vXZjA_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.2 },
+            { "source": "TMDB", "value": 8.0 }
+          ],
+          "title": "Moonlit Reunion",
+          "year": 2025
+        },
+        {
+          "character": "Fan Changyu",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/VXmvAx_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 9.1 },
+            { "source": "TMDB", "value": 8.2 }
+          ],
+          "title": "Pursuit of Jade",
+          "year": 2026
+        },
+        {
+          "character": "Li Qian",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/yWxQEB_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.6 },
+            { "source": "TMDB", "value": 7.7 }
+          ],
+          "title": "Born with Luck",
+          "year": 2026
+        },
+        {
+          "character": "Lin Zhixia",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/3o5vVm_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.9 },
+            { "source": "TMDB", "value": 6.0 }
+          ],
+          "title": "Genius Girlfriend",
+          "year": 2026
+        },
+        {
+          "character": "Wei Rao",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/JjBNPp_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.5 },
+            { "source": "TMDB", "value": 7.1 }
+          ],
+          "title": "Where the Mask Ends",
+          "year": 2026
+        }
+      ],
+      "mdlId": 28627,
+      "person": "Tian Xiwei"
+    },
+    {
+      "credits": [
+        {
+          "character": "Pei Zhao",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/eWVRW_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.3 },
+            { "source": "TMDB", "value": 6.9 }
+          ],
+          "title": "Maiden Holmes",
+          "year": 2020
+        },
+        {
+          "character": "Mai Sichong",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/BNx8b_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.7 },
+            { "source": "TMDB", "value": 6.9 }
+          ],
+          "title": "Sparkle Love",
+          "year": 2020
+        },
+        {
+          "character": "Xu Nian",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/eN2NW_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.0 },
+            { "source": "TMDB", "value": 7.4 }
+          ],
+          "title": "Love Crossed",
+          "year": 2021
+        },
+        {
+          "character": "Jiang Haoyue",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/2PQ7E_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.1 },
+            { "source": "TMDB", "value": 8.3 }
+          ],
+          "title": "Flourish in Time",
+          "year": 2021
+        },
+        {
+          "character": "Guang Weiran",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/3oVo6v_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.4 }],
+          "title": "Refinement of Faith",
+          "year": 2021
+        },
+        {
+          "character": "Chang Heng",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/yWlXnN_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.7 },
+            { "source": "TMDB", "value": 8.3 }
+          ],
+          "title": "Love Between Fairy and Devil",
+          "year": 2022
+        },
+        {
+          "character": "Gong Ziyu",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/nO8d0E_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.5 },
+            { "source": "TMDB", "value": 7.8 }
+          ],
+          "title": "My Journey to You",
+          "year": 2023
+        },
+        {
+          "character": "Lin Qi",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/Xd83eg_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.7 },
+            { "source": "TMDB", "value": 7.7 }
+          ],
+          "title": "Bright Eyes in the Dark",
+          "year": 2023
+        },
+        {
+          "character": "Qi Xiaoxuan",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/qY2Red_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.0 },
+            { "source": "TMDB", "value": 3.8 }
+          ],
+          "title": "Tiger and Crane",
+          "year": 2023
+        },
+        {
+          "character": "Xie Wei",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/zBX1Q7_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.6 },
+            { "source": "TMDB", "value": 7.7 }
+          ],
+          "title": "Story of Kunning Palace",
+          "year": 2023
+        },
+        {
+          "character": "Hu Weisheng",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/jQblvJ_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.1 },
+            { "source": "TMDB", "value": 7.3 }
+          ],
+          "title": "Fox Spirit Matchmaker: Red-Moon Pact",
+          "year": 2024
+        },
+        {
+          "character": "Pei Wenxuan",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/pdzZRr_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.2 },
+            { "source": "TMDB", "value": 7.6 }
+          ],
+          "title": "The Princess Royal",
+          "year": 2024
+        },
+        {
+          "character": "Ji Yang",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/rN3V7j_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.8 },
+            { "source": "TMDB", "value": 6.0 }
+          ],
+          "title": "Love's Rebellion",
+          "year": 2024
+        },
+        {
+          "character": "He Suye",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/nOl7E4_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.7 },
+            { "source": "TMDB", "value": 8.0 }
+          ],
+          "title": "The Best Thing",
+          "year": 2025
+        },
+        {
+          "character": "Jiang Qiaoxi",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/YYDXQe_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.9 },
+            { "source": "TMDB", "value": 8.4 }
+          ],
+          "title": "Our Generation",
+          "year": 2025
+        },
+        {
+          "character": "Xie Zheng",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/VXmvAx_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 9.1 },
+            { "source": "TMDB", "value": 8.2 }
+          ],
+          "title": "Pursuit of Jade",
+          "year": 2026
+        },
+        {
+          "character": "Murong Qingyi",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/b3AW5V_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 6.6 },
+            { "source": "TMDB", "value": 8.3 }
+          ],
+          "title": "Overdo",
+          "year": 2026
+        }
+      ],
+      "mdlId": 34991,
+      "person": "Zhang Linghe"
+    },
+    {
+      "credits": [
+        {
+          "character": null,
+          "mediaType": "movie",
+          "posterUrl": "https://i.mydramalist.com/1Z4W6_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 6.6 }],
+          "title": "Chivalrous",
+          "year": 2020
+        },
+        {
+          "character": "Du Xinyue",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/jxWLJ_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 6.5 }],
+          "title": "The Wood",
+          "year": 2020
+        },
+        {
+          "character": "Du Xinyue",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/XdOqNg_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 6.5 }],
+          "title": "The Wood Season 2",
+          "year": 2020
+        },
+        {
+          "character": "Si Yan",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/rD2PN_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.5 },
+            { "source": "TMDB", "value": 5.5 }
+          ],
+          "title": "Sassy Beauty",
+          "year": 2022
+        },
+        {
+          "character": "Lin Xiaoyu",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/06EQ7_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.0 }],
+          "title": "It's Nothing More Than Love",
+          "year": 2022
+        },
+        {
+          "character": "Lu Entong",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/XdAV4X_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.4 },
+            { "source": "TMDB", "value": 6.0 }
+          ],
+          "title": "Mr. Insomnia Waiting for Love",
+          "year": 2023
+        },
+        {
+          "character": "Zhi Yan",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/DkeYLo_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 8.8 }],
+          "title": "The Double",
+          "year": 2024
+        },
+        {
+          "character": "Zhu Zhuqing",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/Dke8Qy_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.3 },
+            { "source": "TMDB", "value": 8.6 }
+          ],
+          "title": "The Land of Warriors",
+          "year": 2024
+        },
+        {
+          "character": "Nan Yu",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/WPrwW5_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.3 }],
+          "title": "The Soulmate",
+          "year": 2024
+        },
+        {
+          "character": "Miao Ansu",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/RBWx0r_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.7 },
+            { "source": "TMDB", "value": 7.5 }
+          ],
+          "title": "Blossom",
+          "year": 2024
+        },
+        {
+          "character": "Zheng Chuyu",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/73x5gD_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.9 },
+            { "source": "TMDB", "value": 8.1 }
+          ],
+          "title": "The Prisoner of Beauty",
+          "year": 2025
+        },
+        {
+          "character": "Yin Shujun",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/zB235e_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.4 },
+            { "source": "TMDB", "value": 5.6 }
+          ],
+          "title": "Serendipity",
+          "year": 2025
+        },
+        {
+          "character": "Shi Fake",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/QDonA_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.3 },
+            { "source": "TMDB", "value": 10 }
+          ],
+          "title": "Better Halves",
+          "year": 2025
+        },
+        {
+          "character": "Mu Hongjin (young)",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/O82vQL_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 8.6 }],
+          "title": "Legend of the Female General",
+          "year": 2025
+        },
+        {
+          "character": "Xie Yao",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/5vXZjA_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.2 },
+            { "source": "TMDB", "value": 8.0 }
+          ],
+          "title": "Moonlit Reunion",
+          "year": 2025
+        },
+        {
+          "character": "Mu Xuewei",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/Kpe4y0_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.2 },
+            { "source": "TMDB", "value": 7.2 }
+          ],
+          "title": "Blood River",
+          "year": 2025
+        },
+        {
+          "character": "Yu Qianqian",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/VXmvAx_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 9.1 },
+            { "source": "TMDB", "value": 8.2 }
+          ],
+          "title": "Pursuit of Jade",
+          "year": 2026
+        },
+        {
+          "character": "Li Yan",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/73AZDB_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 8.5 }],
+          "title": "Blossoms of Power",
+          "year": 2026
+        },
+        {
+          "character": "Li Shu",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/DkqYq5_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.9 },
+            { "source": "TMDB", "value": 8.0 }
+          ],
+          "title": "The Shadow Sovereign",
+          "year": 2026
+        }
+      ],
+      "mdlId": 40759,
+      "person": "Kong Xue'er"
+    },
+    {
+      "credits": [
+        {
+          "character": "Xu Fu",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/RP3oxt.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.2 },
+            { "source": "TMDB", "value": 7.5 }
+          ],
+          "title": "Secret of the Three Kingdoms",
+          "year": 2018
+        },
+        {
+          "character": "Lin Ran",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/00vbNt.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.3 }],
+          "title": "River Flows to You",
+          "year": 2019
+        },
+        {
+          "character": "Gu Wenyuan",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/0wbAvO_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.7 }],
+          "title": "Chasing Ball",
+          "year": 2019
+        },
+        {
+          "character": "General Mu Rong",
+          "mediaType": "movie",
+          "posterUrl": "https://i.mydramalist.com/jbzbJ_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 6.4 },
+            { "source": "TMDB", "value": 7.0 }
+          ],
+          "title": "Fall in Love With My King",
+          "year": 2020
+        },
+        {
+          "character": "Xia Dong",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/2OZA7t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 6.3 }],
+          "title": "Break Up Battle",
+          "year": 2020
+        },
+        {
+          "character": "Wang Zi",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/v6bl8_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 6.9 }],
+          "title": "Proof of Silence",
+          "year": 2021
+        },
+        {
+          "character": "Sleep King",
+          "mediaType": "movie",
+          "posterUrl": "https://i.mydramalist.com/lB0m3L_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 6.3 },
+            { "source": "TMDB", "value": 2.8 }
+          ],
+          "title": "Why Women Cheat",
+          "year": 2021
+        },
+        {
+          "character": "Xu Shao-Qian",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/ex28Q_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.2 }],
+          "title": "Dream Box!",
+          "year": 2021
+        },
+        {
+          "character": "Ge Bi",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/RgDwo_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.5 },
+            { "source": "TMDB", "value": 6.7 }
+          ],
+          "title": "Unrequited Love",
+          "year": 2021
+        },
+        {
+          "character": "Tie Luo",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/Zj1wY_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.5 }],
+          "title": "The Blessed Girl",
+          "year": 2021
+        },
+        {
+          "character": "Xiao Yu",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/qBl40_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.8 },
+            { "source": "TMDB", "value": 8.0 }
+          ],
+          "title": "The Blood of Youth",
+          "year": 2022
+        },
+        {
+          "character": null,
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/ZZroJ_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.4 }],
+          "title": "Tong Xue Jin Tian Hen He Mu",
+          "year": 2022
+        },
+        {
+          "character": "Murong Cang",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/RBZ2jo_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.4 },
+            { "source": "TMDB", "value": 7.0 }
+          ],
+          "title": "Governor's Secret Love",
+          "year": 2023
+        },
+        {
+          "character": "Feng Guanyu",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/eYlwnK_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.6 },
+            { "source": "TMDB", "value": 7.4 }
+          ],
+          "title": "Stand by Me",
+          "year": 2023
+        },
+        {
+          "character": "Ling Changjin",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/60gv8P_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.1 },
+            { "source": "TMDB", "value": 6.5 }
+          ],
+          "title": "Butterflied Lover",
+          "year": 2023
+        },
+        {
+          "character": "Huangfu Jue",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/2wwg5E_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.3 },
+            { "source": "TMDB", "value": 6.0 }
+          ],
+          "title": "Taste of Love",
+          "year": 2023
+        },
+        {
+          "character": "Lu Feiyan",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/WPWm1X_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.0 }],
+          "title": "Embrace Love",
+          "year": 2023
+        },
+        {
+          "character": "Wang Rong",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/4e107Q_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 8.4 }],
+          "title": "Destined",
+          "year": 2023
+        },
+        {
+          "character": "Yan Biqing",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/Z8dd07_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.9 },
+            { "source": "TMDB", "value": 9.2 }
+          ],
+          "title": "Follow Your Heart",
+          "year": 2024
+        },
+        {
+          "character": "Yu Wensheng",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/jQ8Ab8_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.1 },
+            { "source": "TMDB", "value": 8.0 }
+          ],
+          "title": "Broken the Heart",
+          "year": 2024
+        },
+        {
+          "character": "Gao Feiyang",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/x4nmbj_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 8.1 }],
+          "title": "Wind Direction",
+          "year": 2024
+        },
+        {
+          "character": "Pei Ji",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/814vZN_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.7 },
+            { "source": "TMDB", "value": 6.0 }
+          ],
+          "title": "The Maid",
+          "year": 2025
+        },
+        {
+          "character": "Zhuge Kongyun",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/YY1rxB_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.0 },
+            { "source": "TMDB", "value": 7.3 }
+          ],
+          "title": "The Wanted Detective",
+          "year": 2025
+        },
+        {
+          "character": "Shen Que",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/7r3yvj_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.4 },
+            { "source": "TMDB", "value": 8.7 }
+          ],
+          "title": "Doppelganger",
+          "year": 2025
+        },
+        {
+          "character": "Lu Yan",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/KpJZ8q_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.0 },
+            { "source": "TMDB", "value": 8.0 }
+          ],
+          "title": "Accidental Firing",
+          "year": 2025
+        },
+        {
+          "character": "Li Rui",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/b3NWEw_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.1 }],
+          "title": "Ruan Xiaofeng's Royal Love Quest",
+          "year": 2025
+        },
+        {
+          "character": "Wei Jiu",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/KpRJDj_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.5 },
+            { "source": "TMDB", "value": 6.9 }
+          ],
+          "title": "Love of the Divine Tree",
+          "year": 2025
+        },
+        {
+          "character": "Zhao Xiao",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/LwR2KB_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.1 }],
+          "title": "Faces Reborn",
+          "year": 2026
+        },
+        {
+          "character": "Wang Yan",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/ABKNNL_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.0 }],
+          "title": "Godslayer",
+          "year": 2026
+        },
+        {
+          "character": "Chen Yao",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/bvvK6V_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.1 }],
+          "title": "I'd Do It All Over Again for You",
+          "year": 2026
+        },
+        {
+          "character": "Xiao Yunting",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/ABlO14_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.3 }],
+          "title": "Spring Over Phoenix Pond",
+          "year": 2026
+        },
+        {
+          "character": "Lu Tingxiao",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/yWxeo4_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 6.9 }],
+          "title": "The Double Game",
+          "year": 2026
+        },
+        {
+          "character": "Zhou Xubai",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/JBrQ2J_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.1 }],
+          "title": "Rose Hunter",
+          "year": 2026
+        },
+        {
+          "character": "Qi Min",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/VXmvAx_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 9.1 },
+            { "source": "TMDB", "value": 8.2 }
+          ],
+          "title": "Pursuit of Jade",
+          "year": 2026
+        },
+        {
+          "character": "Li Duo",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/JB8znp_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.8 },
+            { "source": "TMDB", "value": 7.1 }
+          ],
+          "title": "Unveil: Jadewind",
+          "year": 2026
+        }
+      ],
+      "mdlId": 20380,
+      "person": "Deng Kai"
+    },
+    {
+      "credits": [
+        {
+          "character": "Shaoyao (young)",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/3oPWlA_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 8.6 }],
+          "title": "Blossoms in Adversity",
+          "year": 2024
+        },
+        {
+          "character": "Jiang Ruoyao (young)",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/Dke8Qy_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 8.8 }],
+          "title": "The Double",
+          "year": 2024
+        },
+        {
+          "character": "Li San's daughter",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/l0eJpL_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 8.3 }],
+          "title": "The Glory",
+          "year": 2025
+        },
+        {
+          "character": "Lin Ling",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/81OEQd_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.8 }],
+          "title": "Love on the Turquoise Land",
+          "year": 2025
+        },
+        {
+          "character": "Xiao Hong Dao",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/73moDe_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 6.8 }],
+          "title": "Between Love and Frost",
+          "year": 2025
+        },
+        {
+          "character": "Kai Xin",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/RBXgv6_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.8 }],
+          "title": "Sword Rose",
+          "year": 2025
+        },
+        {
+          "character": "Lin Nian",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/mOY0gm_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.7 }],
+          "title": "Fancy Land",
+          "year": 2025
+        },
+        {
+          "character": "Fan Changning",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/VXmvAx_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 9.1 },
+            { "source": "TMDB", "value": 8.2 }
+          ],
+          "title": "Pursuit of Jade",
+          "year": 2026
+        },
+        {
+          "character": "Gui Niang",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/5QvNZ0_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 8.2 }],
+          "title": "Tigers Sniff the Rose",
+          "year": 2026
+        },
+        {
+          "character": "Xiao Long Bao",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/b3pogV_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.8 }],
+          "title": "Hold a Court Now",
+          "year": 2026
+        }
+      ],
+      "mdlId": 161188,
+      "person": "Cao Yanning"
+    },
+    {
+      "credits": [
+        {
+          "character": "Gu Senxiang",
+          "mediaType": "movie",
+          "posterUrl": "https://i.mydramalist.com/jr5V8t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.3 },
+            { "source": "TMDB", "value": 6.3 }
+          ],
+          "title": "Cry Me a Sad River",
+          "year": 2018
+        },
+        {
+          "character": "Ji Ze",
+          "mediaType": "movie",
+          "posterUrl": "https://i.mydramalist.com/B5nqR_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.6 },
+            { "source": "TMDB", "value": 4.8 }
+          ],
+          "title": "The End of Endless Love",
+          "year": 2020
+        },
+        {
+          "character": null,
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/25A5V_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.5 }],
+          "title": "GaoKao 2020",
+          "year": 2020
+        },
+        {
+          "character": "Luo Xi",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/R36Qxt.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.6 },
+            { "source": "TMDB", "value": 6.3 }
+          ],
+          "title": "Everyone Wants to Meet You",
+          "year": 2020
+        },
+        {
+          "character": "Tan Lingyin",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/nOnK0E_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.7 },
+            { "source": "TMDB", "value": 7.0 }
+          ],
+          "title": "Love Is All",
+          "year": 2020
+        },
+        {
+          "character": "You Yongci",
+          "mediaType": "movie",
+          "posterUrl": "https://i.mydramalist.com/ERy35_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.2 },
+            { "source": "TMDB", "value": 7.2 }
+          ],
+          "title": "My Love",
+          "year": 2021
+        },
+        {
+          "character": "Li Xinghua",
+          "mediaType": "movie",
+          "posterUrl": "https://i.mydramalist.com/WgqNR_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.4 },
+            { "source": "TMDB", "value": 6.3 }
+          ],
+          "title": "The Pioneer",
+          "year": 2021
+        },
+        {
+          "character": "Liang Nuo",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/0RXEr_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.7 },
+            { "source": "TMDB", "value": 6.5 }
+          ],
+          "title": "The Glory of Youth",
+          "year": 2021
+        },
+        {
+          "character": "Huang Fushumin",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/Z6BJL_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.1 },
+            { "source": "TMDB", "value": 6.6 }
+          ],
+          "title": "Be Yourself",
+          "year": 2021
+        },
+        {
+          "character": "You Na",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/rnlKD_4t.jpg",
+          "ratings": [{ "source": "MyDramaList", "value": 7.7 }],
+          "title": "Psychologist",
+          "year": 2021
+        },
+        {
+          "character": "Meng Haitang",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/xol1j_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.1 },
+            { "source": "TMDB", "value": 5.8 }
+          ],
+          "title": "Defying the Storm",
+          "year": 2022
+        },
+        {
+          "character": "Su Weian",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/Bd01yl_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.6 },
+            { "source": "TMDB", "value": 7.8 }
+          ],
+          "title": "Love is Panacea",
+          "year": 2023
+        },
+        {
+          "character": "Xu Lai",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/QJ2wLv_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.2 },
+            { "source": "TMDB", "value": 7.6 }
+          ],
+          "title": "A Date with the Future",
+          "year": 2023
+        },
+        {
+          "character": "Xu Nian",
+          "mediaType": "movie",
+          "posterUrl": "https://i.mydramalist.com/XdwgAn_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.0 },
+            { "source": "TMDB", "value": 6.8 }
+          ],
+          "title": "Love Life Light",
+          "year": 2023
+        },
+        {
+          "character": "Ling Xiangqian",
+          "mediaType": "movie",
+          "posterUrl": "https://i.mydramalist.com/jQqXjB_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.3 },
+            { "source": "TMDB", "value": 7.4 }
+          ],
+          "title": "All These Years",
+          "year": 2023
+        },
+        {
+          "character": "Bai Na",
+          "mediaType": "movie",
+          "posterUrl": "https://i.mydramalist.com/WPdP8m_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.3 },
+            { "source": "TMDB", "value": 7.5 }
+          ],
+          "title": "Too Beautiful to Lie",
+          "year": 2023
+        },
+        {
+          "character": "Xu Rui",
+          "mediaType": "movie",
+          "posterUrl": "https://i.mydramalist.com/x4PZpj_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.7 },
+            { "source": "TMDB", "value": 1.0 }
+          ],
+          "title": "My Youth and I",
+          "year": 2023
+        },
+        {
+          "character": "Li Mo's wife",
+          "mediaType": "movie",
+          "posterUrl": "https://i.mydramalist.com/DkZdrn_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.2 },
+            { "source": "TMDB", "value": 6.0 }
+          ],
+          "title": "My Friend An Delie",
+          "year": 2024
+        },
+        {
+          "character": "Cheng Yao",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/qYb3oK_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.8 },
+            { "source": "TMDB", "value": 7.4 }
+          ],
+          "title": "My Boss",
+          "year": 2024
+        },
+        {
+          "character": "Li Xiaoyue",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/jQl6Kb_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.6 },
+            { "source": "TMDB", "value": 7.2 }
+          ],
+          "title": "Born to Be the One",
+          "year": 2024
+        },
+        {
+          "character": "Wen Yifan",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/VXzRyz_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.8 },
+            { "source": "TMDB", "value": 8.0 }
+          ],
+          "title": "The First Frost",
+          "year": 2025
+        },
+        {
+          "character": "Yang Yan",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/JB5m0d_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.2 },
+            { "source": "TMDB", "value": 8.9 }
+          ],
+          "title": "Love in Pavilion",
+          "year": 2025
+        },
+        {
+          "character": "Mu Mu",
+          "mediaType": "movie",
+          "posterUrl": "https://i.mydramalist.com/YYlwKK_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.6 },
+            { "source": "TMDB", "value": 8.3 }
+          ],
+          "title": "Mumu",
+          "year": 2025
+        },
+        {
+          "character": "Zhuang Zhuang",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/YYpP4Q_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 7.1 },
+            { "source": "TMDB", "value": 6.5 }
+          ],
+          "title": "Live Up to Your Youth",
+          "year": 2026
+        },
+        {
+          "character": "Huo Linglong",
+          "mediaType": "drama",
+          "posterUrl": "https://i.mydramalist.com/Kp60z0_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.0 },
+            { "source": "TMDB", "value": 7.5 }
+          ],
+          "title": "Zhan Zhao Adventures",
+          "year": 2026
+        },
+        {
+          "character": "Gao Fan",
+          "mediaType": "movie",
+          "posterUrl": "https://i.mydramalist.com/JBdE4w_4t.jpg",
+          "ratings": [
+            { "source": "MyDramaList", "value": 8.2 },
+            { "source": "TMDB", "value": 7.0 }
+          ],
+          "title": "A Part of Me",
+          "year": 2026
+        }
+      ],
+      "mdlId": 21425,
+      "person": "Zhang Ruonan"
+    }
+  ]
+}

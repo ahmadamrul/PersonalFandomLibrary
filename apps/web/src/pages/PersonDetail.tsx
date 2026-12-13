@@ -1,17 +1,21 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { Users } from 'lucide-react';
+import { Heart, Users } from 'lucide-react';
 import {
   ageFromBirthDate,
+  creditSourceLabel,
   formatBirthDateId,
+  formatCreditRatings,
   getPerson,
   listPersonSocials,
+  setPersonFavorite,
   socialPlatformLabel,
 } from '../lib/cast';
 import type { PersonDetail as PersonDetailData, PersonSocialLink } from '../lib/cast';
-import { resolvePortraitSrc } from '../lib/covers';
+import { resolveCoverSrc, resolvePortraitSrc } from '../lib/covers';
+import { IS_PUBLIC_BUILD } from '../lib/appMode';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 import Gallery from '../components/Gallery';
 import type { GalleryEntityType } from '../lib/gallery';
@@ -51,6 +55,17 @@ export default function PersonDetail({
   // Mode Edit (v1.7.8): normal = baca saja; edit bio/sosmed hanya
   // setelah klik Edit. Panel privat hanya ada di router privat.
   const [editMode, setEditMode] = useState(false);
+  const queryClient = useQueryClient();
+
+  // Toggle favorit (v1.8.6): sekali klik, tanpa mode Edit — seperti
+  // tombol hati karakter (v1.8.4). Privat saja.
+  const favoriteMutation = useMutation({
+    mutationFn: (favorite: boolean) => setPersonFavorite(id ?? '', favorite),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['person', id] });
+      void queryClient.invalidateQueries({ queryKey: ['persons'] });
+    },
+  });
 
   const {
     data: person,
@@ -105,9 +120,7 @@ export default function PersonDetail({
         ]
       : []),
     ...(person.birthPlace ? [['Tempat lahir', person.birthPlace] as [string, string]] : []),
-    ...(person.nationality
-      ? [['Kewarganegaraan', person.nationality] as [string, string]]
-      : []),
+    ...(person.nationality ? [['Kewarganegaraan', person.nationality] as [string, string]] : []),
     ...(person.occupation ? [['Pekerjaan', person.occupation] as [string, string]] : []),
     ...(person.altNames && person.altNames.length > 0
       ? [['Nama lain', person.altNames.join(', ')] as [string, string]]
@@ -134,16 +147,54 @@ export default function PersonDetail({
       />
       <div className="grid min-w-0 gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
         <div>
-          {photoSrc ? (
-            <img
-              src={photoSrc}
-              alt={person.name}
-              className="aspect-[3/4] w-full rounded-xl border border-[rgb(var(--color-border))] object-cover object-top"
-            />
-          ) : (
-            <div className="flex aspect-[3/4] w-full items-center justify-center rounded-xl border border-[rgb(var(--color-border))] bg-muted text-5xl font-bold text-[rgb(var(--color-text-muted))]">
-              {person.name.charAt(0).toUpperCase()}
-            </div>
+          <div className="relative">
+            {photoSrc ? (
+              <img
+                src={photoSrc}
+                alt={person.name}
+                className="aspect-[3/4] w-full rounded-xl border border-[rgb(var(--color-border))] object-cover object-top"
+              />
+            ) : (
+              <div className="flex aspect-[3/4] w-full items-center justify-center rounded-xl border border-[rgb(var(--color-border))] bg-muted text-5xl font-bold text-[rgb(var(--color-text-muted))]">
+                {person.name.charAt(0).toUpperCase()}
+              </div>
+            )}
+            {/* Favorit (v1.8.6, mirror CharacterDetail v1.8.4): tombol
+                hati BESAR menempel di pojok foto utama — kelihatan
+                langsung tanpa mode Edit. Sekali klik untuk
+                favorit/batalkan; hati merah terisi = favorit.
+                Privat saja. */}
+            {!IS_PUBLIC_BUILD && (
+              <button
+                type="button"
+                aria-label={
+                  person.isFavorite === 1
+                    ? `Hapus ${person.name} dari favorit`
+                    : `Tandai ${person.name} sebagai favorit`
+                }
+                aria-pressed={person.isFavorite === 1}
+                title={
+                  person.isFavorite === 1
+                    ? 'Favorit — klik untuk batalkan'
+                    : 'Tandai sebagai favorit'
+                }
+                disabled={favoriteMutation.isPending}
+                onClick={() => favoriteMutation.mutate(person.isFavorite !== 1)}
+                className="absolute bottom-2 right-2 flex h-11 w-11 items-center justify-center rounded-full border border-[rgb(var(--color-border))] bg-white text-gray-400 shadow-lg transition hover:scale-105 disabled:opacity-50"
+              >
+                <Heart
+                  className={`h-6 w-6 ${person.isFavorite === 1 ? 'text-red-500' : ''}`}
+                  fill={person.isFavorite === 1 ? 'currentColor' : 'none'}
+                  aria-hidden="true"
+                />
+              </button>
+            )}
+          </div>
+          {!IS_PUBLIC_BUILD && person.isFavorite === 1 && (
+            <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-600">
+              <Heart className="h-3 w-3" fill="currentColor" aria-hidden="true" />
+              Favorit
+            </span>
           )}
         </div>
         <div>
@@ -224,27 +275,52 @@ export default function PersonDetail({
           </p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {person.credits.map((credit) => (
-              <Card key={credit.id}>
-                <p className="text-sm font-medium">
-                  {credit.workId ? (
-                    <Link to={`/library/${credit.workId}`} className="text-accent hover:underline">
-                      {credit.title}
-                    </Link>
+            {person.credits.map((credit) => {
+              const posterSrc = resolveCoverSrc(credit.posterPath);
+              const ratingsText = formatCreditRatings(credit.ratings);
+              return (
+                <Card key={credit.id} className="overflow-hidden p-0">
+                  {posterSrc ? (
+                    <img
+                      src={posterSrc}
+                      alt={`Poster ${credit.title}`}
+                      className="aspect-[2/3] w-full object-cover"
+                    />
                   ) : (
-                    credit.title
+                    <div className="flex aspect-[2/3] w-full items-center justify-center bg-muted text-4xl font-bold text-[rgb(var(--color-text-muted))]">
+                      {credit.title.charAt(0).toUpperCase()}
+                    </div>
                   )}
-                </p>
-                <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">
-                  {credit.character ? `sebagai ${credit.character}` : '—'}
-                  {credit.year ? ` · ${credit.year}` : ''}
-                </p>
-                <div className="mt-2 flex gap-1.5">
-                  <Badge>{credit.mediaType === 'movie' ? 'Film' : 'Drama'}</Badge>
-                  <Badge>{credit.source === 'mydramalist' ? 'MyDramaList' : 'TMDB'}</Badge>
-                </div>
-              </Card>
-            ))}
+                  <div className="p-3">
+                    <p className="text-sm font-medium">
+                      {credit.workId ? (
+                        <Link
+                          to={`/library/${credit.workId}`}
+                          className="text-accent hover:underline"
+                        >
+                          {credit.title}
+                        </Link>
+                      ) : (
+                        credit.title
+                      )}
+                    </p>
+                    <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">
+                      {credit.character ? `sebagai ${credit.character}` : '—'}
+                      {credit.year ? ` · ${credit.year}` : ''}
+                    </p>
+                    {ratingsText && (
+                      <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">
+                        {ratingsText}
+                      </p>
+                    )}
+                    <div className="mt-2 flex gap-1.5">
+                      <Badge>{credit.mediaType === 'movie' ? 'Film' : 'Drama'}</Badge>
+                      <Badge>{creditSourceLabel(credit.source)}</Badge>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
           </div>
         )}
       </div>

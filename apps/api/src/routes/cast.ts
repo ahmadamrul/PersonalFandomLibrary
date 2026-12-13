@@ -8,6 +8,7 @@
 //                                      (data diketik, TANPA fetch sumber)
 //   DELETE /api/works/:id/cast/:castId — hapus satu baris pemeran
 //   GET  /api/works/:id/cast         — daftar pemeran karya (read-only)
+//   GET  /api/persons               — daftar pemeran (v1.8.6, read-only)
 //   GET  /api/persons/:id            — detail orang + filmografi (read-only)
 //   GET  /api/persons/:id/socials    — daftar media sosial orang (read-only)
 //   PATCH /api/persons/:id           — edit infobox/bio orang (v1.7.8)
@@ -31,7 +32,7 @@
 // Satu foto gagal diunduh TIDAK menggagalkan confirm: orang itu
 // disimpan tanpa foto (fallback inisial di UI) dan namanya masuk
 // photoFailures beserta alasannya.
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, like } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -43,6 +44,7 @@ import {
   personSocialLinks,
   persons,
   workCast,
+  workExternalRatings,
   works,
   type NewPerson,
   type NewPersonCredit,
@@ -51,6 +53,9 @@ import {
 } from '../db/schema.js';
 import { logActivity } from '../lib/activity.js';
 import { formatZodError, sendError } from '../lib/errors.js';
+import { manualCreditShowId, mergeFilmography, type CreditRating } from '../lib/filmography.js';
+export { manualCreditShowId } from '../lib/filmography.js';
+import { paginatedResponse, parsePagination } from '../lib/pagination.js';
 import {
   fetchMdlCast,
   fetchMdlPerson,
@@ -100,29 +105,15 @@ export interface CastPreview {
   members: CastPreviewMember[];
 }
 
-const MAX_CREDITS_PER_PERSON = 20;
+// Maks kredit per orang 40 (v1.8.6; dulu 20): filmografi lengkap
+// pemeran produktif melebihi 20 — mis. Deng Kai 28 peran drama
+// bertanggal (TMDB). Batas ini dipakai confirm (slice) + manual
+// (ruang sisa) + script apply-person-credits.
+const MAX_CREDITS_PER_PERSON = 40;
 
 /** Peran pemeran — dipakai fetch/confirm (v1.7.0) dan entri manual (v1.7.1). */
 const castRoleSchema = z.enum(['main', 'support', 'guest']);
 export type CastRole = z.infer<typeof castRoleSchema>;
-
-/**
- * Id acara deterministik untuk kredit MANUAL: hash FNV-1a 31-bit dari
- * judul ternormalisasi. person_credits butuh external_show_id integer
- * NOT NULL + unik per (orang, sumber, acara); kredit manual tidak
- * punya id sumber, jadi hash ini yang jadi kuncinya — judul yang sama
- * = acara yang sama (dedupe via unique), dan tabrakan hash praktis
- * tidak terjadi untuk ≤20 kredit per orang.
- */
-export function manualCreditShowId(title: string): number {
-  let hash = 0x811c9dc5;
-  const normalized = normalizeTitle(title);
-  for (let i = 0; i < normalized.length; i++) {
-    hash ^= normalized.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0) % 0x7fffffff;
-}
 
 /**
  * Parse mdlId dari link halaman orang MyDramaList
@@ -179,6 +170,10 @@ const personPatchSchema = z.object({
   occupation: z.string().trim().max(200).nullable().optional(),
   altNames: z.array(z.string().trim().min(1).max(200)).max(20).nullable().optional(),
   detailImportant: z.boolean().optional(),
+  // Pemeran favorit (v1.8.6): toggle cepat sekali klik, bukan
+  // bagian form edit — lewat PATCH yang sama seperti
+  // detailImportant (pola setCharacterFavorite di characters).
+  isFavorite: z.boolean().optional(),
 });
 
 const backfillBodySchema = z.object({
@@ -246,10 +241,7 @@ function fillEmptyPersonFields(
       filled.push(field);
     }
   }
-  if (
-    facts.altNames.length > 0 &&
-    (existing.altNames === null || existing.altNames.length === 0)
-  ) {
+  if (facts.altNames.length > 0 && (existing.altNames === null || existing.altNames.length === 0)) {
     patch.altNames = facts.altNames;
     filled.push('altNames');
   }
@@ -498,7 +490,83 @@ const confirmBodySchema = z.object({
   members: z.array(confirmMemberSchema).min(1).max(100),
 });
 
+/** Favorit tidak pernah keluar dari API publik (data pribadi user). */
+function stripFavorite<T extends { isFavorite?: number }>(row: T): Omit<T, 'isFavorite'> {
+  const { isFavorite: _isFavorite, ...rest } = row;
+  void _isFavorite;
+  return rest;
+}
+
+// Daftar pemeran (v1.8.6): q cari nama, ?favorite=true hanya
+// favorit (privat saja), ?occupation=Aktris|Aktor pemisah
+// Aktris/Aktor di tab Favorit (kolom Pekerjaan — lihat Persons.tsx).
+const personListQuerySchema = z.object({
+  q: z.string().optional(),
+  favorite: z.enum(['true', 'false']).optional(),
+  occupation: z.string().trim().min(1).max(200).optional(),
+});
+
 export function castRoutes(app: FastifyInstance): void {
+  // GET /api/persons — daftar pemeran. Read-only; di mode publik
+  // isFavorite di-strip dan filter favorit 404 (pola /api/characters
+  // v1.8.4). Urut nama (direktori pemeran), paginasi standar.
+  app.get('/api/persons', async (request, reply) => {
+    const parsed = personListQuerySchema.safeParse(request.query);
+    if (!parsed.success) {
+      sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
+      return;
+    }
+    const { q, favorite, occupation } = parsed.data;
+    const { page, limit } = parsePagination(request.query);
+
+    // Favorit itu data pribadi: di mode publik filter ini tidak ada
+    // (404, preseden /api/characters v1.8.4).
+    if (favorite === 'true' && config.pflMode === 'public') {
+      sendError(reply, 404, 'NOT_FOUND', 'not found');
+      return;
+    }
+
+    const conditions = [];
+    if (q !== undefined && q !== '') {
+      conditions.push(like(persons.name, `%${q}%`));
+    }
+    if (occupation !== undefined) {
+      conditions.push(eq(persons.occupation, occupation));
+    }
+    if (favorite === 'true') conditions.push(eq(persons.isFavorite, 1));
+
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
+    const [totalRows, rows] = await Promise.all([
+      db.select({ value: count() }).from(persons).where(where),
+      db
+        .select()
+        .from(persons)
+        .where(where)
+        .orderBy(asc(persons.name))
+        .limit(limit)
+        .offset((page - 1) * limit),
+    ]);
+    const items = rows.map((person) => ({
+      id: person.id,
+      name: person.name,
+      profilePath: person.profilePath,
+      birthDate: person.birthDate,
+      birthPlace: person.birthPlace,
+      nationality: person.nationality,
+      occupation: person.occupation,
+      altNames: person.altNames,
+      detailImportant: person.detailImportant,
+      isFavorite: person.isFavorite,
+    }));
+    const isPublic = config.pflMode === 'public';
+    return paginatedResponse(
+      isPublic ? items.map(stripFavorite) : items,
+      totalRows[0]?.value ?? 0,
+      page,
+      limit,
+    );
+  });
+
   // GET /api/works/:id/cast — daftar pemeran karya. Read-only, jadi
   // publik (prefix /api/works sudah ada di PUBLIC_GET_PREFIXES).
   app.get('/api/works/:id/cast', async (request, reply) => {
@@ -526,10 +594,46 @@ export function castRoutes(app: FastifyInstance): void {
     return { items: rows };
   });
 
+  // Parse ratings_json person_credits jadi CreditRating[] (v1.8.6).
+  // Baris rusak / bentuk tak dikenal -> [] (bukan 500): rating
+  // hilang lebih baik daripada halaman orang mati.
+  function parseCreditRatingsJson(raw: string | null): CreditRating[] {
+    if (raw === null || raw === '') return [];
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      const ratings: CreditRating[] = [];
+      for (const entry of parsed) {
+        if (typeof entry !== 'object' || entry === null) continue;
+        const { source, value, scale } = entry as Record<string, unknown>;
+        if (
+          typeof source !== 'string' ||
+          source === '' ||
+          typeof value !== 'number' ||
+          !Number.isFinite(value) ||
+          typeof scale !== 'number' ||
+          !Number.isFinite(scale) ||
+          scale <= 0
+        ) {
+          continue;
+        }
+        ratings.push({ source, value, scale });
+      }
+      return ratings;
+    } catch {
+      return [];
+    }
+  }
+
   // GET /api/persons/:id — detail orang + filmografi. Read-only,
   // publik ('/api/persons' ditambahkan ke PUBLIC_GET_PREFIXES).
-  // Tiap kredit ikut workId library bila judulnya match (matchWork,
-  // ambang 60 yang sama seperti resolve link).
+  // Filmografi = gabungan (v1.8.6, lib/filmography.ts): cast
+  // library dari work_cast (sumber 'library', judul bisa diklik)
+  // + kredit eksternal dari person_credits (MDL/TMDB/manual).
+  // Dulu hanya person_credits yang dibaca, jadi pemeran yang
+  // cast-nya masuk lewat work-additions/manual tampil (0).
+  // Tiap kredit eksternal ikut workId library bila judulnya match
+  // (matchWork, ambang 60 yang sama seperti resolve link).
   app.get('/api/persons/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
     const personRows = await db.select().from(persons).where(eq(persons.id, id)).limit(1);
@@ -539,29 +643,76 @@ export function castRoutes(app: FastifyInstance): void {
       return;
     }
     const creditRows = await db.select().from(personCredits).where(eq(personCredits.personId, id));
-    // Urut: tahun terbaru dulu (null terakhir), lalu judul.
-    creditRows.sort((a, b) => {
-      if (a.year === null && b.year !== null) return 1;
-      if (a.year !== null && b.year === null) return -1;
-      if (a.year !== null && b.year !== null && a.year !== b.year) return b.year - a.year;
-      return a.title.localeCompare(b.title);
-    });
     const allWorks = await db.select({ id: works.id, title: works.title }).from(works);
-    const credits = creditRows.map((credit) => ({
-      id: credit.id,
-      source: credit.source,
-      title: credit.title,
-      character: credit.character,
-      year: credit.year,
-      mediaType: credit.mediaType,
-      posterPath: credit.posterPath,
-      workId: matchWork(credit.title, allWorks)?.workId ?? null,
-    }));
+    const libraryRows = await db
+      .select({
+        id: workCast.id,
+        workId: workCast.workId,
+        title: works.title,
+        characterName: workCast.characterName,
+        year: works.releaseYear,
+        mediaType: works.mediaType,
+        coverPath: works.coverPath,
+        rating: works.rating,
+      })
+      .from(workCast)
+      .innerJoin(works, eq(workCast.workId, works.id))
+      .where(eq(workCast.personId, id));
+    // Rating multi-sumber per karya library: baris
+    // work_external_ratings (apa adanya) + rating personal PFL
+    // (works.rating 0–100 -> /10). Poster library = cover karya
+    // yang sudah ada — tidak pernah ditimpa poster eksternal.
+    const libraryRatings = new Map<string, CreditRating[]>();
+    const libraryWorkIds = [...new Set(libraryRows.map((row) => row.workId))];
+    if (libraryWorkIds.length > 0) {
+      const extRows = await db
+        .select({
+          workId: workExternalRatings.workId,
+          source: workExternalRatings.source,
+          value: workExternalRatings.value,
+          scale: workExternalRatings.scale,
+        })
+        .from(workExternalRatings)
+        .where(inArray(workExternalRatings.workId, libraryWorkIds));
+      for (const row of extRows) {
+        const list = libraryRatings.get(row.workId) ?? [];
+        list.push({ source: row.source, value: row.value, scale: row.scale });
+        libraryRatings.set(row.workId, list);
+      }
+    }
+    for (const row of libraryRows) {
+      if (row.rating !== null && row.rating !== undefined) {
+        const list = libraryRatings.get(row.workId) ?? [];
+        list.push({ source: 'PFL', value: row.rating / 10, scale: 10 });
+        libraryRatings.set(row.workId, list);
+      }
+    }
+    // Tanpa filter peran: FL/ML (role 'main') maupun pendukung/
+    // tamu semuanya masuk filmografi — yang dihitung adalah
+    // baris work_cast-nya, bukan role-nya.
+    const credits = mergeFilmography(
+      creditRows.map((credit) => ({
+        id: credit.id,
+        source: credit.source,
+        title: credit.title,
+        character: credit.character,
+        year: credit.year,
+        mediaType: credit.mediaType,
+        posterLocalPath: credit.posterLocalPath,
+        ratings: parseCreditRatingsJson(credit.ratingsJson),
+        workId: matchWork(credit.title, allWorks)?.workId ?? null,
+      })),
+      libraryRows.map((row) => ({
+        ...row,
+        ratings: libraryRatings.get(row.workId) ?? [],
+      })),
+    );
     const castRows = await db
       .select({ role: workCast.role })
       .from(workCast)
       .where(eq(workCast.personId, id));
-    return {
+    // isFavorite hanya keluar di mode privat (v1.8.6).
+    const detail = {
       id: person.id,
       name: person.name,
       biography: person.biography,
@@ -572,9 +723,11 @@ export function castRoutes(app: FastifyInstance): void {
       occupation: person.occupation,
       altNames: person.altNames,
       detailImportant: person.detailImportant === 1,
+      isFavorite: person.isFavorite,
       isMainCast: castRows.some((row) => row.role === 'main'),
       credits,
     };
+    return config.pflMode === 'public' ? stripFavorite(detail) : detail;
   });
 
   // GET /api/persons/:id/socials — daftar media sosial orang.
@@ -599,7 +752,6 @@ export function castRoutes(app: FastifyInstance): void {
     return { items: rows.map(toSocialJson) };
   });
 
-
   // PATCH /api/persons/:id — edit infobox/bio orang (v1.7.8).
   // Private-only (guard global). String kosong = dikosongkan.
   app.patch('/api/persons/:id', async (request, reply) => {
@@ -617,7 +769,13 @@ export function castRoutes(app: FastifyInstance): void {
     }
     const data = parsed.data;
     const patch: Partial<NewPerson> = { updatedAt: Date.now() };
-    const textFields = ['biography', 'birthDate', 'birthPlace', 'nationality', 'occupation'] as const;
+    const textFields = [
+      'biography',
+      'birthDate',
+      'birthPlace',
+      'nationality',
+      'occupation',
+    ] as const;
     for (const field of textFields) {
       const value = data[field];
       if (value !== undefined) {
@@ -627,6 +785,9 @@ export function castRoutes(app: FastifyInstance): void {
     if (data.altNames !== undefined) patch.altNames = data.altNames;
     if (data.detailImportant !== undefined) {
       patch.detailImportant = data.detailImportant ? 1 : 0;
+    }
+    if (data.isFavorite !== undefined) {
+      patch.isFavorite = data.isFavorite ? 1 : 0;
     }
     await db.update(persons).set(patch).where(eq(persons.id, id));
     await logActivity('person_detail_update', 'persons', id, {
@@ -643,6 +804,7 @@ export function castRoutes(app: FastifyInstance): void {
       occupation: updated?.occupation ?? null,
       altNames: updated?.altNames ?? null,
       detailImportant: updated?.detailImportant === 1,
+      isFavorite: updated?.isFavorite ?? person.isFavorite,
     };
   });
 
@@ -1308,8 +1470,7 @@ export function castRoutes(app: FastifyInstance): void {
         birthPlace: parsed.data.birthPlace ?? null,
         nationality: parsed.data.nationality ?? null,
         occupation: parsed.data.occupation ?? null,
-        detailImportant:
-          parsed.data.detailImportant === true || role === 'main' ? 1 : 0,
+        detailImportant: parsed.data.detailImportant === true || role === 'main' ? 1 : 0,
         createdAt: now,
         updatedAt: now,
       };
@@ -1387,7 +1548,8 @@ export function castRoutes(app: FastifyInstance): void {
 
     // Filmografi manual: GABUNG, bukan ganti — kredit 'manual' yang
     // sudah ada dipertahankan (entri parsial tidak boleh menghapus
-    // yang sudah diketik sebelumnya); maks 20 kredit per orang.
+    // yang sudah diketik sebelumnya); maks 40 kredit per orang
+    // (MAX_CREDITS_PER_PERSON, v1.8.6).
     // source 'manual', external_show_id = hash judul (lihat
     // manualCreditShowId); media_type 'drama' (entri manual adalah
     // filmografi drama).

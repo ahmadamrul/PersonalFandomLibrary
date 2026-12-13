@@ -227,6 +227,26 @@
     "aliases": ["Zhou Keyu", "周柯宇", "周丹尼尔"]
   },
   {
+    "person": "Deng Kai",
+    "socials": [
+      {
+        "platform": "instagram",
+        "handle": "@kai9950208",
+        "url": "https://instagram.com/kai9950208",
+        "verified": false,
+        "source": "Metro.Style 22 Apr 2026 (tautan IG di artikel; akun tidak aktif sejak 22 Sep 2020); profil IG: 邓凯-Kai, 156.669 followers; kolom Website profil menautkan Weibo UID 2874676653"
+      },
+      {
+        "platform": "weibo",
+        "handle": "邓凯-Kai",
+        "url": "https://weibo.com/u/2874676653",
+        "verified": false,
+        "source": "Website di profil Instagram resmi @kai9950208 (weibo.com/u/2874676653); nama 邓凯-Kai dikonfirmasi Metro.Style + Hello Singapore"
+      }
+    ],
+    "aliases": ["邓凯", "Deng Shang", "邓尚"]
+  },
+  {
     "person": "Denny Huang",
     "socials": [
       {
@@ -533,6 +553,26 @@
       }
     ],
     "aliases": ["Kong Linglin", "孔琳"]
+  },
+  {
+    "person": "Kong Xue'er",
+    "socials": [
+      {
+        "platform": "instagram",
+        "handle": "@sherrykong7777",
+        "url": "https://instagram.com/sherrykong7777",
+        "verified": false,
+        "source": "KProfiles Snow Kong (Personal Instagram @sherrykong7777); WeTV Official men-tag @sherrykong7777 sebagai Kong Xueer 18 Mar 2026. Catatan: CPOP HOME menulis kong_xueerr7, thecityceleb menulis @kongxueer_snow — dipakai yang di-tag akun resmi WeTV"
+      },
+      {
+        "platform": "weibo",
+        "handle": "THE9-孔雪儿",
+        "url": "https://weibo.com/n/THE9-孔雪儿",
+        "verified": false,
+        "source": "KProfiles + CPOP HOME (Weibo: THE9-孔雪儿); DramaWiki menautkan Weibo lama weibo.com/2pmyoona + studio weibo.com/u/7372106981"
+      }
+    ],
+    "aliases": ["Kong Xueer", "孔雪儿", "Snow Kong"]
   },
   {
     "person": "Lan Cheng Lung",
@@ -987,6 +1027,26 @@
     "aliases": ["田小洁"]
   },
   {
+    "person": "Tian Xiwei",
+    "socials": [
+      {
+        "platform": "instagram",
+        "handle": "@vv.tian",
+        "url": "https://instagram.com/vv.tian",
+        "verified": true,
+        "source": "Postingan IG @vv.tian — verified author, 2,4 jt followers (Apr 2026); chineseidioms.com (1 jt+ followers @vv.tian)"
+      },
+      {
+        "platform": "weibo",
+        "handle": "田曦薇",
+        "url": "https://weibo.com/u/2731935637",
+        "verified": true,
+        "source": "weibo.com/u/2731935637 — @田曦薇 的个人主页, 14,4 jt followers, label 演员田曦薇"
+      }
+    ],
+    "aliases": ["田曦薇", "Vivian"]
+  },
+  {
     "person": "Tian Zheng",
     "socials": [
       {
@@ -1346,15 +1406,28 @@
     "aliases": ["张婧仪", "Joy Zhang"]
   },
   {
-    "person": "Zhang Miao Yi",
+    "person": "Zhang Linghe",
     "socials": [
       {
         "platform": "instagram",
-        "handle": "@kiimoucom",
-        "url": "https://instagram.com/kiimoucom",
-        "verified": false,
-        "source": "https://verifiedhandles.org/95002440016"
+        "handle": "@zhanglinghe__1230",
+        "url": "https://instagram.com/zhanglinghe__1230",
+        "verified": true,
+        "source": "Metro.Style 9 Apr 2026 + tangkapan layar profil terverifikasi (centang biru, 5 jt followers); verifiedhandles.org/64818622901"
       },
+      {
+        "platform": "weibo",
+        "handle": "张凌赫z",
+        "url": "https://weibo.com/n/张凌赫z",
+        "verified": true,
+        "source": "Weibo — 张凌赫z, 18,9 jt followers, label 众星时代演员 张凌赫; HerWorld (18 jt+ fans Weibo)"
+      }
+    ],
+    "aliases": ["张凌赫", "Zhang Jiawei", "张家玮"]
+  },
+  {
+    "person": "Zhang Miao Yi",
+    "socials": [
       {
         "platform": "weibo",
         "handle": "@张淼怡",

@@ -327,8 +327,12 @@ describe('POST /api/works/:id/cast/confirm', () => {
     expect(person.biography).toContain('Yang Chaoyue is an actor.');
     expect(person.profilePath).toMatch(/^portraits\//);
     expect(person.credits).toHaveLength(2);
+    // v1.8.6: entri library (work_cast) menang atas kredit MDL
+    // berjudul sama — judulnya jadi judul karya PFL ('Sunshine
+    // Through the Rain', kapital T), bukan judul MDL.
     expect(person.credits[0]).toMatchObject({
-      title: 'Sunshine through the Rain',
+      source: 'library',
+      title: 'Sunshine Through the Rain',
       character: 'Zheng Yu',
       year: 2026,
       workId: 'sunshine-through-the-rain',
@@ -388,7 +392,9 @@ describe('POST /api/works/:id/cast/confirm', () => {
       expect(body.photoFailures).toHaveLength(1);
       expect(body.photoFailures[0]?.name).toBe('Person 77777');
       expect(body.photoFailures[0]?.reason).toContain('403');
-      // The ghost's person page 404s: noted, credits empty, still saved.
+      // The ghost's person page 404s: noted, no MDL credits — but
+      // the cast row itself still counts (v1.8.6: filmografi
+      // library dari work_cast), so the work still shows.
       expect(body.notes.some((note) => note.includes('Ghost Person'))).toBe(true);
 
       const cast = await getCast(WORK_ID);
@@ -402,7 +408,14 @@ describe('POST /api/works/:id/cast/confirm', () => {
         url: `/api/persons/${String(ghost?.personId)}`,
       });
       expect(ghostRes.statusCode).toBe(200);
-      expect((ghostRes.json() as { credits: unknown[] }).credits).toEqual([]);
+      expect((ghostRes.json() as { credits: unknown[] }).credits).toEqual([
+        expect.objectContaining({
+          source: 'library',
+          title: 'Sunshine Through the Rain',
+          character: 'Nobody',
+          workId: WORK_ID,
+        }),
+      ]);
     } finally {
       failPhotoUrl = null;
     }
@@ -521,8 +534,10 @@ describe('POST /api/works/:id/cast/manual', () => {
       year: 2026,
       workId: 'sunshine-through-the-rain',
     });
+    // v1.8.6: kredit manual 'The First Frost' didedupe dengan entri
+    // library (orang ini cast di karya itu) — sumbernya 'library'.
     expect(person.credits[1]).toMatchObject({
-      source: 'manual',
+      source: 'library',
       title: 'The First Frost',
       character: 'Wen Yifan',
       year: 2025,

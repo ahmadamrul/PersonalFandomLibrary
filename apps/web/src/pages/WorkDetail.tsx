@@ -244,11 +244,28 @@ export default function WorkDetail({
 
   const metadata: Array<[string, string]> = [
     ['Tipe', formatMediaCountryLabel(work.mediaType, work.country)],
-    ...(work.country ? [['Negara asal', formatCountryLabel(work.country)] as [string, string]] : []),
+    ...(work.country
+      ? [['Negara asal', formatCountryLabel(work.country)] as [string, string]]
+      : []),
     // Label status sama persis dengan panel Progress (v1.7.9):
     // Bahasa Indonesia, bukan nilai mentah "completed".
     ['Status', progressStatusMeta(work.status as ProgressStatus).label],
     ['Tahun rilis', work.releaseYear ? String(work.releaseYear) : '—'],
+    // Total konten (v1.8.6): hanya tampil bila diketahui di DB —
+    // NULL = belum diketahui, jangan ditebak. Satu baris per total
+    // yang ada, apa pun tipe medianya (drama/series/anime → episode
+    // + season; manga/manhwa/manhua/webtoon → chapter + volume;
+    // novel/buku → halaman). Urutan: episode, season, chapter,
+    // volume, halaman — sama seperti infobox WikiDetail.
+    ...(work.totalEpisode
+      ? [['Total Episode', String(work.totalEpisode)] as [string, string]]
+      : []),
+    ...(work.totalSeason ? [['Total Season', String(work.totalSeason)] as [string, string]] : []),
+    ...(work.totalChapter
+      ? [['Total Chapter', String(work.totalChapter)] as [string, string]]
+      : []),
+    ...(work.totalVolume ? [['Total Volume', String(work.totalVolume)] as [string, string]] : []),
+    ...(work.totalPage ? [['Total Halaman', String(work.totalPage)] as [string, string]] : []),
     ['Author', work.author || '—'],
     ['Artist', work.artist || '—'],
     ['Studio', work.studio || '—'],
@@ -519,7 +536,9 @@ export default function WorkDetail({
               )}
 
               {work.description && (
-                <p className="mt-4 whitespace-pre-line break-words leading-relaxed">{work.description}</p>
+                <p className="mt-4 whitespace-pre-line break-words leading-relaxed">
+                  {work.description}
+                </p>
               )}
 
               <div className="mt-6 grid gap-x-8 gap-y-3 sm:grid-cols-2">
@@ -703,10 +722,7 @@ export default function WorkDetail({
                     {castItems
                       .filter((member) => !isCastClickable(member))
                       .map((member) => (
-                        <li
-                          key={`${member.personId}-${member.characterName}`}
-                          className="text-sm"
-                        >
+                        <li key={`${member.personId}-${member.characterName}`} className="text-sm">
                           <span className="font-medium">{member.name}</span>{' '}
                           <span className="text-[rgb(var(--color-text-muted))]">
                             sebagai {member.characterName} ·{' '}

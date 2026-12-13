@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import PersonDetail from '../pages/PersonDetail';
+import WorkDetail from '../pages/WorkDetail';
 import CharacterDetail from '../pages/CharacterDetail';
 import Characters from '../pages/Characters';
 import ProgressPanel from '../components/ProgressPanel';
@@ -46,15 +47,9 @@ describe('klikable pendukung (v1.7.8)', () => {
   });
 
   it('karakter: penting/main klikable, pendukung kecil tidak', () => {
-    expect(
-      isCharacterClickable({ detailImportant: 0, role: 'supporting' }),
-    ).toBe(false);
-    expect(
-      isCharacterClickable({ detailImportant: 1, role: 'supporting' }),
-    ).toBe(true);
-    expect(
-      isCharacterClickable({ detailImportant: 0, role: 'main' }),
-    ).toBe(true);
+    expect(isCharacterClickable({ detailImportant: 0, role: 'supporting' })).toBe(false);
+    expect(isCharacterClickable({ detailImportant: 1, role: 'supporting' })).toBe(true);
+    expect(isCharacterClickable({ detailImportant: 0, role: 'main' })).toBe(true);
   });
 });
 
@@ -276,7 +271,12 @@ describe('ProgressPanel per media (v1.7.8)', () => {
     };
     render(
       <QueryClientProvider client={client()}>
-        <ProgressPanel work={makeWork('drama')} progress={progress} isPending={false} history={[]} />
+        <ProgressPanel
+          work={makeWork('drama')}
+          progress={progress}
+          isPending={false}
+          history={[]}
+        />
       </QueryClientProvider>,
     );
     expect(screen.getAllByText('Lagi Ditonton').length).toBeGreaterThan(0);
@@ -343,7 +343,10 @@ describe('ProgressPanel per media (v1.7.8)', () => {
   });
 
   it('manhwa: Lagi Dibaca + chapter; buku: halaman + persen', () => {
-    vi.stubGlobal('fetch', vi.fn(() => jsonResponse({})));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => jsonResponse({})),
+    );
     const { unmount } = render(
       <QueryClientProvider client={client()}>
         <ProgressPanel
@@ -413,7 +416,7 @@ describe('RatingsPanel editable=false (v1.7.8)', () => {
 import WorkWikiTab from '../components/WorkWikiTab';
 
 describe('WorkWikiTab draf wiki (v1.7.8)', () => {
-  it('tombol Buat draf wiki dari data hanya di mode Edit, menyusun dari data ada', async () => {
+  it('tombol Buat draf wiki dari data langsung tampil tanpa mode Edit, menyusun dari data ada', async () => {
     const calls: { url: string; method: string; body?: string }[] = [];
     vi.stubGlobal(
       'fetch',
@@ -444,7 +447,8 @@ describe('WorkWikiTab draf wiki (v1.7.8)', () => {
           return jsonResponse({ id: 'char-1', name: 'Tokoh Tes', relationships: [] });
         }
         if (url.includes('/cast')) return jsonResponse({ items: [] });
-        if (url.includes('/api/events')) return jsonResponse({ items: [], total: 0, page: 1, limit: 50 });
+        if (url.includes('/api/events'))
+          return jsonResponse({ items: [], total: 0, page: 1, limit: 50 });
         if (url.includes('/api/wiki') && init?.method === 'POST') {
           return jsonResponse({ id: 'wiki-1', title: 'Karya Tes — Wiki' });
         }
@@ -460,8 +464,10 @@ describe('WorkWikiTab draf wiki (v1.7.8)', () => {
       </QueryClientProvider>,
     );
     await screen.findByText('Sinopsis karya tes.');
-    expect(screen.queryByRole('button', { name: 'Buat draf wiki dari data' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    // v1.8.6: tidak ada lagi tombol Edit di bawah Sinopsis (sinopsis
+    // diedit lewat "Edit data" di header WorkDetail) — aksi wiki
+    // langsung tampil.
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Buat draf wiki dari data' }));
     await waitFor(() => {
       const post = calls.find((c) => c.method === 'POST' && c.url.includes('/api/wiki'));
@@ -471,5 +477,148 @@ describe('WorkWikiTab draf wiki (v1.7.8)', () => {
       expect(payload.contentMarkdown).toContain('Tokoh Tes');
     });
     expect(await screen.findByText(/Draf wiki dibuat/)).toBeTruthy();
+  });
+});
+
+describe('WorkDetail infobox total (v1.8.6)', () => {
+  function stubWorkDetailFetch(work: Work) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.includes('/works/work-1/characters')) return jsonResponse([]);
+        if (url.includes('/progress/work/')) {
+          return Promise.resolve({
+            ok: false,
+            status: 404,
+            json: () => Promise.resolve({ error: { message: 'not found' } }),
+          });
+        }
+        if (url.includes('/works/work-1')) return jsonResponse(work);
+        if (url.includes('/cast')) return jsonResponse({ items: [] });
+        return jsonResponse({ items: [], total: 0, page: 1, limit: 50 });
+      }),
+    );
+  }
+
+  function renderWorkDetail() {
+    render(
+      <QueryClientProvider client={client()}>
+        <MemoryRouter initialEntries={['/library/work-1']}>
+          <Routes>
+            <Route path="/library/:id" element={<WorkDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  }
+
+  /** Nilai baris infobox: label + nilai ada di satu wadah yang sama. */
+  function infoboxValue(label: string) {
+    return screen.getByText(label).parentElement?.textContent ?? '';
+  }
+
+  it('drama Pursuit of Jade: Total Episode 40 + Total Season 1', async () => {
+    const work: Work = {
+      id: 'work-1',
+      title: 'Pursuit of Jade',
+      description: 'Sinopsis Pursuit of Jade.',
+      mediaType: 'drama',
+      status: 'completed',
+      releaseYear: 2026,
+      author: 'Tuanzi Laixi',
+      artist: '',
+      studio: '',
+      publisher: 'Tencent Video & iQIYI',
+      totalEpisode: 40,
+      totalSeason: 1,
+    };
+    stubWorkDetailFetch(work);
+    renderWorkDetail();
+    await screen.findByText('Sinopsis Pursuit of Jade.');
+    expect(infoboxValue('Total Episode')).toContain('40');
+    expect(infoboxValue('Total Season')).toContain('1');
+    // Tidak ada total lain yang tidak diketahui.
+    expect(screen.queryByText('Total Chapter')).toBeNull();
+    expect(screen.queryByText('Total Volume')).toBeNull();
+    expect(screen.queryByText('Total Halaman')).toBeNull();
+  });
+
+  it('manhwa: hanya Total Chapter yang tampil, tanpa Total Episode', async () => {
+    const work: Work = {
+      ...makeWork('manhwa'),
+      description: 'Sinopsis manhwa tes.',
+      totalChapter: 100,
+      totalEpisode: null,
+      totalSeason: null,
+      totalVolume: null,
+      totalPage: null,
+    };
+    stubWorkDetailFetch(work);
+    renderWorkDetail();
+    await screen.findByText('Sinopsis manhwa tes.');
+    expect(infoboxValue('Total Chapter')).toContain('100');
+    expect(screen.queryByText('Total Episode')).toBeNull();
+    expect(screen.queryByText('Total Season')).toBeNull();
+    expect(screen.queryByText('Total Volume')).toBeNull();
+    expect(screen.queryByText('Total Halaman')).toBeNull();
+  });
+
+  it('total tidak diketahui: tidak ada baris total sama sekali', async () => {
+    const work: Work = {
+      ...makeWork('novel'),
+      description: 'Sinopsis novel tes.',
+      totalChapter: null,
+      totalEpisode: null,
+      totalSeason: null,
+      totalVolume: null,
+      totalPage: null,
+    };
+    stubWorkDetailFetch(work);
+    renderWorkDetail();
+    await screen.findByText('Sinopsis novel tes.');
+    expect(screen.queryByText('Total Episode')).toBeNull();
+    expect(screen.queryByText('Total Season')).toBeNull();
+    expect(screen.queryByText('Total Chapter')).toBeNull();
+    expect(screen.queryByText('Total Volume')).toBeNull();
+    expect(screen.queryByText('Total Halaman')).toBeNull();
+  });
+});
+
+describe('WorkDetail tombol Edit utama (v1.8.6)', () => {
+  it('tombol Edit header tetap ada; tab Wiki tanpa tombol Edit di bawah Sinopsis', async () => {
+    const work = { ...makeWork('manhwa'), description: 'Sinopsis karya tes.' };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.includes('/works/work-1/characters')) return jsonResponse([]);
+        if (url.includes('/progress/work/')) {
+          return Promise.resolve({
+            ok: false,
+            status: 404,
+            json: () => Promise.resolve({ error: { message: 'not found' } }),
+          });
+        }
+        if (url.includes('/works/work-1')) return jsonResponse(work);
+        if (url.includes('/cast')) return jsonResponse({ items: [] });
+        return jsonResponse({ items: [], total: 0, page: 1, limit: 50 });
+      }),
+    );
+    render(
+      <QueryClientProvider client={client()}>
+        <MemoryRouter initialEntries={['/library/work-1']}>
+          <Routes>
+            <Route path="/library/:id" element={<WorkDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByText('Sinopsis karya tes.');
+    // Hanya satu tombol Edit: yang di header, dekat Pantau.
+    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('tab', { name: 'Wiki' }));
+    await screen.findByText('Sinopsis karya tes.');
+    // Di tab Wiki pun tetap satu: Edit header. Aksi wiki langsung tampil.
+    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Buat draf wiki dari data' })).toBeTruthy();
   });
 });

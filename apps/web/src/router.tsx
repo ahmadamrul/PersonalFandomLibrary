@@ -41,6 +41,7 @@ import WikiForm from './pages/WikiForm';
 import WorkDetail from './pages/WorkDetail';
 import WorkForm from './pages/WorkForm';
 import PersonDetail from './pages/PersonDetail';
+import Persons from './pages/Persons';
 import CastFetchPanel from './components/CastFetchPanel';
 import CastManualPanel, {
   CastDeleteButton,
@@ -133,6 +134,9 @@ export const privateRoutes: RouteObject[] = [
         ),
       },
       { path: 'library/:id/edit', element: <WorkForm /> },
+      // Daftar pemeran (v1.8.6) — privat saja, TIDAK masuk
+      // router publik: tab Favorit + toggle hati hanya ada di sini.
+      { path: 'persons', element: <Persons /> },
       {
         path: 'persons/:id',
         element: (
@@ -199,11 +203,7 @@ export const privateRoutes: RouteObject[] = [
       { path: 'discussions/:id/edit', element: <DiscussionForm /> },
       {
         path: 'collections',
-        element: (
-          <Collections
-            admin={{ renderListActions: () => <CollectionCreateButton /> }}
-          />
-        ),
+        element: <Collections admin={{ renderListActions: () => <CollectionCreateButton /> }} />,
       },
       {
         path: 'collections/:id',

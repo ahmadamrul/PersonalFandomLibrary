@@ -51,11 +51,39 @@ export default function ProgressPanel({
 
   const statuses = progressStatusesForMedia(work.mediaType);
   const currentStatus: ProgressStatus = progress?.status ?? 'planned';
-  const statusOptions = statuses.includes(currentStatus)
-    ? statuses
-    : [currentStatus, ...statuses];
+  const statusOptions = statuses.includes(currentStatus) ? statuses : [currentStatus, ...statuses];
+
+  // Total karya (v1.8.6) — dipakai mengisi posisi otomatis saat Selesai.
+  // null = tidak diketahui, jangan mengarang angka.
+  const totalUnit =
+    unit === 'episode'
+      ? (work.totalEpisode ?? null)
+      : unit === 'page'
+        ? (work.totalPage ?? null)
+        : (work.totalChapter ?? null);
+  const totalSecondary =
+    unit === 'episode' ? (work.totalSeason ?? null) : (work.totalVolume ?? null);
+  const hasTotalUnit = totalUnit !== null && totalUnit > 0;
+  const hasTotalSecondary = totalSecondary !== null && totalSecondary > 0;
 
   const [status, setStatus] = useState<ProgressStatus>(currentStatus);
+  const isCompleted = status === 'completed';
+  // Posisi hanya bisa diedit saat aktif (Lagi Dibaca/Ditonton,
+  // Ditahan, Di-drop). Rencana = belum mulai (posisi tak bermakna);
+  // Selesai = terkunci di total (lihat di bawah).
+  const positionEditable =
+    status === 'reading' ||
+    status === 'watching' ||
+    status === 'on_hold' ||
+    status === 'paused' ||
+    status === 'dropped';
+
+  // Nilai posisi saat status Selesai: total karya bila diketahui,
+  // kalau tidak nilai tersimpan (bisa kosong — jangan mengarang).
+  function completedValue(stored: number | null | undefined, total: number | null): string {
+    if (total !== null && total > 0) return String(total);
+    return stored !== null && stored !== undefined ? String(stored) : '';
+  }
   const [unitValue, setUnitValue] = useState<string>(
     progress?.[unitField] !== null && progress?.[unitField] !== undefined
       ? String(progress[unitField])
@@ -77,19 +105,38 @@ export default function ProgressPanel({
   // updatedAt tidak berubah.
   const progressSyncKey = progress ? `${progress.id}:${progress.updatedAt ?? ''}` : 'none';
   useEffect(() => {
-    setStatus(progress?.status ?? 'planned');
+    const nextStatus = progress?.status ?? 'planned';
+    setStatus(nextStatus);
+    // Saat Selesai: isi otomatis dari total karya (bila diketahui),
+    // bukan dari nilai tersimpan yang mungkin kosong/tertinggal.
     setUnitValue(
-      progress?.[unitField] !== null && progress?.[unitField] !== undefined
-        ? String(progress[unitField])
-        : '',
+      nextStatus === 'completed'
+        ? completedValue(progress?.[unitField], totalUnit)
+        : progress?.[unitField] !== null && progress?.[unitField] !== undefined
+          ? String(progress[unitField])
+          : '',
     );
     setSecondaryValue(
-      progress?.[secondaryField] !== null && progress?.[secondaryField] !== undefined
-        ? String(progress[secondaryField])
-        : '',
+      nextStatus === 'completed'
+        ? completedValue(progress?.[secondaryField], totalSecondary)
+        : progress?.[secondaryField] !== null && progress?.[secondaryField] !== undefined
+          ? String(progress[secondaryField])
+          : '',
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progressSyncKey]);
+
+  // Ganti status via dropdown: begitu pindah ke Selesai, isi otomatis
+  // total; begitu pindah dari Selesai ke status lain, kunci lepas dan
+  // nilai terakhir yang terisi otomatis tetap tampil sebagai titik
+  // awal yang bisa diubah.
+  function handleStatusChange(next: ProgressStatus): void {
+    setStatus(next);
+    if (next === 'completed') {
+      if (hasTotalUnit) setUnitValue(String(totalUnit));
+      if (hasTotalSecondary) setSecondaryValue(String(totalSecondary));
+    }
+  }
 
   const mutation = useMutation({
     mutationFn: async (input: Partial<ProgressInput>) => {
@@ -97,19 +144,11 @@ export default function ProgressPanel({
       return createProgress({
         workId: work.id,
         status: input.status ?? 'planned',
-        ...(input.currentChapter !== undefined
-          ? { currentChapter: input.currentChapter }
-          : {}),
-        ...(input.currentEpisode !== undefined
-          ? { currentEpisode: input.currentEpisode }
-          : {}),
+        ...(input.currentChapter !== undefined ? { currentChapter: input.currentChapter } : {}),
+        ...(input.currentEpisode !== undefined ? { currentEpisode: input.currentEpisode } : {}),
         ...(input.currentPage !== undefined ? { currentPage: input.currentPage } : {}),
-        ...(input.currentVolume !== undefined
-          ? { currentVolume: input.currentVolume }
-          : {}),
-        ...(input.currentSeason !== undefined
-          ? { currentSeason: input.currentSeason }
-          : {}),
+        ...(input.currentVolume !== undefined ? { currentVolume: input.currentVolume } : {}),
+        ...(input.currentSeason !== undefined ? { currentSeason: input.currentSeason } : {}),
       });
     },
     onSuccess: () => {
@@ -131,8 +170,7 @@ export default function ProgressPanel({
     // Status hanya dikirim bila dropdown benar-benar diubah user —
     // menyimpan episode/chapter/halaman saja tidak boleh mengubah
     // (apalagi menurunkan) status yang sudah ada.
-    const input: Partial<ProgressInput> =
-      !progress || status !== progress.status ? { status } : {};
+    const input: Partial<ProgressInput> = !progress || status !== progress.status ? { status } : {};
     const unitNumber =
       nextUnit ?? (unitValue.trim() === '' ? undefined : Number.parseInt(unitValue, 10));
     if (unitNumber !== undefined) {
@@ -159,6 +197,7 @@ export default function ProgressPanel({
   }
 
   function handlePlusOne(): void {
+    if (!positionEditable) return;
     const current =
       unitValue.trim() === '' ? (progress?.[unitField] ?? 0) : Number.parseInt(unitValue, 10);
     const next = (Number.isNaN(current) ? 0 : current) + 1;
@@ -167,17 +206,36 @@ export default function ProgressPanel({
     if (input !== null) mutation.mutate(input);
   }
 
-  const percent = progress ? workProgressPercent(progress, work) : null;
-  const positionText = progress
+  // Posisi efektif untuk tampilan: saat Selesai, tampilkan total karya
+  // (konsisten dengan input yang terkunci) — bukan nilai tersimpan
+  // yang mungkin kosong/tertinggal.
+  const effectiveProgress = progress ? { ...progress } : undefined;
+  if (effectiveProgress && isCompleted) {
+    if (hasTotalUnit) effectiveProgress[unitField] = totalUnit;
+    if (hasTotalSecondary) effectiveProgress[secondaryField] = totalSecondary;
+  }
+
+  const percent = effectiveProgress ? workProgressPercent(effectiveProgress, work) : null;
+  const positionText = effectiveProgress
     ? [
-        progress.currentChapter != null ? `Chapter ${progress.currentChapter}` : null,
-        progress.currentEpisode != null ? `Episode ${progress.currentEpisode}` : null,
-        progress.currentPage != null ? `Halaman ${progress.currentPage}` : null,
-        progress.currentVolume != null ? `Volume ${progress.currentVolume}` : null,
-        progress.currentSeason != null ? `Season ${progress.currentSeason}` : null,
+        effectiveProgress.currentChapter != null
+          ? `Chapter ${effectiveProgress.currentChapter}`
+          : null,
+        effectiveProgress.currentEpisode != null
+          ? `Episode ${effectiveProgress.currentEpisode}`
+          : null,
+        effectiveProgress.currentPage != null ? `Halaman ${effectiveProgress.currentPage}` : null,
+        effectiveProgress.currentVolume != null
+          ? `Volume ${effectiveProgress.currentVolume}`
+          : null,
+        effectiveProgress.currentSeason != null
+          ? `Season ${effectiveProgress.currentSeason}`
+          : null,
       ]
         .filter(Boolean)
-        .join(' · ') || 'Belum mulai'
+        .join(' · ') ||
+      // v1.8.6: Selesai tanpa posisi tercatat bukan "Belum mulai".
+      (effectiveProgress.status === 'completed' ? 'Posisi tidak tercatat' : 'Belum mulai')
     : 'Belum di-track';
 
   return (
@@ -203,23 +261,18 @@ export default function ProgressPanel({
           </div>
           {percent !== null && (
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full rounded-full bg-accent"
-                style={{ width: `${percent}%` }}
-              />
+              <div className="h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
             </div>
           )}
 
           <div className="mt-4 flex flex-wrap items-end gap-2">
             <label className="text-sm">
-              <span className="mb-1 block text-xs text-[rgb(var(--color-text-muted))]">
-                Status
-              </span>
+              <span className="mb-1 block text-xs text-[rgb(var(--color-text-muted))]">Status</span>
               <select
                 aria-label="Status progress"
                 className={selectClass}
                 value={status}
-                onChange={(event) => setStatus(event.target.value as ProgressStatus)}
+                onChange={(event) => handleStatusChange(event.target.value as ProgressStatus)}
               >
                 {statusOptions.map((value) => (
                   <option key={value} value={value}>
@@ -238,6 +291,7 @@ export default function ProgressPanel({
                 min={0}
                 className="w-24"
                 value={unitValue}
+                disabled={!positionEditable || mutation.isPending || isPending}
                 onChange={(event) => setUnitValue(event.target.value)}
               />
             </label>
@@ -251,12 +305,13 @@ export default function ProgressPanel({
                 min={0}
                 className="w-20"
                 value={secondaryValue}
+                disabled={!positionEditable || mutation.isPending || isPending}
                 onChange={(event) => setSecondaryValue(event.target.value)}
               />
             </label>
             <Button
               variant="ghost"
-              disabled={mutation.isPending || isPending}
+              disabled={!positionEditable || mutation.isPending || isPending}
               onClick={handlePlusOne}
               aria-label={`Tambah 1 ${unitLabel.toLowerCase()}`}
             >
@@ -266,6 +321,19 @@ export default function ProgressPanel({
               {mutation.isPending ? 'Menyimpan…' : progress ? 'Simpan' : 'Mulai track'}
             </Button>
           </div>
+          {isCompleted && (
+            <p className="mt-2 text-xs text-[rgb(var(--color-text-muted))]">
+              {hasTotalUnit
+                ? `Posisi dikunci di ${unitLabel.toLowerCase()} terakhir (${totalUnit}${hasTotalSecondary ? `, ${secondaryLabel.toLowerCase()} ${totalSecondary}` : ''}) selama status Selesai.`
+                : `Total ${unitLabel.toLowerCase()} tidak tercatat di data karya, jadi posisi tidak bisa diisi otomatis — input tetap dikunci selama status Selesai.`}
+            </p>
+          )}
+          {status === 'planned' && (
+            <p className="mt-2 text-xs text-[rgb(var(--color-text-muted))]">
+              Status masih Rencana — ubah ke {unit === 'episode' ? 'Lagi Ditonton' : 'Lagi Dibaca'}{' '}
+              untuk mulai mengisi posisi.
+            </p>
+          )}
           {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
           {notice && <p className="mt-2 text-sm text-green-700">{notice}</p>}
           {progress?.updatedAt ? (

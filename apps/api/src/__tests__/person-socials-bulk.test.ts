@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { setupTestServer } from './test-server.js';
@@ -238,5 +239,93 @@ describe('bulkApplyPersonSocials', () => {
       },
     ]);
     expect(results.map((r) => r.status)).toEqual(['ok', 'skipped']);
+  });
+});
+
+// Audit sosmed v1.8.6: link mati Zhang Miao Yi dihapus dari data +
+// 4 pemeran Pursuit of Jade (Zhang Linghe, Tian Xiwei, Kong Xue'er,
+// Deng Kai) diisi; Cao Yanning tidak ada akun yang bisa diverifikasi,
+// jadi sengaja tidak masuk data.
+describe('person-socials.json v1.8.6 (audit Pursuit of Jade + Zhang Miao Yi)', () => {
+  function loadJson(): PersonSocialEntry[] {
+    const raw = readFileSync(new URL('../db/person-socials.json', import.meta.url), 'utf-8');
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) throw new Error('person-socials.json must contain an array');
+    return parsed as PersonSocialEntry[];
+  }
+
+  beforeAll(async () => {
+    await insertPerson('person-zhanglinghe', 'Zhang Linghe');
+    await insertPerson('person-tianxiwei', 'Tian Xiwei');
+    await insertPerson('person-kongxueer', "Kong Xue'er");
+    await insertPerson('person-dengkai', 'Deng Kai');
+    await insertPerson('person-zhangmiaoyi', 'Zhang Miao Yi');
+  });
+
+  it('link mati Instagram Zhang Miao Yi @kiimoucom sudah tidak ada di data', () => {
+    const entries = loadJson();
+    const allUrls = entries.flatMap((e) => e.socials.map((s) => s.url));
+    expect(allUrls.some((url) => url.includes('kiimoucom'))).toBe(false);
+    const zmy = entries.find((e) => e.person === 'Zhang Miao Yi');
+    expect(zmy).toBeDefined();
+    expect(zmy?.socials.map((s) => s.platform)).toEqual(['weibo']);
+  });
+
+  it('empat pemeran Pursuit of Jade ada di data, masing-masing 2 tautan', () => {
+    const entries = loadJson();
+    const expected: Record<string, string[]> = {
+      'Zhang Linghe': ['@zhanglinghe__1230', '张凌赫z'],
+      'Tian Xiwei': ['@vv.tian', '田曦薇'],
+      "Kong Xue'er": ['@sherrykong7777', 'THE9-孔雪儿'],
+      'Deng Kai': ['@kai9950208', '邓凯-Kai'],
+    };
+    for (const [person, handles] of Object.entries(expected)) {
+      const entry = entries.find((e) => e.person === person);
+      expect(entry).toBeDefined();
+      expect(entry?.socials.map((s) => s.handle)).toEqual(handles);
+      expect(entry?.socials.map((s) => s.platform)).toEqual(['instagram', 'weibo']);
+    }
+    // Cao Yanning: tidak ada akun yang bisa diverifikasi — jangan ditebak.
+    expect(entries.some((e) => e.person === 'Cao Yanning')).toBe(false);
+  });
+
+  it('semua tautan di person-socials.json lolos validasi host/platform', async () => {
+    const { validatePersonSocialInput } = await import('../lib/person-socials.js');
+    const entries = loadJson();
+    const invalid = entries.flatMap((e) =>
+      e.socials
+        .map((s) => ({ person: e.person, error: validatePersonSocialInput(s) }))
+        .filter((r) => r.error !== null),
+    );
+    expect(invalid).toEqual([]);
+  });
+
+  it('bulk apply 8 tautan baru -> ok, lalu idempotent saat diulang', async () => {
+    const entries = loadJson().filter((e) =>
+      ['Zhang Linghe', 'Tian Xiwei', "Kong Xue'er", 'Deng Kai'].includes(e.person),
+    );
+    expect(entries).toHaveLength(4);
+    const first = await bulkApplyPersonSocials(entries);
+    expect(first).toHaveLength(8);
+    expect(first.map((r) => r.status)).toEqual(Array(8).fill('ok'));
+    expect(first.filter((r) => r.verified)).toHaveLength(4);
+
+    const { personSocialLinks } = await import('../db/schema.js');
+    const { eq } = await import('drizzle-orm');
+    for (const personId of [
+      'person-zhanglinghe',
+      'person-tianxiwei',
+      'person-kongxueer',
+      'person-dengkai',
+    ]) {
+      const rows = await db
+        .select()
+        .from(personSocialLinks)
+        .where(eq(personSocialLinks.personId, personId));
+      expect(rows).toHaveLength(2);
+    }
+
+    const second = await bulkApplyPersonSocials(entries);
+    expect(second.map((r) => r.status)).toEqual(Array(8).fill('skipped'));
   });
 });

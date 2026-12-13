@@ -119,6 +119,8 @@ function navConfig(pendingUpdates?: number | null): NavConfig {
           { to: '/universes', label: 'Semesta', icon: Globe },
           { to: '/locations', label: 'Lokasi', icon: MapPin },
           { to: '/organizations', label: 'Organisasi', icon: Building2 },
+          // Daftar pemeran (v1.8.6) — privat saja, tidak ada di nav publik.
+          { to: '/persons', label: 'Pemeran', icon: Users },
           { to: '/timeline', label: 'Linimasa', icon: History },
           { to: '/graph', label: 'Grafik Relasi', icon: GitBranch },
         ],

@@ -103,9 +103,10 @@ export default function WorkWikiTab({
   wikiPage?: WikiPage | null;
 }) {
   const isDrama = work.mediaType === 'drama';
-  // Mode Edit tab Wiki (v1.7.8): baca bersih; buat draf wiki hanya
-  // setelah klik Edit. Mode publik tidak ada Edit sama sekali.
-  const [editMode, setEditMode] = useState(false);
+  // v1.8.6: tidak ada lagi tombol Edit di bawah Sinopsis — tombol itu
+  // membingungkan (sinopsis diedit lewat "Edit data" di header
+  // WorkDetail) dan menyembunyikan satu-satunya jalan membuat draf
+  // wiki. Aksi wiki tampil langsung; mode publik tetap tidak ada.
   const [draftNotice, setDraftNotice] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const draftMutation = useMutation({
@@ -200,20 +201,21 @@ export default function WorkWikiTab({
           )}
         </section>
 
+        {/* Aksi wiki (v1.8.6): langsung tampil, tanpa tombol Edit
+            perantara — draf wiki dari data adalah satu-satunya jalan
+            membuat halaman wiki karya dari sini. */}
         {!IS_PUBLIC_BUILD && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="ghost" onClick={() => setEditMode((prev) => !prev)}>
-              {editMode ? 'Selesai' : 'Edit'}
-            </Button>
-            {editMode && !wikiPage && (
+            {!wikiPage && (
               <Button
+                variant="ghost"
                 disabled={draftMutation.isPending}
                 onClick={() => draftMutation.mutate()}
               >
                 {draftMutation.isPending ? 'Menyusun draf…' : 'Buat draf wiki dari data'}
               </Button>
             )}
-            {editMode && wikiPage && (
+            {wikiPage && (
               <Link to={`/wiki/${wikiPage.id}`}>
                 <Button variant="ghost">Edit halaman wiki</Button>
               </Link>

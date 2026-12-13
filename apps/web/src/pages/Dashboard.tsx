@@ -2,10 +2,18 @@ import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Heart, Inbox, Plus, Star } from 'lucide-react';
+import type { ProgressStatus } from '@pfl/shared';
 import { getDashboard } from '../lib/api';
 import { getInsights, totalInsights } from '../lib/insights';
 import { listCharacters, listWikiPages } from '../lib/knowledge';
-import { listNotes, progressStatusMeta, updateProgress, type Progress } from '../lib/tracking';
+import { listPersons } from '../lib/cast';
+import {
+  listNotes,
+  progressStatusMeta,
+  progressStatusesForMedia,
+  updateProgress,
+  type Progress,
+} from '../lib/tracking';
 import {
   listAllProgress,
   listAllWorks,
@@ -24,14 +32,20 @@ import {
 } from '../lib/labels';
 
 /**
- * Dasbor (redesain v1.8.1) — yang penting duluan, efektif tanpa
- * scroll jauh:
- * 1. Lanjut Baca/Tonton (progress aktif, urut terakhir update, +1 cepat)
- * 2. Ringkasan status ringkas (klik -> List Saya terfilter)
- * 3. Rencana Berikutnya (status Rencana siap dimulai)
- * 4. Breakdown media terpisah + hitungan (klik -> Perpustakaan)
- * 5. Karakter Favorit (v1.8.4) — hanya bila ada yang difavoritkan
- * 6. Mini: rating tertinggi, aktivitas terakhir, baru ditambahkan
+ * Dasbor (redesain v1.8.1, seksi lanjut dipecah v1.8.6) — yang penting
+ * duluan, efektif tanpa scroll jauh:
+ * 1. Lanjut Baca/Tonton (2 progress aktif terbaru, +1 cepat)
+ * 2. Sedang Dibaca/Ditonton (sisa progress aktif, maks 4, +1 cepat) —
+ *    bila tidak ada sisa, seksi ini jadi Rencana Berikutnya (maks 3,
+ *    tombol Mulai Baca/Tonton) dan seksi Rencana lama tidak tampil
+ *    lagi supaya Rencana tidak muncul dua kali
+ * 3. Ringkasan status ringkas (klik -> List Saya terfilter)
+ * 4. Rencana Berikutnya (status Rencana siap dimulai, tombol mulai) —
+ *    hanya bila seksi 2 menampilkan sisa progress aktif
+ * 5. Breakdown media terpisah + hitungan (klik -> Perpustakaan)
+ * 6. Karakter Favorit (v1.8.4) — hanya bila ada yang difavoritkan
+ * 6b. Pemeran Favorit (v1.8.6) — hanya bila ada yang difavoritkan
+ * 7. Mini: rating tertinggi, aktivitas terakhir, baru ditambahkan
  * Statistik Karakter/Semesta/Peristiwa/dll bukan kartu besar lagi —
  * satu baris ringkas kecil di paling bawah.
  *
@@ -150,6 +164,43 @@ function WorkRow({
   );
 }
 
+/** Baris Rencana dengan tombol mulai sekali klik (tanpa mode Edit):
+ * status aktif dari progressStatusesForMedia — drama/anime/series/film
+ * jadi 'watching' ("Mulai Tonton"), sisanya 'reading' ("Mulai Baca").
+ * Dipakai di seksi Rencana, baik sebagai fallback seksi 2 maupun
+ * seksi Rencana lama di bawah, supaya perilakunya konsisten. */
+function PlannedRow({
+  progress,
+  work,
+  onStart,
+  disabled,
+}: {
+  progress: Progress;
+  work: Work;
+  onStart: (progress: Progress, status: ProgressStatus) => void;
+  disabled: boolean;
+}) {
+  const activeStatus = progressStatusesForMedia(work.mediaType)[1] ?? 'reading';
+  const label = activeStatus === 'watching' ? 'Mulai Tonton' : 'Mulai Baca';
+  return (
+    <WorkRow
+      work={work}
+      subtitle={formatWorkStatusLabel('planned')}
+      action={
+        <Button
+          variant="ghost"
+          className="min-h-11 shrink-0 px-3 py-2 text-xs"
+          aria-label={`${label} ${work.title}`}
+          disabled={disabled}
+          onClick={() => onStart(progress, activeStatus)}
+        >
+          {label}
+        </Button>
+      }
+    />
+  );
+}
+
 export default function Dashboard() {
   const queryClient = useQueryClient();
   const { data, isPending, isError, error, refetch } = useQuery({
@@ -176,6 +227,14 @@ export default function Dashboard() {
     queryFn: () => listCharacters({ favorite: true, page: 1, limit: 8 }),
     retry: false,
   });
+  // Pemeran favorit (v1.8.6): seksi kecil, hanya bila ada favorit.
+  // Halaman ini hanya ada di router privat — favorit tidak masuk
+  // bundle/rute publik.
+  const personFavoritesQuery = useQuery({
+    queryKey: ['persons', 'favorites'],
+    queryFn: () => listPersons({ favorite: true, page: 1, limit: 8 }),
+    retry: false,
+  });
   const recentWikiQuery = useQuery({
     queryKey: ['wiki', 'recent'],
     queryFn: () => listWikiPages({ sort: 'newest', page: 1, limit: 5 }),
@@ -198,6 +257,14 @@ export default function Dashboard() {
     },
   });
 
+  const startMutation = useMutation({
+    mutationFn: ({ progress, status }: { progress: Progress; status: ProgressStatus }) =>
+      updateProgress(progress.id, { status }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['progress'] });
+    },
+  });
+
   const works = useMemo(() => worksQuery.data ?? [], [worksQuery.data]);
   const worksById = useMemo(() => new Map(works.map((work) => [work.id, work])), [works]);
   const progresses = useMemo(() => progressQuery.data ?? [], [progressQuery.data]);
@@ -211,6 +278,9 @@ export default function Dashboard() {
         .slice(0, 6),
     [progresses, worksById],
   );
+  // Seksi 1: 2 teratas; seksi 2: sisanya (maks 4, total tetap maks 6).
+  const continuingTop = continuing.slice(0, 2);
+  const continuingRest = continuing.slice(2, 6);
   const planned = useMemo(
     () =>
       progresses
@@ -316,7 +386,7 @@ export default function Dashboard() {
         ) : (
           <Card className="p-0">
             <ul className="divide-y divide-[rgb(var(--color-border))]">
-              {continuing.map((progress) => {
+              {continuingTop.map((progress) => {
                 const work = worksById.get(progress.workId);
                 if (!work) return null;
                 const updated = updatedLabel(progress);
@@ -350,7 +420,87 @@ export default function Dashboard() {
         ) : null}
       </section>
 
-      {/* 2. Ringkasan status ringkas */}
+      {/* 2. Sedang Dibaca/Ditonton (sisa) — atau Rencana Berikutnya
+          sebagai fallback bila tidak ada sisa. */}
+      {!progressQuery.isPending && !worksQuery.isPending && continuingRest.length > 0 ? (
+        <section aria-label="Sedang Dibaca/Ditonton" className="mt-8">
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="text-lg font-semibold">Sedang Dibaca/Ditonton</h2>
+            <Link to="/list" className="text-sm font-medium text-accent hover:underline">
+              List Saya →
+            </Link>
+          </div>
+          <Card className="p-0">
+            <ul className="divide-y divide-[rgb(var(--color-border))]">
+              {continuingRest.map((progress) => {
+                const work = worksById.get(progress.workId);
+                if (!work) return null;
+                const updated = updatedLabel(progress);
+                return (
+                  <WorkRow
+                    key={progress.id}
+                    work={work}
+                    subtitle={`${positionLabel(progress, work)} · ${progressStatusMeta(progress.status).label}${updated ? ` · update ${updated}` : ''}`}
+                    percent={positionPercent(progress, work)}
+                    action={
+                      <Button
+                        variant="ghost"
+                        className="min-h-11 shrink-0 px-3 py-2 text-xs"
+                        aria-label={`Tambah progress ${work.title} +1`}
+                        disabled={bumpMutation.isPending}
+                        onClick={() => bumpMutation.mutate({ progress, work })}
+                      >
+                        <Plus className="h-3 w-3" aria-hidden="true" /> +1
+                      </Button>
+                    }
+                  />
+                );
+              })}
+            </ul>
+          </Card>
+          {bumpMutation.isError ? (
+            <p className="mt-2 text-sm text-red-600" role="alert">
+              Gagal memperbarui progress. Coba lagi.
+            </p>
+          ) : null}
+        </section>
+      ) : !progressQuery.isPending && !worksQuery.isPending && planned.length > 0 ? (
+        <section aria-label="Rencana Berikutnya" className="mt-8">
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="text-lg font-semibold">Rencana Berikutnya</h2>
+            <Link
+              to="/list?status=planned"
+              className="text-sm font-medium text-accent hover:underline"
+            >
+              Semua Rencana →
+            </Link>
+          </div>
+          <Card className="p-0">
+            <ul className="divide-y divide-[rgb(var(--color-border))]">
+              {planned.slice(0, 3).map((progress) => {
+                const work = worksById.get(progress.workId);
+                if (!work) return null;
+                return (
+                  <PlannedRow
+                    key={progress.id}
+                    progress={progress}
+                    work={work}
+                    disabled={startMutation.isPending}
+                    onStart={(item, status) => startMutation.mutate({ progress: item, status })}
+                  />
+                );
+              })}
+            </ul>
+          </Card>
+          {startMutation.isError ? (
+            <p className="mt-2 text-sm text-red-600" role="alert">
+              Gagal memulai. Coba lagi.
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
+      {/* 3. Ringkasan status ringkas */}
       <div className="mt-4 flex flex-wrap items-center gap-2" aria-label="Ringkasan status">
         {STATUS_SUMMARY.map((status) => {
           const count = statusCounts.get(status) ?? 0;
@@ -367,8 +517,11 @@ export default function Dashboard() {
         })}
       </div>
 
-      {/* 3. Rencana Berikutnya */}
-      {planned.length > 0 && (
+      {/* 4. Rencana Berikutnya — hanya bila seksi 2 menampilkan sisa
+          progress aktif; bila seksi 2 sudah jadi fallback Rencana,
+          seksi ini disembunyikan supaya Rencana tidak muncul dua kali.
+          Tombol mulai sama seperti fallback (konsisten). */}
+      {continuingRest.length > 0 && planned.length > 0 && (
         <section aria-label="Rencana Berikutnya" className="mt-8">
           <div className="mb-3 flex items-baseline justify-between gap-2">
             <h2 className="text-lg font-semibold">Rencana Berikutnya</h2>
@@ -385,19 +538,26 @@ export default function Dashboard() {
                 const work = worksById.get(progress.workId);
                 if (!work) return null;
                 return (
-                  <WorkRow
+                  <PlannedRow
                     key={progress.id}
+                    progress={progress}
                     work={work}
-                    subtitle={formatWorkStatusLabel('planned')}
+                    disabled={startMutation.isPending}
+                    onStart={(item, status) => startMutation.mutate({ progress: item, status })}
                   />
                 );
               })}
             </ul>
           </Card>
+          {startMutation.isError ? (
+            <p className="mt-2 text-sm text-red-600" role="alert">
+              Gagal memulai. Coba lagi.
+            </p>
+          ) : null}
         </section>
       )}
 
-      {/* 4. Breakdown media terpisah + hitungan */}
+      {/* 5. Breakdown media terpisah + hitungan */}
       <section aria-label="Perpustakaan berdasarkan media" className="mt-8">
         <h2 className="mb-3 text-lg font-semibold">Perpustakaan berdasarkan media</h2>
         <div className="flex flex-wrap gap-2">
@@ -423,7 +583,7 @@ export default function Dashboard() {
         </div>
       </section>
 
-      {/* 5. Karakter Favorit (v1.8.4) — hanya bila ada yang difavoritkan. */}
+      {/* 6. Karakter Favorit (v1.8.4) — hanya bila ada yang difavoritkan. */}
       {(favoritesQuery.data?.items ?? []).length > 0 && (
         <section aria-label="Karakter Favorit" className="mt-8">
           <div className="mb-3 flex items-baseline justify-between gap-2">
@@ -454,7 +614,38 @@ export default function Dashboard() {
         </section>
       )}
 
-      {/* 6. Mini: rating tertinggi + aktivitas + baru ditambahkan */}
+      {/* 6b. Pemeran Favorit (v1.8.6) — hanya bila ada yang difavoritkan. */}
+      {(personFavoritesQuery.data?.items ?? []).length > 0 && (
+        <section aria-label="Pemeran Favorit" className="mt-8">
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
+              <Heart className="h-5 w-5" fill="currentColor" aria-hidden="true" />
+              Pemeran Favorit
+            </h2>
+            <Link to="/persons" className="text-sm font-medium text-accent hover:underline">
+              Semua Pemeran →
+            </Link>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(personFavoritesQuery.data?.items ?? []).map((person) => (
+              <Link
+                key={person.id}
+                to={`/persons/${person.id}`}
+                className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[rgb(var(--color-border))] bg-surface px-3 py-1.5 text-sm font-medium hover:bg-muted"
+              >
+                {person.name}
+                {person.occupation ? (
+                  <span className="text-xs text-[rgb(var(--color-text-muted))]">
+                    {person.occupation}
+                  </span>
+                ) : null}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 7. Mini: rating tertinggi + aktivitas + baru ditambahkan */}
       <div className="mt-8 grid gap-6 lg:grid-cols-3">
         {topRated.length > 0 && (
           <section aria-label="Rating tertinggi">

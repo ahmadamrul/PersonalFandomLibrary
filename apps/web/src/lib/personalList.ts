@@ -243,11 +243,18 @@ export function progressPositionField(progress: Progress, work: Work): ProgressU
   return populated?.field ?? preferred;
 }
 
-/** Label posisi, mis. "Episode 12/24", "Chapter 1302", "Belum mulai". */
+/**
+ * Label posisi, mis. "Episode 12/24", "Chapter 1302".
+ * Tanpa posisi: "Belum mulai" — KECUALI status Selesai (v1.8.6):
+ * karya yang sudah Selesai tidak mungkin "Belum mulai", jadi tampil
+ * "Posisi tidak tercatat" (total tidak diketahui, jangan mengarang).
+ */
 export function positionLabel(progress: Progress, work: Work): string {
   const field = progressPositionField(progress, work);
   const current = progress[field];
-  if (current === null || current === undefined) return 'Belum mulai';
+  if (current === null || current === undefined) {
+    return progress.status === 'completed' ? 'Posisi tidak tercatat' : 'Belum mulai';
+  }
   const entry = UNIT_FIELDS.find((candidate) => candidate.field === field);
   const total = entry ? entry.total(work) : totalForUnit(work);
   const label = entry ? PROGRESS_UNIT_LABEL[entry.unit] : 'Chapter';

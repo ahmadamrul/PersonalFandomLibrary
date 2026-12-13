@@ -211,6 +211,15 @@ export default function ListSaya() {
                       : [progress.status, ...statuses];
                     const unitField = progressPositionField(progress, work);
                     const current = progress[unitField] ?? 0;
+                    // v1.8.6: posisi terkunci saat Selesai (di total) dan
+                    // belum bermakna saat Rencana — tombol +1/−1 hanya
+                    // aktif saat Lagi Dibaca/Ditonton, Ditahan, Di-drop.
+                    const canBump =
+                      progress.status === 'reading' ||
+                      progress.status === 'watching' ||
+                      progress.status === 'on_hold' ||
+                      progress.status === 'paused' ||
+                      progress.status === 'dropped';
                     return (
                       <li
                         key={progress.id}
@@ -238,7 +247,8 @@ export default function ListSaya() {
                             {work.title}
                           </Link>
                           <p className="mt-0.5 text-xs text-[rgb(var(--color-text-muted))]">
-                            {formatMediaCountryLabel(work.mediaType, work.country)} · {positionLabel(progress, work)}
+                            {formatMediaCountryLabel(work.mediaType, work.country)} ·{' '}
+                            {positionLabel(progress, work)}
                             {percent !== null ? ` · ${percent}%` : ''}
                           </p>
                           {percent !== null ? (
@@ -266,7 +276,7 @@ export default function ListSaya() {
                             variant="ghost"
                             className="min-h-11 px-3 py-2 text-xs"
                             aria-label={`Kurangi progress ${work.title}`}
-                            disabled={bumpMutation.isPending || current <= 0}
+                            disabled={!canBump || bumpMutation.isPending || current <= 0}
                             onClick={() => bumpMutation.mutate({ progress, work, delta: -1 })}
                           >
                             <Minus className="h-3 w-3" />
@@ -275,7 +285,7 @@ export default function ListSaya() {
                             variant="ghost"
                             className="min-h-11 px-3 py-2 text-xs"
                             aria-label={`Tambah progress ${work.title} +1`}
-                            disabled={bumpMutation.isPending}
+                            disabled={!canBump || bumpMutation.isPending}
                             onClick={() => bumpMutation.mutate({ progress, work, delta: 1 })}
                           >
                             <Plus className="h-3 w-3" /> +1

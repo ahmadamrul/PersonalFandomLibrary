@@ -20,6 +20,54 @@ const yangPerson: PersonDetailData = {
   credits: [],
 };
 
+const filmographyPerson: PersonDetailData = {
+  id: 'person-yang',
+  name: 'Yang Chaoyue',
+  biography: null,
+  profilePath: null,
+  credits: [
+    {
+      id: 'credit-library',
+      source: 'library',
+      title: 'Pursuit of Jade',
+      character: 'Fan Changyu',
+      year: 2026,
+      mediaType: 'drama',
+      posterPath: 'covers/poj.jpg',
+      workId: 'work-poj',
+      ratings: [
+        { source: 'MyDramaList', value: 9.1, scale: 10 },
+        { source: 'PFL', value: 8.6, scale: 10 },
+      ],
+    },
+    {
+      id: 'credit-external',
+      source: 'manual',
+      title: 'The Best Thing',
+      character: 'He Suye',
+      year: 2025,
+      mediaType: 'drama',
+      posterPath: 'covers/best-thing.jpg',
+      workId: null,
+      ratings: [
+        { source: 'MyDramaList', value: 8.7, scale: 10 },
+        { source: 'TMDB', value: 8, scale: 10 },
+      ],
+    },
+    {
+      id: 'credit-no-poster',
+      source: 'tmdb',
+      title: 'Judul Tanpa Poster',
+      character: null,
+      year: 2024,
+      mediaType: 'movie',
+      posterPath: null,
+      workId: null,
+      ratings: [],
+    },
+  ],
+};
+
 const yangSocials: PersonSocialLink[] = [
   {
     id: 'social-1',
@@ -184,5 +232,54 @@ describe('PersonDetail — media sosial (v1.7.4)', () => {
       );
       expect(delCall).toBeDefined();
     });
+  });
+});
+
+describe('PersonDetail — filmografi poster + rating (v1.8.6)', () => {
+  function mockFilmographyFetch() {
+    const fetchMock = vi.fn((url: string) => {
+      const body = (data: unknown) => ({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(data),
+      });
+      if (url.includes('/api/persons/person-yang/socials')) {
+        return Promise.resolve(body({ items: [] }));
+      }
+      if (url.includes('/api/persons/person-yang')) {
+        return Promise.resolve(body(filmographyPerson));
+      }
+      return Promise.resolve(body({ items: [], total: 0, page: 1, limit: 100 }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+  }
+
+  it('kartu filmografi menampilkan poster lokal, peran, tahun, rating multi-sumber, tanpa badge episode', async () => {
+    mockFilmographyFetch();
+    renderPersonDetail(false);
+    await screen.findByText('Filmografi (3)');
+
+    // Poster lokal disajikan lewat /api/covers/:file (bukan hotlink).
+    const libraryPoster = screen.getByAltText('Poster Pursuit of Jade');
+    expect(libraryPoster.getAttribute('src')).toBe('/api/covers/poj.jpg');
+    const externalPoster = screen.getByAltText('Poster The Best Thing');
+    expect(externalPoster.getAttribute('src')).toBe('/api/covers/best-thing.jpg');
+
+    // Judul library bisa diklik; judul eksternal hanya teks.
+    expect(screen.getByText('Pursuit of Jade').closest('a')?.getAttribute('href')).toBe(
+      '/library/work-poj',
+    );
+    expect(screen.getByText('The Best Thing').closest('a')).toBeNull();
+
+    // Rating multi-sumber, dinormalisasi ke /10.
+    expect(screen.getByText('MDL 9.1 · PFL 8.6')).toBeTruthy();
+    expect(screen.getByText('MDL 8.7 · TMDB 8.0')).toBeTruthy();
+
+    // Koreksi user: TIDAK ada badge "Total XX EP" di kartu filmografi.
+    expect(screen.queryByText(/Total \d+ EP/)).toBeNull();
+
+    // Kartu tanpa poster tetap tampil (placeholder huruf awal).
+    expect(screen.getByText('Judul Tanpa Poster')).toBeTruthy();
+    expect(screen.getByText('J')).toBeTruthy();
   });
 });

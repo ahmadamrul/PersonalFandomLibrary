@@ -784,6 +784,10 @@ export const persons = sqliteTable(
     occupation: text('occupation'),
     altNames: text('alt_names', { mode: 'json' }).$type<string[] | null>(),
     detailImportant: integer('detail_important').notNull().default(0),
+    // Pemeran favorit (v1.8.6): 1 = favorit user (privat saja),
+    // 0 = bukan. Pola yang sama seperti characters.is_favorite
+    // (migrasi 0024, v1.8.4).
+    isFavorite: integer('is_favorite').notNull().default(0),
     ...timestamps(),
   },
   (t) => [index('persons_tmdb_id_idx').on(t.tmdbId), index('persons_mdl_id_idx').on(t.mdlId)],
@@ -817,12 +821,23 @@ export const workCast = sqliteTable(
   ],
 );
 
-// person_credits: filmografi per orang — maks 20 teratas per orang,
-// urut seperti di sumber (MDL: terbaru dulu; TMDB: popularitas).
-// `source` ('mydramalist' | 'tmdb') + `external_show_id` (id acara
-// di sumber itu). poster_path adalah path poster TMDB ("/abc.jpg"),
+// person_credits: filmografi EKSTERNAL per orang — maks 40
+// teratas per orang (v1.8.6; dulu 20). Filmografi karya LIBRARY
+// tidak disimpan di sini: GET /api/persons/:id menggabungkan
+// tabel ini dengan work_cast saat dibaca (lib/filmography.ts),
+// jadi cast library selalu tampil tanpa perlu diduplikasi.
+// Urut seperti di sumber (MDL: terbaru dulu; TMDB: popularitas).
+// `source` ('mydramalist' | 'tmdb' | 'manual') + `external_show_id`
+// (id acara di sumber itu). poster_path adalah path poster TMDB ("/abc.jpg"),
 // TIDAK diunduh; untuk kredit MDL poster_path selalu NULL (tidak
 // hotlink gambar MDL — hanya judul + karakter + tahun).
+// v1.8.6 (migrasi 0026): poster_local_path = path lokal
+// "covers/<file>" hasil unduhan poster MDL/TMDB lewat script
+// apply-person-credits — inilah yang ditampilkan kartu filmografi,
+// bukan poster_path mentah (tidak pernah hotlink). ratings_json =
+// JSON array [{source, value, scale}] rating multi-sumber per
+// judul (mis. MyDramaList + TMDB). Keduanya NULL-able: baris lama
+// tetap valid, script backfill yang mengisinya.
 export const personCredits = sqliteTable(
   'person_credits',
   {
@@ -837,6 +852,8 @@ export const personCredits = sqliteTable(
     character: text('character'),
     year: integer('year'),
     posterPath: text('poster_path'),
+    posterLocalPath: text('poster_local_path'),
+    ratingsJson: text('ratings_json'),
     ...timestamps(),
   },
   (t) => [

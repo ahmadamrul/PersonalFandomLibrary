@@ -15,6 +15,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.8.6',
+    date: '2026-12-13',
+    changes: [
+      'Dasbor dirapikan: "Lanjut Baca/Tonton" kini hanya 2 karya teratas (paling baru diupdate); sisanya di seksi baru "Sedang Dibaca/Ditonton" (maks 4, tanpa duplikat, tombol +1 tetap jalan). Kalau tidak ada sisa, seksi itu jadi "Rencana Berikutnya" (maks 3) dengan tombol "Mulai Baca"/"Mulai Tonton" sekali klik — Rencana tidak pernah muncul dua kali.',
+      'Favorit untuk pemeran/aktor: tombol hati besar di pojok foto halaman detail pemeran (sekali klik, tanpa mode Edit); halaman daftar Pemeran baru (/persons, privat) dengan tab Semua/Favorit dan pemisah Aktris/Aktor di dalam tab Favorit (berdasarkan kolom Pekerjaan — pemeran dari MDL yang Pekerjaannya kosong hanya tampil di "Semua", tidak ditebak dari nama); seksi "Pemeran Favorit" di Dasbor. Migrasi 0025 (kolom persons.is_favorite). Private-only seperti favorit karakter.',
+      'Gambar 5 karakter Pursuit of Jade akhirnya terisi (selama ini cuma inisial): Fan Changyu, Xie Zheng, Yu Qianqian, Qi Min, Fan Changning — stills resmi drama dari artikel MyDramaList, diverifikasi visual satu per satu, lewat character-portraits.json (23 → 28 entri). Setelah deploy jalankan script apply-character-portraits sekali di container API.',
+      'Tombol "Edit" redundan di bawah Sinopsis (tab Wiki halaman detail karya) dihapus — tombol itu bukan mengedit sinopsis, hanya toggle mode edit lokal. "Buat draf wiki dari data" dan "Edit halaman wiki" kini tampil langsung. Tombol Edit utama di header tetap satu-satunya Edit dan tetap mengedit sinopsis.',
+      'Kunci Progress saat Selesai: posisi otomatis terisi ke total karya dan input + tombol +1 dikunci selama status Selesai; kunci TIDAK permanen — begitu status diganti ke Ditonton/Dibaca, Ditahan, atau Di-drop, kunci langsung lepas. Saat Rencana, posisi tidak bisa diisi. Label "Belum mulai" tidak lagi tampil untuk karya Selesai tanpa posisi.',
+      "BUG filmografi diperbaiki sampai tuntas: filmografi kini juga menampilkan semua karya tempat pemeran tercantum sebagai cast (work_cast), termasuk Pursuit of Jade untuk kelima pemerannya (FL dan ML dicek eksplisit); ditambah filmografi lengkap dari TMDB/MDL lewat person-credits.json (126 kredit: Tian Xiwei 19, Zhang Linghe 17, Kong Xue'er 19, Deng Kai 35, Cao Yanning 10, Zhang Ruonan 26). Kartu filmografi menampilkan poster (diunduh ke storage) dan rating multi-sumber. Migrasi 0026. Setelah deploy jalankan script apply-person-credits sekali di container API.",
+      'Media sosial pemeran diaudit: Instagram Zhang Miao Yi @kiimoucom DIHAPUS (link mati, pengganti terverifikasi tidak ketemu). Sosial resmi baru untuk pemeran Pursuit of Jade (8 tautan; Cao Yanning 0, sengaja). Setelah deploy: hapus dulu tautan IG @kiimoucom dari DB live, lalu jalankan bulk apply person-socials.',
+      'Total episode/season kini tampil di infobox halaman detail karya (Total Episode, Total Season, Total Chapter, Total Volume, Total Halaman — masing-masing hanya bila datanya ada; mis. Pursuit of Jade: Total Episode 40, Total Season 1).',
+    ],
+  },
+  {
     version: '1.8.5',
     date: '2026-12-13',
     changes: [
