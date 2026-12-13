@@ -45,6 +45,15 @@ COPY --from=build /app/apps/api/src/db/comic-classification.json apps/api/dist/d
 # setelah deploy lewat `docker compose exec api node
 # apps/api/dist/scripts/apply-work-additions.js` (--dry-run dulu).
 COPY --from=build /app/apps/api/src/db/work-additions.json apps/api/dist/db/work-additions.json
+# v1.8.5: script bulk foto pemeran + sampul karya + datanya —
+# dijalankan sekali setelah deploy lewat `docker compose exec api
+# node apps/api/dist/scripts/apply-person-photos.js` dan
+# `.../apply-cover-fill.js` (--dry-run dulu). Script-nya sendiri
+# sudah ikut tersalin lewat COPY dist/scripts di atas (pola v1.7.3);
+# yang wajib ditambahkan di sini hanya file JSON-nya, karena tsc
+# tidak menyalin JSON (pelajaran ENOENT v1.8.4).
+COPY --from=build /app/apps/api/src/db/person-photos.json apps/api/dist/db/person-photos.json
+COPY --from=build /app/apps/api/src/db/cover-fill.json apps/api/dist/db/cover-fill.json
 RUN mkdir -p /data/database /data/storage
 EXPOSE 3001
 CMD ["node", "apps/api/dist/index.js"]

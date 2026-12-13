@@ -239,31 +239,6 @@ export default function CharacterDetail({
                 <GitBranch className="h-4 w-4" /> Lihat Grafik
               </Button>
             </Link>
-            {/* Favorit (v1.8.4): sekali klik, tanpa mode Edit. Privat saja. */}
-            {!IS_PUBLIC_BUILD && (
-              <Button
-                variant="ghost"
-                aria-label={
-                  character.isFavorite === 1
-                    ? `Hapus ${character.name} dari favorit`
-                    : `Tandai ${character.name} sebagai favorit`
-                }
-                aria-pressed={character.isFavorite === 1}
-                disabled={favoriteMutation.isPending}
-                onClick={() => favoriteMutation.mutate(character.isFavorite !== 1)}
-              >
-                <Heart
-                  className="h-4 w-4"
-                  fill={character.isFavorite === 1 ? 'currentColor' : 'none'}
-                  aria-hidden="true"
-                />
-                {favoriteMutation.isPending
-                  ? 'Menyimpan…'
-                  : character.isFavorite === 1
-                    ? 'Favorit'
-                    : 'Favoritkan'}
-              </Button>
-            )}
             {/* Mode publik: tidak ada tombol Edit/Hapus. */}
             {!IS_PUBLIC_BUILD && !editMode && (
               <Button variant="ghost" onClick={() => setEditMode(true)}>
@@ -317,16 +292,55 @@ export default function CharacterDetail({
 
       <div className="mb-6 flex flex-wrap items-start gap-5">
         <div className="flex w-36 shrink-0 flex-col items-center gap-2 sm:w-40">
-          {portraitSrc ? (
-            <img
-              src={portraitSrc}
-              alt={`Potret ${character.name}`}
-              className="aspect-[3/4] w-full rounded-xl border border-[rgb(var(--color-border))] object-cover object-top"
-            />
-          ) : (
-            <div className="flex aspect-[3/4] w-full items-center justify-center rounded-xl border border-[rgb(var(--color-border))] bg-muted text-4xl font-bold text-[rgb(var(--color-text-muted))]">
-              {initials(character.name)}
-            </div>
+          <div className="relative w-full">
+            {portraitSrc ? (
+              <img
+                src={portraitSrc}
+                alt={`Potret ${character.name}`}
+                className="aspect-[3/4] w-full rounded-xl border border-[rgb(var(--color-border))] object-cover object-top"
+              />
+            ) : (
+              <div className="flex aspect-[3/4] w-full items-center justify-center rounded-xl border border-[rgb(var(--color-border))] bg-muted text-4xl font-bold text-[rgb(var(--color-text-muted))]">
+                {initials(character.name)}
+              </div>
+            )}
+            {/* Favorit (v1.8.4, diperjelas v1.8.5): tombol hati BESAR
+                menempel di pojok foto utama — kelihatan langsung tanpa
+                mode Edit dan tanpa buka menu. Sekali klik untuk
+                favorit/batalkan; hati merah terisi = favorit, hati
+                abu-abu kosong = bukan. Privat saja; tetap memakai
+                mutation + state favorit yang sama (satu sumber state). */}
+            {!IS_PUBLIC_BUILD && (
+              <button
+                type="button"
+                aria-label={
+                  character.isFavorite === 1
+                    ? `Hapus ${character.name} dari favorit`
+                    : `Tandai ${character.name} sebagai favorit`
+                }
+                aria-pressed={character.isFavorite === 1}
+                title={
+                  character.isFavorite === 1
+                    ? 'Favorit — klik untuk batalkan'
+                    : 'Tandai sebagai favorit'
+                }
+                disabled={favoriteMutation.isPending}
+                onClick={() => favoriteMutation.mutate(character.isFavorite !== 1)}
+                className="absolute bottom-2 right-2 flex h-11 w-11 items-center justify-center rounded-full border border-[rgb(var(--color-border))] bg-white text-gray-400 shadow-lg transition hover:scale-105 disabled:opacity-50"
+              >
+                <Heart
+                  className={`h-6 w-6 ${character.isFavorite === 1 ? 'text-red-500' : ''}`}
+                  fill={character.isFavorite === 1 ? 'currentColor' : 'none'}
+                  aria-hidden="true"
+                />
+              </button>
+            )}
+          </div>
+          {!IS_PUBLIC_BUILD && character.isFavorite === 1 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-600">
+              <Heart className="h-3 w-3" fill="currentColor" aria-hidden="true" />
+              Favorit
+            </span>
           )}
           {/* Mode publik: foto karakter tidak bisa diganti/dihapus. */}
           {!IS_PUBLIC_BUILD && editMode && (

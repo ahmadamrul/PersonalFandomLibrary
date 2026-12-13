@@ -15,6 +15,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.8.5',
+    date: '2026-12-13',
+    changes: [
+      "Foto 5 pemeran Pursuit of Jade akhirnya terisi (selama ini kosong): Zhang Linghe, Tian Xiwei, Kong Xue'er, Deng Kai, Cao Yanning — foto profil utama MyDramaList, diunduh ke storage/portraits/ (bukan hotlink) lewat pola baru person-photos.json + script apply-person-photos (idempoten, ada --dry-run). Orang dicocokkan by mdlId dulu lalu varian nama, foto yang sudah ada tidak ditimpa. Sekalian mengisi mdlId yang selama ini kosong: Tian Xiwei 28627, Kong Xue'er 40759, Deng Kai 20380, Cao Yanning 161188. Setelah deploy jalankan script sekali di container API (dry-run dulu bila mau).",
+      'Sampul Pursuit of Jade akhirnya terisi (selama ini kosong): poster resmi TMDB w500 (hash terverifikasi dari halaman serial TMDB), diunduh ke storage/covers/ lewat pola baru cover-fill.json + script apply-cover-fill (idempoten, ada --dry-run; cadangan poster MDL bila unduhan TMDB gagal). Setelah deploy jalankan script sekali di container API (dry-run dulu bila mau).',
+      'Ikon love di halaman detail karakter diperjelas: tombol hati v1.8.4 yang tadinya tombol ghost kecil di header dipindah jadi tombol hati BESAR menempel di pojok kanan bawah foto utama — kelihatan langsung tanpa mode Edit dan tanpa buka menu, sekali klik untuk favorit/batalkan; hati merah terisi = favorit (plus label kecil "Favorit" di bawah foto). Tetap private-only dan memakai state + mutation favorit yang sama seperti v1.8.4. Tanpa migrasi database baru (total tetap 24). Yang tetap kosong: backdrop (tidak didukung PFL) dan stills karakter resmi (tidak ditemukan dari sumber terverifikasi).',
+    ],
+  },
+  {
     version: '1.8.4',
     date: '2026-12-13',
     changes: [
