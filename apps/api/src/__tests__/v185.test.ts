@@ -101,12 +101,21 @@ beforeAll(async () => {
   schema = await import('../db/schema.js');
   bulkApplyPersonPhotos = (await import('../lib/person-photos.js')).bulkApplyPersonPhotos;
   bulkApplyCoverFill = (await import('../lib/cover-fill.js')).bulkApplyCoverFill;
-  personPhotoEntries = JSON.parse(
-    readFileSync(new URL('../db/person-photos.json', import.meta.url), 'utf-8'),
-  ) as PersonPhotoEntry[];
-  coverFillEntries = JSON.parse(
-    readFileSync(new URL('../db/cover-fill.json', import.meta.url), 'utf-8'),
-  ) as CoverFillEntry[];
+  personPhotoEntries = (
+    JSON.parse(
+      readFileSync(new URL('../db/person-photos.json', import.meta.url), 'utf-8'),
+    ) as PersonPhotoEntry[]
+  ).filter((e) =>
+    // Sejak v1.8.7 file ini juga berisi 28 foto baru — test v1.8.5
+    // hanya menguji 5 foto Pursuit of Jade (foto baru diuji di
+    // v187.test.ts).
+    ['Zhang Linghe', 'Tian Xiwei', "Kong Xue'er", 'Deng Kai', 'Cao Yanning'].includes(e.person),
+  );
+  coverFillEntries = (
+    JSON.parse(
+      readFileSync(new URL('../db/cover-fill.json', import.meta.url), 'utf-8'),
+    ) as CoverFillEntry[]
+  ).filter((e) => e.work === 'Pursuit of Jade');
 
   // Seperti DB live homelab: Tian Xiwei sudah ada tanpa mdlId dan
   // tanpa foto; Zhang Linghe sudah lengkap + sudah berfoto (harus

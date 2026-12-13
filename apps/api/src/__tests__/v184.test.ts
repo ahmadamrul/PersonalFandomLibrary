@@ -35,6 +35,35 @@ beforeAll(async () => {
   workAdditionsData = JSON.parse(
     readFileSync(new URL('../db/work-additions.json', import.meta.url), 'utf-8'),
   ) as WorkAdditionsData;
+  // Sejak v1.8.7 file ini juga berisi 4 drama baru — test v1.8.4
+  // hanya menguji subset Pursuit of Jade (4 drama baru diuji di
+  // v187.test.ts).
+  const pojPersons = new Set([
+    'Zhang Linghe',
+    'Tian Xiwei',
+    "Kong Xue'er",
+    'Deng Kai',
+    'Cao Yanning',
+  ]);
+  workAdditionsData = {
+    works: (workAdditionsData.works ?? []).filter((w) => w.title === 'Pursuit of Jade'),
+    persons: (workAdditionsData.persons ?? []).filter((p) => pojPersons.has(p.person)),
+    characters: (workAdditionsData.characters ?? []).filter(
+      (c) => c.workTitle === 'Pursuit of Jade',
+    ),
+    cast: (workAdditionsData.cast ?? []).filter((c) => c.workTitle === 'Pursuit of Jade'),
+    relationships: (workAdditionsData.relationships ?? []).filter(
+      (r) => r.workTitle === 'Pursuit of Jade',
+    ),
+    notes: (workAdditionsData.notes ?? []).filter((n) => n.workTitle === 'Pursuit of Jade'),
+    progress: (workAdditionsData.progress ?? []).filter((p) => p.workTitle === 'Pursuit of Jade'),
+    externalRatings: (workAdditionsData.externalRatings ?? []).filter(
+      (r) => r.workTitle === 'Pursuit of Jade',
+    ),
+    externalReferences: (workAdditionsData.externalReferences ?? []).filter(
+      (r) => r.workTitle === 'Pursuit of Jade',
+    ),
+  };
 });
 
 afterAll(async () => {

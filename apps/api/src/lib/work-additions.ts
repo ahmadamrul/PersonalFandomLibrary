@@ -126,6 +126,11 @@ export interface WorkAdditionCharacterEntry {
 export interface WorkAdditionCastEntry {
   workTitle: string;
   person: string;
+  /** mdlId/tmdbId pemeran bila ada (v1.8.7) — dipakai findPersonId
+   *  supaya cast nama kembar (mis. Chen Kang, Wang Yi Zhe) cocok ke
+   *  orang yang benar, bukan ke nama sama yang lain. */
+  mdlId?: number | null;
+  tmdbId?: number | null;
   characterName: string;
   role?: string;
   orderIndex?: number;
@@ -312,7 +317,36 @@ function findPersonId(
   }
   if (ids.size === 0) return null;
   if (ids.size > 1) return 'ambiguous';
-  return { id: [...ids][0] as string };
+  const onlyId = [...ids][0] as string;
+  // Pengaman nama kembar (v1.8.7): entri membawa mdlId/tmdbId tapi
+  // tidak ada baris dengan id itu, lalu nama cocok ke SATU baris yang
+  // mdlId/tmdbId-nya terisi dan BERBEDA — itu orang lain dengan nama
+  // sama (mis. aktor Chen Kang mdlId 95011 vs aktor lain bernama Chen
+  // Kang; aktor Wang Yi Zhe 19296 vs aktris Wang Yizhe). Jangan
+  // gabung: laporkan ambigu supaya tidak salah isi. Baris yang
+  // mdlId/tmdbId-nya masih kosong tetap boleh digabung (lalu diisi).
+  // Baris virtual dry-run tidak ada di allPersons — tidak bisa dicek,
+  // jadi dibiarkan (tidak ada yang ditulis saat dry-run).
+  const onlyRow = allPersons.find((row) => row.id === onlyId);
+  if (onlyRow !== undefined) {
+    if (
+      entry.mdlId !== null &&
+      entry.mdlId !== undefined &&
+      onlyRow.mdlId !== null &&
+      onlyRow.mdlId !== entry.mdlId
+    ) {
+      return 'ambiguous';
+    }
+    if (
+      entry.tmdbId !== null &&
+      entry.tmdbId !== undefined &&
+      onlyRow.tmdbId !== null &&
+      onlyRow.tmdbId !== entry.tmdbId
+    ) {
+      return 'ambiguous';
+    }
+  }
+  return { id: onlyId };
 }
 
 async function ensureVocabulary(
@@ -767,7 +801,11 @@ async function applyCast(
       });
       continue;
     }
-    const person = findPersonId(ctx, allPersons, { person: entry.person });
+    const person = findPersonId(ctx, allPersons, {
+      person: entry.person,
+      mdlId: entry.mdlId ?? null,
+      tmdbId: entry.tmdbId ?? null,
+    });
     if (person === null || person === 'ambiguous') {
       results.push({
         ...base,

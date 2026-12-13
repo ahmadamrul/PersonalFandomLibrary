@@ -6,7 +6,8 @@
       "person": "Tian Xiwei",
       "role": "main",
       "source": "https://www.themoviedb.org/tv/279388",
-      "workTitle": "Pursuit of Jade"
+      "workTitle": "Pursuit of Jade",
+      "mdlId": 28627
     },
     {
       "characterName": "Xie Zheng",
@@ -14,7 +15,8 @@
       "person": "Zhang Linghe",
       "role": "main",
       "source": "https://www.themoviedb.org/tv/279388",
-      "workTitle": "Pursuit of Jade"
+      "workTitle": "Pursuit of Jade",
+      "mdlId": 34991
     },
     {
       "characterName": "Yu Qianqian",
@@ -22,7 +24,8 @@
       "person": "Kong Xue'er",
       "role": "support",
       "source": "https://www.themoviedb.org/tv/279388",
-      "workTitle": "Pursuit of Jade"
+      "workTitle": "Pursuit of Jade",
+      "mdlId": 40759
     },
     {
       "characterName": "Qi Min",
@@ -30,7 +33,8 @@
       "person": "Deng Kai",
       "role": "support",
       "source": "https://www.themoviedb.org/tv/279388",
-      "workTitle": "Pursuit of Jade"
+      "workTitle": "Pursuit of Jade",
+      "mdlId": 20380
     },
     {
       "characterName": "Fan Changning",
@@ -38,7 +42,257 @@
       "person": "Cao Yanning",
       "role": "support",
       "source": "https://www.themoviedb.org/tv/279388",
-      "workTitle": "Pursuit of Jade"
+      "workTitle": "Pursuit of Jade",
+      "mdlId": 161188
+    },
+    {
+      "characterName": "An Ran",
+      "mdlId": 7761,
+      "orderIndex": 0,
+      "person": "He Hong Shan",
+      "role": "main",
+      "source": "https://mydramalist.com/731369-25-hours-of-love",
+      "workTitle": "Sweet Games"
+    },
+    {
+      "characterName": "Yan Yue",
+      "mdlId": 16163,
+      "orderIndex": 1,
+      "person": "Winwin",
+      "role": "main",
+      "source": "https://mydramalist.com/731369-25-hours-of-love",
+      "workTitle": "Sweet Games"
+    },
+    {
+      "characterName": "Hu Ying Jun",
+      "mdlId": 32431,
+      "orderIndex": 2,
+      "person": "Leng Ji Yuan",
+      "role": "support",
+      "source": "https://mydramalist.com/731369-25-hours-of-love",
+      "workTitle": "Sweet Games"
+    },
+    {
+      "characterName": "Bai Meng Yao",
+      "mdlId": 46673,
+      "orderIndex": 3,
+      "person": "Tan Xiao Fan",
+      "role": "support",
+      "source": "https://mydramalist.com/731369-25-hours-of-love",
+      "workTitle": "Sweet Games"
+    },
+    {
+      "characterName": "Tian Xin",
+      "mdlId": 71381,
+      "orderIndex": 4,
+      "person": "Jin Zi Xuan",
+      "role": "support",
+      "source": "https://mydramalist.com/731369-25-hours-of-love",
+      "workTitle": "Sweet Games"
+    },
+    {
+      "characterName": "Chang Feng",
+      "mdlId": 95011,
+      "orderIndex": 5,
+      "person": "Chen Kang",
+      "role": "support",
+      "source": "https://mydramalist.com/731369-25-hours-of-love",
+      "workTitle": "Sweet Games"
+    },
+    {
+      "characterName": "A Peng",
+      "mdlId": 111407,
+      "orderIndex": 6,
+      "person": "Hu Bao Sen",
+      "role": "support",
+      "source": "https://mydramalist.com/731369-25-hours-of-love",
+      "workTitle": "Sweet Games"
+    },
+    {
+      "characterName": "Luan Nian",
+      "mdlId": 5987,
+      "orderIndex": 0,
+      "person": "Jing Bo Ran",
+      "role": "main",
+      "source": "https://mydramalist.com/761231-zao-chun-qing-lang",
+      "workTitle": "The Early Spring"
+    },
+    {
+      "characterName": "Shang Zhitao",
+      "mdlId": 17512,
+      "orderIndex": 1,
+      "person": "Sun Qian",
+      "role": "main",
+      "source": "https://mydramalist.com/761231-zao-chun-qing-lang",
+      "workTitle": "The Early Spring"
+    },
+    {
+      "characterName": "Sun Yuan Zhu",
+      "orderIndex": 2,
+      "person": "Liu Xiao Bei",
+      "role": "support",
+      "source": "https://mydramalist.com/761231-zao-chun-qing-lang",
+      "workTitle": "The Early Spring"
+    },
+    {
+      "characterName": "Sun Yu",
+      "orderIndex": 3,
+      "person": "Qi Tian Qing",
+      "role": "support",
+      "source": "https://mydramalist.com/761231-zao-chun-qing-lang",
+      "workTitle": "The Early Spring"
+    },
+    {
+      "characterName": "Lu Mi",
+      "orderIndex": 4,
+      "person": "Zhang Ye Zi",
+      "role": "support",
+      "source": "https://mydramalist.com/761231-zao-chun-qing-lang",
+      "workTitle": "The Early Spring"
+    },
+    {
+      "characterName": "Zang Yao",
+      "mdlId": 5248,
+      "orderIndex": 5,
+      "person": "Cristy Guo",
+      "role": "support",
+      "source": "https://mydramalist.com/761231-zao-chun-qing-lang",
+      "workTitle": "The Early Spring"
+    },
+    {
+      "characterName": "Liang Xin",
+      "mdlId": 15574,
+      "orderIndex": 6,
+      "person": "Peng Yang",
+      "role": "support",
+      "source": "https://mydramalist.com/761231-zao-chun-qing-lang",
+      "workTitle": "The Early Spring"
+    },
+    {
+      "characterName": "Ren Ru Yi",
+      "mdlId": 1448,
+      "orderIndex": 0,
+      "person": "Liu Shi Shi",
+      "role": "main",
+      "source": "https://mydramalist.com/731967",
+      "workTitle": "A Journey to Love"
+    },
+    {
+      "characterName": "Ning Yuan Zhou",
+      "mdlId": 36221,
+      "orderIndex": 1,
+      "person": "Liu Yu Ning",
+      "role": "main",
+      "source": "https://mydramalist.com/731967",
+      "workTitle": "A Journey to Love"
+    },
+    {
+      "characterName": "Yu Shi San",
+      "mdlId": 7822,
+      "orderIndex": 2,
+      "person": "Alen Fang",
+      "role": "support",
+      "source": "https://mydramalist.com/731967",
+      "workTitle": "A Journey to Love"
+    },
+    {
+      "characterName": "Yang Ying",
+      "mdlId": 15540,
+      "orderIndex": 3,
+      "person": "He Lan Dou",
+      "role": "support",
+      "source": "https://mydramalist.com/731967",
+      "workTitle": "A Journey to Love"
+    },
+    {
+      "characterName": "Li Tongguang",
+      "mdlId": 44319,
+      "orderIndex": 4,
+      "person": "Chang Hua Sen",
+      "role": "support",
+      "source": "https://mydramalist.com/731967",
+      "workTitle": "A Journey to Love"
+    },
+    {
+      "characterName": "Yuan Lu",
+      "mdlId": 18436,
+      "orderIndex": 5,
+      "person": "Chen You Wei",
+      "role": "support",
+      "source": "https://mydramalist.com/731967",
+      "workTitle": "A Journey to Love"
+    },
+    {
+      "characterName": "Qian Zhao",
+      "mdlId": 19296,
+      "orderIndex": 6,
+      "person": "Wang Yi Zhe",
+      "role": "support",
+      "source": "https://mydramalist.com/731967",
+      "workTitle": "A Journey to Love"
+    },
+    {
+      "characterName": "Xue Fangfei",
+      "mdlId": 15799,
+      "orderIndex": 0,
+      "person": "Wu Jinyan",
+      "role": "main",
+      "source": "https://mydramalist.com/736749-di-jia-qian-jin",
+      "workTitle": "The Double"
+    },
+    {
+      "characterName": "Xiao Heng",
+      "mdlId": 51889,
+      "orderIndex": 1,
+      "person": "Wang Xingyue",
+      "role": "main",
+      "source": "https://mydramalist.com/736749-di-jia-qian-jin",
+      "workTitle": "The Double"
+    },
+    {
+      "characterName": "Shen Yurong",
+      "mdlId": 62843,
+      "orderIndex": 2,
+      "person": "Liang Yongqi",
+      "role": "support",
+      "source": "https://mydramalist.com/736749-di-jia-qian-jin",
+      "workTitle": "The Double"
+    },
+    {
+      "characterName": "Putri Wanning",
+      "mdlId": 20447,
+      "orderIndex": 3,
+      "person": "Li Meng",
+      "role": "support",
+      "source": "https://mydramalist.com/736749-di-jia-qian-jin",
+      "workTitle": "The Double"
+    },
+    {
+      "characterName": "Ji Shuran",
+      "mdlId": 641,
+      "orderIndex": 4,
+      "person": "Joe Chen",
+      "role": "support",
+      "source": "https://mydramalist.com/736749-di-jia-qian-jin",
+      "workTitle": "The Double"
+    },
+    {
+      "characterName": "Jiang Li",
+      "mdlId": 20399,
+      "orderIndex": 5,
+      "person": "Yang Chaoyue",
+      "role": "guest",
+      "source": "https://mydramalist.com/736749-di-jia-qian-jin",
+      "workTitle": "The Double"
+    },
+    {
+      "characterName": "Ye Shijie",
+      "mdlId": 83319,
+      "orderIndex": 6,
+      "person": "Chen Xinhai",
+      "role": "support",
+      "source": "https://mydramalist.com/736749-di-jia-qian-jin",
+      "workTitle": "The Double"
     }
   ],
   "characters": [
@@ -107,6 +361,310 @@
       "species": "Manusia",
       "status": "Hidup",
       "workTitle": "Pursuit of Jade"
+    },
+    {
+      "description": "Pengusaha ambisius pendiri perusahaan game Sweet Games. Sembilan tahun setelah lulus kuliah, ia merintis usahanya; saat sebuah aksi menarik investor gagal total, ia mabuk dan tanpa sengaja menghabiskan malam bersama tuan tanahnya, Yan Yue.",
+      "detailImportant": true,
+      "gender": "Perempuan",
+      "name": "An Ran",
+      "occupationTitle": "Pengusaha, pendiri Sweet Games",
+      "personality": "Ambisius dan pekerja keras; pantang menyerah memperjuangkan perusahaannya.",
+      "role": "main",
+      "source": "https://mydramalist.com/731369-25-hours-of-love",
+      "species": "Manusia",
+      "workTitle": "Sweet Games"
+    },
+    {
+      "description": "Adik kelas An Ran dulu dan tuan tanahnya. Ia seorang pengisi suara terkenal yang diam-diam sudah lama menyukai An Ran, lalu menjadi rekan proyek barunya.",
+      "detailImportant": true,
+      "gender": "Laki-laki",
+      "name": "Yan Yue",
+      "occupationTitle": "Pengisi suara; tuan tanah An Ran",
+      "personality": "Pendiam dan perhatian; menyimpan perasaannya sendiri sejak masa kuliah.",
+      "role": "main",
+      "source": "https://mydramalist.com/731369-25-hours-of-love",
+      "species": "Manusia",
+      "workTitle": "Sweet Games"
+    },
+    {
+      "description": "Pemeran pendukung dalam Sweet Games.",
+      "detailImportant": true,
+      "gender": "Laki-laki",
+      "name": "Hu Ying Jun",
+      "role": "supporting",
+      "source": "https://mydramalist.com/731369-25-hours-of-love",
+      "species": "Manusia",
+      "workTitle": "Sweet Games"
+    },
+    {
+      "description": "Sahabat dekat An Ran.",
+      "detailImportant": true,
+      "gender": "Perempuan",
+      "name": "Bai Meng Yao",
+      "role": "supporting",
+      "source": "https://mydramalist.com/731369-25-hours-of-love",
+      "species": "Manusia",
+      "workTitle": "Sweet Games"
+    },
+    {
+      "description": "Pemeran pendukung dalam Sweet Games.",
+      "detailImportant": true,
+      "gender": "Perempuan",
+      "name": "Tian Xin",
+      "role": "supporting",
+      "source": "https://mydramalist.com/731369-25-hours-of-love",
+      "species": "Manusia",
+      "workTitle": "Sweet Games"
+    },
+    {
+      "description": "Pemeran pendukung dalam Sweet Games.",
+      "detailImportant": true,
+      "gender": "Laki-laki",
+      "name": "Chang Feng",
+      "role": "supporting",
+      "source": "https://mydramalist.com/731369-25-hours-of-love",
+      "species": "Manusia",
+      "workTitle": "Sweet Games"
+    },
+    {
+      "description": "Pemeran pendukung dalam Sweet Games.",
+      "detailImportant": true,
+      "gender": "Laki-laki",
+      "name": "A Peng",
+      "role": "supporting",
+      "source": "https://mydramalist.com/731369-25-hours-of-love",
+      "species": "Manusia",
+      "workTitle": "Sweet Games"
+    },
+    {
+      "description": "Direktur kreatif di sebuah biro iklan top global di Beijing. Tajam dan blak-blakan, ia langsung menyuruh Shang Zhitao mengundurkan diri di hari pertama kerjanya.",
+      "detailImportant": true,
+      "gender": "Laki-laki",
+      "name": "Luan Nian",
+      "occupationTitle": "Direktur kreatif biro iklan",
+      "personality": "Tajam, blak-blakan, dan menuntut sebagai bos; perfeksionis yang mengendalikan segalanya.",
+      "role": "main",
+      "source": "https://mydramalist.com/761231-zao-chun-qing-lang",
+      "species": "Manusia",
+      "workTitle": "The Early Spring"
+    },
+    {
+      "altNames": ["Song Zhitao"],
+      "description": "Lulusan baru dari keluarga biasa yang diterima bekerja di biro iklan top global di Beijing. Pantang menyerah, ia bertahan menghadapi tekanan dan politik kantor sambil perlahan tumbuh menjadi profesional yang mumpuni.",
+      "detailImportant": true,
+      "gender": "Perempuan",
+      "name": "Shang Zhitao",
+      "occupationTitle": "Karyawan biro iklan",
+      "personality": "Pantang menyerah dan pekerja keras; berani menghadapi tekanan demi kariernya.",
+      "role": "main",
+      "source": "https://mydramalist.com/761231-zao-chun-qing-lang",
+      "species": "Manusia",
+      "workTitle": "The Early Spring"
+    },
+    {
+      "description": "Pemeran pendukung dalam The Early Spring.",
+      "detailImportant": true,
+      "gender": "Laki-laki",
+      "name": "Sun Yuan Zhu",
+      "role": "supporting",
+      "source": "https://mydramalist.com/761231-zao-chun-qing-lang",
+      "species": "Manusia",
+      "workTitle": "The Early Spring"
+    },
+    {
+      "description": "Pemeran pendukung dalam The Early Spring.",
+      "detailImportant": true,
+      "gender": "Laki-laki",
+      "name": "Sun Yu",
+      "role": "supporting",
+      "source": "https://mydramalist.com/761231-zao-chun-qing-lang",
+      "species": "Manusia",
+      "workTitle": "The Early Spring"
+    },
+    {
+      "description": "Pemeran pendukung dalam The Early Spring.",
+      "detailImportant": true,
+      "gender": "Perempuan",
+      "name": "Lu Mi",
+      "role": "supporting",
+      "source": "https://mydramalist.com/761231-zao-chun-qing-lang",
+      "species": "Manusia",
+      "workTitle": "The Early Spring"
+    },
+    {
+      "description": "Pemeran pendukung dalam The Early Spring (penampilan spesial).",
+      "detailImportant": true,
+      "gender": "Perempuan",
+      "name": "Zang Yao",
+      "role": "supporting",
+      "source": "https://mydramalist.com/761231-zao-chun-qing-lang",
+      "species": "Manusia",
+      "workTitle": "The Early Spring"
+    },
+    {
+      "description": "Pemeran pendukung dalam The Early Spring.",
+      "detailImportant": true,
+      "gender": "Laki-laki",
+      "name": "Liang Xin",
+      "role": "supporting",
+      "source": "https://mydramalist.com/761231-zao-chun-qing-lang",
+      "species": "Manusia",
+      "workTitle": "The Early Spring"
+    },
+    {
+      "altNames": ["Ren Xin"],
+      "description": "Mantan utusan kiri Scarlet Guards dan pembunuh top Negara An. Ia terpaksa bergabung dengan rombongan utusan Negara Wu yang hendak menyelamatkan Raja Wu yang disandera Negara An.",
+      "detailImportant": true,
+      "gender": "Perempuan",
+      "name": "Ren Ru Yi",
+      "occupationTitle": "Mantan utusan kiri Scarlet Guards",
+      "personality": "Tegas dan setia; mantan pembunuh top yang belajar tentang cinta dan kesetiaan.",
+      "role": "main",
+      "source": "https://mydramalist.com/731967",
+      "species": "Manusia",
+      "workTitle": "A Journey to Love"
+    },
+    {
+      "description": "Pemimpin Six Realms Hall yang memimpin rombongan utusan Negara Wu dalam perjalanan berbahaya melintasi dua negara bermusuhan.",
+      "detailImportant": true,
+      "gender": "Laki-laki",
+      "name": "Ning Yuan Zhou",
+      "occupationTitle": "Pemimpin Six Realms Hall",
+      "personality": "Pemimpin yang bertanggung jawab; melindungi rombongannya melewati bahaya.",
+      "role": "main",
+      "source": "https://mydramalist.com/731967",
+      "species": "Manusia",
+      "workTitle": "A Journey to Love"
+    },
+    {
+      "description": "Anggota rombongan utusan Negara Wu; rekan seperjalanan Ren Ru Yi dan Ning Yuan Zhou.",
+      "detailImportant": true,
+      "gender": "Laki-laki",
+      "name": "Yu Shi San",
+      "occupationTitle": "Anggota rombongan utusan Negara Wu",
+      "role": "supporting",
+      "source": "https://mydramalist.com/731967",
+      "species": "Manusia",
+      "workTitle": "A Journey to Love"
+    },
+    {
+      "description": "Putri Negara Wu; anggota rombongan utusan yang menempuh perjalanan berbahaya bersama Ren Ru Yi dan Ning Yuan Zhou.",
+      "detailImportant": true,
+      "gender": "Perempuan",
+      "name": "Yang Ying",
+      "occupationTitle": "Putri Negara Wu",
+      "role": "supporting",
+      "source": "https://mydramalist.com/731967",
+      "species": "Manusia",
+      "workTitle": "A Journey to Love"
+    },
+    {
+      "description": "Anggota rombongan utusan Negara Wu; rekan seperjalanan Ren Ru Yi dan Ning Yuan Zhou.",
+      "detailImportant": true,
+      "gender": "Laki-laki",
+      "name": "Li Tongguang",
+      "occupationTitle": "Anggota rombongan utusan Negara Wu",
+      "role": "supporting",
+      "source": "https://mydramalist.com/731967",
+      "species": "Manusia",
+      "workTitle": "A Journey to Love"
+    },
+    {
+      "description": "Anggota rombongan utusan Negara Wu; rekan seperjalanan Ren Ru Yi dan Ning Yuan Zhou.",
+      "detailImportant": true,
+      "gender": "Laki-laki",
+      "name": "Yuan Lu",
+      "occupationTitle": "Anggota rombongan utusan Negara Wu",
+      "role": "supporting",
+      "source": "https://mydramalist.com/731967",
+      "species": "Manusia",
+      "workTitle": "A Journey to Love"
+    },
+    {
+      "description": "Pengawal kekaisaran; anggota rombongan utusan Negara Wu yang menempuh perjalanan berbahaya bersama Ren Ru Yi dan Ning Yuan Zhou.",
+      "detailImportant": true,
+      "gender": "Laki-laki",
+      "name": "Qian Zhao",
+      "occupationTitle": "Pengawal kekaisaran; anggota rombongan utusan Negara Wu",
+      "role": "supporting",
+      "source": "https://mydramalist.com/731967",
+      "species": "Manusia",
+      "workTitle": "A Journey to Love"
+    },
+    {
+      "description": "Putri seorang bupati kabupaten yang hidup berkecukupan, kehilangan segalanya setelah dikhianati dan nyaris dibunuh oleh suaminya sendiri. Diselamatkan Jiang Li, ia mengambil identitas Jiang Li untuk kembali ke ibu kota dan menegakkan keadilan.",
+      "detailImportant": true,
+      "gender": "Perempuan",
+      "name": "Xue Fangfei",
+      "occupationTitle": "Putri bupati kabupaten",
+      "personality": "Cerdas dan gigih; berjuang membersihkan nama ayahnya dan membela orang yang dizalimi.",
+      "role": "main",
+      "source": "https://mydramalist.com/736749-di-jia-qian-jin",
+      "species": "Manusia",
+      "workTitle": "The Double"
+    },
+    {
+      "description": "Adipati Su yang membantu Xue Fangfei menghadapi jebakan dan intrik di ibu kota.",
+      "detailImportant": true,
+      "gender": "Laki-laki",
+      "name": "Xiao Heng",
+      "occupationTitle": "Adipati Su",
+      "role": "main",
+      "source": "https://mydramalist.com/736749-di-jia-qian-jin",
+      "species": "Manusia",
+      "workTitle": "The Double"
+    },
+    {
+      "description": "Suami Xue Fangfei yang mengkhianatinya dan nyaris membunuhnya.",
+      "detailImportant": true,
+      "gender": "Laki-laki",
+      "name": "Shen Yurong",
+      "role": "supporting",
+      "source": "https://mydramalist.com/736749-di-jia-qian-jin",
+      "species": "Manusia",
+      "workTitle": "The Double"
+    },
+    {
+      "description": "Putri Wanning.",
+      "detailImportant": true,
+      "gender": "Perempuan",
+      "name": "Putri Wanning",
+      "occupationTitle": "Putri",
+      "role": "supporting",
+      "source": "https://mydramalist.com/736749-di-jia-qian-jin",
+      "species": "Manusia",
+      "workTitle": "The Double"
+    },
+    {
+      "description": "Pemeran pendukung dalam The Double.",
+      "detailImportant": true,
+      "gender": "Perempuan",
+      "name": "Ji Shuran",
+      "role": "supporting",
+      "source": "https://mydramalist.com/736749-di-jia-qian-jin",
+      "species": "Manusia",
+      "workTitle": "The Double"
+    },
+    {
+      "description": "Putri seorang pejabat tinggi yang menyelamatkan Xue Fangfei; Xue Fangfei kemudian mengambil identitasnya untuk kembali ke ibu kota.",
+      "detailImportant": true,
+      "gender": "Perempuan",
+      "name": "Jiang Li",
+      "occupationTitle": "Putri pejabat tinggi",
+      "role": "supporting",
+      "source": "https://mydramalist.com/736749-di-jia-qian-jin",
+      "species": "Manusia",
+      "workTitle": "The Double"
+    },
+    {
+      "description": "Pemeran pendukung dalam The Double.",
+      "detailImportant": true,
+      "gender": "Laki-laki",
+      "name": "Ye Shijie",
+      "role": "supporting",
+      "source": "https://mydramalist.com/736749-di-jia-qian-jin",
+      "species": "Manusia",
+      "workTitle": "The Double"
     }
   ],
   "externalRatings": [
@@ -117,6 +675,70 @@
       "url": "https://mydramalist.com/760409-zhu-yu",
       "value": 9.1,
       "workTitle": "Pursuit of Jade"
+    },
+    {
+      "manual": true,
+      "scale": 10,
+      "source": "MyDramaList",
+      "url": "https://mydramalist.com/731369-25-hours-of-love",
+      "value": 7.6,
+      "workTitle": "Sweet Games"
+    },
+    {
+      "manual": true,
+      "scale": 10,
+      "source": "TMDB",
+      "url": "https://www.themoviedb.org/tv/229259",
+      "value": 6.8,
+      "workTitle": "Sweet Games"
+    },
+    {
+      "manual": true,
+      "scale": 10,
+      "source": "MyDramaList",
+      "url": "https://mydramalist.com/761231-zao-chun-qing-lang",
+      "value": 8.5,
+      "workTitle": "The Early Spring"
+    },
+    {
+      "manual": true,
+      "scale": 10,
+      "source": "TMDB",
+      "url": "https://www.themoviedb.org/tv/299952",
+      "value": 8.2,
+      "workTitle": "The Early Spring"
+    },
+    {
+      "manual": true,
+      "scale": 10,
+      "source": "MyDramaList",
+      "url": "https://mydramalist.com/731967",
+      "value": 8.7,
+      "workTitle": "A Journey to Love"
+    },
+    {
+      "manual": true,
+      "scale": 10,
+      "source": "TMDB",
+      "url": "https://www.themoviedb.org/tv/210191",
+      "value": 8.1,
+      "workTitle": "A Journey to Love"
+    },
+    {
+      "manual": true,
+      "scale": 10,
+      "source": "MyDramaList",
+      "url": "https://mydramalist.com/736749-di-jia-qian-jin",
+      "value": 8.8,
+      "workTitle": "The Double"
+    },
+    {
+      "manual": true,
+      "scale": 10,
+      "source": "TMDB",
+      "url": "https://www.themoviedb.org/tv/236033",
+      "value": 8.2,
+      "workTitle": "The Double"
     }
   ],
   "externalReferences": [
@@ -134,6 +756,46 @@
       "label": "Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Pursuit_of_Jade",
       "workTitle": "Pursuit of Jade"
+    },
+    {
+      "label": "MyDramaList",
+      "url": "https://mydramalist.com/731369-25-hours-of-love",
+      "workTitle": "Sweet Games"
+    },
+    {
+      "label": "TMDB",
+      "url": "https://www.themoviedb.org/tv/229259",
+      "workTitle": "Sweet Games"
+    },
+    {
+      "label": "MyDramaList",
+      "url": "https://mydramalist.com/761231-zao-chun-qing-lang",
+      "workTitle": "The Early Spring"
+    },
+    {
+      "label": "TMDB",
+      "url": "https://www.themoviedb.org/tv/299952",
+      "workTitle": "The Early Spring"
+    },
+    {
+      "label": "MyDramaList",
+      "url": "https://mydramalist.com/731967",
+      "workTitle": "A Journey to Love"
+    },
+    {
+      "label": "TMDB",
+      "url": "https://www.themoviedb.org/tv/210191",
+      "workTitle": "A Journey to Love"
+    },
+    {
+      "label": "MyDramaList",
+      "url": "https://mydramalist.com/736749-di-jia-qian-jin",
+      "workTitle": "The Double"
+    },
+    {
+      "label": "TMDB",
+      "url": "https://www.themoviedb.org/tv/236033",
+      "workTitle": "The Double"
     }
   ],
   "notes": [
@@ -183,6 +845,263 @@
       "occupation": "Aktor",
       "person": "Cao Yanning",
       "source": "https://en.wikipedia.org/wiki/Pursuit_of_Jade"
+    },
+    {
+      "biography": "Aktris asal Tiongkok, lahir 10 April 1987. Di Sweet Games ia berperan sebagai An Ran.",
+      "birthDate": "1987-04-10",
+      "mdlId": 7761,
+      "nationality": "Tiongkok",
+      "occupation": "Aktris",
+      "person": "He Hong Shan",
+      "source": "https://mydramalist.com/people/7761"
+    },
+    {
+      "aliases": ["Dong Si Cheng", "Dong Sicheng", "董思成"],
+      "biography": "Aktor asal Tiongkok, lahir 28 Oktober 1997 di Wenzhou. Di Sweet Games ia berperan sebagai Yan Yue.",
+      "birthDate": "1997-10-28",
+      "birthPlace": "Wenzhou, Tiongkok",
+      "mdlId": 16163,
+      "nationality": "Tiongkok",
+      "occupation": "Aktor",
+      "person": "Winwin",
+      "source": "https://mydramalist.com/people/16163"
+    },
+    {
+      "biography": "Aktor asal Tiongkok, lahir 12 Maret 1992. Di Sweet Games ia berperan sebagai Hu Ying Jun.",
+      "birthDate": "1992-03-12",
+      "mdlId": 32431,
+      "nationality": "Tiongkok",
+      "occupation": "Aktor",
+      "person": "Leng Ji Yuan",
+      "source": "https://mydramalist.com/people/32431"
+    },
+    {
+      "biography": "Aktris asal Tiongkok, lahir 27 April 1998. Di Sweet Games ia berperan sebagai Bai Meng Yao.",
+      "birthDate": "1998-04-27",
+      "mdlId": 46673,
+      "nationality": "Tiongkok",
+      "occupation": "Aktris",
+      "person": "Tan Xiao Fan",
+      "source": "https://mydramalist.com/people/46673"
+    },
+    {
+      "biography": "Aktris asal Tiongkok, lahir 24 Desember 1998. Di Sweet Games ia berperan sebagai Tian Xin.",
+      "birthDate": "1998-12-24",
+      "mdlId": 71381,
+      "nationality": "Tiongkok",
+      "occupation": "Aktris",
+      "person": "Jin Zi Xuan",
+      "source": "https://mydramalist.com/people/71381"
+    },
+    {
+      "biography": "Aktor asal Tiongkok, lahir 14 Oktober 1998. Di Sweet Games ia berperan sebagai Chang Feng. (mdlId 95011 — ada aktor lain bernama Chen Kang, jangan tertukar.)",
+      "birthDate": "1998-10-14",
+      "mdlId": 95011,
+      "nationality": "Tiongkok",
+      "occupation": "Aktor",
+      "person": "Chen Kang",
+      "source": "https://mydramalist.com/people/95011"
+    },
+    {
+      "biography": "Aktor asal Tiongkok, lahir 18 Oktober 1998. Di Sweet Games ia berperan sebagai A Peng.",
+      "birthDate": "1998-10-18",
+      "mdlId": 111407,
+      "nationality": "Tiongkok",
+      "occupation": "Aktor",
+      "person": "Hu Bao Sen",
+      "source": "https://mydramalist.com/people/111407"
+    },
+    {
+      "biography": "Aktor asal Tiongkok, lahir 19 April 1989 di Shenyang. Di The Early Spring ia berperan sebagai Luan Nian.",
+      "birthDate": "1989-04-19",
+      "birthPlace": "Shenyang, Tiongkok",
+      "mdlId": 5987,
+      "nationality": "Tiongkok",
+      "occupation": "Aktor",
+      "person": "Jing Bo Ran",
+      "source": "https://mydramalist.com/people/5987"
+    },
+    {
+      "biography": "Aktris asal Tiongkok, lahir 18 April 1997 di Harbin. Di The Early Spring ia berperan sebagai Shang Zhitao.",
+      "birthDate": "1997-04-18",
+      "birthPlace": "Harbin, Tiongkok",
+      "mdlId": 17512,
+      "nationality": "Tiongkok",
+      "occupation": "Aktris",
+      "person": "Sun Qian",
+      "source": "https://mydramalist.com/people/17512"
+    },
+    {
+      "biography": "Aktor asal Tiongkok, lahir 18 Februari 1998. Di The Early Spring ia berperan sebagai Sun Yuan Zhu. (mdlId belum ketemu.)",
+      "birthDate": "1998-02-18",
+      "nationality": "Tiongkok",
+      "occupation": "Aktor",
+      "person": "Liu Xiao Bei",
+      "source": "https://mydramalist.com/761231-zao-chun-qing-lang"
+    },
+    {
+      "biography": "Aktor asal Tiongkok. Di The Early Spring ia berperan sebagai Sun Yu. (Tanggal lahir 26 Januari 2000 belum terverifikasi penuh — tahunnya belum pasti; mdlId belum ketemu.)",
+      "nationality": "Tiongkok",
+      "occupation": "Aktor",
+      "person": "Qi Tian Qing",
+      "source": "https://mydramalist.com/761231-zao-chun-qing-lang"
+    },
+    {
+      "biography": "Aktris asal Tiongkok, lahir 2 Februari 1988. Di The Early Spring ia berperan sebagai Lu Mi. (mdlId belum ketemu.)",
+      "birthDate": "1988-02-02",
+      "nationality": "Tiongkok",
+      "occupation": "Aktris",
+      "person": "Zhang Ye Zi",
+      "source": "https://mydramalist.com/761231-zao-chun-qing-lang"
+    },
+    {
+      "aliases": ["Guo Xiaoting", "Guo Xiao Ting"],
+      "biography": "Aktris asal Tiongkok, lahir 2 Januari 1993. Di The Early Spring ia berperan sebagai Zang Yao (penampilan spesial).",
+      "birthDate": "1993-01-02",
+      "mdlId": 5248,
+      "nationality": "Tiongkok",
+      "occupation": "Aktris",
+      "person": "Cristy Guo",
+      "source": "https://mydramalist.com/people/5248"
+    },
+    {
+      "biography": "Aktor asal Tiongkok, lahir 14 November 1987. Di The Early Spring ia berperan sebagai Liang Xin.",
+      "birthDate": "1987-11-14",
+      "mdlId": 15574,
+      "nationality": "Tiongkok",
+      "occupation": "Aktor",
+      "person": "Peng Yang",
+      "source": "https://mydramalist.com/people/15574"
+    },
+    {
+      "biography": "Aktris asal Tiongkok, lahir 10 Maret 1987. Di A Journey to Love ia berperan sebagai Ren Ru Yi.",
+      "birthDate": "1987-03-10",
+      "mdlId": 1448,
+      "nationality": "Tiongkok",
+      "occupation": "Aktris",
+      "person": "Liu Shi Shi",
+      "source": "https://mydramalist.com/people/1448"
+    },
+    {
+      "biography": "Aktor asal Tiongkok, lahir 8 Januari 1990 (bukan 7 Januari). Di A Journey to Love ia berperan sebagai Ning Yuan Zhou.",
+      "birthDate": "1990-01-08",
+      "mdlId": 36221,
+      "nationality": "Tiongkok",
+      "occupation": "Aktor",
+      "person": "Liu Yu Ning",
+      "source": "https://mydramalist.com/people/36221"
+    },
+    {
+      "aliases": ["Fang Yi Lun", "Fang Yilun"],
+      "biography": "Aktor asal Tiongkok, lahir 26 Desember 1992. Di A Journey to Love ia berperan sebagai Yu Shi San.",
+      "birthDate": "1992-12-26",
+      "mdlId": 7822,
+      "nationality": "Tiongkok",
+      "occupation": "Aktor",
+      "person": "Alen Fang",
+      "source": "https://mydramalist.com/people/7822"
+    },
+    {
+      "biography": "Aktris asal Tiongkok, lahir 16 Oktober 1999 (bukan 1994). Di A Journey to Love ia berperan sebagai Yang Ying.",
+      "birthDate": "1999-10-16",
+      "mdlId": 15540,
+      "nationality": "Tiongkok",
+      "occupation": "Aktris",
+      "person": "He Lan Dou",
+      "source": "https://mydramalist.com/people/15540"
+    },
+    {
+      "biography": "Aktor asal Tiongkok, lahir 6 September 1997 (bukan 8 September). Di A Journey to Love ia berperan sebagai Li Tongguang.",
+      "birthDate": "1997-09-06",
+      "mdlId": 44319,
+      "nationality": "Tiongkok",
+      "occupation": "Aktor",
+      "person": "Chang Hua Sen",
+      "source": "https://mydramalist.com/people/44319"
+    },
+    {
+      "biography": "Aktor asal Tiongkok, lahir 7 Juli 1998 (bukan Oktober). Di A Journey to Love ia berperan sebagai Yuan Lu.",
+      "birthDate": "1998-07-07",
+      "mdlId": 18436,
+      "nationality": "Tiongkok",
+      "occupation": "Aktor",
+      "person": "Chen You Wei",
+      "source": "https://mydramalist.com/people/18436"
+    },
+    {
+      "aliases": ["Wang Zhe"],
+      "biography": "Aktor asal Tiongkok, lahir 14 Mei 1994. Di A Journey to Love ia berperan sebagai Qian Zhao. (mdlId 19296 — jangan tertukar dengan aktris Wang Yizhe, lahir 23 November 1995.)",
+      "birthDate": "1994-05-14",
+      "mdlId": 19296,
+      "nationality": "Tiongkok",
+      "occupation": "Aktor",
+      "person": "Wang Yi Zhe",
+      "source": "https://mydramalist.com/people/19296"
+    },
+    {
+      "biography": "Aktris asal Tiongkok, lahir 16 Agustus 1990. Di The Double ia berperan sebagai Xue Fangfei.",
+      "birthDate": "1990-08-16",
+      "mdlId": 15799,
+      "nationality": "Tiongkok",
+      "occupation": "Aktris",
+      "person": "Wu Jinyan",
+      "source": "https://mydramalist.com/people/15799"
+    },
+    {
+      "biography": "Aktor asal Tiongkok, lahir 5 Maret 2002 (bukan 15 Maret). Di The Double ia berperan sebagai Xiao Heng, Adipati Su.",
+      "birthDate": "2002-03-05",
+      "mdlId": 51889,
+      "nationality": "Tiongkok",
+      "occupation": "Aktor",
+      "person": "Wang Xingyue",
+      "source": "https://mydramalist.com/people/51889"
+    },
+    {
+      "biography": "Aktor asal Tiongkok, lahir 25 Juni 1995. Di The Double ia berperan sebagai Shen Yurong.",
+      "birthDate": "1995-06-25",
+      "mdlId": 62843,
+      "nationality": "Tiongkok",
+      "occupation": "Aktor",
+      "person": "Liang Yongqi",
+      "source": "https://mydramalist.com/people/62843"
+    },
+    {
+      "biography": "Aktris asal Tiongkok, lahir 11 Oktober 1992. Di The Double ia berperan sebagai Putri Wanning.",
+      "birthDate": "1992-10-11",
+      "mdlId": 20447,
+      "nationality": "Tiongkok",
+      "occupation": "Aktris",
+      "person": "Li Meng",
+      "source": "https://mydramalist.com/people/20447"
+    },
+    {
+      "aliases": ["Chen Qiao En"],
+      "biography": "Aktris asal Tiongkok, lahir 4 April 1979. Di The Double ia berperan sebagai Ji Shuran.",
+      "birthDate": "1979-04-04",
+      "mdlId": 641,
+      "nationality": "Tiongkok",
+      "occupation": "Aktris",
+      "person": "Joe Chen",
+      "source": "https://mydramalist.com/people/641"
+    },
+    {
+      "aliases": ["Yang Chao Yue", "杨超越"],
+      "biography": "Aktris asal Tiongkok, lahir 31 Juli 1998. Di The Double ia berperan sebagai Jiang Li (asli).",
+      "birthDate": "1998-07-31",
+      "mdlId": 20399,
+      "nationality": "Tiongkok",
+      "occupation": "Aktris",
+      "person": "Yang Chaoyue",
+      "source": "https://mydramalist.com/people/20399"
+    },
+    {
+      "biography": "Aktor asal Tiongkok, lahir 5 Juli 2001. Di The Double ia berperan sebagai Ye Shijie.",
+      "birthDate": "2001-07-05",
+      "mdlId": 83319,
+      "nationality": "Tiongkok",
+      "occupation": "Aktor",
+      "person": "Chen Xinhai",
+      "source": "https://mydramalist.com/people/83319"
     }
   ],
   "progress": [
@@ -191,6 +1110,30 @@
       "source": "sudah tamat 26 Mar 2026",
       "status": "completed",
       "workTitle": "Pursuit of Jade"
+    },
+    {
+      "currentEpisode": 0,
+      "source": "rencana user — belum mulai",
+      "status": "planned",
+      "workTitle": "Sweet Games"
+    },
+    {
+      "currentEpisode": 0,
+      "source": "rencana user — belum mulai",
+      "status": "planned",
+      "workTitle": "The Early Spring"
+    },
+    {
+      "currentEpisode": 0,
+      "source": "rencana user — belum mulai",
+      "status": "planned",
+      "workTitle": "A Journey to Love"
+    },
+    {
+      "currentEpisode": 0,
+      "source": "rencana user — belum mulai",
+      "status": "planned",
+      "workTitle": "The Double"
     }
   ],
   "relationships": [
@@ -211,6 +1154,42 @@
       "toName": "Fan Changning",
       "type": "family",
       "workTitle": "Pursuit of Jade"
+    },
+    {
+      "description": "Rekan proyek yang saling jatuh cinta; Yan Yue diam-diam sudah lama menyukai An Ran sejak masa kuliah.",
+      "fromName": "An Ran",
+      "label": "lover",
+      "source": "https://mydramalist.com/731369-25-hours-of-love",
+      "toName": "Yan Yue",
+      "type": "partner",
+      "workTitle": "Sweet Games"
+    },
+    {
+      "description": "Hubungan rahasia antara bawahan dan bosnya di biro iklan; diuji antara karier dan cinta.",
+      "fromName": "Shang Zhitao",
+      "label": "lover",
+      "source": "https://mydramalist.com/761231-zao-chun-qing-lang",
+      "toName": "Luan Nian",
+      "type": "partner",
+      "workTitle": "The Early Spring"
+    },
+    {
+      "description": "Rekan seperjalanan yang perlahan saling jatuh cinta di tengah perjalanan berbahaya melintasi dua negara bermusuhan.",
+      "fromName": "Ren Ru Yi",
+      "label": "lover",
+      "source": "https://mydramalist.com/731967",
+      "toName": "Ning Yuan Zhou",
+      "type": "partner",
+      "workTitle": "A Journey to Love"
+    },
+    {
+      "description": "Adipati Xiao Heng membantu Xue Fangfei menegakkan keadilan; keduanya saling jatuh cinta.",
+      "fromName": "Xue Fangfei",
+      "label": "lover",
+      "source": "https://mydramalist.com/736749-di-jia-qian-jin",
+      "toName": "Xiao Heng",
+      "type": "partner",
+      "workTitle": "The Double"
     }
   ],
   "works": [
@@ -231,6 +1210,82 @@
       "studio": "",
       "tags": [],
       "title": "Pursuit of Jade",
+      "totalEpisode": 40,
+      "totalSeason": 1
+    },
+    {
+      "altTitles": ["25 Hours of Love"],
+      "artist": "",
+      "author": "",
+      "description": "Sembilan tahun setelah lulus kuliah, An Ran adalah pengusaha ambisius yang merintis perusahaan game bernama Sweet Games. Saat sebuah aksi untuk menarik investor gagal total dan terbongkar di depan umum, ia mabuk dan tanpa sengaja menghabiskan malam bersama tuan tanahnya — yang ternyata adalah adik kelasnya dulu, Yan Yue, yang diam-diam sudah lama menyukainya. Yan Yue ternyata juga seorang pengisi suara terkenal, dan takdir mempertemukan mereka lagi sebagai rekan proyek baru, memaksa keduanya menghabiskan banyak waktu bersama.",
+      "genres": ["Romance", "Drama"],
+      "mediaType": "drama",
+      "originCountry": "china",
+      "originalTitle": "25小时恋爱",
+      "publisher": "Tencent Video & WeTV",
+      "releaseYear": 2023,
+      "source": "https://mydramalist.com/731369-25-hours-of-love; https://www.themoviedb.org/tv/229259",
+      "status": "completed",
+      "studio": "Tencent Penguin Pictures",
+      "tags": [],
+      "title": "Sweet Games",
+      "totalEpisode": 24,
+      "totalSeason": 1
+    },
+    {
+      "altTitles": ["Bright Early Spring", "Zao Chun Qing Lang"],
+      "artist": "",
+      "author": "Gu Niang Bie Ku",
+      "description": "Shang Zhitao, lulusan baru dari keluarga biasa, tak disangka diterima bekerja di sebuah biro iklan top global di Beijing. Di hari pertamanya, bosnya yang tajam dan blak-blakan, direktur kreatif Luan Nian, langsung menyuruhnya mengundurkan diri. Pantang menyerah, Zhitao bertahan menghadapi tekanan dan politik kantor sambil perlahan tumbuh menjadi profesional yang mumpuni, sementara hubungan rahasia yang rumit dengan Luan Nian menguji keduanya antara karier dan cinta.",
+      "genres": ["Romance", "Life", "Drama"],
+      "mediaType": "drama",
+      "originCountry": "china",
+      "originalTitle": "早春晴朗",
+      "publisher": "Youku & Netflix",
+      "releaseYear": 2026,
+      "source": "https://mydramalist.com/761231-zao-chun-qing-lang; https://www.themoviedb.org/tv/299952",
+      "status": "completed",
+      "studio": "",
+      "tags": [],
+      "title": "The Early Spring",
+      "totalEpisode": 24,
+      "totalSeason": 1
+    },
+    {
+      "altTitles": ["Yi Nian Guan Shan"],
+      "artist": "",
+      "author": "",
+      "description": "Ren Ru Yi, mantan utusan kiri Scarlet Guards dan pembunuh top Negara An, terpaksa bergabung dengan rombongan utusan Negara Wu yang hendak menyelamatkan Raja Wu yang disandera Negara An. Bersama Ning Yuan Zhou (pemimpin Six Realms Hall), Yu Shi San, Putri Yang Ying, Yuan Lu, dan Qian Zhao, ia menempuh perjalanan berbahaya melintasi dua negara bermusuhan — rombongan yang awalnya saling curiga ini perlahan menjadi keluarga, belajar tentang cinta, kesetiaan, hidup, dan kematian.",
+      "genres": ["Historical", "Adventure", "Romance", "Action & Adventure"],
+      "mediaType": "drama",
+      "originCountry": "china",
+      "originalTitle": "一念关山",
+      "publisher": "iQIYI",
+      "releaseYear": 2023,
+      "source": "https://mydramalist.com/731967; https://www.themoviedb.org/tv/210191",
+      "status": "completed",
+      "studio": "Linmon Pictures",
+      "tags": ["Wuxia"],
+      "title": "A Journey to Love",
+      "totalEpisode": 40,
+      "totalSeason": 1
+    },
+    {
+      "altTitles": ["Di Jia Qian Jin", "Marriage of the Di Daughter", "Mo Yu Yun Jian"],
+      "artist": "",
+      "author": "Qian Shan Cha Ke",
+      "description": "Xue Fangfei, putri seorang bupati kabupaten yang hidup berkecukupan, kehilangan segalanya setelah dikhianati dan nyaris dibunuh oleh suaminya sendiri. Ia diselamatkan oleh Jiang Li, putri seorang pejabat tinggi yang bernasib sama malangnya, lalu mengambil identitas Jiang Li untuk kembali ke ibu kota. Dengan bantuan Adipati Xiao Heng, ia menghadapi berbagai jebakan dan intrik sambil berjuang membersihkan nama ayahnya yang dipenjara secara tidak adil dan menegakkan keadilan bagi orang-orang yang telah dizalimi.",
+      "genres": ["Historical", "Mystery", "Comedy", "Drama"],
+      "mediaType": "drama",
+      "originCountry": "china",
+      "originalTitle": "墨雨云间",
+      "publisher": "Youku (internasional: Netflix, Disney+, Viki)",
+      "releaseYear": 2024,
+      "source": "https://mydramalist.com/736749-di-jia-qian-jin; https://www.themoviedb.org/tv/236033",
+      "status": "completed",
+      "studio": "Huanyu Film",
+      "tags": ["Revenge"],
+      "title": "The Double",
       "totalEpisode": 40,
       "totalSeason": 1
     }

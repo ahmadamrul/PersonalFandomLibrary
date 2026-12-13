@@ -352,6 +352,18 @@
     "aliases": ["Vincent He"]
   },
   {
+    "person": "He Hong Shan",
+    "socials": [
+      {
+        "platform": "weibo",
+        "handle": "vivahe",
+        "url": "https://weibo.com/vivahe",
+        "verified": false,
+        "source": "Riset v1.8.7 (brief): Weibo https://weibo.com/vivahe"
+      }
+    ]
+  },
+  {
     "person": "He Ming Han",
     "socials": [
       {
@@ -503,6 +515,52 @@
     "aliases": ["Hsu Chieh Er", "Xu Jie Er", "徐婕兒", "徐洁儿"]
   },
   {
+    "person": "Jing Bo Ran",
+    "socials": [
+      {
+        "platform": "instagram",
+        "handle": "@jingxiaoxiansheng",
+        "url": "https://instagram.com/jingxiaoxiansheng",
+        "verified": false,
+        "source": "Riset v1.8.7 (brief): IG @jingxiaoxiansheng"
+      },
+      {
+        "platform": "weibo",
+        "handle": "井柏然",
+        "url": "https://weibo.com/n/井柏然",
+        "verified": false,
+        "source": "Riset v1.8.7 (brief): Weibo 井柏然"
+      }
+    ]
+  },
+  {
+    "person": "Joe Chen",
+    "socials": [
+      {
+        "platform": "instagram",
+        "handle": "@iam_joechen",
+        "url": "https://instagram.com/iam_joechen",
+        "verified": false,
+        "source": "Riset v1.8.7 (brief): IG @iam_joechen"
+      },
+      {
+        "platform": "weibo",
+        "handle": "陈乔恩",
+        "url": "https://weibo.com/n/陈乔恩",
+        "verified": false,
+        "source": "Riset v1.8.7 (brief): Weibo 陈乔恩"
+      },
+      {
+        "platform": "other",
+        "handle": "chenqiaoen.joe",
+        "url": "https://www.facebook.com/chenqiaoen.joe",
+        "verified": false,
+        "source": "Riset v1.8.7 (brief): Facebook chenqiaoen.joe — belum dicek bukaannya (Facebook butuh login)"
+      }
+    ],
+    "aliases": ["Chen Qiao En"]
+  },
+  {
     "person": "Ke Chun",
     "socials": [
       {
@@ -614,6 +672,18 @@
     "aliases": ["李嘉豪"]
   },
   {
+    "person": "Li Meng",
+    "socials": [
+      {
+        "platform": "weibo",
+        "handle": "李梦VIVIEN",
+        "url": "https://weibo.com/n/李梦VIVIEN",
+        "verified": false,
+        "source": "Riset v1.8.7 (brief): Weibo 李梦VIVIEN"
+      }
+    ]
+  },
+  {
     "person": "Li Xiao Chuan",
     "socials": [
       {
@@ -699,6 +769,18 @@
     "aliases": ["Leon Leong", "Connor Leong", "梁靖康"]
   },
   {
+    "person": "Liang Yongqi",
+    "socials": [
+      {
+        "platform": "instagram",
+        "handle": "@yongqi._.leung",
+        "url": "https://instagram.com/yongqi._.leung",
+        "verified": false,
+        "source": "Riset v1.8.7 (brief): IG @yongqi._.leung"
+      }
+    ]
+  },
+  {
     "person": "Lin Bo Yang",
     "socials": [
       {
@@ -769,6 +851,30 @@
       }
     ],
     "aliases": ["刘佳玺"]
+  },
+  {
+    "person": "Liu Shi Shi",
+    "socials": [
+      {
+        "platform": "weibo",
+        "handle": "刘诗诗",
+        "url": "https://weibo.com/n/刘诗诗",
+        "verified": false,
+        "source": "Riset v1.8.7 (brief): Weibo 刘诗诗 (ID shishi310)"
+      }
+    ]
+  },
+  {
+    "person": "Liu Yu Ning",
+    "socials": [
+      {
+        "platform": "weibo",
+        "handle": "摩登兄弟刘宇宁",
+        "url": "https://weibo.com/n/摩登兄弟刘宇宁",
+        "verified": false,
+        "source": "Riset v1.8.7 (brief): Weibo 摩登兄弟刘宇宁"
+      }
+    ]
   },
   {
     "person": "Ma Ke",
@@ -1099,6 +1205,38 @@
     "aliases": ["Wang Zhi Gang", "王志刚", "Alan Wang", "王策"]
   },
   {
+    "person": "Wang Xingyue",
+    "socials": [
+      {
+        "platform": "instagram",
+        "handle": "@wangxingyue0305",
+        "url": "https://instagram.com/wangxingyue0305",
+        "verified": false,
+        "source": "Riset v1.8.7 (brief): IG @wangxingyue0305 (bukan wangxingyue.official)"
+      },
+      {
+        "platform": "weibo",
+        "handle": "王星越",
+        "url": "https://weibo.com/n/王星越",
+        "verified": false,
+        "source": "Riset v1.8.7 (brief): Weibo 王星越"
+      }
+    ]
+  },
+  {
+    "person": "Wang Yi Zhe",
+    "socials": [
+      {
+        "platform": "weibo",
+        "handle": "演员王一哲",
+        "url": "https://weibo.com/n/演员王一哲",
+        "verified": false,
+        "source": "CPOP HOME profil Wang Yizhe (Weibo: 演员王一哲) + zh.wikipedia.org/wiki/王一哲 (tautan Weibo eksternal); identitas aktor 14 Mei 1994 terkonfirmasi, bukan aktris Wang Yizhe 23 Nov 1995"
+      }
+    ],
+    "aliases": ["Wang Zhe"]
+  },
+  {
     "person": "Wang Ying Lu",
     "socials": [
       {
@@ -1158,6 +1296,25 @@
       }
     ],
     "aliases": ["Dong Si Cheng", "董思成"]
+  },
+  {
+    "person": "Wu Jinyan",
+    "socials": [
+      {
+        "platform": "instagram",
+        "handle": "@wujinyan816",
+        "url": "https://instagram.com/wujinyan816",
+        "verified": false,
+        "source": "Riset v1.8.7 (brief): IG @wujinyan816"
+      },
+      {
+        "platform": "weibo",
+        "handle": "吴谨言",
+        "url": "https://weibo.com/n/吴谨言",
+        "verified": false,
+        "source": "Riset v1.8.7 (brief): Weibo 吴谨言"
+      }
+    ]
   },
   {
     "person": "Xiao Tian Ren",

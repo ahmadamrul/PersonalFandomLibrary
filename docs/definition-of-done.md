@@ -384,6 +384,16 @@ terlihat dari file lokal — verifikasi akhir tetap dari DB live/dump.
 | 12 | **Fan Changning tanpa `personality`** | Satu-satunya field kosong di 5 karakter Pursuit of Jade. |
 | 13 | **7/11 karya seed tanpa externalLinks; 7/11 tanpa author** | Semua 7 drama seed tanpa author; Overgeared, Never Ending Summer, Love For You, Twelve Letters, Lighter and Princess, Falling Into Your Smile, Eat Run Love tanpa externalLinks. |
 
+### v1.8.7 (13 Des 2026) — gap baru dari 4 drama China
+
+| # | Gap | Detail |
+|---|---|---|
+| 14 | **Gambar 28 karakter baru kosong** | Semua karakter Sweet Games, The Early Spring, A Journey to Love, The Double (28 karakter) tanpa gambar karakter — stills resmi tidak ketemu dari sumber terverifikasi (halaman backdrops TMDB The Double tidak menampilkan stills yang bisa dipetakan ke karakter). Foto aktor ada; gambar karakter dicatat "belum lengkap", bukan memakai foto aktor sebagai pengganti. |
+| 15 | **Sosmed 15 pendukung baru = 0** | Leng Ji Yuan, Tan Xiao Fan, Jin Zi Xuan, Chen Kang, Hu Bao Sen, Liu Xiao Bei, Qi Tian Qing, Zhang Ye Zi, Cristy Guo, Peng Yang, Alen Fang, He Lan Dou, Chang Hua Sen, Chen You Wei, Chen Xinhai — tidak ketemu sosmed terverifikasi, dikosongkan. Sun Qian juga kosong (IG konflik, Weibo lama belum pasti aktif). Douyin/Xiaohongshu Wu Jinyan + Wang Xingyue kosong (hanya nama tampil terverifikasi, tanpa user ID sehingga URL tidak bisa dibuat). |
+| 16 | **mdlId 3 pemeran The Early Spring kosong** | Liu Xiao Bei, Qi Tian Qing, Zhang Ye Zi tanpa mdlId; tanggal lahir Qi Tian Qing (26 Jan 2000) tidak dimasukkan karena tahunnya belum pasti. |
+| 17 | **Sutradara/penulis Sweet Games kosong** | Konflik antar sumber — sengaja tidak dimasukkan. Skema `works` juga tidak punya kolom sutradara/penulis (hanya author/artist/studio/publisher). |
+| 18 | **Link MDL A Journey to Love tanpa slug** | Halaman MDL mengembalikan 500 saat verifikasi, jadi slug tidak terkonfirmasi — link memakai ID polos `mydramalist.com/731967`. |
+
 ### Prioritas 3 — tidak bisa diaudit dari file lokal
 
 - **Sampul & total episode/chapter karya tidak bisa dihitung dari file

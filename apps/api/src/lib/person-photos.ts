@@ -102,7 +102,23 @@ export async function bulkApplyPersonPhotos(
       }
       if (ids.size === 1) {
         const found = allPersons.find((row) => row.id === [...ids][0]);
-        if (found !== undefined) matched = found;
+        // Pengaman nama kembar (v1.8.7, sama seperti work-additions):
+        // entri membawa mdlId tapi nama cocok ke baris yang mdlId-nya
+        // terisi dan berbeda = orang lain dengan nama sama (mis. aktor
+        // Chen Kang 95011 vs aktor lain bernama Chen Kang; aktor Wang
+        // Yi Zhe 19296 vs aktris Wang Yizhe). Jangan tempel foto ke
+        // orang yang salah.
+        if (
+          found !== undefined &&
+          entry.mdlId !== null &&
+          entry.mdlId !== undefined &&
+          found.mdlId !== null &&
+          found.mdlId !== entry.mdlId
+        ) {
+          ambiguous = true;
+        } else if (found !== undefined) {
+          matched = found;
+        }
       } else if (ids.size > 1) {
         ambiguous = true;
       }

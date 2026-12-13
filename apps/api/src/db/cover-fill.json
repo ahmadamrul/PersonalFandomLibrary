@@ -4,5 +4,25 @@
     "fallbackCoverUrl": "https://i.mydramalist.com/g03XPW_1t.jpg",
     "sourceUrl": "https://www.themoviedb.org/tv/279388",
     "work": "Pursuit of Jade"
+  },
+  {
+    "coverUrl": "https://i.mydramalist.com/7r3nEj_1f.jpg",
+    "sourceUrl": "https://mydramalist.com/731369-25-hours-of-love",
+    "work": "Sweet Games"
+  },
+  {
+    "coverUrl": "https://image.tmdb.org/t/p/w500/lGFngmJWMO4HTPcI0sUGKBAFqMe.jpg",
+    "sourceUrl": "https://www.themoviedb.org/tv/299952",
+    "work": "The Early Spring"
+  },
+  {
+    "coverUrl": "https://i.mydramalist.com/kAYwVw_1f.jpg",
+    "sourceUrl": "https://mydramalist.com/731967",
+    "work": "A Journey to Love"
+  },
+  {
+    "coverUrl": "https://image.tmdb.org/t/p/w500/u4zFeoSUlqp18yPbzppi5oZRlgH.jpg",
+    "sourceUrl": "https://www.themoviedb.org/tv/236033",
+    "work": "The Double"
   }
 ]
