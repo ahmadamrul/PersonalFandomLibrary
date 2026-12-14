@@ -15,6 +15,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.8.9',
+    date: '2026-12-14',
+    changes: [
+      'BUG favorit karakter (laporan user 14 Des 2026): toggle hati Favorit di halaman detail karakter, lalu BACK ke daftar Karakter — hati tampil kosong, seolah favorit tidak tersimpan dan harus diklik ulang. Akar masalah di web (bukan server — PATCH isFavorite + GET sudah teruji menyimpan di API v1.8.4): mutasi favorit lama hanya invalidateQueries. Query daftar yang sedang tidak aktif (user lagi di halaman detail) hanya ditandai usang, tidak di-refetch; saat BACK, daftar me-mount ulang dan menampilkan cache lama (isFavorite=0) selama refetch berjalan — user melihat hati kosong. Perbaikan: toggle favorit kini meng-update SEMUA cache yang menampilkan status itu secara sinkron (optimistis) lewat helper baru lib/favorites.ts — query detail + semua query list di bawah prefix yang sama (daftar, filter Favorit, Dasbor "Karakter Favorit") — lalu invalidasi saat selesai untuk mengonfirmasi kebenaran server; bila PATCH gagal, cache di-rollback ke snapshot semula (bukan nyangkut terisi). Diterapkan di keempat tempat toggle: daftar + detail karakter, daftar + detail pemeran (pemeran punya pola bug yang sama). Tombol hati di dalam kartu <Link> juga diberi stopPropagation() (selain preventDefault() yang sudah ada) supaya klik aksi tidak pernah ikut menavigasi. Test regresi v189-favorite-back.test.tsx (8 test, mock server stateful + staleTime produksi 30 dtk): toggle di daftar tidak menavigasi, toggle lalu ke detail lalu BACK hati tetap terisi, toggle di detail lalu BACK hati di daftar langsung terisi (tanpa menunggu refetch), batalkan favorit lalu BACK hati kembali kosong, karakter baru difavoritkan muncul di filter Favorit, hal yang sama untuk pemeran, dan rollback saat PATCH 500. Tanpa migrasi database dan tanpa script apply — cukup deploy seperti biasa.',
+    ],
+  },
+  {
     version: '1.8.8',
     date: '2026-12-13',
     changes: [

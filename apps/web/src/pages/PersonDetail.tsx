@@ -16,6 +16,7 @@ import {
 import type { PersonDetail as PersonDetailData, PersonSocialLink } from '../lib/cast';
 import { resolveCoverSrc, resolvePortraitSrc } from '../lib/covers';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
+import { applyPersonFavoriteOptimistic, invalidatePersonFavorite } from '../lib/favorites';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 import Gallery from '../components/Gallery';
 import type { GalleryEntityType } from '../lib/gallery';
@@ -59,11 +60,20 @@ export default function PersonDetail({
 
   // Toggle favorit (v1.8.6): sekali klik, tanpa mode Edit — seperti
   // tombol hati karakter (v1.8.4). Privat saja.
+  // v1.8.9: update cache optimistis dulu (detail + semua list pemeran)
+  // supaya status langsung benar di mana-mana — termasuk saat BACK ke
+  // daftar sebelum refetch selesai. Gagal PATCH = rollback + refetch
+  // kebenaran server.
   const favoriteMutation = useMutation({
     mutationFn: (favorite: boolean) => setPersonFavorite(id ?? '', favorite),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['person', id] });
-      void queryClient.invalidateQueries({ queryKey: ['persons'] });
+    onMutate: (favorite) => ({
+      rollback: applyPersonFavoriteOptimistic(queryClient, id ?? '', favorite),
+    }),
+    onError: (_error, _favorite, context) => {
+      context?.rollback();
+    },
+    onSettled: () => {
+      invalidatePersonFavorite(queryClient, id ?? '');
     },
   });
 

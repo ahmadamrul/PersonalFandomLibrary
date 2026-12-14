@@ -22,6 +22,7 @@ import { relationshipGroup, relationshipLabelId } from '../lib/relationships';
 import { resolvePortraitSrc } from '../lib/covers';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
+import { applyCharacterFavoriteOptimistic, invalidateCharacterFavorite } from '../lib/favorites';
 import {
   formatCharacterRoleLabel,
   formatCharacterStatusLabel,
@@ -91,11 +92,20 @@ export default function CharacterDetail({
 
   // Toggle favorit (v1.8.4): sekali klik, tanpa mode Edit — seperti
   // tombol +1 progress. Privat saja.
+  // v1.8.9: update cache optimistis dulu (detail + semua list karakter)
+  // supaya status langsung benar di mana-mana — termasuk saat BACK ke
+  // daftar sebelum refetch selesai. Gagal PATCH = rollback + refetch
+  // kebenaran server.
   const favoriteMutation = useMutation({
     mutationFn: (favorite: boolean) => setCharacterFavorite(id ?? '', favorite),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['character', id] });
-      void queryClient.invalidateQueries({ queryKey: ['characters'] });
+    onMutate: (favorite) => ({
+      rollback: applyCharacterFavoriteOptimistic(queryClient, id ?? '', favorite),
+    }),
+    onError: (_error, _favorite, context) => {
+      context?.rollback();
+    },
+    onSettled: () => {
+      invalidateCharacterFavorite(queryClient, id ?? '');
     },
   });
 

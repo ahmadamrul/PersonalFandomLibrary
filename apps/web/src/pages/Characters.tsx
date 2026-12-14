@@ -23,6 +23,7 @@ import {
 import Pagination from '../components/Pagination';
 import { resolvePortraitSrc } from '../lib/covers';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
+import { applyCharacterFavoriteOptimistic, invalidateCharacterFavorite } from '../lib/favorites';
 import { MEDIA_TYPES } from '@pfl/shared';
 import MediaFilter from '../components/MediaFilter';
 import { mediaFilterOptionsFromCounts } from '../lib/mediaFilter';
@@ -95,7 +96,9 @@ export default function Characters() {
         className="mt-2 px-2 py-1 text-xs"
         disabled={togglingId === character.id}
         onClick={(event) => {
+          // Sama seperti tombol favorit: di dalam <Link> kartu (v1.8.9).
           event.preventDefault();
+          event.stopPropagation();
           void handleToggleImportance(character);
         }}
       >
@@ -111,13 +114,21 @@ export default function Characters() {
   // Toggle favorit (v1.8.4): sekali klik, TANPA mode Edit — seperti
   // tombol +1 progress (v1.7.8). Privat saja; di build publik tombol
   // ini tidak dirender dan API tidak mengirim isFavorite.
+  // v1.8.9: update cache optimistis dulu (detail + semua list karakter)
+  // supaya status langsung benar di mana-mana — termasuk saat BACK dari
+  // detail sebelum refetch selesai. Gagal PATCH = rollback + refetch
+  // kebenaran server.
   async function handleToggleFavorite(character: Character): Promise<void> {
+    const next = character.isFavorite !== 1;
+    const rollback = applyCharacterFavoriteOptimistic(queryClient, character.id, next);
     setTogglingId(character.id);
     try {
-      await setCharacterFavorite(character.id, character.isFavorite !== 1);
-      await queryClient.invalidateQueries({ queryKey: ['characters'] });
+      await setCharacterFavorite(character.id, next);
+    } catch {
+      rollback();
     } finally {
       setTogglingId(null);
+      invalidateCharacterFavorite(queryClient, character.id);
     }
   }
 
@@ -136,7 +147,10 @@ export default function Characters() {
         aria-pressed={favorite}
         disabled={togglingId === character.id}
         onClick={(event) => {
+          // Tombol ini berada di dalam <Link> kartu: hentikan bubbling
+          // supaya klik tidak ikut menavigasi ke detail (v1.8.9).
           event.preventDefault();
+          event.stopPropagation();
           void handleToggleFavorite(character);
         }}
       >

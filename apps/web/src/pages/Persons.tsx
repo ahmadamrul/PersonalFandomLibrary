@@ -7,6 +7,7 @@ import { Button, Card, CardGridSkeleton, EmptyState, Input, PageHeader } from '.
 import Pagination from '../components/Pagination';
 import { resolvePortraitSrc } from '../lib/covers';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
+import { applyPersonFavoriteOptimistic, invalidatePersonFavorite } from '../lib/favorites';
 
 const PAGE_LIMIT = 12;
 
@@ -60,13 +61,21 @@ export default function Persons() {
   // Toggle favorit (v1.8.6): sekali klik, TANPA mode Edit — seperti
   // tombol hati di daftar karakter (v1.8.4). Privat saja; di build
   // publik tombol ini tidak dirender dan API tidak mengirim isFavorite.
+  // v1.8.9: update cache optimistis dulu (detail + semua list pemeran)
+  // supaya status langsung benar di mana-mana — termasuk saat BACK dari
+  // detail sebelum refetch selesai. Gagal PATCH = rollback + refetch
+  // kebenaran server.
   async function handleToggleFavorite(person: PersonListItem): Promise<void> {
+    const next = person.isFavorite !== 1;
+    const rollback = applyPersonFavoriteOptimistic(queryClient, person.id, next);
     setTogglingId(person.id);
     try {
-      await setPersonFavorite(person.id, person.isFavorite !== 1);
-      await queryClient.invalidateQueries({ queryKey: ['persons'] });
+      await setPersonFavorite(person.id, next);
+    } catch {
+      rollback();
     } finally {
       setTogglingId(null);
+      invalidatePersonFavorite(queryClient, person.id);
     }
   }
 
@@ -83,7 +92,10 @@ export default function Persons() {
         aria-pressed={favorite}
         disabled={togglingId === person.id}
         onClick={(event) => {
+          // Tombol ini berada di dalam <Link> kartu: hentikan bubbling
+          // supaya klik tidak ikut menavigasi ke detail (v1.8.9).
           event.preventDefault();
+          event.stopPropagation();
           void handleToggleFavorite(person);
         }}
       >

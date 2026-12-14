@@ -65,6 +65,11 @@ menyatakan checklist mana yang terpenuhi dan mana yang masih gap.
     itu dicatat sebagai **"belum lengkap"** di audit gap — bukan dianggap
     selesai. Jangan pakai foto asal-asalan, fan edit, atau gambar dari
     sumber tak terverifikasi sebagai pengganti.
+- **[W] GALERI KARAKTER MINIMAL 3 FOTO, TIDAK ADA MAKSIMAL (aturan
+  user, 13 Des 2026).** Setiap karakter wajib punya minimal 3 foto di
+  galerinya (foto utama + galeri), dari stills resmi — tidak ada batas
+  atas. Karakter dengan galeri <3 foto = belum lengkap, dicatat di
+  audit gap.
 - **[W] Jangan timpa data yang sudah ada.** Bulk-apply / backfill hanya
   mengisi field kosong. Edit user tidak pernah ditimpa. Foto/sampul yang
   sudah ada tidak ditimpa. Sampul lokal yang sudah ada tidak pernah
@@ -195,8 +200,11 @@ menyatakan checklist mana yang terpenuhi dan mana yang masih gap.
 
 ### Sebaiknya
 
-- **[S] Galeri foto karakter** (foto utama + lampiran) dengan lightbox;
-  unggah/hapus hanya di mode Edit.
+- **[W] Galeri foto karakter MINIMAL 3 FOTO, TIDAK ADA MAKSIMAL
+  (aturan user, 13 Des 2026).** Galeri karakter (foto utama + lampiran)
+  dengan lightbox; unggah/hapus hanya di mode Edit. Jumlah foto per
+  karakter wajib ≥3 (stills resmi); karakter dengan galeri <3 foto =
+  belum lengkap, dicatat di audit gap.
 - **[S] Rating/relasi lintas karya** tercatat lewat
   `character_appearances` (karakter bisa lintas karya).
 
