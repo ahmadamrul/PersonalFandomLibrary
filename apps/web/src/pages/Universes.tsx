@@ -1,11 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Globe, Plus } from 'lucide-react';
 import { listUniverses, linkedWorkTitle, useWorkOptions } from '../lib/knowledge';
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
 import Pagination from '../components/Pagination';
+import { parsePageParam, useUrlFilters } from '../lib/urlFilters';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
+
+/** Default filter URL (v1.8.10): tanpa param = semua. */
+const UNIVERSE_FILTER_DEFAULTS = { work: '', page: '1' };
 
 const PAGE_LIMIT = 12;
 
@@ -15,16 +19,26 @@ const selectClass =
 export default function Universes() {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [workId, setWorkId] = useState('');
-  const [page, setPage] = useState(1);
+  // Filter di URL (v1.8.10, pola tab Perpustakaan) — BACK/FORWARD
+  // mengembalikan filter yang sama.
+  const { values: urlFilters, setFilter, setFilters } = useUrlFilters(UNIVERSE_FILTER_DEFAULTS);
+  const workId = urlFilters.work;
+  const page = parsePageParam(urlFilters.page);
 
+  const prevSearchRef = useRef('');
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim());
-      setPage(1);
+      const next = search.trim();
+      setDebouncedSearch(next);
+      // Reset halaman hanya bila kata kunci benar-benar berubah —
+      // bukan saat mount (URL ?page= boleh dibawa dari link/BACK).
+      if (next !== prevSearchRef.current) {
+        prevSearchRef.current = next;
+        setFilter('page', '1');
+      }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [search]);
+  }, [search, setFilter]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ['universes', debouncedSearch, workId, page],
@@ -71,8 +85,7 @@ export default function Universes() {
           className={selectClass}
           value={workId}
           onChange={(event) => {
-            setWorkId(event.target.value);
-            setPage(1);
+            setFilters({ work: event.target.value, page: '1' });
           }}
         >
           <option value="">Semua karya</option>
@@ -152,7 +165,7 @@ export default function Universes() {
             totalPages={data.totalPages ?? 1}
             total={data.total}
             label="semesta"
-            onPageChange={setPage}
+            onPageChange={(next) => setFilter('page', String(next))}
           />
         </>
       )}

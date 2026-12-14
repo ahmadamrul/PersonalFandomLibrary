@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Heart, Plus, Users } from 'lucide-react';
@@ -27,6 +27,10 @@ import { applyCharacterFavoriteOptimistic, invalidateCharacterFavorite } from '.
 import { MEDIA_TYPES } from '@pfl/shared';
 import MediaFilter from '../components/MediaFilter';
 import { mediaFilterOptionsFromCounts } from '../lib/mediaFilter';
+import { parsePageParam, useUrlFilters } from '../lib/urlFilters';
+
+/** Default filter URL halaman Karakter (v1.8.10): tanpa param = semua. */
+const CHARACTER_FILTER_DEFAULTS = { media: '', work: '', favorite: '', page: '1' };
 
 const PAGE_LIMIT = 12;
 
@@ -50,19 +54,35 @@ export default function Characters() {
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [workId, setWorkId] = useState('');
-  const [mediaType, setMediaType] = useState('');
-  // Filter Favorit (v1.8.4, privat saja).
-  const [favoriteOnly, setFavoriteOnly] = useState(false);
-  const [page, setPage] = useState(1);
+  // Filter di URL (v1.8.10, pola tab Perpustakaan): media, karya,
+  // favorit + halaman — BACK/FORWARD mengembalikan filter yang sama.
+  const {
+    values: urlFilters,
+    setFilter,
+    setFilters,
+    resetFilters: resetUrlFilters,
+  } = useUrlFilters(CHARACTER_FILTER_DEFAULTS);
+  const workId = urlFilters.work;
+  const mediaType = urlFilters.media;
+  // Filter Favorit (v1.8.4, privat saja). Di build publik param
+  // ?favorite= di URL sengaja diabaikan — favorit itu data pribadi.
+  const favoriteOnly = !IS_PUBLIC_BUILD && urlFilters.favorite === 'true';
+  const page = parsePageParam(urlFilters.page);
 
+  const prevSearchRef = useRef('');
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim());
-      setPage(1);
+      const next = search.trim();
+      setDebouncedSearch(next);
+      // Reset halaman hanya bila kata kunci benar-benar berubah —
+      // bukan saat mount (URL ?page= boleh dibawa dari link/BACK).
+      if (next !== prevSearchRef.current) {
+        prevSearchRef.current = next;
+        setFilter('page', '1');
+      }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [search]);
+  }, [search, setFilter]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ['characters', debouncedSearch, workId, mediaType, favoriteOnly, page],
@@ -181,10 +201,8 @@ export default function Characters() {
   function resetFilters() {
     setSearch('');
     setDebouncedSearch('');
-    setWorkId('');
-    setMediaType('');
-    setFavoriteOnly(false);
-    setPage(1);
+    prevSearchRef.current = '';
+    resetUrlFilters();
   }
 
   const worksQuery = useWorkOptions();
@@ -221,8 +239,7 @@ export default function Characters() {
           )}
           value={mediaType}
           onChange={(next) => {
-            setMediaType(next);
-            setPage(1);
+            setFilters({ media: next, page: '1' });
           }}
         />
       </div>
@@ -242,8 +259,7 @@ export default function Characters() {
           className={selectClass}
           value={workId}
           onChange={(event) => {
-            setWorkId(event.target.value);
-            setPage(1);
+            setFilters({ work: event.target.value, page: '1' });
           }}
         >
           <option value="">Semua karya</option>
@@ -258,8 +274,7 @@ export default function Characters() {
             variant={favoriteOnly ? 'primary' : 'ghost'}
             aria-pressed={favoriteOnly}
             onClick={() => {
-              setFavoriteOnly((v) => !v);
-              setPage(1);
+              setFilters({ favorite: favoriteOnly ? '' : 'true', page: '1' });
             }}
           >
             <Heart
@@ -379,7 +394,7 @@ export default function Characters() {
             totalPages={data.totalPages ?? 1}
             total={data.total}
             label="karakter"
-            onPageChange={setPage}
+            onPageChange={(next) => setFilter('page', String(next))}
           />
         </>
       )}

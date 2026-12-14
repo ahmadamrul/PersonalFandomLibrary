@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Heart, Users } from 'lucide-react';
@@ -8,6 +8,10 @@ import Pagination from '../components/Pagination';
 import { resolvePortraitSrc } from '../lib/covers';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
 import { applyPersonFavoriteOptimistic, invalidatePersonFavorite } from '../lib/favorites';
+import { parsePageParam, useUrlFilters } from '../lib/urlFilters';
+
+/** Default filter URL halaman Pemeran (v1.8.10): tanpa param = semua. */
+const PERSON_FILTER_DEFAULTS = { tab: '', occupation: '', page: '1' };
 
 const PAGE_LIMIT = 12;
 
@@ -27,24 +31,43 @@ export default function Persons() {
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  // Tab + pemisah di URL (v1.8.10, pola tab Perpustakaan):
+  // ?tab=favorit, ?occupation=Aktris|Aktor, ?page= — BACK/FORWARD
+  // mengembalikan tab yang sama.
   // Tab daftar (v1.8.6): "Semua" atau "Favorit" (privat saja).
   // Tab Favorit menggantikan chip filter Favorit — satu kontrol
   // untuk satu fungsi, dan user langsung buka tab tanpa filter
   // manual tiap kali.
-  const [favoriteOnly, setFavoriteOnly] = useState(false);
+  const {
+    values: urlFilters,
+    setFilter,
+    setFilters,
+    resetFilters: resetUrlFilters,
+  } = useUrlFilters(PERSON_FILTER_DEFAULTS);
+  const favoriteOnly = urlFilters.tab === 'favorit';
   // Pemisah Aktris/Aktor DI DALAM tab Favorit — berdasarkan kolom
   // Pekerjaan (occupation) yang memang ada; TIDAK menebak dari
   // nama. Lihat catatan di bawah kontrol.
-  const [occupationFilter, setOccupationFilter] = useState<OccupationFilter>('');
-  const [page, setPage] = useState(1);
+  const occupationFilter: OccupationFilter =
+    urlFilters.occupation === 'Aktris' || urlFilters.occupation === 'Aktor'
+      ? urlFilters.occupation
+      : '';
+  const page = parsePageParam(urlFilters.page);
 
+  const prevSearchRef = useRef('');
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim());
-      setPage(1);
+      const next = search.trim();
+      setDebouncedSearch(next);
+      // Reset halaman hanya bila kata kunci benar-benar berubah —
+      // bukan saat mount (URL ?page= boleh dibawa dari link/BACK).
+      if (next !== prevSearchRef.current) {
+        prevSearchRef.current = next;
+        setFilter('page', '1');
+      }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [search]);
+  }, [search, setFilter]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ['persons', debouncedSearch, favoriteOnly, occupationFilter, page],
@@ -106,18 +129,15 @@ export default function Persons() {
   }
 
   function switchTab(favorite: boolean) {
-    setFavoriteOnly(favorite);
-    setOccupationFilter('');
-    setPage(1);
+    setFilters({ tab: favorite ? 'favorit' : '', occupation: '', page: '1' });
   }
 
   const hasActiveFilter = Boolean(debouncedSearch || favoriteOnly || occupationFilter);
   function resetFilters() {
     setSearch('');
     setDebouncedSearch('');
-    setFavoriteOnly(false);
-    setOccupationFilter('');
-    setPage(1);
+    prevSearchRef.current = '';
+    resetUrlFilters();
   }
 
   const tabClass = (active: boolean) =>
@@ -179,8 +199,7 @@ export default function Persons() {
               aria-pressed={occupationFilter === ''}
               className={tabClass(occupationFilter === '')}
               onClick={() => {
-                setOccupationFilter('');
-                setPage(1);
+                setFilters({ occupation: '', page: '1' });
               }}
             >
               Semua
@@ -190,8 +209,7 @@ export default function Persons() {
               aria-pressed={occupationFilter === 'Aktris'}
               className={tabClass(occupationFilter === 'Aktris')}
               onClick={() => {
-                setOccupationFilter('Aktris');
-                setPage(1);
+                setFilters({ occupation: 'Aktris', page: '1' });
               }}
             >
               Aktris
@@ -201,8 +219,7 @@ export default function Persons() {
               aria-pressed={occupationFilter === 'Aktor'}
               className={tabClass(occupationFilter === 'Aktor')}
               onClick={() => {
-                setOccupationFilter('Aktor');
-                setPage(1);
+                setFilters({ occupation: 'Aktor', page: '1' });
               }}
             >
               Aktor
@@ -309,7 +326,7 @@ export default function Persons() {
             totalPages={data.totalPages ?? 1}
             total={data.total}
             label="pemeran"
-            onPageChange={setPage}
+            onPageChange={(next) => setFilter('page', String(next))}
           />
         </>
       )}

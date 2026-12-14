@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Building2, Users } from 'lucide-react';
@@ -19,6 +19,10 @@ import {
   PageHeader,
 } from '../components/ui';
 import Pagination from '../components/Pagination';
+import { parsePageParam, useUrlFilters } from '../lib/urlFilters';
+
+/** Default filter URL (v1.8.10): tanpa param = semua. */
+const ORGANIZATION_FILTER_DEFAULTS = { work: '', page: '1' };
 
 const PAGE_LIMIT = 12;
 
@@ -108,7 +112,10 @@ function OrganizationCard({
                       className="aspect-[3/4] w-5 shrink-0 rounded-md object-cover object-top"
                     />
                   ) : (
-                    <span aria-hidden="true" className="flex aspect-[3/4] w-5 shrink-0 items-center justify-center rounded-md bg-muted text-[10px] font-bold text-[rgb(var(--color-text-muted))]">
+                    <span
+                      aria-hidden="true"
+                      className="flex aspect-[3/4] w-5 shrink-0 items-center justify-center rounded-md bg-muted text-[10px] font-bold text-[rgb(var(--color-text-muted))]"
+                    >
                       {initials(member.name)}
                     </span>
                   )}
@@ -149,16 +156,26 @@ function OrganizationCard({
 export default function Organizations() {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [workId, setWorkId] = useState('');
-  const [page, setPage] = useState(1);
+  // Filter di URL (v1.8.10, pola tab Perpustakaan) — BACK/FORWARD
+  // mengembalikan filter yang sama.
+  const { values: urlFilters, setFilter, setFilters } = useUrlFilters(ORGANIZATION_FILTER_DEFAULTS);
+  const workId = urlFilters.work;
+  const page = parsePageParam(urlFilters.page);
 
+  const prevSearchRef = useRef('');
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim());
-      setPage(1);
+      const next = search.trim();
+      setDebouncedSearch(next);
+      // Reset halaman hanya bila kata kunci benar-benar berubah —
+      // bukan saat mount (URL ?page= boleh dibawa dari link/BACK).
+      if (next !== prevSearchRef.current) {
+        prevSearchRef.current = next;
+        setFilter('page', '1');
+      }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [search]);
+  }, [search, setFilter]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ['organizations', debouncedSearch, workId, page],
@@ -217,8 +234,7 @@ export default function Organizations() {
             className={selectClass}
             value={workId}
             onChange={(event) => {
-              setWorkId(event.target.value);
-              setPage(1);
+              setFilters({ work: event.target.value, page: '1' });
             }}
           >
             <option value="">Semua karya</option>
@@ -282,7 +298,7 @@ export default function Organizations() {
             totalPages={data.totalPages ?? 1}
             total={data.total}
             label="organisasi"
-            onPageChange={setPage}
+            onPageChange={(next) => setFilter('page', String(next))}
           />
         </>
       )}

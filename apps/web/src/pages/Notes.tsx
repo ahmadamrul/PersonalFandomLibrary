@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { NotebookPen, Plus } from 'lucide-react';
@@ -12,6 +12,10 @@ import {
 import { useWorkOptions } from '../lib/knowledge';
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
 import Pagination from '../components/Pagination';
+import { parsePageParam, useUrlFilters } from '../lib/urlFilters';
+
+/** Default filter URL (v1.8.10): tanpa param = semua. */
+const NOTE_FILTER_DEFAULTS = { type: '', work: '', page: '1' };
 
 const PAGE_LIMIT = 12;
 
@@ -21,17 +25,27 @@ const selectClass =
 export default function Notes() {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [entityType, setEntityType] = useState('');
-  const [workId, setWorkId] = useState('');
-  const [page, setPage] = useState(1);
+  // Filter di URL (v1.8.10, pola tab Perpustakaan) — BACK/FORWARD
+  // mengembalikan filter yang sama.
+  const { values: urlFilters, setFilter, setFilters } = useUrlFilters(NOTE_FILTER_DEFAULTS);
+  const entityType = urlFilters.type;
+  const workId = urlFilters.work;
+  const page = parsePageParam(urlFilters.page);
 
+  const prevSearchRef = useRef('');
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim());
-      setPage(1);
+      const next = search.trim();
+      setDebouncedSearch(next);
+      // Reset halaman hanya bila kata kunci benar-benar berubah —
+      // bukan saat mount (URL ?page= boleh dibawa dari link/BACK).
+      if (next !== prevSearchRef.current) {
+        prevSearchRef.current = next;
+        setFilter('page', '1');
+      }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [search]);
+  }, [search, setFilter]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ['notes', debouncedSearch, entityType, workId, page],
@@ -78,8 +92,7 @@ export default function Notes() {
           className={selectClass}
           value={entityType}
           onChange={(event) => {
-            setEntityType(event.target.value);
-            setPage(1);
+            setFilters({ type: event.target.value, page: '1' });
           }}
         >
           <option value="">Semua jenis</option>
@@ -94,8 +107,7 @@ export default function Notes() {
           className={selectClass}
           value={workId}
           onChange={(event) => {
-            setWorkId(event.target.value);
-            setPage(1);
+            setFilters({ work: event.target.value, page: '1' });
           }}
         >
           <option value="">Semua karya</option>
@@ -162,7 +174,7 @@ export default function Notes() {
             totalPages={data.totalPages ?? 1}
             total={data.total}
             label="catatan"
-            onPageChange={setPage}
+            onPageChange={(next) => setFilter('page', String(next))}
           />
         </>
       )}

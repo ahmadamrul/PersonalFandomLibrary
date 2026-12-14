@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Lightbulb, Plus } from 'lucide-react';
@@ -6,6 +6,10 @@ import { THEORY_STATUSES, type TheoryStatus } from '@pfl/shared';
 import { listTheories, linkedWorkTitle, theoryStatusMeta, useWorkOptions } from '../lib/knowledge';
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
 import Pagination from '../components/Pagination';
+import { parsePageParam, useUrlFilters } from '../lib/urlFilters';
+
+/** Default filter URL (v1.8.10): tanpa param = semua. */
+const THEORY_FILTER_DEFAULTS = { work: '', status: '', page: '1' };
 
 const PAGE_LIMIT = 12;
 
@@ -19,17 +23,27 @@ function statusLabel(status: TheoryStatus): string {
 export default function Theories() {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [workId, setWorkId] = useState('');
-  const [status, setStatus] = useState('');
-  const [page, setPage] = useState(1);
+  // Filter di URL (v1.8.10, pola tab Perpustakaan) — BACK/FORWARD
+  // mengembalikan filter yang sama.
+  const { values: urlFilters, setFilter, setFilters } = useUrlFilters(THEORY_FILTER_DEFAULTS);
+  const workId = urlFilters.work;
+  const status = urlFilters.status;
+  const page = parsePageParam(urlFilters.page);
 
+  const prevSearchRef = useRef('');
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim());
-      setPage(1);
+      const next = search.trim();
+      setDebouncedSearch(next);
+      // Reset halaman hanya bila kata kunci benar-benar berubah —
+      // bukan saat mount (URL ?page= boleh dibawa dari link/BACK).
+      if (next !== prevSearchRef.current) {
+        prevSearchRef.current = next;
+        setFilter('page', '1');
+      }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [search]);
+  }, [search, setFilter]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ['theories', debouncedSearch, workId, status, page],
@@ -75,8 +89,7 @@ export default function Theories() {
           className={selectClass}
           value={workId}
           onChange={(event) => {
-            setWorkId(event.target.value);
-            setPage(1);
+            setFilters({ work: event.target.value, page: '1' });
           }}
         >
           <option value="">Semua karya</option>
@@ -91,8 +104,7 @@ export default function Theories() {
           className={selectClass}
           value={status}
           onChange={(event) => {
-            setStatus(event.target.value);
-            setPage(1);
+            setFilters({ status: event.target.value, page: '1' });
           }}
         >
           <option value="">Semua status</option>
@@ -156,7 +168,7 @@ export default function Theories() {
             totalPages={data.totalPages ?? 1}
             total={data.total}
             label="teori"
-            onPageChange={setPage}
+            onPageChange={(next) => setFilter('page', String(next))}
           />
         </>
       )}

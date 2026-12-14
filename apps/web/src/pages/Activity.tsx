@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { parsePageParam, useUrlFilters } from '../lib/urlFilters';
 import { useQuery } from '@tanstack/react-query';
 import { History } from 'lucide-react';
 import Pagination from '../components/Pagination';
@@ -19,9 +19,15 @@ const ENTITY_TYPES = [
   'attachment',
 ] as const;
 
+/** Default filter URL Log Aktivitas (v1.8.10, menempel di ?tab=aktivitas). */
+const ACTIVITY_FILTER_DEFAULTS = { activityType: '', activityPage: '1' };
+
 export default function Activity({ embedded = false }: { embedded?: boolean }) {
-  const [entityType, setEntityType] = useState('');
-  const [page, setPage] = useState(1);
+  // Filter di URL (v1.8.10, pola tab Perpustakaan) — BACK/FORWARD
+  // mengembalikan filter yang sama.
+  const { values: urlFilters, setFilter, setFilters } = useUrlFilters(ACTIVITY_FILTER_DEFAULTS);
+  const entityType = urlFilters.activityType;
+  const page = parsePageParam(urlFilters.activityPage);
 
   const { data, isPending, isError, error } = useQuery({
     queryKey: ['activity', entityType, page],
@@ -48,8 +54,7 @@ export default function Activity({ embedded = false }: { embedded?: boolean }) {
             aria-label="Filter tipe entitas"
             value={entityType}
             onChange={(event) => {
-              setEntityType(event.target.value);
-              setPage(1);
+              setFilters({ activityType: event.target.value, activityPage: '1' });
             }}
             className="rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent"
           >
@@ -114,7 +119,7 @@ export default function Activity({ embedded = false }: { embedded?: boolean }) {
             totalPages={Math.max(data.totalPages, 1)}
             total={data.total}
             label="aktivitas"
-            onPageChange={setPage}
+            onPageChange={(next) => setFilter('activityPage', String(next))}
           />
         </>
       )}

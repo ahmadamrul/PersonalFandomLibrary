@@ -15,6 +15,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.8.10',
+    date: '2026-12-14',
+    changes: [
+      'BUG filter list hilang setelah BACK (laporan user 14 Des 2026): di halaman Karakter, klik toggle "Favorit" → list jadi 3 karakter, tapi URL tetap /characters; buka 1 karakter lalu BACK → filter reset ke "Semua (63)". Akar masalah: filter Karakter hanya hidup di state halaman, tidak ditulis ke URL — saat BACK, halaman me-mount ulang dari state awal. Perpustakaan tidak kena karena tab-nya sudah sinkron ke URL (?tab=drama). Perbaikan: SEMUA halaman list kini memakai pola yang sama lewat hook bersama lib/urlFilters.ts — filter/tab ditulis ke query param (replace, seperti Library) sehingga URL jadi sumber kebenaran dan BACK/FORWARD browser mengembalikan filter yang sama. Karakter: ?favorite=true + ?media= + ?work= + ?page=; Pemeran: ?tab=favorit + ?occupation=Aktris|Aktor + ?page=; List Saya: ?media= + ?country= (?status= sudah dari URL sejak awal); Ranking: ?media= + ?sort=personal|external; Wiki: ?media= + ?work= + ?country= + ?sort= + ?page=; Catatan (?type=), Teori (?status=), Diskusi, Lokasi, Organisasi, Semesta, Linimasa (?universe=): ?work= + ?page=; Log Aktivitas + Log (tab Pengaturan): ?activityType=/?activityPage= dan ?logKind=/?logType=/?logPage=. Perilaku filter itu sendiri tidak diubah — hanya cara state-nya disimpan/dibaca; pencarian teks tetap lokal seperti di Perpustakaan, dan param ?favorite= diabaikan di build publik (favorit itu data pribadi). Test regresi v1810-url-filters.test.tsx (5 test, MemoryRouter beneran): Favorit Karakter menulis ?favorite=true lalu BACK filter tetap terpilih, deep link ?favorite=true langsung terfilter, tab Favorit Pemeran + pemisah Aktris menulis ?tab=favorit&occupation=Aktris lalu BACK tetap terpilih, chip Manhwa Wiki menulis ?media=manhwa lalu BACK tetap terpilih. Tanpa migrasi database dan tanpa script apply — cukup deploy seperti biasa.',
+    ],
+  },
+  {
     version: '1.8.9',
     date: '2026-12-14',
     changes: [

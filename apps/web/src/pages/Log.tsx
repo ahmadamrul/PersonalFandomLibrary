@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { parsePageParam, useUrlFilters } from '../lib/urlFilters';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ScrollText } from 'lucide-react';
@@ -178,10 +179,20 @@ type FeedItem =
   | { type: 'activity'; at: number; entry: ActivityEntry }
   | { type: 'milestone'; at: number; version: string; date: string; changes: string[] };
 
+/** Default filter URL Log (v1.8.10, menempel di ?tab=log). */
+const LOG_FILTER_DEFAULTS = { logKind: '', logType: '', logPage: '1' };
+
+const LOG_KINDS: ReadonlyArray<LogKind> = ['penambahan', 'edit', 'penghapusan', 'rilis'];
+
 export default function Log({ embedded = false }: { embedded?: boolean }) {
-  const [kind, setKind] = useState<'' | LogKind>('');
-  const [entityType, setEntityType] = useState('');
-  const [page, setPage] = useState(1);
+  // Filter di URL (v1.8.10, pola tab Perpustakaan) — BACK/FORWARD
+  // mengembalikan filter yang sama.
+  const { values: urlFilters, setFilter, setFilters } = useUrlFilters(LOG_FILTER_DEFAULTS);
+  const kind: '' | LogKind = LOG_KINDS.includes(urlFilters.logKind as LogKind)
+    ? (urlFilters.logKind as LogKind)
+    : '';
+  const entityType = urlFilters.logType;
+  const page = parsePageParam(urlFilters.logPage);
 
   const activityQuery = useQuery({
     queryKey: ['log-activity', kind, entityType, page],
@@ -255,8 +266,7 @@ export default function Log({ embedded = false }: { embedded?: boolean }) {
             aria-label="Filter jenis log"
             value={kind}
             onChange={(event) => {
-              setKind(event.target.value as '' | LogKind);
-              setPage(1);
+              setFilters({ logKind: event.target.value, logPage: '1' });
             }}
             className="rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent"
           >
@@ -273,8 +283,7 @@ export default function Log({ embedded = false }: { embedded?: boolean }) {
             aria-label="Filter tipe entitas log"
             value={entityType}
             onChange={(event) => {
-              setEntityType(event.target.value);
-              setPage(1);
+              setFilters({ logType: event.target.value, logPage: '1' });
             }}
             className="rounded-md border border-[rgb(var(--color-border))] bg-surface px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent"
           >
@@ -339,7 +348,7 @@ export default function Log({ embedded = false }: { embedded?: boolean }) {
           <button
             type="button"
             disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
+            onClick={() => setFilter('logPage', String(Math.max(1, page - 1)))}
             className="font-medium text-accent hover:underline disabled:opacity-50"
           >
             Sebelumnya
@@ -350,7 +359,7 @@ export default function Log({ embedded = false }: { embedded?: boolean }) {
           <button
             type="button"
             disabled={page >= totalPages}
-            onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+            onClick={() => setFilter('logPage', String(Math.min(totalPages, page + 1)))}
             className="font-medium text-accent hover:underline disabled:opacity-50"
           >
             Berikutnya

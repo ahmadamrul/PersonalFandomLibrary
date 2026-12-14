@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { MapPin } from 'lucide-react';
 import { listLocations, linkedWorkTitle, useWorkOptions } from '../lib/knowledge';
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
 import Pagination from '../components/Pagination';
+import { parsePageParam, useUrlFilters } from '../lib/urlFilters';
+
+/** Default filter URL (v1.8.10): tanpa param = semua. */
+const LOCATION_FILTER_DEFAULTS = { work: '', page: '1' };
 
 const PAGE_LIMIT = 12;
 
@@ -14,16 +18,26 @@ const selectClass =
 export default function Locations() {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [workId, setWorkId] = useState('');
-  const [page, setPage] = useState(1);
+  // Filter di URL (v1.8.10, pola tab Perpustakaan) — BACK/FORWARD
+  // mengembalikan filter yang sama.
+  const { values: urlFilters, setFilter, setFilters } = useUrlFilters(LOCATION_FILTER_DEFAULTS);
+  const workId = urlFilters.work;
+  const page = parsePageParam(urlFilters.page);
 
+  const prevSearchRef = useRef('');
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim());
-      setPage(1);
+      const next = search.trim();
+      setDebouncedSearch(next);
+      // Reset halaman hanya bila kata kunci benar-benar berubah —
+      // bukan saat mount (URL ?page= boleh dibawa dari link/BACK).
+      if (next !== prevSearchRef.current) {
+        prevSearchRef.current = next;
+        setFilter('page', '1');
+      }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [search]);
+  }, [search, setFilter]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ['locations', debouncedSearch, workId, page],
@@ -58,8 +72,7 @@ export default function Locations() {
           className={selectClass}
           value={workId}
           onChange={(event) => {
-            setWorkId(event.target.value);
-            setPage(1);
+            setFilters({ work: event.target.value, page: '1' });
           }}
         >
           <option value="">Semua karya</option>
@@ -97,7 +110,10 @@ export default function Locations() {
             {data.items.map((location) => {
               const workTitle = location.workTitle ?? linkedWorkTitle(location, works);
               return (
-                <Card key={location.id} className="flex h-full flex-col transition-shadow hover:shadow-md">
+                <Card
+                  key={location.id}
+                  className="flex h-full flex-col transition-shadow hover:shadow-md"
+                >
                   <div className="flex items-start gap-3">
                     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-muted text-[rgb(var(--color-text-muted))]">
                       <MapPin className="h-5 w-5" aria-hidden="true" />
@@ -147,7 +163,7 @@ export default function Locations() {
             totalPages={data.totalPages ?? 1}
             total={data.total}
             label="lokasi"
-            onPageChange={setPage}
+            onPageChange={(next) => setFilter('page', String(next))}
           />
         </>
       )}

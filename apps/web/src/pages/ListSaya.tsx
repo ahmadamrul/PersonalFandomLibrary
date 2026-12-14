@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ListChecks, Minus, Plus } from 'lucide-react';
@@ -29,6 +29,7 @@ import MediaFilter from '../components/MediaFilter';
 import { COUNTRY_OPTIONS, formatMediaCountryLabel } from '../lib/labels';
 import StarRating from '../components/StarRating';
 import { Button, Card, EmptyState, PageHeader } from '../components/ui';
+import { useUrlFilters } from '../lib/urlFilters';
 
 /**
  * List Saya (v1.8.0, privat) — menyerap halaman Tracker lama:
@@ -39,16 +40,23 @@ import { Button, Card, EmptyState, PageHeader } from '../components/ui';
  * Route lama /tracker redirect ke sini.
  */
 
+/** Default filter URL List Saya (v1.8.10): tanpa param = semua. */
+const LIST_FILTER_DEFAULTS = { media: '', country: '' };
+
 const selectClass =
   'min-h-11 rounded-md border border-[rgb(var(--color-border))] bg-surface px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-accent';
 
 export default function ListSaya() {
-  // Filter awal dari URL (klik ringkasan status/media di Dasbor):
-  // /list?status=reading, /list?media=manhwa.
+  // Filter dari URL: /list?status=reading, /list?media=manhwa
+  // (klik ringkasan status/media di Dasbor). Media + negara kini
+  // DITULIS ke URL (v1.8.10, pola tab Perpustakaan) — BACK/FORWARD
+  // mengembalikan filter yang sama; `status` sudah dibaca dari URL
+  // sejak awal dan tidak diubah halaman ini.
   const [searchParams] = useSearchParams();
-  const [media, setMedia] = useState(searchParams.get('media') ?? '');
+  const { values: urlFilters, setFilter } = useUrlFilters(LIST_FILTER_DEFAULTS);
+  const media = urlFilters.media;
   const statusFilter = searchParams.get('status') ?? '';
-  const [country, setCountry] = useState(searchParams.get('country') ?? '');
+  const country = urlFilters.country;
   const queryClient = useQueryClient();
 
   const worksQuery = useQuery({
@@ -119,12 +127,16 @@ export default function ListSaya() {
       />
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
-        <MediaFilter options={mediaFilterOptions(works)} value={media} onChange={setMedia} />
+        <MediaFilter
+          options={mediaFilterOptions(works)}
+          value={media}
+          onChange={(next) => setFilter('media', next)}
+        />
         <select
           aria-label="Filter negara asal"
           className={selectClass}
           value={country}
-          onChange={(event) => setCountry(event.target.value)}
+          onChange={(event) => setFilter('country', event.target.value)}
         >
           <option value="">Semua negara</option>
           {COUNTRY_OPTIONS.map((option) => (

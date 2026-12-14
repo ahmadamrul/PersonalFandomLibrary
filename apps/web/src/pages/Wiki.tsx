@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { BookOpen, Plus } from 'lucide-react';
@@ -12,6 +12,10 @@ import { MEDIA_TYPES } from '@pfl/shared';
 import MediaFilter from '../components/MediaFilter';
 import { mediaFilterOptionsFromCounts } from '../lib/mediaFilter';
 import { COUNTRY_OPTIONS, formatMediaTypeLabel } from '../lib/labels';
+import { parsePageParam, useUrlFilters } from '../lib/urlFilters';
+
+/** Default filter URL halaman Wiki (v1.8.10): tanpa param = semua. */
+const WIKI_FILTER_DEFAULTS = { media: '', work: '', country: '', sort: 'newest', page: '1' };
 
 const PAGE_LIMIT = 12;
 
@@ -28,8 +32,9 @@ function excerpt(markdown: string, length = 160): string {
     .trim()
     // Ringkasan lama "Tipe: manhwa" tampil Title Case "Tipe: Manhwa"
     // (bulk-fix markdown-nya sendiri dikerjakan sisi API).
-    .replace(/Tipe:\s*([a-z]+(?:_[a-z]+)*)/gi, (_match, type: string) =>
-      `Tipe: ${formatMediaTypeLabel(type.toLowerCase())}`,
+    .replace(
+      /Tipe:\s*([a-z]+(?:_[a-z]+)*)/gi,
+      (_match, type: string) => `Tipe: ${formatMediaTypeLabel(type.toLowerCase())}`,
     );
   return plain.length > length ? `${plain.slice(0, length)}…` : plain;
 }
@@ -37,19 +42,31 @@ function excerpt(markdown: string, length = 160): string {
 export default function Wiki() {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [workId, setWorkId] = useState('');
-  const [mediaType, setMediaType] = useState('');
-  const [country, setCountry] = useState('');
-  const [sort, setSort] = useState<'newest' | 'oldest' | 'title'>('newest');
-  const [page, setPage] = useState(1);
+  // Filter di URL (v1.8.10, pola tab Perpustakaan): media, karya,
+  // negara, urutan + halaman — BACK/FORWARD mengembalikan filter
+  // yang sama.
+  const { values: urlFilters, setFilter, setFilters } = useUrlFilters(WIKI_FILTER_DEFAULTS);
+  const workId = urlFilters.work;
+  const mediaType = urlFilters.media;
+  const country = urlFilters.country;
+  const sort: 'newest' | 'oldest' | 'title' =
+    urlFilters.sort === 'oldest' || urlFilters.sort === 'title' ? urlFilters.sort : 'newest';
+  const page = parsePageParam(urlFilters.page);
 
+  const prevSearchRef = useRef('');
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim());
-      setPage(1);
+      const next = search.trim();
+      setDebouncedSearch(next);
+      // Reset halaman hanya bila kata kunci benar-benar berubah —
+      // bukan saat mount (URL ?page= boleh dibawa dari link/BACK).
+      if (next !== prevSearchRef.current) {
+        prevSearchRef.current = next;
+        setFilter('page', '1');
+      }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [search]);
+  }, [search, setFilter]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ['wiki', debouncedSearch, workId, mediaType, country, sort, page],
@@ -109,8 +126,7 @@ export default function Wiki() {
           )}
           value={mediaType}
           onChange={(next) => {
-            setMediaType(next);
-            setPage(1);
+            setFilters({ media: next, page: '1' });
           }}
         />
       </div>
@@ -130,8 +146,7 @@ export default function Wiki() {
           className={selectClass}
           value={workId}
           onChange={(event) => {
-            setWorkId(event.target.value);
-            setPage(1);
+            setFilters({ work: event.target.value, page: '1' });
           }}
         >
           <option value="">Semua karya</option>
@@ -146,8 +161,7 @@ export default function Wiki() {
           className={selectClass}
           value={country}
           onChange={(event) => {
-            setCountry(event.target.value);
-            setPage(1);
+            setFilters({ country: event.target.value, page: '1' });
           }}
         >
           <option value="">Semua negara</option>
@@ -162,8 +176,7 @@ export default function Wiki() {
           className={selectClass}
           value={sort}
           onChange={(event) => {
-            setSort(event.target.value as 'newest' | 'oldest' | 'title');
-            setPage(1);
+            setFilters({ sort: event.target.value, page: '1' });
           }}
         >
           <option value="newest">Terbaru</option>
@@ -261,7 +274,7 @@ export default function Wiki() {
             totalPages={data.totalPages ?? 1}
             total={data.total}
             label="halaman"
-            onPageChange={setPage}
+            onPageChange={(next) => setFilter('page', String(next))}
           />
         </>
       )}

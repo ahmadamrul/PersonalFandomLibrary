@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { History, Users } from 'lucide-react';
@@ -14,6 +14,10 @@ import { formatLabel } from '../lib/labels';
 import { SpoilerBadge, SpoilerContent, VerificationBadge } from '../components/Spoiler';
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Spinner } from '../components/ui';
 import Pagination from '../components/Pagination';
+import { parsePageParam, useUrlFilters } from '../lib/urlFilters';
+
+/** Default filter URL (v1.8.10): tanpa param = semua. */
+const TIMELINE_FILTER_DEFAULTS = { universe: '', work: '', page: '1' };
 
 const PAGE_LIMIT = 20;
 
@@ -33,17 +37,27 @@ function initials(name: string): string {
 export default function Timeline() {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [universeId, setUniverseId] = useState('');
-  const [workId, setWorkId] = useState('');
-  const [page, setPage] = useState(1);
+  // Filter di URL (v1.8.10, pola tab Perpustakaan) — BACK/FORWARD
+  // mengembalikan filter yang sama.
+  const { values: urlFilters, setFilter, setFilters } = useUrlFilters(TIMELINE_FILTER_DEFAULTS);
+  const universeId = urlFilters.universe;
+  const workId = urlFilters.work;
+  const page = parsePageParam(urlFilters.page);
 
+  const prevSearchRef = useRef('');
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim());
-      setPage(1);
+      const next = search.trim();
+      setDebouncedSearch(next);
+      // Reset halaman hanya bila kata kunci benar-benar berubah —
+      // bukan saat mount (URL ?page= boleh dibawa dari link/BACK).
+      if (next !== prevSearchRef.current) {
+        prevSearchRef.current = next;
+        setFilter('page', '1');
+      }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [search]);
+  }, [search, setFilter]);
 
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ['events', debouncedSearch, universeId, workId, page],
@@ -99,8 +113,7 @@ export default function Timeline() {
             className={selectClass}
             value={universeId}
             onChange={(event) => {
-              setUniverseId(event.target.value);
-              setPage(1);
+              setFilters({ universe: event.target.value, page: '1' });
             }}
           >
             <option value="">Semua semesta</option>
@@ -120,8 +133,7 @@ export default function Timeline() {
             className={selectClass}
             value={workId}
             onChange={(event) => {
-              setWorkId(event.target.value);
-              setPage(1);
+              setFilters({ work: event.target.value, page: '1' });
             }}
           >
             <option value="">Semua karya</option>
@@ -208,7 +220,10 @@ export default function Timeline() {
                     {event.workTitle || event.universeName ? (
                       <p className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-xs text-[rgb(var(--color-text-muted))]">
                         {event.workTitle && event.workId ? (
-                          <Link to={`/library/${event.workId}`} className="font-medium hover:underline">
+                          <Link
+                            to={`/library/${event.workId}`}
+                            className="font-medium hover:underline"
+                          >
                             {event.workTitle}
                           </Link>
                         ) : null}
@@ -252,7 +267,10 @@ export default function Timeline() {
                                     className="aspect-[3/4] w-5 shrink-0 rounded-md object-cover object-top"
                                   />
                                 ) : (
-                                  <span aria-hidden="true" className="flex aspect-[3/4] w-5 shrink-0 items-center justify-center rounded-md bg-muted text-[10px] font-bold text-[rgb(var(--color-text-muted))]">
+                                  <span
+                                    aria-hidden="true"
+                                    className="flex aspect-[3/4] w-5 shrink-0 items-center justify-center rounded-md bg-muted text-[10px] font-bold text-[rgb(var(--color-text-muted))]"
+                                  >
                                     {initials(name)}
                                   </span>
                                 )}
@@ -298,7 +316,7 @@ export default function Timeline() {
               totalPages={data.totalPages ?? 1}
               total={data.total}
               label="peristiwa"
-              onPageChange={setPage}
+              onPageChange={(next) => setFilter('page', String(next))}
             />
           ) : null}
         </>

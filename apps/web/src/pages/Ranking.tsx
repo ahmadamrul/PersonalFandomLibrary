@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Trophy } from 'lucide-react';
@@ -23,6 +23,7 @@ import { formatMediaCountryLabel } from '../lib/labels';
 import StarRating from '../components/StarRating';
 import { Badge, Button, Card, EmptyState, PageHeader } from '../components/ui';
 import { cn } from '../lib/utils';
+import { useUrlFilters } from '../lib/urlFilters';
 
 /**
  * Ranking (v1.8.0, privat) — peringkat karya dari rating personal
@@ -98,9 +99,15 @@ function WorkRow({
   );
 }
 
+/** Default filter URL Ranking (v1.8.10): tanpa param = semua. */
+const RANKING_FILTER_DEFAULTS = { media: '', sort: 'personal' };
+
 export default function Ranking() {
-  const [media, setMedia] = useState('');
-  const [sort, setSort] = useState<RankingSort>('personal');
+  // Filter media + urutan di URL (v1.8.10, pola tab Perpustakaan) —
+  // BACK/FORWARD mengembalikan filter yang sama.
+  const { values: urlFilters, setFilter } = useUrlFilters(RANKING_FILTER_DEFAULTS);
+  const media = urlFilters.media;
+  const sort: RankingSort = urlFilters.sort === 'external' ? 'external' : 'personal';
 
   const worksQuery = useQuery({
     queryKey: ['works', 'all'],
@@ -155,7 +162,11 @@ export default function Ranking() {
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <MediaFilter options={mediaFilterOptions(works)} value={media} onChange={setMedia} />
+        <MediaFilter
+          options={mediaFilterOptions(works)}
+          value={media}
+          onChange={(next) => setFilter('media', next)}
+        />
         <div className="ml-auto flex gap-2" role="group" aria-label="Urutan ranking">
           {(
             [
@@ -167,7 +178,7 @@ export default function Ranking() {
               key={option.value}
               type="button"
               aria-pressed={sort === option.value}
-              onClick={() => setSort(option.value)}
+              onClick={() => setFilter('sort', option.value)}
               className={cn(
                 'min-h-11 rounded-full border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                 sort === option.value
