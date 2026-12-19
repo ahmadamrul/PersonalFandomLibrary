@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, History } from 'lucide-react';
+import { History } from 'lucide-react';
 import {
   getEvent,
   importanceLabel,
@@ -12,6 +12,7 @@ import { SpoilerBadge, SpoilerContent, VerificationBadge } from '../components/S
 import { resolvePortraitSrc } from '../lib/covers';
 import { formatLabel } from '../lib/labels';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
+import BackButton from '../components/BackButton';
 
 export default function EventDetail() {
   const { id } = useParams<{ id: string }>();
@@ -60,13 +61,7 @@ export default function EventDetail() {
     <div className="mx-auto w-full min-w-0 max-w-4xl">
       <PageHeader
         title={event.title}
-        actions={
-          <Link to="/timeline">
-            <Button variant="ghost">
-              <ArrowLeft className="h-4 w-4" /> Semua Peristiwa
-            </Button>
-          </Link>
-        }
+        actions={<BackButton fallbackTo="/timeline" />}
       />
 
       <div className="mb-4 flex flex-wrap gap-1.5">

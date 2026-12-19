@@ -10,6 +10,7 @@ import {
   externalReferences,
   genres,
   tags,
+  workCompletenessMarks,
   workGenres,
   workTags,
   works,
@@ -17,6 +18,7 @@ import {
   type Work,
 } from '../db/schema.js';
 import { logActivity, logEntityChange } from '../lib/activity.js';
+import { getWorkCompleteness, isMarkableCode, MARKABLE_CODES } from '../lib/completeness.js';
 import { MEDIA_TYPE_VALUES } from '../lib/media-types.js';
 import {
   ORIGIN_COUNTRY_VALUES,
@@ -330,6 +332,19 @@ export function worksRoutes(app: FastifyInstance): void {
     };
   });
 
+  // Laporan kelengkapan karya (aturan-upload.md): butir WAJIB yang
+  // belum terpenuhi + peringatan yang tercatat eksplisit. GET publik
+  // (prefix /api/works lolos guard publik) — isinya data wiki biasa.
+  app.get('/api/works/:id/completeness', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const report = await getWorkCompleteness(id);
+    if (report === null) {
+      sendError(reply, 404, 'NOT_FOUND', `work ${id} not found`);
+      return;
+    }
+    return report;
+  });
+
   // Characters of one work, with their role in that work — the data
   // behind the per-work wiki tab (grouped Main / Supporting / NPC).
   // Ordered main first, then supporting, then npc, then by name. A NULL
@@ -453,6 +468,189 @@ export function worksRoutes(app: FastifyInstance): void {
       tags: await findWorkTags(id),
       genres: await findWorkGenres(id),
     });
+  });
+
+  // Tandai karya selesai (aturan-upload.md): karya baru boleh dibuat
+  // sebagai draf lewat POST /api/works, tapi baru boleh dinyatakan
+  // selesai setelah lolos SEMUA butir WAJIB. Yang belum lengkap
+  // DITOLAK 422 INCOMPLETE_WORK dengan daftar kekurangan yang persis
+  // (bukan sekadar "belum lengkap") — pemanggil tahu apa saja yang
+  // harus dilengkapi. Peringatan (warnings) dicatat tapi tidak
+  // memblokir. Karya yang lolos dicatat di activity log.
+  app.post('/api/works/:id/complete', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const report = await getWorkCompleteness(id);
+    if (report === null) {
+      sendError(reply, 404, 'NOT_FOUND', `work ${id} not found`);
+      return;
+    }
+    if (report.missing.length > 0) {
+      const summary = report.missing.map((item) => item.message).join('; ');
+      return reply.status(422).send({
+        error: {
+          code: 'INCOMPLETE_WORK',
+          message: `karya belum lengkap (${report.missing.length} kekurangan): ${summary}`,
+        },
+        missing: report.missing,
+        accepted: report.accepted,
+        warnings: report.warnings,
+      });
+    }
+    await logActivity('work.complete', 'work', id, {
+      title: report.title,
+      mediaType: report.mediaType,
+      warnings: report.warnings.length,
+      accepted: report.accepted.length,
+    });
+    return report;
+  });
+
+  // Tanda "sudah dicari, tidak ketemu" (aturan-upload.md §7): jalan
+  // lolos eksplisit PER BUTIR untuk kekurangan yang memang hasil
+  // pencarian eksternal (sosmed + foto). Satu POST = satu butir
+  // (code + subjectId) — TIDAK ada tombol "lewati semua". Tanda hanya
+  // bisa dibuat untuk butir yang (a) kodenya ada di MARKABLE_CODES dan
+  // (b) saat ini benar-benar ada di laporan `missing` karya itu —
+  // jadi tidak bisa menandai butir yang tidak ada / yang datanya
+  // dipegang penambah karya sendiri. Butir yang ditandai tetap tampil
+  // di laporan sebagai `accepted` (lengkap dengan note), bukan hilang.
+  // Idempotent: menandai butir yang sama lagi mengembalikan tanda yang
+  // sudah ada (200).
+  const completenessMarkSchema = z.object({
+    code: z.string().min(1),
+    subjectId: z.string().min(1).nullable().optional(),
+    note: z.string().max(500).nullable().optional(),
+  });
+  app.post('/api/works/:id/completeness/marks', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const parsed = completenessMarkSchema.safeParse(request.body);
+    if (!parsed.success) {
+      sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
+      return;
+    }
+    const { code, subjectId, note } = parsed.data;
+    if (!isMarkableCode(code)) {
+      sendError(
+        reply,
+        400,
+        'VALIDATION_ERROR',
+        `code ${code} tidak bisa ditandai sudah-dicari-tidak-ketemu — ` +
+          `hanya butir hasil pencarian eksternal yang bisa ditandai: ${[...MARKABLE_CODES].join(', ')}`,
+      );
+      return;
+    }
+    const work = await findWork(id);
+    if (work === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `work ${id} not found`);
+      return;
+    }
+    const subject = subjectId ?? null;
+    // Idempotent: menandai butir yang sama lagi mengembalikan tanda
+    // yang sudah ada (200) — dicek DULU, sebelum pemeriksaan
+    // kekurangan, karena butir yang sudah ditandai tidak lagi muncul
+    // di daftar `missing` laporan.
+    const existingRows = await db
+      .select()
+      .from(workCompletenessMarks)
+      .where(
+        and(
+          eq(workCompletenessMarks.workId, id),
+          eq(workCompletenessMarks.code, code),
+          subject === null
+            ? sql`${workCompletenessMarks.subjectId} IS NULL`
+            : eq(workCompletenessMarks.subjectId, subject),
+        ),
+      )
+      .limit(1);
+    if (existingRows[0] !== undefined) {
+      return existingRows[0];
+    }
+    const report = await getWorkCompleteness(id);
+    if (report === null) {
+      sendError(reply, 404, 'NOT_FOUND', `work ${id} not found`);
+      return;
+    }
+    const issue = report.missing.find(
+      (item) => item.code === code && (item.subjectId ?? null) === subject,
+    );
+    if (issue === undefined) {
+      sendError(
+        reply,
+        400,
+        'VALIDATION_ERROR',
+        `tidak ada kekurangan ${code} yang belum terpenuhi untuk karya ini saat ini`,
+      );
+      return;
+    }
+    const now = Date.now();
+    const markId = randomUUID();
+    await db.insert(workCompletenessMarks).values({
+      id: markId,
+      workId: id,
+      code,
+      subjectId: subject,
+      subjectName: issue.subjectName ?? null,
+      note: note ?? null,
+      createdAt: now,
+    });
+    const created = await db
+      .select()
+      .from(workCompletenessMarks)
+      .where(eq(workCompletenessMarks.id, markId))
+      .limit(1);
+    return reply.status(201).send(created[0]);
+  });
+
+  // Daftar semua tanda sudah-dicari-tidak-ketemu untuk satu karya,
+  // lengkap dengan flag `active` (butirnya masih kosong saat ini) —
+  // tanda yang butirnya sudah terisi (basi) tidak berpengaruh apa-apa
+  // dan bisa dihapus lewat DELETE di bawah.
+  app.get('/api/works/:id/completeness/marks', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const report = await getWorkCompleteness(id);
+    if (report === null) {
+      sendError(reply, 404, 'NOT_FOUND', `work ${id} not found`);
+      return;
+    }
+    const rows = await db
+      .select()
+      .from(workCompletenessMarks)
+      .where(eq(workCompletenessMarks.workId, id))
+      .orderBy(asc(workCompletenessMarks.createdAt));
+    const activeKeys = new Set(
+      report.accepted.map((item) => item.markId),
+    );
+    return {
+      items: rows.map((row) => ({ ...row, active: activeKeys.has(row.id) })),
+    };
+  });
+
+  // Hapus satu tanda (mis. datanya akhirnya ketemu dan terisi, atau
+  // tanda dibuat keliru). Butirnya kembali memblokir penanda selesai
+  // selama masih kosong.
+  app.delete('/api/works/:id/completeness/marks/:markId', async (request, reply) => {
+    const { id, markId } = request.params as { id: string; markId: string };
+    const work = await findWork(id);
+    if (work === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `work ${id} not found`);
+      return;
+    }
+    const rows = await db
+      .select({ id: workCompletenessMarks.id })
+      .from(workCompletenessMarks)
+      .where(
+        and(
+          eq(workCompletenessMarks.workId, id),
+          eq(workCompletenessMarks.id, markId),
+        ),
+      )
+      .limit(1);
+    if (rows[0] === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `mark ${markId} not found`);
+      return;
+    }
+    await db.delete(workCompletenessMarks).where(eq(workCompletenessMarks.id, markId));
+    return { ok: true };
   });
 
   app.patch('/api/works/:id', async (request, reply) => {

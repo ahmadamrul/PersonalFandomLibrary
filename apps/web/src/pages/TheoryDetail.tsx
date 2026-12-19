@@ -11,6 +11,7 @@ import {
 } from '../lib/knowledge';
 import { SourceInfo, SpoilerBadge, SpoilerContent } from '../components/Spoiler';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
+import BackButton from '../components/BackButton';
 
 export default function TheoryDetail() {
   const { id } = useParams<{ id: string }>();
@@ -74,6 +75,7 @@ export default function TheoryDetail() {
         title={theory.title}
         actions={
           <>
+            <BackButton fallbackTo="/theories" />
             {!editMode ? (
               <Button variant="ghost" onClick={() => setEditMode(true)}>
                 <Pencil className="h-4 w-4" /> Edit

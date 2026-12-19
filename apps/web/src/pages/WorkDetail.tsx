@@ -24,6 +24,7 @@ import type { ProgressStatus } from '@pfl/shared';
 import AttachmentsSection from '../components/AttachmentsSection';
 import ProgressPanel from '../components/ProgressPanel';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
+import BackButton from '../components/BackButton';
 import WorkWikiTab from '../components/WorkWikiTab';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
 import { isCastClickable, listWorkCast } from '../lib/cast';
@@ -407,41 +408,44 @@ export default function WorkDetail({
         title={work.title}
         description={work.originalTitle ? `Judul asli: ${work.originalTitle}` : undefined}
         actions={
-          IS_PUBLIC_BUILD ? undefined : (
-            <>
-              <Link to={`/updates?work=${work.id}`}>
-                <Button variant="ghost">
-                  <BellRing className="h-4 w-4" /> Pantau
-                </Button>
-              </Link>
-              {!editMode ? (
-                <Button variant="ghost" onClick={() => setEditMode(true)}>
-                  <Pencil className="h-4 w-4" /> Edit
-                </Button>
-              ) : (
-                <>
-                  <Link to={`/library/${work.id}/edit`}>
-                    <Button variant="ghost">
-                      <Pencil className="h-4 w-4" /> Edit data
+          <>
+            <BackButton fallbackTo="/library" />
+            {!IS_PUBLIC_BUILD && (
+              <>
+                <Link to={`/updates?work=${work.id}`}>
+                  <Button variant="ghost">
+                    <BellRing className="h-4 w-4" /> Pantau
+                  </Button>
+                </Link>
+                {!editMode ? (
+                  <Button variant="ghost" onClick={() => setEditMode(true)}>
+                    <Pencil className="h-4 w-4" /> Edit
+                  </Button>
+                ) : (
+                  <>
+                    <Link to={`/library/${work.id}/edit`}>
+                      <Button variant="ghost">
+                        <Pencil className="h-4 w-4" /> Edit data
+                      </Button>
+                    </Link>
+                    <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
+                      <Trash2 className="h-4 w-4" /> Hapus
                     </Button>
-                  </Link>
-                  <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
-                    <Trash2 className="h-4 w-4" /> Hapus
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setEditMode(false);
-                      setConfirmingDelete(false);
-                      setConfirmingRemoveCover(false);
-                    }}
-                  >
-                    Selesai
-                  </Button>
-                </>
-              )}
-            </>
-          )
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        setEditMode(false);
+                        setConfirmingDelete(false);
+                        setConfirmingRemoveCover(false);
+                      }}
+                    >
+                      Selesai
+                    </Button>
+                  </>
+                )}
+              </>
+            )}
+          </>
         }
       />
 

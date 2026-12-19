@@ -18,6 +18,7 @@ import { resolveCoverSrc, resolvePortraitSrc } from '../lib/covers';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
 import { applyPersonFavoriteOptimistic, invalidatePersonFavorite } from '../lib/favorites';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
+import BackButton from '../components/BackButton';
 import Gallery from '../components/Gallery';
 import type { GalleryEntityType } from '../lib/gallery';
 
@@ -142,17 +143,20 @@ export default function PersonDetail({
       <PageHeader
         title={person.name}
         actions={
-          renderDetailAdmin || renderSocialsAdmin || renderSocialRowActions ? (
-            editMode ? (
-              <Button variant="ghost" onClick={() => setEditMode(false)}>
-                Selesai
-              </Button>
-            ) : (
-              <Button variant="ghost" onClick={() => setEditMode(true)}>
-                Edit
-              </Button>
-            )
-          ) : undefined
+          <>
+            <BackButton fallbackTo="/persons" />
+            {renderDetailAdmin || renderSocialsAdmin || renderSocialRowActions ? (
+              editMode ? (
+                <Button variant="ghost" onClick={() => setEditMode(false)}>
+                  Selesai
+                </Button>
+              ) : (
+                <Button variant="ghost" onClick={() => setEditMode(true)}>
+                  Edit
+                </Button>
+              )
+            ) : null}
+          </>
         }
       />
       <div className="grid min-w-0 gap-6 md:grid-cols-[240px_minmax(0,1fr)]">

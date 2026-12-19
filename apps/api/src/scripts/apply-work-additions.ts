@@ -30,6 +30,10 @@
 
 import { readFileSync } from 'node:fs';
 import { logActivity } from '../lib/activity.js';
+import { getWorkCompleteness } from '../lib/completeness.js';
+import { db } from '../db/index.js';
+import { works } from '../db/schema.js';
+import { normalizePersonName } from '../lib/person-socials.js';
 import {
   bulkApplyWorkAdditions,
   summarizeWorkAdditionResults,
@@ -83,6 +87,43 @@ console.log(
 );
 if (!dryRun) {
   await logActivity('work_additions_apply', 'works', null, { ...summary, total });
+}
+
+// Laporan kelengkapan (aturan-upload.md): script ini sengaja TIDAK
+// memblokir karya yang belum lengkap — bulk-add sering bertahap
+// (foto/galeri/sosmed menyusul lewat script lain). Tapi kekurangannya
+// WAJIB tercetak di sini supaya tidak ada karya yang diam-diam
+// dianggap selesai: karya baru tetap draf sampai POST
+// /api/works/:id/complete lolos. Dry-run dilewati: barisnya belum ada.
+if (!dryRun) {
+  const allWorks = await db.select({ id: works.id, title: works.title }).from(works);
+  const idByTitle = new Map(allWorks.map((row) => [normalizePersonName(row.title), row.id]));
+  for (const entry of data.works ?? []) {
+    const id = idByTitle.get(normalizePersonName(entry.title));
+    if (id === undefined) continue;
+    const report = await getWorkCompleteness(id);
+    if (report === null) continue;
+    if (report.complete) {
+      const acceptedNote =
+        report.accepted.length > 0
+          ? ` (sudah-dicari-tidak-ketemu: ` +
+            report.accepted.map((item) => item.message).join('; ') +
+            `)`
+          : '';
+      console.log(`lengkap     ${entry.title}${acceptedNote}`);
+    } else {
+      const acceptedNote =
+        report.accepted.length > 0
+          ? `; sudah-dicari-tidak-ketemu: ` +
+            report.accepted.map((item) => item.message).join('; ')
+          : '';
+      console.log(
+        `belum lengkap ${entry.title} — ${report.missing.length} kekurangan: ` +
+          report.missing.map((item) => item.message).join('; ') +
+          acceptedNote,
+      );
+    }
+  }
 }
 if (summary.notFound + summary.failed > 0) {
   process.exitCode = 1;

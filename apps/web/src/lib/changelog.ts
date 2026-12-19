@@ -15,6 +15,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.8.11',
+    date: '2026-12-19',
+    changes: [
+      'Validasi kelengkapan tambah karya (docs/aturan-upload.md, migrasi 0028, tabel work_completeness_marks): endpoint POST /api/works/:id/complete kini menolak karya yang belum lengkap (422 INCOMPLETE_WORK + daftar kekurangan persis) — cover, sinopsis, genre, karakter + foto + galeri min 3 foto, cast minimal 1 dengan 1 main, foto pemeran, filmografi minimal 1 kredit, sosmed terverifikasi untuk main cast; foto dicek file-nya benar ada di storage, bukan cuma path di DB. Butir hasil pencarian eksternal (sosmed + foto apa pun) yang sudah dicari tapi tidak ketemu bisa ditandai per-butir lewat endpoint marks (POST/GET/DELETE /api/works/:id/completeness/marks) supaya tidak memblokir — tandanya tersimpan di DB dan tetap tampil di laporan sebagai diterima-karena-sudah-dicari, dan bisa dicabut (butir kembali memblokir). Yang tidak bisa ditandai: sinopsis/genre/total episode/season/negara asal/karakter dan cast yang belum diisi, dan file yang hilang dari storage (itu kerusakan data). Test completeness.test.ts 10/10.',
+      'Tombol Kembali di semua 11 halaman detail (Karakter, Karya, Wiki, Pemeran, Semesta, Lokasi, Organisasi, Peristiwa, Diskusi, Teori, Catatan): komponen bersama BackButton + helper hasPreviousHistoryEntry — kembali ke history sebelumnya sehingga query filter di URL pulih seperti BACK browser (perilaku v1.8.10 tidak diubah); kalau halaman dibuka langsung tanpa history, fallback ke halaman daftar induknya. Tiga halaman yang sebelumnya punya link Semua ... (Lokasi, Organisasi, Peristiwa) kini memakai tombol yang sama supaya perilaku seragam. Test backButton.test.tsx (7 test); total test web 343/343.',
+    ],
+  },
+  {
     version: '1.8.10',
     date: '2026-12-14',
     changes: [

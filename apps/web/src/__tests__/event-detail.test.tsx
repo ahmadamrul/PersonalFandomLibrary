@@ -110,7 +110,7 @@ describe('EventDetail', () => {
     vi.unstubAllGlobals();
   });
 
-  it('menampilkan data event + peserta dan link balik', async () => {
+  it('menampilkan data event + peserta dan tombol kembali', async () => {
     vi.stubGlobal('fetch', mockFetch());
     renderWithProviders(
       <Routes>
@@ -130,8 +130,9 @@ describe('EventDetail', () => {
     expect(workLink.getAttribute('href')).toBe('/library/overgeared');
     const universeLink = screen.getByRole('link', { name: 'Satisfy' });
     expect(universeLink.getAttribute('href')).toBe('/universes/satisfy-universe');
-    const backLink = screen.getByRole('link', { name: /Semua Peristiwa/ });
-    expect(backLink.getAttribute('href')).toBe('/timeline');
+    // v1.8.11: tautan "Semua Peristiwa" diganti tombol Kembali bersama
+    // (navigate(-1) bila ada history, fallback ke /timeline bila tidak).
+    expect(screen.getByRole('button', { name: 'Kembali' })).toBeInTheDocument();
   });
 
   it('menampilkan EmptyState untuk event yang tidak ada', async () => {

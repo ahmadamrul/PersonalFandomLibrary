@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Building2 } from 'lucide-react';
+import { Building2 } from 'lucide-react';
 import {
   getOrganization,
   linkedWorkTitle,
@@ -9,6 +9,7 @@ import {
 } from '../lib/knowledge';
 import { resolvePortraitSrc } from '../lib/covers';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
+import BackButton from '../components/BackButton';
 
 export default function OrganizationDetail() {
   const { id } = useParams<{ id: string }>();
@@ -74,13 +75,7 @@ export default function OrganizationDetail() {
     <div className="mx-auto w-full min-w-0 max-w-5xl">
       <PageHeader
         title={organization.name}
-        actions={
-          <Link to="/organizations">
-            <Button variant="ghost">
-              <ArrowLeft className="h-4 w-4" /> Semua Organisasi
-            </Button>
-          </Link>
-        }
+        actions={<BackButton fallbackTo="/organizations" />}
       />
 
       <div className="mb-4 flex flex-wrap gap-1.5">

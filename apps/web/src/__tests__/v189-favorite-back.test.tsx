@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import CharacterDetail from '../pages/CharacterDetail';
 import Characters from '../pages/Characters';
 import PersonDetail from '../pages/PersonDetail';
@@ -128,15 +128,6 @@ function LocationDisplay() {
   return <p data-testid="location">{location.pathname}</p>;
 }
 
-function BackButton() {
-  const navigate = useNavigate();
-  return (
-    <button type="button" onClick={() => navigate(-1)}>
-      Kembali
-    </button>
-  );
-}
-
 function pathname() {
   return screen.getByTestId('location').textContent;
 }
@@ -147,7 +138,6 @@ function renderApp(initialEntries: string[]) {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={initialEntries}>
         <LocationDisplay />
-        <BackButton />
         <Routes>
           <Route path="/characters" element={<Characters />} />
           <Route path="/characters/:id" element={<CharacterDetail />} />
@@ -160,6 +150,15 @@ function renderApp(initialEntries: string[]) {
 
 beforeEach(() => {
   vi.unstubAllGlobals();
+  // v1.8.11: klik BACK di test ini memakai tombol Kembali ASLI di
+  // halaman detail (bukan lagi helper simulasi). Tombol itu memakai
+  // navigate(-1) selama window.history.state.idx > 0 — setel di sini
+  // supaya perilakunya sama seperti BACK browser di MemoryRouter.
+  window.history.replaceState({ idx: 1 }, '');
+});
+
+afterEach(() => {
+  window.history.replaceState(null, '');
 });
 
 describe('Favorit karakter — tetap tersimpan setelah navigasi kembali (v1.8.9)', () => {
@@ -310,7 +309,6 @@ describe('Favorit pemeran — tetap tersimpan setelah navigasi kembali (v1.8.9)'
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={initialEntries}>
           <LocationDisplay />
-          <BackButton />
           <Routes>
             <Route path="/persons" element={<Persons />} />
             <Route path="/persons/:id" element={<PersonDetail />} />

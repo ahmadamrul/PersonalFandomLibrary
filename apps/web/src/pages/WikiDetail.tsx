@@ -11,6 +11,7 @@ import Markdown from '../components/Markdown';
 import { CoverImage } from '../components/CoverImage';
 import { GalleryGrid } from '../components/Gallery';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
+import BackButton from '../components/BackButton';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
 
 /** Baris infobox yang hanya tampil bila datanya memang ada. */
@@ -110,51 +111,54 @@ export default function WikiDetail() {
         title={wikiPage.title}
         description={workTitle ? `Terkait: ${workTitle}` : undefined}
         actions={
-          IS_PUBLIC_BUILD ? undefined : (
-            <>
-              {!editMode ? (
-                <Button variant="ghost" onClick={() => setEditMode(true)}>
-                  <Pencil className="h-4 w-4" /> Edit
-                </Button>
-              ) : (
-                <>
-                  <Link to={`/wiki/${wikiPage.id}/edit`}>
-                    <Button variant="ghost">
-                      <Pencil className="h-4 w-4" /> Edit data
-                    </Button>
-                  </Link>
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setEditMode(false);
-                      setConfirmingDelete(false);
-                    }}
-                  >
-                    Selesai
+          <>
+            <BackButton fallbackTo="/wiki" />
+            {!IS_PUBLIC_BUILD && (
+              <>
+                {!editMode ? (
+                  <Button variant="ghost" onClick={() => setEditMode(true)}>
+                    <Pencil className="h-4 w-4" /> Edit
                   </Button>
-                </>
-              )}
-              {editMode &&
-                (confirmingDelete ? (
+                ) : (
                   <>
+                    <Link to={`/wiki/${wikiPage.id}/edit`}>
+                      <Button variant="ghost">
+                        <Pencil className="h-4 w-4" /> Edit data
+                      </Button>
+                    </Link>
                     <Button
-                      variant="danger"
-                      disabled={deleteMutation.isPending}
-                      onClick={() => deleteMutation.mutate()}
+                      variant="ghost"
+                      onClick={() => {
+                        setEditMode(false);
+                        setConfirmingDelete(false);
+                      }}
                     >
-                      Ya, hapus
-                    </Button>
-                    <Button variant="ghost" onClick={() => setConfirmingDelete(false)}>
-                      Batal
+                      Selesai
                     </Button>
                   </>
-                ) : (
-                  <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
-                    <Trash2 className="h-4 w-4" /> Hapus
-                  </Button>
-                ))}
-            </>
-          )
+                )}
+                {editMode &&
+                  (confirmingDelete ? (
+                    <>
+                      <Button
+                        variant="danger"
+                        disabled={deleteMutation.isPending}
+                        onClick={() => deleteMutation.mutate()}
+                      >
+                        Ya, hapus
+                      </Button>
+                      <Button variant="ghost" onClick={() => setConfirmingDelete(false)}>
+                        Batal
+                      </Button>
+                    </>
+                  ) : (
+                    <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
+                      <Trash2 className="h-4 w-4" /> Hapus
+                    </Button>
+                  ))}
+              </>
+            )}
+          </>
         }
       />
 

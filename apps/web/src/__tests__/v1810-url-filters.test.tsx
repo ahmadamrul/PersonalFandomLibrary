@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import Characters from '../pages/Characters';
 import CharacterDetail from '../pages/CharacterDetail';
 import Persons from '../pages/Persons';
@@ -182,15 +182,6 @@ function LocationDisplay() {
   );
 }
 
-function BackButton() {
-  const navigate = useNavigate();
-  return (
-    <button type="button" onClick={() => navigate(-1)}>
-      Kembali
-    </button>
-  );
-}
-
 function locationText() {
   return screen.getByTestId('location').textContent ?? '';
 }
@@ -201,7 +192,6 @@ function renderApp(initialEntries: string[], routes: React.ReactElement) {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={initialEntries}>
         <LocationDisplay />
-        <BackButton />
         {routes}
       </MemoryRouter>
     </QueryClientProvider>,
@@ -211,6 +201,15 @@ function renderApp(initialEntries: string[], routes: React.ReactElement) {
 
 beforeEach(() => {
   vi.unstubAllGlobals();
+  // v1.8.11: klik BACK di test ini memakai tombol Kembali ASLI di
+  // halaman detail (bukan lagi helper simulasi). Tombol itu memakai
+  // navigate(-1) selama window.history.state.idx > 0 — setel di sini
+  // supaya perilakunya sama seperti BACK browser di MemoryRouter.
+  window.history.replaceState({ idx: 1 }, '');
+});
+
+afterEach(() => {
+  window.history.replaceState(null, '');
 });
 
 describe('Karakter — filter Favorit bertahan setelah BACK (v1.8.10)', () => {
@@ -240,7 +239,7 @@ describe('Karakter — filter Favorit bertahan setelah BACK (v1.8.10)', () => {
     fireEvent.click(screen.getByText('Grid'));
     await screen.findByText(/Pemain Satisfy/);
     expect(locationText()).toBe('/characters/grid');
-    fireEvent.click(screen.getByRole('button', { name: 'Kembali' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Kembali' }));
     await waitFor(() => expect(locationText()).toBe('/characters?favorite=true'));
 
     // Filter tetap terpilih: tombol aria-pressed + list tetap terfilter.
@@ -285,7 +284,7 @@ describe('Pemeran — tab Favorit bertahan setelah BACK (v1.8.10)', () => {
 
     fireEvent.click(screen.getByText('Tian Xiwei'));
     await waitFor(() => expect(locationText()).toBe('/persons/person-tian'));
-    fireEvent.click(screen.getByRole('button', { name: 'Kembali' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Kembali' }));
     await waitFor(() => expect(locationText()).toBe('/persons?tab=favorit'));
 
     expect(screen.getByRole('tab', { name: 'Favorit' })).toHaveAttribute('aria-selected', 'true');
@@ -312,7 +311,7 @@ describe('Pemeran — tab Favorit bertahan setelah BACK (v1.8.10)', () => {
 
     fireEvent.click(screen.getByText('Tian Xiwei'));
     await waitFor(() => expect(locationText()).toBe('/persons/person-tian'));
-    fireEvent.click(screen.getByRole('button', { name: 'Kembali' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Kembali' }));
     await waitFor(() => expect(locationText()).toBe('/persons?tab=favorit&occupation=Aktris'));
     expect(screen.getByRole('button', { name: 'Aktris' })).toHaveAttribute('aria-pressed', 'true');
     await screen.findByText('Tian Xiwei');
@@ -342,7 +341,7 @@ describe('Wiki — chip media bertahan setelah BACK (v1.8.10)', () => {
 
     fireEvent.click(screen.getByText('Grid'));
     await waitFor(() => expect(locationText()).toBe('/wiki/wiki-1'));
-    fireEvent.click(screen.getByRole('button', { name: 'Kembali' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Kembali' }));
     await waitFor(() => expect(locationText()).toBe('/wiki?media=manhwa'));
 
     expect(screen.getByRole('button', { name: /Manhwa/ })).toHaveAttribute('aria-pressed', 'true');

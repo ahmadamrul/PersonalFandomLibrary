@@ -440,3 +440,17 @@ terlihat dari file lokal — verifikasi akhir tetap dari DB live/dump.
 4. Dokumen ini bukan rilis fitur — tidak ada bump versi untuk dokumen
    ini saja. Perubahan checklist dicatat di sini + di laporan rilis
    yang mengadopsinya.
+
+---
+
+## 11. Penegakan di API (aturan-upload.md, 19 Des 2026)
+
+Checklist di atas ditegakkan di API oleh `docs/aturan-upload.md`:
+checker `apps/api/src/lib/completeness.ts` + `GET
+/api/works/:id/completeness` + `POST /api/works/:id/complete`
+(menolak 422 `INCOMPLETE_WORK` + daftar kekurangan selama masih ada
+butir WAJIB yang belum terpenuhi). Karya baru boleh masuk sebagai draf;
+"selesai" adalah tindakan eksplisit yang digate. Script
+`apply-work-additions` mencetak laporan kelengkapan per karya yang
+ditambahkan. Kalau checklist di dokumen ini berubah, aturan di
+`aturan-upload.md` + checker ikut diubah bersamaan.

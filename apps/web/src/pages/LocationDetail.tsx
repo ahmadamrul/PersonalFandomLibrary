@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, MapPin } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import { getLocation, linkedWorkTitle, listLocations, useWorkOptions } from '../lib/knowledge';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
+import BackButton from '../components/BackButton';
 
 export default function LocationDetail() {
   const { id } = useParams<{ id: string }>();
@@ -66,13 +67,7 @@ export default function LocationDetail() {
     <div className="mx-auto w-full min-w-0 max-w-5xl">
       <PageHeader
         title={location.name}
-        actions={
-          <Link to="/locations">
-            <Button variant="ghost">
-              <ArrowLeft className="h-4 w-4" /> Semua Lokasi
-            </Button>
-          </Link>
-        }
+        actions={<BackButton fallbackTo="/locations" />}
       />
 
       <div className="mb-4 flex flex-wrap gap-1.5">

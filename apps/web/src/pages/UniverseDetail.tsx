@@ -13,6 +13,7 @@ import {
   useWorkOptions,
 } from '../lib/knowledge';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
+import BackButton from '../components/BackButton';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
 
 export default function UniverseDetail() {
@@ -101,50 +102,53 @@ export default function UniverseDetail() {
         title={universe.name}
         description={workTitle ? `Terkait: ${workTitle}` : undefined}
         actions={
-          IS_PUBLIC_BUILD ? undefined : (
-            <>
-              {!editMode ? (
-                <Button variant="ghost" onClick={() => setEditMode(true)}>
-                  <Pencil className="h-4 w-4" /> Edit
-                </Button>
-              ) : (
-                <>
-                  <Link to={`/universes/${universe.id}/edit`}>
-                    <Button variant="ghost">
-                      <Pencil className="h-4 w-4" /> Edit data
+          <>
+            <BackButton fallbackTo="/universes" />
+            {!IS_PUBLIC_BUILD && (
+              <>
+                {!editMode ? (
+                  <Button variant="ghost" onClick={() => setEditMode(true)}>
+                    <Pencil className="h-4 w-4" /> Edit
+                  </Button>
+                ) : (
+                  <>
+                    <Link to={`/universes/${universe.id}/edit`}>
+                      <Button variant="ghost">
+                        <Pencil className="h-4 w-4" /> Edit data
+                      </Button>
+                    </Link>
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        setEditMode(false);
+                        setConfirmingDelete(false);
+                      }}
+                    >
+                      Selesai
                     </Button>
-                  </Link>
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setEditMode(false);
-                      setConfirmingDelete(false);
-                    }}
-                  >
-                    Selesai
+                  </>
+                )}
+                {editMode && (confirmingDelete ? (
+                  <>
+                    <Button
+                      variant="danger"
+                      disabled={deleteMutation.isPending}
+                      onClick={() => deleteMutation.mutate()}
+                    >
+                      Ya, hapus
+                    </Button>
+                    <Button variant="ghost" onClick={() => setConfirmingDelete(false)}>
+                      Batal
+                    </Button>
+                  </>
+                ) : (
+                  <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
+                    <Trash2 className="h-4 w-4" /> Hapus
                   </Button>
-                </>
-              )}
-              {editMode && (confirmingDelete ? (
-                <>
-                  <Button
-                    variant="danger"
-                    disabled={deleteMutation.isPending}
-                    onClick={() => deleteMutation.mutate()}
-                  >
-                    Ya, hapus
-                  </Button>
-                  <Button variant="ghost" onClick={() => setConfirmingDelete(false)}>
-                    Batal
-                  </Button>
-                </>
-              ) : (
-                <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
-                  <Trash2 className="h-4 w-4" /> Hapus
-                </Button>
-              ))}
-            </>
-          )
+                ))}
+              </>
+            )}
+          </>
         }
       />
 

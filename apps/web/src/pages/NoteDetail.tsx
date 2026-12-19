@@ -6,6 +6,7 @@ import { deleteNote, getNote, noteBody, noteEntityLabel, noteWorkId } from '../l
 import { useWorkOptions } from '../lib/knowledge';
 import Markdown from '../components/Markdown';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
+import BackButton from '../components/BackButton';
 import { formatLabel } from '../lib/labels';
 
 export default function NoteDetail() {
@@ -73,6 +74,7 @@ export default function NoteDetail() {
         title={note.title}
         actions={
           <>
+            <BackButton fallbackTo="/notes" />
             {!editMode ? (
               <Button variant="ghost" onClick={() => setEditMode(true)}>
                 <Pencil className="h-4 w-4" /> Edit

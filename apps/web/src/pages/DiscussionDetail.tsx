@@ -5,6 +5,7 @@ import { MessagesSquare, Pencil, Trash2 } from 'lucide-react';
 import { deleteDiscussion, getDiscussion } from '../lib/tracking';
 import { useWorkOptions } from '../lib/knowledge';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
+import BackButton from '../components/BackButton';
 
 export default function DiscussionDetail() {
   const { id } = useParams<{ id: string }>();
@@ -71,6 +72,7 @@ export default function DiscussionDetail() {
         description="Arsip diskusi — dicatat manual, bukan hasil impor otomatis dari percakapan AI."
         actions={
           <>
+            <BackButton fallbackTo="/discussions" />
             {!editMode ? (
               <Button variant="ghost" onClick={() => setEditMode(true)}>
                 <Pencil className="h-4 w-4" /> Edit

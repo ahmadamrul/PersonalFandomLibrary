@@ -1,4 +1,4 @@
-import { index, integer, real, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
+import { index, integer, real, sqliteTable, text, unique, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 
 // ---------------------------------------------------------------------------
@@ -190,6 +190,36 @@ export const characterGalleryImages = sqliteTable(
     createdAt: integer('created_at').notNull(),
   },
   (t) => [index('character_gallery_images_character_id_idx').on(t.characterId)],
+);
+
+// Tanda "sudah dicari, tidak ketemu" per butir kekurangan (migrasi
+// 0028, aturan upload 19 Des 2026): satu baris = satu butir yang
+// penambah karya nyatakan sudah dicari tapi tidak ketemu, jadi butir
+// itu tidak memblokir penandaan selesai — tapi tetap tercatat dan
+// tampil di laporan kelengkapan (accepted). code HANYA dari
+// MARKABLE_CODES di lib/completeness.ts; subject_id = id
+// karakter/pemeran yang bersangkutan (NULL untuk butir level karya).
+export const workCompletenessMarks = sqliteTable(
+  'work_completeness_marks',
+  {
+    id: text('id').primaryKey(),
+    workId: text('work_id')
+      .notNull()
+      .references(() => works.id, { onDelete: 'cascade' }),
+    code: text('code').notNull(),
+    subjectId: text('subject_id'),
+    subjectName: text('subject_name'),
+    note: text('note'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('work_completeness_marks_work_id_idx').on(t.workId),
+    uniqueIndex('work_completeness_marks_work_code_subject_unique').on(
+      t.workId,
+      t.code,
+      t.subjectId,
+    ),
+  ],
 );
 
 export const characterRelationships = sqliteTable(
@@ -1061,6 +1091,8 @@ export type PersonCredit = typeof personCredits.$inferSelect;
 export type NewPersonCredit = typeof personCredits.$inferInsert;
 export type CharacterGalleryImage = typeof characterGalleryImages.$inferSelect;
 export type NewCharacterGalleryImage = typeof characterGalleryImages.$inferInsert;
+export type WorkCompletenessMark = typeof workCompletenessMarks.$inferSelect;
+export type NewWorkCompletenessMark = typeof workCompletenessMarks.$inferInsert;
 export type WorkExternalRating = typeof workExternalRatings.$inferSelect;
 export type NewWorkExternalRating = typeof workExternalRatings.$inferInsert;
 export type RatingHistory = typeof ratingHistory.$inferSelect;

@@ -21,6 +21,7 @@ import {
 import { relationshipGroup, relationshipLabelId } from '../lib/relationships';
 import { resolvePortraitSrc } from '../lib/covers';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
+import BackButton from '../components/BackButton';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
 import { applyCharacterFavoriteOptimistic, invalidateCharacterFavorite } from '../lib/favorites';
 import {
@@ -244,6 +245,7 @@ export default function CharacterDetail({
         description={character.altNames?.join(' · ') || undefined}
         actions={
           <>
+            <BackButton fallbackTo="/characters" />
             <Link to={`/graph?character=${character.id}`}>
               <Button variant="ghost">
                 <GitBranch className="h-4 w-4" /> Lihat Grafik
