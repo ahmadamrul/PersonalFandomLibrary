@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Trophy } from 'lucide-react';
@@ -11,6 +11,7 @@ import {
   mediaTypeLabel,
   personalRating,
   rankWorks,
+  type RankedWork,
   type RankingSort,
 } from '../lib/personalList';
 import { progressStatusMeta } from '../lib/tracking';
@@ -21,16 +22,18 @@ import { CoverImage } from '../components/CoverImage';
 import MediaFilter from '../components/MediaFilter';
 import { formatMediaCountryLabel } from '../lib/labels';
 import StarRating from '../components/StarRating';
+import Pagination from '../components/Pagination';
 import { Badge, Button, Card, EmptyState, PageHeader } from '../components/ui';
 import { cn } from '../lib/utils';
-import { useUrlFilters } from '../lib/urlFilters';
+import { parsePageParam, useUrlFilters } from '../lib/urlFilters';
 
 /**
  * Ranking (v1.8.0, privat) — peringkat karya dari rating personal
  * (bintang 1–5), bisa diganti urutan rating eksternal (rata-rata
  * semua sumber, ternormalisasi 0–100). Karya yang belum dinilai /
  * belum punya rating eksternal tampil di bagian terpisah, bukan
- * dicampur sebagai nilai 0.
+ * dicampur sebagai nilai 0. Podium 3 teratas + list berperingkat dan
+ * belum dinilai dipaginasi 20/halaman (v1.8.19).
  */
 
 function WorkRow({
@@ -99,15 +102,72 @@ function WorkRow({
   );
 }
 
+/** Kartu podium 3 teratas — highlight, bukan pengganti list. */
+function PodiumCard({ entry, position }: { entry: RankedWork; position: number }) {
+  const { work, rank, score } = entry;
+  return (
+    <Link
+      to={`/library/${work.id}`}
+      className={cn(
+        'flex flex-col items-center gap-2 rounded-lg border border-[rgb(var(--color-border))] bg-surface p-4 text-center shadow-sm transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+        // Layout podium klasik di md+: urutan visual 2–1–3 (DOM tetap
+        // 1, 2, 3 demi aksesibilitas); peringkat 1 di tengah, naik.
+        position === 0 && 'md:order-2 md:-mt-4',
+        position === 1 && 'md:order-1',
+        position === 2 && 'md:order-3',
+      )}
+    >
+      <span
+        aria-label={`Peringkat ${rank}`}
+        className={cn(
+          'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold',
+          rank === 1 && 'bg-amber-400 text-amber-950',
+          rank === 2 && 'bg-slate-300 text-slate-800',
+          rank === 3 && 'bg-amber-700 text-white',
+        )}
+      >
+        #{rank}
+      </span>
+      <CoverImage
+        src={resolveCoverSrc(work.coverPath)}
+        alt={`Cover ${work.title}`}
+        title={work.title}
+        className={cn(
+          'aspect-[2/3] rounded object-cover',
+          rank === 1 ? 'w-28' : 'w-24',
+        )}
+        placeholderClassName={cn(
+          'flex aspect-[2/3] items-center justify-center rounded bg-muted text-sm font-semibold text-[rgb(var(--color-text-muted))]',
+          rank === 1 ? 'w-28' : 'w-24',
+        )}
+      />
+      <span className="line-clamp-2 font-semibold leading-snug">{work.title}</span>
+      <StarRating rating={score} />
+      <span className="text-xs tabular-nums text-[rgb(var(--color-text-muted))]">
+        {`${Math.round(score / 20)}/5 · ${Math.round(score)}/100`}
+      </span>
+    </Link>
+  );
+}
+
+/** Ukuran halaman list berperingkat + belum dinilai. */
+const PAGE_SIZE = 20;
+
 /** Default filter URL Ranking (v1.8.10): tanpa param = semua. */
-const RANKING_FILTER_DEFAULTS = { media: '', sort: 'personal' };
+const RANKING_FILTER_DEFAULTS = { media: '', sort: 'personal', page: '1', upage: '1' };
 
 export default function Ranking() {
   // Filter media + urutan di URL (v1.8.10, pola tab Perpustakaan) —
   // BACK/FORWARD mengembalikan filter yang sama.
-  const { values: urlFilters, setFilter } = useUrlFilters(RANKING_FILTER_DEFAULTS);
+  const {
+    values: urlFilters,
+    setFilter,
+    setFilters,
+  } = useUrlFilters(RANKING_FILTER_DEFAULTS);
   const media = urlFilters.media;
   const sort: RankingSort = urlFilters.sort === 'external' ? 'external' : 'personal';
+  const page = parsePageParam(urlFilters.page);
+  const upage = parsePageParam(urlFilters.upage);
 
   const worksQuery = useQuery({
     queryKey: ['works', 'all'],
@@ -143,6 +203,31 @@ export default function Ranking() {
     [filtered, externalByWork, sort],
   );
 
+  // Podium = 3 entri pertama `ranked` (menghormati sort + filter
+  // media yang aktif); belum dinilai tidak pernah masuk podium.
+  // List tetap menampilkan SEMUA ranked — podium hanya highlight.
+  const podium = ranked.slice(0, 3);
+
+  const rankedTotalPages = Math.max(1, Math.ceil(ranked.length / PAGE_SIZE));
+  const unrankedTotalPages = Math.max(1, Math.ceil(unranked.length / PAGE_SIZE));
+  const rankedPage = ranked.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const unrankedPage = unranked.slice((upage - 1) * PAGE_SIZE, upage * PAGE_SIZE);
+
+  // Jepit halaman ke halaman terakhir kalau total menyusut (pola
+  // Library.tsx) — mis. filter berubah saat halaman ini masih tampil.
+  useEffect(() => {
+    if (page > rankedTotalPages) setFilters({ page: String(rankedTotalPages) });
+  }, [page, rankedTotalPages, setFilters]);
+  useEffect(() => {
+    if (upage > unrankedTotalPages) setFilters({ upage: String(unrankedTotalPages) });
+  }, [upage, unrankedTotalPages, setFilters]);
+
+  // Ganti media/sort kembali ke halaman 1 di kedua list.
+  const handleMediaChange = (next: string) =>
+    setFilters({ media: next, page: '1', upage: '1' });
+  const handleSortChange = (next: RankingSort) =>
+    setFilters({ sort: next, page: '1', upage: '1' });
+
   const externalTextFor = (work: Work): string | null => {
     const ratings = externalByWork.get(work.id);
     if (!ratings || ratings.length === 0) return null;
@@ -165,7 +250,7 @@ export default function Ranking() {
         <MediaFilter
           options={mediaFilterOptions(works)}
           value={media}
-          onChange={(next) => setFilter('media', next)}
+          onChange={handleMediaChange}
         />
         <div className="ml-auto flex gap-2" role="group" aria-label="Urutan ranking">
           {(
@@ -178,7 +263,7 @@ export default function Ranking() {
               key={option.value}
               type="button"
               aria-pressed={sort === option.value}
-              onClick={() => setFilter('sort', option.value)}
+              onClick={() => handleSortChange(option.value)}
               className={cn(
                 'min-h-11 rounded-full border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                 sort === option.value
@@ -232,29 +317,50 @@ export default function Ranking() {
         />
       ) : (
         <div className="flex flex-col gap-6">
-          <Card className="p-0">
-            {ranked.length === 0 ? (
-              <p className="px-4 py-6 text-sm text-[rgb(var(--color-text-muted))]">
-                {sort === 'personal'
-                  ? 'Belum ada karya yang dinilai. Beri bintang dari List Saya atau halaman karya.'
-                  : 'Belum ada rating eksternal tersimpan. Refresh rating dari halaman karya dulu.'}
-              </p>
-            ) : (
-              <ol className="divide-y divide-[rgb(var(--color-border))]">
-                {ranked.map(({ work, rank }) => (
-                  <WorkRow
-                    key={work.id}
-                    work={work}
-                    rank={rank}
-                    sort={sort}
-                    statusLabel={statusByWork.get(work.id)?.label ?? null}
-                    statusClass={statusByWork.get(work.id)?.badgeClass ?? null}
-                    externalText={externalTextFor(work)}
-                  />
+          {podium.length > 0 ? (
+            <section aria-label="Podium peringkat teratas">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                {podium.map((entry, index) => (
+                  <PodiumCard key={entry.work.id} entry={entry} position={index} />
                 ))}
-              </ol>
-            )}
-          </Card>
+              </div>
+            </section>
+          ) : null}
+
+          <div>
+            <Card className="p-0">
+              {ranked.length === 0 ? (
+                <p className="px-4 py-6 text-sm text-[rgb(var(--color-text-muted))]">
+                  {sort === 'personal'
+                    ? 'Belum ada karya yang dinilai. Beri bintang dari List Saya atau halaman karya.'
+                    : 'Belum ada rating eksternal tersimpan. Refresh rating dari halaman karya dulu.'}
+                </p>
+              ) : (
+                <ol className="divide-y divide-[rgb(var(--color-border))]">
+                  {rankedPage.map(({ work, rank }) => (
+                    <WorkRow
+                      key={work.id}
+                      work={work}
+                      rank={rank}
+                      sort={sort}
+                      statusLabel={statusByWork.get(work.id)?.label ?? null}
+                      statusClass={statusByWork.get(work.id)?.badgeClass ?? null}
+                      externalText={externalTextFor(work)}
+                    />
+                  ))}
+                </ol>
+              )}
+            </Card>
+            {ranked.length > 0 ? (
+              <Pagination
+                page={page}
+                totalPages={rankedTotalPages}
+                total={ranked.length}
+                label="karya"
+                onPageChange={(next) => setFilter('page', String(next))}
+              />
+            ) : null}
+          </div>
 
           {unranked.length > 0 ? (
             <section
@@ -268,7 +374,7 @@ export default function Ranking() {
               </h2>
               <Card className="p-0">
                 <ul className="divide-y divide-[rgb(var(--color-border))]">
-                  {unranked.map((work) => (
+                  {unrankedPage.map((work) => (
                     <WorkRow
                       key={work.id}
                       work={work}
@@ -281,6 +387,13 @@ export default function Ranking() {
                   ))}
                 </ul>
               </Card>
+              <Pagination
+                page={upage}
+                totalPages={unrankedTotalPages}
+                total={unranked.length}
+                label="karya belum dinilai"
+                onPageChange={(next) => setFilter('upage', String(next))}
+              />
             </section>
           ) : null}
         </div>

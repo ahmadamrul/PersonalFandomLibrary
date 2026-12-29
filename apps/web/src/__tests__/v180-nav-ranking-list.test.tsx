@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import Layout from '../components/Layout';
@@ -56,12 +56,12 @@ const progresses: Progress[] = [
   { id: 'p4', workId: 'd', status: 'planned' },
 ];
 
-function mockFetch() {
+function mockFetch(worksList: Work[] = works) {
   return vi.fn((url: string, init?: RequestInit) => {
     if (url.includes('/api/works')) {
       return jsonResponse({
-        items: works,
-        total: works.length,
+        items: worksList,
+        total: worksList.length,
         page: 1,
         limit: 100,
         totalPages: 1,
@@ -286,18 +286,124 @@ describe('Halaman Ranking', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    expect(await screen.findByText('Alpha')).toBeInTheDocument();
+    // Alpha tampil dua kali: kartu podium + baris list berperingkat.
+    expect((await screen.findAllByText('Alpha')).length).toBe(2);
     expect(screen.getByRole('heading', { name: /Belum dinilai/ })).toBeInTheDocument();
     expect(screen.getByText('Delta')).toBeInTheDocument();
-    expect(screen.getByText('5/5 · 100/100')).toBeInTheDocument();
+    expect(screen.getAllByText('5/5 · 100/100').length).toBe(2);
 
     // Chip membawa hitungan (v1.8.1): Drama ada 2 karya di fixture.
     expect(screen.getByRole('button', { name: 'Semua (4)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Manhwa (1)' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Drama (2)' }));
     await waitFor(() => expect(screen.queryByText('Beta')).toBeNull());
-    expect(screen.getByText('Alpha')).toBeInTheDocument();
-    expect(screen.getByText('Gamma')).toBeInTheDocument();
+    expect(screen.getAllByText('Alpha').length).toBe(2);
+    expect(screen.getAllByText('Gamma').length).toBe(2);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Ranking — podium & paginasi (v1.8.19)                               */
+/* ------------------------------------------------------------------ */
+
+function renderRanking(initialEntry = '/ranking', worksList: Work[] = works) {
+  vi.stubGlobal('fetch', mockFetch(worksList));
+  return render(
+    <QueryClientProvider client={createClient()}>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <Routes>
+          <Route
+            path="/ranking"
+            element={
+              <>
+                <Ranking />
+                <LocationProbe />
+              </>
+            }
+          />
+          <Route path="/library/:id" element={<LocationProbe />} />
+          <Route path="*" element={<LocationProbe />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe('Halaman Ranking — podium & paginasi', () => {
+  it('podium menampilkan 3 teratas + badge peringkat; belum dinilai tidak masuk', async () => {
+    renderRanking();
+    expect((await screen.findAllByText('Alpha')).length).toBe(2);
+    const podium = screen.getByRole('region', { name: 'Podium peringkat teratas' });
+    expect(within(podium).getByText('Alpha')).toBeInTheDocument();
+    expect(within(podium).getByText('Beta')).toBeInTheDocument();
+    expect(within(podium).getByText('Gamma')).toBeInTheDocument();
+    expect(within(podium).queryByText('Delta')).toBeNull();
+    // Peringkat kompetisi: Beta + Gamma seri di 2, jadi dua badge #2.
+    expect(within(podium).getByLabelText('Peringkat 1')).toBeInTheDocument();
+    expect(within(podium).getAllByLabelText('Peringkat 2').length).toBe(2);
+    expect(within(podium).queryByLabelText('Peringkat 3')).toBeNull();
+    expect(within(podium).getByText('5/5 · 100/100')).toBeInTheDocument();
+    expect(within(podium).getAllByText('4/5 · 80/100').length).toBe(2);
+  });
+
+  it('klik kartu podium mengarah ke /library/:id', async () => {
+    renderRanking();
+    expect((await screen.findAllByText('Alpha')).length).toBe(2);
+    const podium = screen.getByRole('region', { name: 'Podium peringkat teratas' });
+    fireEvent.click(within(podium).getByRole('link', { name: /Alpha/ }));
+    expect(await screen.findByText('/library/a')).toBeInTheDocument();
+  });
+
+  it('list berperingkat dipaginasi 20/halaman, halaman di URL', async () => {
+    const manyRanked = Array.from({ length: 25 }, (_, index) =>
+      makeWork({
+        id: `w${index + 1}`,
+        title: `Work ${String(index + 1).padStart(2, '0')}`,
+        rating: 100 - index * 4,
+      }),
+    );
+    renderRanking('/ranking', manyRanked);
+    expect(await screen.findByText('Halaman 1 dari 2 · 25 karya')).toBeInTheDocument();
+    // Halaman 1: 20 baris list (podium bukan listitem).
+    expect(screen.getAllByRole('listitem').length).toBe(20);
+    expect(screen.queryByText('Work 25')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Berikutnya' }));
+    await waitFor(() =>
+      expect(screen.getByText('Halaman 2 dari 2 · 25 karya')).toBeInTheDocument(),
+    );
+    expect(screen.getAllByRole('listitem').length).toBe(5);
+    expect(screen.getByText('Work 25')).toBeInTheDocument();
+    // Podium tetap 3 teratas walau list di halaman 2.
+    expect(screen.getAllByText('Work 01').length).toBe(1);
+    expect(screen.getByText('/ranking?page=2')).toBeInTheDocument();
+  });
+
+  it('bagian Belum dinilai dipaginasi 20/halaman dengan param upage', async () => {
+    const fixture = [
+      ...works.slice(0, 3),
+      ...Array.from({ length: 25 }, (_, index) =>
+        makeWork({
+          id: `u${index + 1}`,
+          title: `Unranked ${String(index + 1).padStart(2, '0')}`,
+          rating: null,
+        }),
+      ),
+    ];
+    renderRanking('/ranking', fixture);
+    expect(await screen.findByText('Halaman 1 dari 1 · 3 karya')).toBeInTheDocument();
+    expect(screen.getByText('Halaman 1 dari 2 · 25 karya belum dinilai')).toBeInTheDocument();
+    const unrankedSection = screen.getByRole('region', { name: 'Belum dinilai' });
+    expect(within(unrankedSection).getAllByRole('listitem').length).toBe(20);
+    expect(screen.queryByText('Unranked 25')).toBeNull();
+
+    fireEvent.click(within(unrankedSection).getByRole('button', { name: 'Berikutnya' }));
+    await waitFor(() =>
+      expect(screen.getByText('Halaman 2 dari 2 · 25 karya belum dinilai')).toBeInTheDocument(),
+    );
+    expect(within(unrankedSection).getAllByRole('listitem').length).toBe(5);
+    expect(screen.getByText('Unranked 25')).toBeInTheDocument();
+    expect(screen.getByText('/ranking?upage=2')).toBeInTheDocument();
   });
 });
 

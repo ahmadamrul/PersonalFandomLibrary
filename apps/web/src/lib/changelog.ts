@@ -15,6 +15,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.8.19',
+    date: '2026-12-30',
+    changes: [
+      'Halaman Ranking kini punya podium 3 teratas (emas/perak/perunggu, cover besar + rating, klik → halaman karya; urutan visual 2–1–3, belum dinilai tidak masuk podium) + list berperingkat dan bagian Belum dinilai dipaginasi 20/halaman (param URL `?page=` / `?upage=`, reset saat filter media/urutan berubah, clamp bila halaman melebihi total). Kriteria ranking tidak berubah (`rankWorks` tidak disentuh); seri peringkat menampilkan peringkat kompetisi (bisa dua #2). Tes baru di `v180-nav-ranking-list.test.tsx`.',
+    ],
+  },
+  {
     version: '1.8.18',
     date: '2026-12-30',
     changes: [

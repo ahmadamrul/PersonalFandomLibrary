@@ -4,6 +4,10 @@ Riwayat perubahan aplikasi. Data yang sama juga tampil di halaman
 **Log Update** (`/changelog`) di aplikasi — kedua sumber ini harus
 dijaga sinkron.
 
+## v1.8.19 — 30 Des 2026
+
+- Halaman Ranking kini punya podium 3 teratas (emas/perak/perunggu, cover besar + rating, klik → halaman karya; urutan visual 2–1–3, belum dinilai tidak masuk podium) + list berperingkat dan bagian Belum dinilai dipaginasi 20/halaman (param URL `?page=` / `?upage=`, reset saat filter media/urutan berubah, clamp bila halaman melebihi total). Kriteria ranking tidak berubah (`rankWorks` tidak disentuh); seri peringkat menampilkan peringkat kompetisi (bisa dua #2). Tes baru di `v180-nav-ranking-list.test.tsx`.
+
 ## v1.8.18 — 30 Des 2026
 
 - Foto utama halaman detail karakter kini memakai still in-character pertama dari galeri (fallback headshot aktor, lalu inisial) — berlaku semua karakter: 136 karakter tampil still, 148 fallback (141 portrait, 7 inisial) dari 284. `GET /api/characters/:id` mengembalikan `firstGalleryImagePath` via helper `findFirstGalleryImages()` yang sama dengan tab Wiki (satu query, tanpa N+1); helper bersama `resolveCharacterImage()` dipakai kartu tab Wiki dan foto utama detail supaya tidak drift; `primaryImage` galeri ikut still pertama + dedup by src supaya still pertama tidak tampil dua kali di grid/lightbox. Tes baru di `character-gallery.test.ts` + `gallery.test.tsx`.
