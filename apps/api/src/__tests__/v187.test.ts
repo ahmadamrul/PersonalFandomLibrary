@@ -296,7 +296,12 @@ describe('work-additions — apply 4 drama baru (v1.8.7)', () => {
 
   it('real run membuat 4 karya + 28 pemeran + 28 karakter + 28 cast + 4 relasi + 4 progress', async () => {
     const results = await bulkApplyWorkAdditions(workAdditionsData);
-    expect(results.filter((r) => r.status === 'not-found' || r.status === 'failed')).toEqual([]);
+    // v1.8.16: ke-5 karya JSON minta status 'completed' tapi tidak
+    // lolos gate (tanpa cover di JSON) — sweep akhir run menolaknya,
+    // jadi ada 5 hasil 'failed' gate; sisanya bersih.
+    const failed = results.filter((r) => r.status === 'failed' || r.status === 'not-found');
+    expect(failed.length).toBe(5);
+    for (const item of failed) expect(item.error ?? '').toContain('gate');
     const byKind = (kind: string) => results.filter((r) => r.kind === kind && r.status === 'ok');
     expect(byKind('work').length).toBe(5);
     expect(byKind('person').length).toBe(33);
@@ -321,8 +326,9 @@ describe('work-additions — apply 4 drama baru (v1.8.7)', () => {
       expect(progressRows.length).toBe(1);
       // C-BARU-1: progress ikut works.status — dulu 'planned' di sini
       // sementara works-nya 'completed' (divergen); bulk-apply kini
-      // menyelaraskan keduanya.
-      expect(progressRows[0]?.status).toBe('completed');
+      // menyelaraskan keduanya. v1.8.16: karena gate menolak status
+      // 'completed' dari JSON (tanpa cover), keduanya 'planned'.
+      expect(progressRows[0]?.status).toBe('planned');
       expect(progressRows[0]?.currentEpisode).toBe(0);
     }
 

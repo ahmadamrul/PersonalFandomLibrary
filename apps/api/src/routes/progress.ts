@@ -561,6 +561,12 @@ export function progressRoutes(app: FastifyInstance): void {
       return;
     }
     await db.delete(readingProgress).where(eq(readingProgress.id, id));
+    // Satu sumber kebenaran status (v1.8.16, P1-3): baris progress
+    // adalah satu-satunya baris per karya — sesudah dihapus karya
+    // tidak lagi di-track, jadi works.status kembali ke `planned`.
+    // Tanpa ini, hapus baris `completed` meninggalkan karya Selesai
+    // tanpa baris progress (divergensi kelas C-BARU-1).
+    await syncWorkStatusFromProgress(existing.workId, 'planned');
     return reply.status(204).send();
   });
 

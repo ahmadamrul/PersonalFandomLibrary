@@ -67,7 +67,7 @@ import { normalizePersonName, personNameVariants } from './person-socials.js';
 import { isRelationshipLabel, typeForLabel } from './relationships.js';
 import { isOriginCountry } from './origin-countries.js';
 import { isMediaTypeValue } from './media-types.js';
-import { syncProgressStatusFromWork } from './work-status.js';
+import { getIncompleteReport, markWorkCompleted, syncProgressStatusFromWork } from './work-status.js';
 
 export interface WorkAdditionEntry {
   title: string;
@@ -257,6 +257,14 @@ interface ApplyContext {
   virtualCastKeys: Set<string>;
   /** Kunci unik relasi virtual: fromId|toId (dua arah dicek). */
   virtualRelationshipKeys: Set<string>;
+  /**
+   * Karya BARU yang JSON-nya minta status 'completed' (v1.8.16,
+   * P1-2): dibuat sebagai 'planned' dulu, lalu di akhir run
+   * (sesudah karakter/cast/progress diterapkan) dicek gate-nya —
+   * lolos -> ditandai Selesai, gagal -> tetap Rencana + hasil
+   * 'failed' yang menjelaskan kekurangannya.
+   */
+  completedRequested: { id: string; title: string }[];
 }
 
 async function buildContext(dryRun: boolean): Promise<ApplyContext> {
@@ -290,6 +298,7 @@ async function buildContext(dryRun: boolean): Promise<ApplyContext> {
     characterIdByNameWork,
     virtualCastKeys: new Set(),
     virtualRelationshipKeys: new Set(),
+    completedRequested: [],
   };
 }
 
@@ -422,6 +431,13 @@ async function applyWorks(
     const genreIdByName = await ensureVocabulary(ctx, entry.genres ?? [], 'genres');
     const tagIdByName = await ensureVocabulary(ctx, entry.tags ?? [], 'tags');
     const id = randomUUID();
+    // Gate Selesai (v1.8.16, P1-2): karya BARU tidak boleh lahir
+    // langsung `completed` — di titik ini karya belum punya cover/
+    // karakter/cast, jadi gate pasti gagal. Simpan sebagai Rencana
+    // dan catat untuk sweep akhir run (lihat bulkApplyWorkAdditions):
+    // di sana, sesudah semua seksi diterapkan, gate dicek pada
+    // state lengkap — lolos -> Selesai, gagal -> tetap Rencana.
+    const requestedCompleted = entry.status === 'completed';
     const values: NewWork = {
       id,
       title: entry.title,
@@ -430,7 +446,7 @@ async function applyWorks(
       description: entry.description,
       mediaType: entry.mediaType,
       originCountry: clean(entry.originCountry),
-      status: entry.status,
+      status: requestedCompleted ? 'planned' : entry.status,
       releaseYear: entry.releaseYear ?? null,
       author: entry.author ?? '',
       artist: entry.artist ?? '',
@@ -471,7 +487,8 @@ async function applyWorks(
       // works.status bisa 'completed' sementara progress tetap
       // 'planned'. (Baris progress yang belum ada dibuat belakangan
       // oleh applyProgress, yang juga menyelaraskan ke works.status.)
-      await syncProgressStatusFromWork(id, entry.status);
+      await syncProgressStatusFromWork(id, values.status);
+      if (requestedCompleted) ctx.completedRequested.push({ id, title: entry.title });
     }
     ctx.workIdByTitle.set(key, id);
     results.push({ ...base, status: 'ok', filled: ['created'] });
@@ -1056,6 +1073,25 @@ async function applyProgress(
       results.push({ ...base, status: 'skipped', error: 'progress karya ini sudah ada' });
       continue;
     }
+    // Gate Selesai (v1.8.16, P1-2): entri progress 'completed' untuk
+    // karya yang SUDAH ADA dicek gate di sini. (Karya BARU yang minta
+    // 'completed' tidak lewat sini — ditangani sweep akhir run,
+    // karena saat applyWorks jalan karakternya belum diterapkan.)
+    if (
+      entry.status === 'completed' &&
+      !ctx.completedRequested.some((item) => item.id === workId)
+    ) {
+      const incomplete = await getIncompleteReport(workId);
+      if (incomplete !== null) {
+        const summary = incomplete.missing.map((item) => item.message).join('; ');
+        results.push({
+          ...base,
+          error:
+            `status Selesai ditolak gate (${incomplete.missing.length} kekurangan): ${summary}`,
+        });
+        continue;
+      }
+    }
     const values: NewReadingProgress = {
       id: randomUUID(),
       workId,
@@ -1237,6 +1273,43 @@ export async function bulkApplyWorkAdditions(
   results.push(...(await applyProgress(ctx, data.progress ?? [])));
   results.push(...(await applyExternalRatings(ctx, data.externalRatings ?? [])));
   results.push(...(await applyExternalReferences(ctx, data.externalReferences ?? [])));
+  results.push(...(await applyCompletedGateSweep(ctx)));
+  return results;
+}
+
+// Sweep gate Selesai (v1.8.16, P1-2): karya baru yang JSON-nya minta
+// 'completed' dicek gate-nya di sini — sesudah karakter/cast/
+// progress diterapkan, jadi hasilnya menilai state lengkap, bukan
+// karya yang baru setengah terisi. Lolos -> ditandai Selesai lewat
+// markWorkCompleted (baris progress ikut); gagal -> karya tetap
+// Rencana dan hasilnya 'failed' supaya operator tahu kekurangannya
+// (script keluar 1 bila ada yang failed). Karya yang sudah ada
+// sebelum run tidak disentuh sweep ini.
+async function applyCompletedGateSweep(ctx: ApplyContext): Promise<WorkAdditionResult[]> {
+  const results: WorkAdditionResult[] = [];
+  for (const { id, title } of ctx.completedRequested) {
+    const done = await markWorkCompleted(id);
+    if (done.ok) {
+      results.push({
+        kind: 'work',
+        name: title,
+        status: 'ok',
+        filled: ['completed'],
+        error: null,
+      });
+    } else {
+      const summary = done.report.missing.map((item) => item.message).join('; ');
+      results.push({
+        kind: 'work',
+        name: title,
+        status: 'failed',
+        filled: [],
+        error:
+          `status Selesai ditolak gate (${done.report.missing.length} kekurangan): ${summary} — ` +
+          'karya dibuat sebagai Rencana; lengkapi data lalu tandai Selesai',
+      });
+    }
+  }
   return results;
 }
 

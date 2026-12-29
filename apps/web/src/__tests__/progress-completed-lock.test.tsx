@@ -193,3 +193,64 @@ describe('positionLabel saat Selesai (v1.8.6)', () => {
     expect(positionLabel(progress, work)).toBe('Belum mulai');
   });
 });
+
+describe('ProgressPanel: tombol Tandai Selesai (v1.8.16, P1-7)', () => {
+  it('tombol tampil saat belum Selesai; klik memanggil POST /complete dan menampilkan notice sukses', async () => {
+    const fetchMock = vi.fn(() => jsonResponse({ complete: true }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderPanel(makeWork('drama'), {
+      id: 'prog-1',
+      workId: 'work-1',
+      status: 'watching',
+      currentEpisode: 3,
+      currentSeason: 1,
+    });
+    const button = screen.getByRole('button', { name: 'Tandai Selesai' });
+    fireEvent.click(button);
+    expect(await screen.findByText('Karya ditandai Selesai.')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/works/work-1/complete'),
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('tombol tidak tampil saat status sudah Selesai', () => {
+    renderPanel(makeWork('drama'), {
+      id: 'prog-1',
+      workId: 'work-1',
+      status: 'completed',
+      currentEpisode: 24,
+      currentSeason: 2,
+    });
+    expect(screen.queryByRole('button', { name: 'Tandai Selesai' })).toBeNull();
+  });
+
+  it('gate gagal (422) menampilkan pesan server apa adanya, bukan gagal diam-diam', async () => {
+    const fetchMock = vi.fn(() =>
+      Promise.resolve({
+        ok: false,
+        status: 422,
+        json: () =>
+          Promise.resolve({
+            error: {
+              code: 'INCOMPLETE_WORK',
+              message: 'karya belum lengkap (2 kekurangan): cover belum ada; sinopsis belum diisi',
+            },
+            missing: [],
+          }),
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    renderPanel(makeWork('drama'), {
+      id: 'prog-1',
+      workId: 'work-1',
+      status: 'watching',
+      currentEpisode: 3,
+      currentSeason: 1,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tandai Selesai' }));
+    expect(
+      await screen.findByText(/karya belum lengkap \(2 kekurangan\)/),
+    ).toBeInTheDocument();
+  });
+});

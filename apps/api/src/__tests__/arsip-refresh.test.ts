@@ -799,6 +799,61 @@ describe('POST /api/sync/arsip/proposals/:id/apply', () => {
     expect(work.json()).toMatchObject({ title: 'Komik Rusak', coverPath: null });
   });
 
+  it('update dengan newStatus completed pada karya gagal gate → applied:false, status tidak berubah (v1.8.16, P1-2)', async () => {
+    // Proposal dibuat langsung (bukan dari refresh — katalog canned
+    // tidak punya update completed untuk karya gagal gate).
+    const { db } = await import('../db/index.js');
+    const schema = await import('../db/schema.js');
+    const now = Date.now();
+    await db.insert(schema.arsipSyncProposals).values({
+      id: 'proposal-gate-test',
+      arsipComicId: 'arsip-gate-test',
+      workId: 'eat-run-love',
+      title: 'Eat Run Love',
+      kind: 'update',
+      oldChapter: null,
+      newChapter: null,
+      oldCoverPath: null,
+      newCoverUrl: null,
+      oldStatus: 'planned',
+      newStatus: 'completed',
+      newDescription: null,
+      oldDescription: null,
+      newGenres: null,
+      oldGenres: null,
+      newLinks: null,
+      oldLinks: null,
+      lastError: null,
+      linkHealth: null,
+      oldRating: null,
+      newRating: null,
+      arsipUpdatedAt: null,
+      pflUpdatedAt: null,
+      status: 'pending',
+      decidedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const { status, body } = await applyProposal('proposal-gate-test');
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ applied: false });
+    expect(String(body.error ?? '')).toContain('gate');
+
+    // Karya tetap Rencana; proposal tetap pending (bisa diterapkan
+    // lagi sesudah karya dilengkapi).
+    expect(await getWork('eat-run-love')).toMatchObject({ status: 'planned' });
+    const items = await listProposals();
+    expect(items.find((item) => item.id === 'proposal-gate-test')).toMatchObject({
+      status: 'pending',
+    });
+
+    // Bersihkan proposal buatan tes ini supaya tes berikut di file
+    // ini (reject, apply-all) tetap menghitung proposal canned saja.
+    const { eq } = await import('drizzle-orm');
+    await db.delete(schema.arsipSyncProposals).where(eq(schema.arsipSyncProposals.id, 'proposal-gate-test'));
+  });
+
   it('unknown proposal ids are 404', async () => {
     const applied = await applyProposal('no-such-proposal');
     expect(applied.status).toBe(404);

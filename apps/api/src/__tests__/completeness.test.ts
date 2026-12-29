@@ -958,7 +958,12 @@ describe('gate + lock Selesai di server (P1-1/P1-2, C-BARU-1)', () => {
   it('bulk-apply menyelaraskan progress ke works.status (C-BARU-1)', async () => {
     const { bulkApplyWorkAdditions } = await import('../lib/work-additions.js');
     // Data yang dulu menciptakan divergensi: works 'completed' tapi
-    // entri progress 'planned'.
+    // entri progress 'planned'. v1.8.16: status 'completed' dari JSON
+    // TIDAK lagi langsung ditulis — karya dibuat sebagai Rencana,
+    // lalu sweep akhir run mengecek gate (karya ini gagal: tanpa
+    // cover/genre/karakter/cast) dan hasilnya 'failed'. Invarian
+    // C-BARU-1 tetap terjaga: works.status == progress.status
+    // (keduanya 'planned'), tidak ada divergensi.
     const results = await bulkApplyWorkAdditions({
       works: [
         {
@@ -973,7 +978,9 @@ describe('gate + lock Selesai di server (P1-1/P1-2, C-BARU-1)', () => {
       ],
       progress: [{ workTitle: 'Drama Sync Uji', status: 'planned', currentEpisode: 0 }],
     });
-    expect(results.filter((r) => r.status === 'failed' || r.status === 'not-found')).toEqual([]);
+    const failed = results.filter((r) => r.status === 'failed' || r.status === 'not-found');
+    expect(failed.length).toBe(1);
+    expect(failed[0]?.error ?? '').toContain('gate');
     const { db } = await import('../db/index.js');
     const schema = await import('../db/schema.js');
     const { eq } = await import('drizzle-orm');
@@ -983,9 +990,75 @@ describe('gate + lock Selesai di server (P1-1/P1-2, C-BARU-1)', () => {
       .where(eq(schema.works.title, 'Drama Sync Uji'))
       .limit(1);
     const workId = rows[0]?.id as string;
+    expect(await workStatus(workId)).toBe('planned');
+    const progress = await progressOf(workId);
+    expect(progress.status).toBe('planned');
+    expect(progress.currentEpisode).toBe(0);
+  });
+
+  it("PATCH /api/works/:id ke completed dengan gate gagal → 422, tanpa baris progress (P0-1)", async () => {
+    const workId = await createMinimalDrama('Drama Patch Works Gagal');
+    const res = await app.inject({
+      method: 'PATCH',
+      url: `/api/works/${workId}`,
+      payload: { status: 'completed' },
+    });
+    expect(res.statusCode).toBe(422);
+    expect((res.json() as { error: { code: string } }).error.code).toBe('INCOMPLETE_WORK');
+    expect((res.json() as { missing: unknown[] }).missing.length).toBeGreaterThan(0);
+    expect(await workStatus(workId)).toBe('watching');
+    // Bypass lama meninggalkan karya Selesai TANPA baris progress —
+    // di sini tidak ada baris yang tercipta sama sekali.
+    const missing = await app.inject({ method: 'GET', url: `/api/progress/work/${workId}` });
+    expect(missing.statusCode).toBe(404);
+  });
+
+  it("POST /api/works dengan status completed → 422, karya tidak jadi dibuat (P0-1)", async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/works',
+      payload: {
+        title: 'Drama Post Works Completed',
+        mediaType: 'drama',
+        originCountry: 'china',
+        status: 'completed',
+      },
+    });
+    expect(res.statusCode).toBe(422);
+    expect((res.json() as { error: { code: string } }).error.code).toBe('INCOMPLETE_WORK');
+    const list = await app.inject({
+      method: 'GET',
+      url: '/api/works?q=Drama%20Post%20Works%20Completed',
+    });
+    expect(list.statusCode).toBe(200);
+    expect((list.json() as { items: unknown[] }).items).toEqual([]);
+  });
+
+  it('PATCH /api/works/:id ke completed saat gate lolos → 200 + baris progress dibuat (P0-1)', async () => {
+    const workId = await makeCompleteDrama('Drama Patch Works Lolos', '731371');
+    const res = await app.inject({
+      method: 'PATCH',
+      url: `/api/works/${workId}`,
+      payload: { status: 'completed' },
+    });
+    expect(res.statusCode).toBe(200);
+    expect((res.json() as { status: string }).status).toBe('completed');
     expect(await workStatus(workId)).toBe('completed');
     const progress = await progressOf(workId);
     expect(progress.status).toBe('completed');
-    expect(progress.currentEpisode).toBe(0);
+    expect(progress.completedAt).not.toBeNull();
+  });
+
+  it('DELETE /api/progress pada baris completed → works.status kembali planned (P1-3)', async () => {
+    const workId = await makeCompleteDrama('Drama Hapus Progress', '731372');
+    const done = await app.inject({ method: 'POST', url: `/api/works/${workId}/complete` });
+    expect(done.statusCode).toBe(200);
+    const progress = await progressOf(workId);
+    expect(progress.status).toBe('completed');
+    const deleted = await app.inject({ method: 'DELETE', url: `/api/progress/${progress.id}` });
+    expect(deleted.statusCode).toBe(204);
+    expect(await workStatus(workId)).toBe('planned');
+    const gone = await app.inject({ method: 'GET', url: `/api/progress/work/${workId}` });
+    expect(gone.statusCode).toBe(404);
   });
 });

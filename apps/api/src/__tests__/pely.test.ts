@@ -499,3 +499,76 @@ describe('pely: relationship questions (GET_RELATIONSHIPS)', () => {
     expect(body.message.content).toContain('nama karakternya');
   });
 });
+
+describe('pely: gate + lock Selesai di eksekusi aksi (v1.8.16, P1-1)', () => {
+  async function createMinimalDrama(title: string): Promise<string> {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/works',
+      payload: { title, mediaType: 'drama', originCountry: 'china', status: 'watching' },
+    });
+    expect(created.statusCode).toBe(201);
+    return (created.json() as { id: string }).id;
+  }
+
+  async function workStatus(workId: string): Promise<string> {
+    const res = await app.inject({ method: 'GET', url: `/api/works/${workId}` });
+    expect(res.statusCode).toBe(200);
+    return (res.json() as { status: string }).status;
+  }
+
+  it('"tandai selesai" pada karya gagal gate → konfirmasi 422 INCOMPLETE_WORK, state tidak berubah', async () => {
+    const workId = await createMinimalDrama('Drama Pely Gate Gagal');
+    const { status, body } = await chat('tandai selesai Drama Pely Gate Gagal');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('UPDATE_WORK_STATUS');
+    expect(body.pendingConfirmation).toBeDefined();
+    const pending = body.pendingConfirmation as { actionId: string };
+
+    const denied = await confirm(body.conversationId, pending.actionId, true);
+    expect(denied.status).toBe(422);
+    expect(
+      (denied.body as { error: { code: string } }).error.code,
+    ).toBe('INCOMPLETE_WORK');
+    expect((denied.body as { missing: unknown[] }).missing.length).toBeGreaterThan(0);
+    expect(await workStatus(workId)).toBe('watching');
+
+    // Aksi tetap pending (bukan 500, bukan executed): konfirmasi
+    // ulang sesudah karya dilengkapi harus tetap bisa jalan.
+    const again = await confirm(body.conversationId, pending.actionId, true);
+    expect(again.status).toBe(422);
+  });
+
+  it('"update chapter Overgeared sampai 2064" pada baris completed → 422 PROGRESS_LOCKED', async () => {
+    const { status, body } = await chat('update chapter Overgeared sampai chapter 2064');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('UPDATE_PROGRESS');
+    expect(body.pendingConfirmation).toBeDefined();
+    const pending = body.pendingConfirmation as { actionId: string };
+
+    const denied = await confirm(body.conversationId, pending.actionId, true);
+    expect(denied.status).toBe(422);
+    expect(
+      (denied.body as { error: { code: string } }).error.code,
+    ).toBe('PROGRESS_LOCKED');
+
+    const progress = await app.inject({ method: 'GET', url: '/api/progress/work/overgeared' });
+    expect(progress.statusCode).toBe(200);
+    const row = progress.json() as { currentChapter: number; status: string };
+    expect(row.currentChapter).toBe(2059);
+    expect(row.status).toBe('completed');
+  });
+
+  it('"ubah status menjadi lagi baca" (bukan Selesai) tetap jalan lewat PELY', async () => {
+    const workId = await createMinimalDrama('Drama Pely Status Biasa');
+    const { status, body } = await chat('ubah status Drama Pely Status Biasa menjadi lagi baca');
+    expect(status).toBe(200);
+    expect(body.intent).toBe('UPDATE_WORK_STATUS');
+    expect(body.pendingConfirmation).toBeDefined();
+    const pending = body.pendingConfirmation as { actionId: string };
+
+    const done = await confirm(body.conversationId, pending.actionId, true);
+    expect(done.status).toBe(200);
+    expect(await workStatus(workId)).toBe('reading');
+  });
+});

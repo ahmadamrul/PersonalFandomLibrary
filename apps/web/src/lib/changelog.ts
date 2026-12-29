@@ -15,6 +15,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.8.16',
+    date: '2026-12-29',
+    changes: [
+      'Tutup semua jalur bypass gate/kunci Selesai (audit menyeluruh kedua 29 Des 2026, P0-1 + P1-1/P1-2/P1-3/P1-7). Satu helper `markWorkCompleted()` kini satu-satunya jalan resmi menuju `completed`: cek `getWorkCompleteness` dulu (422 `INCOMPLETE_WORK` bila gagal), lalu buat/naikkan baris progress ke `completed` supaya tidak pernah ada karya Selesai tanpa baris progress. Dipakai `PATCH /api/works/:id` dan `POST /api/works` (karya baru yang minta `completed` ditolak 422 dan tidak jadi dibuat), `POST /api/works/:id/complete`, PELY (`UPDATE_WORK_STATUS`/`UPDATE_PROGRESS` — konfirmasi yang ditolak gate/lock kini 422, bukan 500, dan aksi tetap pending supaya bisa dilengkapi lalu dikonfirmasi ulang), apply proposal Arsip (status `completed` dicek gate sesudah field lain diterapkan; karya baru dari Arsip dibuat sebagai Rencana + peringatan `statusWarning`), dan bulk-apply (karya baru yang minta `completed` dibuat sebagai Rencana lalu dicek gate di akhir run; gagal → tetap Rencana + hasil `failed`). `DELETE /api/progress/:id` kini mengembalikan `works.status` ke `planned` supaya hapus baris `completed` tidak meninggalkan karya Selesai tanpa baris progress. Tombol "Tandai Selesai" baru di panel Progress halaman karya, memanggil `POST /complete`; pesan 422 server ditampilkan apa adanya bila gate gagal. Tes regresi baru di `completeness.test.ts`, `pely.test.ts`, `arsip-refresh.test.ts`, `progress-completed-lock.test.tsx`; ekspektasi `v187.test.ts` + `completeness.test.ts` (C-BARU-1) disesuaikan — bulk-apply tidak lagi bisa melahirkan karya Selesai tanpa lolos gate.',
+    ],
+  },
+  {
     version: '1.8.15',
     date: '2026-12-29',
     changes: [

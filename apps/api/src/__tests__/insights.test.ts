@@ -75,7 +75,7 @@ describe('insights', () => {
     const created = await app.inject({
       method: 'POST',
       url: '/api/works',
-      payload: { title: 'Overgeared!', mediaType: 'manhwa', status: 'completed' },
+      payload: { title: 'Overgeared!', mediaType: 'manhwa', status: 'reading' },
     });
     expect(created.statusCode).toBe(201);
     const res = await insightsApp.inject({ method: 'GET', url: '/api/insights' });

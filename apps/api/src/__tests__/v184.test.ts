@@ -172,8 +172,13 @@ describe('work-additions — Pursuit of Jade (v1.8.4)', () => {
     });
 
     const results = await bulkApplyWorkAdditions(workAdditionsData);
+    // v1.8.16: PoJ di JSON minta status 'completed' tapi tidak lolos
+    // gate di DB scratch (tanpa cover/portrait/filmografi) — sweep
+    // akhir run menolaknya, jadi ada 1 hasil 'failed' gate; sisanya
+    // bersih dan karya tetap dibuat (sebagai Rencana).
     const failed = results.filter((r) => r.status === 'not-found' || r.status === 'failed');
-    expect(failed).toEqual([]);
+    expect(failed.length).toBe(1);
+    expect(failed[0]?.error ?? '').toContain('gate');
     const byKind = (kind: string) => results.filter((r) => r.kind === kind && r.status === 'ok');
     expect(byKind('work').length).toBe(1);
     expect(byKind('person').length).toBe(5);
@@ -193,7 +198,7 @@ describe('work-additions — Pursuit of Jade (v1.8.4)', () => {
     const work = workRows[0] as (typeof workRows)[number];
     expect(work.mediaType).toBe('drama');
     expect(work.originCountry).toBe('china');
-    expect(work.status).toBe('completed');
+    expect(work.status).toBe('planned');
     expect(work.rating).toBe(100);
     expect(work.totalEpisode).toBe(40);
     expect(work.totalSeason).toBe(1);
@@ -284,7 +289,8 @@ describe('work-additions — Pursuit of Jade (v1.8.4)', () => {
         .map((row) => row.characterName),
     ).toEqual(['Fan Changyu', 'Xie Zheng', 'Yu Qianqian', 'Qi Min', 'Fan Changning']);
 
-    // Catatan rating + progress selesai 40/40 + rating MDL 9.1 + 3 link.
+    // Catatan rating + progress 40/40 (status Rencana — gate menolak
+    // 'completed' dari JSON, lihat atas) + rating MDL 9.1 + 3 link.
     const noteRows = await db.select().from(schema.notes).where(eq(schema.notes.entityId, work.id));
     expect(noteRows.length).toBe(1);
     expect((noteRows[0] as (typeof noteRows)[number]).bodyMarkdown).toContain('chemistry ML-FL');
@@ -293,7 +299,7 @@ describe('work-additions — Pursuit of Jade (v1.8.4)', () => {
       .from(schema.readingProgress)
       .where(eq(schema.readingProgress.workId, work.id));
     expect(progressRows.length).toBe(1);
-    expect((progressRows[0] as (typeof progressRows)[number]).status).toBe('completed');
+    expect((progressRows[0] as (typeof progressRows)[number]).status).toBe('planned');
     expect((progressRows[0] as (typeof progressRows)[number]).currentEpisode).toBe(40);
     const ratingRows = await db
       .select()

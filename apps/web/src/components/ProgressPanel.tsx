@@ -14,6 +14,7 @@ import {
   type ProgressInput,
 } from '../lib/tracking';
 import type { Work } from '../lib/works';
+import { completeWork } from '../lib/works';
 import { Badge, Button, Card, Input, Spinner } from './ui';
 
 /**
@@ -196,6 +197,30 @@ export default function ProgressPanel({
     if (input !== null) mutation.mutate(input);
   }
 
+  // Tandai Selesai eksplisit (v1.8.16, P1-7): memanggil POST /complete,
+  // satu-satunya jalur Selesai yang pasti dicek gate di server.
+  // Beda dengan dropdown Status + Simpan (PATCH /progress, juga dicek
+  // gate): tombol ini tidak mengubah posisi — posisi tetap apa adanya,
+  // server yang menaikkan baris progress ke Selesai. Bila gate gagal,
+  // pesan 422 server (beserta daftar kekurangannya) ditampilkan
+  // apa adanya, bukan gagal diam-diam.
+  const completeMutation = useMutation({
+    mutationFn: () => completeWork(work.id),
+    onSuccess: () => {
+      setError(null);
+      setNotice('Karya ditandai Selesai.');
+      void queryClient.invalidateQueries({ queryKey: ['progress', 'work', work.id] });
+      void queryClient.invalidateQueries({ queryKey: ['work', work.id] });
+      void queryClient.invalidateQueries({ queryKey: ['works'] });
+      void queryClient.invalidateQueries({ queryKey: ['progress-history'] });
+      void queryClient.invalidateQueries({ queryKey: ['progress'] });
+    },
+    onError: (err) => {
+      setNotice(null);
+      setError(err instanceof Error ? err.message : 'Gagal menandai Selesai.');
+    },
+  });
+
   function handlePlusOne(): void {
     if (!positionEditable) return;
     const current =
@@ -320,6 +345,16 @@ export default function ProgressPanel({
             <Button disabled={mutation.isPending || isPending} onClick={handleSave}>
               {mutation.isPending ? 'Menyimpan…' : progress ? 'Simpan' : 'Mulai track'}
             </Button>
+            {currentStatus !== 'completed' && (
+              <Button
+                disabled={
+                  mutation.isPending || completeMutation.isPending || isPending
+                }
+                onClick={() => completeMutation.mutate()}
+              >
+                {completeMutation.isPending ? 'Menandai…' : 'Tandai Selesai'}
+              </Button>
+            )}
           </div>
           {isCompleted && (
             <p className="mt-2 text-xs text-[rgb(var(--color-text-muted))]">

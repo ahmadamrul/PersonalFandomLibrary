@@ -33,6 +33,8 @@ import {
   executePendingAction,
   findActionLog,
   handlePelyMessage,
+  PelyGateError,
+  PelyProgressLockedError,
   setActionStatus,
 } from '../lib/pely/service.js';
 import type { PelyLink } from '../lib/pely/provider.js';
@@ -254,6 +256,23 @@ export function pelyRoutes(app: FastifyInstance): void {
     try {
       result = await executePendingAction(actionLog);
     } catch (err) {
+      // Penolakan gate/lock (v1.8.16, P1-1) = 422 dengan daftar
+      // kekurangan, bukan 500 — aksi tetap `pending` supaya user
+      // bisa melengkapi karya lalu mengonfirmasi ulang.
+      if (err instanceof PelyGateError) {
+        const report = err.report;
+        void reply.status(422).send({
+          error: { code: 'INCOMPLETE_WORK', message: err.message },
+          missing: report.missing,
+          accepted: report.accepted,
+          warnings: report.warnings,
+        });
+        return;
+      }
+      if (err instanceof PelyProgressLockedError) {
+        sendError(reply, 422, 'PROGRESS_LOCKED', err.message);
+        return;
+      }
       console.error('pely: pending action execution failed', err);
       sendError(reply, 500, 'INTERNAL_ERROR', 'pending action could not be executed');
       return;

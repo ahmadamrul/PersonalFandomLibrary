@@ -653,18 +653,21 @@ describe('status satu sumber kebenaran + rekonsiliasi (v1.7.9)', () => {
     });
     expect((workAfter.json() as { status: string }).status).toBe('watching');
 
-    // Sebaliknya: edit karya -> progress ikut.
+    // Sebaliknya: edit karya -> progress ikut. (v1.8.16: karya seed
+    // tidak lolos gate, jadi arah ini diuji dengan status biasa —
+    // arah ke `completed` lewat PATCH works diuji di
+    // completeness.test.ts dengan karya yang lolos gate.)
     const editWork = await app.inject({
       method: 'PATCH',
       url: '/api/works/sunshine-through-the-rain',
-      payload: { status: 'completed' },
+      payload: { status: 'reading' },
     });
     expect(editWork.statusCode).toBe(200);
     const progressAfter = await app.inject({
       method: 'GET',
       url: '/api/progress/work/sunshine-through-the-rain',
     });
-    expect((progressAfter.json() as { status: string }).status).toBe('completed');
+    expect((progressAfter.json() as { status: string }).status).toBe('reading');
   });
 
   it('rekonsiliasi: planned Ep. 24/24 + karya completed -> completed; planned belum mencapai total tidak disentuh', async () => {

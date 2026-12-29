@@ -44,9 +44,14 @@ import {
   type Work,
 } from '../../db/schema.js';
 import { logActivity } from '../activity.js';
+import type { CompletenessReport } from '../completeness.js';
 import { mediaTypeLabel } from '../media-types.js';
 import { originCountryLabel } from '../origin-countries.js';
-import { syncWorkStatusFromProgress } from '../work-status.js';
+import {
+  getIncompleteReport,
+  progressPositionChangeRequested,
+  syncWorkStatusFromProgress,
+} from '../work-status.js';
 import {
   inverseLabel,
   isRelationshipLabel,
@@ -83,6 +88,30 @@ const PROGRESS_STATUSES = [
 type ProgressStatus = (typeof PROGRESS_STATUSES)[number];
 
 const progressStatusSchema = z.enum(PROGRESS_STATUSES);
+
+// Penolakan eksekusi aksi pending yang membawa kode HTTP + pesan
+// terstruktur (v1.8.16, P1-1): route /chat/confirm memetakan error
+// ini ke 422 (bukan 500), aksi tetap `pending` supaya user bisa
+// melengkapi karya lalu mengonfirmasi ulang. Bukan Error biasa —
+// Error biasa tetap 500 INTERNAL_ERROR di route.
+export class PelyGateError extends Error {
+  readonly report: CompletenessReport;
+  constructor(report: CompletenessReport) {
+    super(
+      `karya belum lengkap (${report.missing.length} kekurangan): ` +
+        report.missing.map((item) => item.message).join('; '),
+    );
+    this.name = 'PelyGateError';
+    this.report = report;
+  }
+}
+
+export class PelyProgressLockedError extends Error {
+  constructor() {
+    super('posisi karya yang sudah Selesai terkunci — ubah statusnya dulu bila karya ini belum tamat');
+    this.name = 'PelyProgressLockedError';
+  }
+}
 
 // --- Pending-action payloads (validated with Zod before execution) --------
 const createNotePayloadSchema = z.object({
@@ -1894,6 +1923,18 @@ export async function executePendingAction(
         .from(readingProgress)
         .where(eq(readingProgress.workId, payload.workId))
         .limit(1);
+      const existingRow = existing[0];
+      // Gate + lock Selesai (v1.8.16, P1-1): sama seperti
+      // PATCH /api/progress — menuju `completed` hanya bila gate
+      // lolos; posisi baris yang sudah `completed` terkunci.
+      if (existingRow !== undefined && existingRow.status === 'completed') {
+        if (progressPositionChangeRequested(existingRow, payload)) {
+          throw new PelyProgressLockedError();
+        }
+      } else if (payload.status === 'completed') {
+        const incomplete = await getIncompleteReport(payload.workId);
+        if (incomplete !== null) throw new PelyGateError(incomplete);
+      }
       const patch: {
         status?: ProgressStatus;
         currentChapter?: number;
@@ -1950,6 +1991,12 @@ export async function executePendingAction(
       const workRows = await db.select().from(works).where(eq(works.id, payload.workId)).limit(1);
       const work = workRows[0];
       if (work === undefined) throw new Error(`work ${payload.workId} not found`);
+      // Gate Selesai (v1.8.16, P1-1): "tandai selesai" lewat PELY
+      // dicek gate seperti jalur lainnya.
+      if (payload.status === 'completed' && work.status !== 'completed') {
+        const incomplete = await getIncompleteReport(payload.workId);
+        if (incomplete !== null) throw new PelyGateError(incomplete);
+      }
       const existing = await db
         .select()
         .from(readingProgress)

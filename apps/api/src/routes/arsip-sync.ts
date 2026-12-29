@@ -34,7 +34,7 @@ import { formatZodError, isUniqueConstraintError, sendError } from '../lib/error
 import { checkLinksHealth } from '../lib/link-health.js';
 import { logRatingChange } from '../lib/ratings.js';
 import { downloadCoverToStorage } from '../lib/storage.js';
-import { syncWorkStatusFromProgress } from '../lib/work-status.js';
+import { markWorkCompleted, syncWorkStatusFromProgress } from '../lib/work-status.js';
 import { normalizeImportTitle } from './imports.js';
 import { replaceWorkGenres, slugifyName } from './works.js';
 
@@ -1035,6 +1035,13 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
     mediaTypeEvidence?: string;
     /** Konflik/gagal inferensi — apply tetap jalan, fallback manga. */
     mediaTypeWarning?: string;
+    /**
+     * Status Arsip 'completed' tidak diterapkan (v1.8.16, P1-2):
+     * karya baru dari Arsip tidak pernah lolos gate (tanpa karakter/
+     * cast) — karya dibuat sebagai Rencana, user menandai Selesai
+     * sesudah data lengkap. Apply tetap jalan (applied: true).
+     */
+    statusWarning?: string;
   }
 
   // v1.6.3 — persistent apply errors: a failed apply stores its
@@ -1142,11 +1149,21 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
       }
 
       const workId = await nextWorkIdForTitle(proposal.title);
-      const workStatus = proposal.newStatus ?? 'planned';
+      // Gate Selesai (v1.8.16, P1-2): status Arsip 'completed' TIDAK
+      // boleh langsung jadi status PFL — karya baru dari Arsip tidak
+      // punya karakter/cast, jadi gate pasti gagal. Karya dibuat
+      // sebagai Rencana; user menandai Selesai sesudah data lengkap.
+      const statusWarning =
+        proposal.newStatus === 'completed'
+          ? "status Arsip 'completed' tidak diterapkan — karya baru belum lolos gate kelengkapan; tandai Selesai sesudah data lengkap"
+          : undefined;
+      const workStatus = statusWarning !== undefined ? 'planned' : (proposal.newStatus ?? 'planned');
       const progressStatus =
-        proposal.newStatus !== null && PROGRESS_STATUSES.has(proposal.newStatus)
-          ? proposal.newStatus
-          : 'planned';
+        statusWarning !== undefined
+          ? 'planned'
+          : proposal.newStatus !== null && PROGRESS_STATUSES.has(proposal.newStatus)
+            ? proposal.newStatus
+            : 'planned';
       const needsProgress =
         proposal.newChapter !== null ||
         progressStatus === 'reading' ||
@@ -1299,6 +1316,7 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
         ...(mediaTypeWarning !== undefined ? { mediaTypeWarning } : {}),
         ...(coverError !== undefined ? { coverError } : {}),
         ...(usedStorageFallback ? { coverFromStorageFallback: true } : {}),
+        ...(statusWarning !== undefined ? { statusWarning } : {}),
       });
       // Log rating (v1.7.6): karya baru dari Arsip yang membawa
       // rating tercatat riwayatnya (aktor Arsip Refresh).
@@ -1323,6 +1341,7 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
         ...(mediaTypeWarning !== undefined ? { mediaTypeWarning } : {}),
         ...(coverError !== undefined ? { coverError } : {}),
         ...(usedStorageFallback ? { coverFromStorageFallback: true } : {}),
+        ...(statusWarning !== undefined ? { statusWarning } : {}),
       };
     }
 
@@ -1363,11 +1382,24 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
       }
     }
 
+    // Lock Selesai (v1.8.16, P1-1): chapter karya yang sudah Selesai
+    // terkunci — proposal yang mengubah chapter-nya ditolak utuh
+    // sebelum ada yang ditulis, supaya proposal tetap pending.
+    if (
+      proposal.newChapter !== null &&
+      existing !== undefined &&
+      existing.status === 'completed' &&
+      proposal.newChapter !== existing.currentChapter
+    ) {
+      return {
+        applied: false,
+        error:
+          'posisi karya yang sudah Selesai terkunci (PROGRESS_LOCKED) — ubah statusnya dulu bila karya ini belum tamat',
+      };
+    }
+
     const workPatch: Partial<NewWork> = { updatedAt: now };
     if (newCoverPath !== null) workPatch.coverPath = newCoverPath;
-    if (proposal.newStatus !== null && proposal.newStatus !== work.status) {
-      workPatch.status = proposal.newStatus;
-    }
     if (
       proposal.newDescription !== null &&
       proposal.newDescription !== (workRow[0]?.description ?? '')
@@ -1426,23 +1458,6 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
         chapterChanged = true;
       }
     }
-    if (
-      proposal.newStatus !== null &&
-      existing !== undefined &&
-      proposal.newStatus !== existing.status
-    ) {
-      await db
-        .update(readingProgress)
-        .set({
-          status: proposal.newStatus,
-          ...(proposal.newStatus === 'completed' && existing.completedAt === null
-            ? { completedAt: now }
-            : {}),
-        })
-        .where(eq(readingProgress.id, existing.id));
-      await syncWorkStatusFromProgress(work.id, proposal.newStatus);
-    }
-
     // Full data (v1.6.2): genres replace only when the proposal
     // carries a non-empty list that differs from the stored old side
     // (an empty Arsip genre list never wipes PFL genres); links are
@@ -1474,6 +1489,37 @@ export function arsipSyncRoutes(app: FastifyInstance): void {
               .run();
           }
         });
+      }
+    }
+
+    // Transisi status PALING AKHIR (v1.8.16, P1-2): gate dicek pada
+    // state sesudah cover/deskripsi/genre/link proposal diterapkan,
+    // supaya proposal yang sekaligus melengkapi kekurangan terakhir
+    // tidak ditolak sia-sia. Bila gate gagal, perubahan lain SUDAH
+    // diterapkan dan proposal tetap pending — terapkan lagi sesudah
+    // karya dilengkapi (field non-status idempotent).
+    const currentProgress = await findProgressByWork(work.id);
+    if (proposal.newStatus !== null && proposal.newStatus !== work.status) {
+      if (proposal.newStatus === 'completed') {
+        const done = await markWorkCompleted(work.id);
+        if (!done.ok) {
+          const summary = done.report.missing.map((item) => item.message).join('; ');
+          return {
+            applied: false,
+            error:
+              `status Selesai ditolak gate (${done.report.missing.length} kekurangan): ${summary} — ` +
+              'perubahan lain proposal ini sudah diterapkan; lengkapi karya lalu terapkan lagi',
+          };
+        }
+      } else {
+        await db.update(works).set({ status: proposal.newStatus, updatedAt: now }).where(eq(works.id, work.id));
+        if (currentProgress !== undefined && currentProgress.status !== proposal.newStatus) {
+          await db
+            .update(readingProgress)
+            .set({ status: proposal.newStatus, updatedAt: now })
+            .where(eq(readingProgress.id, currentProgress.id));
+        }
+        await syncWorkStatusFromProgress(work.id, proposal.newStatus);
       }
     }
 

@@ -9,7 +9,6 @@ import {
   characters,
   externalReferences,
   genres,
-  readingProgress,
   tags,
   workCompletenessMarks,
   workGenres,
@@ -30,7 +29,13 @@ import { formatZodError, sendError } from '../lib/errors.js';
 import { paginatedResponse, parsePagination } from '../lib/pagination.js';
 import { logRatingChange } from '../lib/ratings.js';
 import { ALLOWED_COVER_MIME_TYPES, CoverError, saveCoverBuffer } from '../lib/storage.js';
-import { syncProgressStatusFromWork, syncWorkStatusFromProgress } from '../lib/work-status.js';
+import {
+  getIncompleteReport,
+  markWorkCompleted,
+  sendIncompleteWork,
+  syncProgressStatusFromWork,
+  syncWorkStatusFromProgress,
+} from '../lib/work-status.js';
 
 // ---------------------------------------------------------------------------
 // Works CRUD + tags/genres + cover upload
@@ -475,6 +480,24 @@ export function worksRoutes(app: FastifyInstance): void {
       sendError(reply, 500, 'INTERNAL_ERROR', 'work was not created');
       return;
     }
+    // Gate Selesai (v1.8.16, P0-1): karya baru tidak boleh lahir
+    // langsung `completed` — gate dibaca dari state DB sesudah
+    // insert supaya daftar kekurangannya akurat (genre dari body
+    // ikut terhitung). Bila gagal, karya yang barusan dibuat
+    // dihapus lagi supaya 422 benar-benar tidak mengubah state.
+    if (data.status === 'completed') {
+      const incomplete = await getIncompleteReport(id);
+      if (incomplete !== null) {
+        db.transaction((tx) => {
+          tx.delete(workTags).where(eq(workTags.workId, id)).run();
+          tx.delete(workGenres).where(eq(workGenres.workId, id)).run();
+          tx.delete(works).where(eq(works.id, id)).run();
+        });
+        sendIncompleteWork(reply, incomplete);
+        return;
+      }
+      await markWorkCompleted(id);
+    }
     await logEntityChange({
       action: 'create',
       entityType: 'work',
@@ -524,51 +547,12 @@ export function worksRoutes(app: FastifyInstance): void {
       return;
     }
     if (report.missing.length > 0) {
-      const summary = report.missing.map((item) => item.message).join('; ');
-      return reply.status(422).send({
-        error: {
-          code: 'INCOMPLETE_WORK',
-          message: `karya belum lengkap (${report.missing.length} kekurangan): ${summary}`,
-        },
-        missing: report.missing,
-        accepted: report.accepted,
-        warnings: report.warnings,
-      });
+      sendIncompleteWork(reply, report);
+      return;
     }
-    const now = Date.now();
-    const progressRows = await db
-      .select({ id: readingProgress.id, completedAt: readingProgress.completedAt })
-      .from(readingProgress)
-      .where(eq(readingProgress.workId, id))
-      .limit(1);
-    if (progressRows[0] === undefined) {
-      await db.insert(readingProgress).values({
-        id: randomUUID(),
-        workId: id,
-        status: 'completed',
-        currentChapter: null,
-        currentEpisode: null,
-        currentVolume: null,
-        currentSeason: null,
-        currentPage: null,
-        startedAt: null,
-        completedAt: now,
-        rating: null,
-        notes: null,
-        createdAt: now,
-        updatedAt: now,
-      });
-    } else {
-      await db
-        .update(readingProgress)
-        .set({
-          status: 'completed',
-          completedAt: progressRows[0].completedAt ?? now,
-          updatedAt: now,
-        })
-        .where(eq(readingProgress.id, progressRows[0].id));
-    }
-    await syncWorkStatusFromProgress(id, 'completed');
+    // Penanda Selesai resmi: gate + buat/naikkan baris progress +
+    // sync works.status, semua lewat satu helper (v1.8.16).
+    await markWorkCompleted(id);
     await logActivity('work.complete', 'work', id, {
       title: report.title,
       mediaType: report.mediaType,
@@ -837,6 +821,18 @@ export function worksRoutes(app: FastifyInstance): void {
       );
       return;
     }
+    // Gate Selesai (v1.8.16, P0-1): ubah status ke `completed` lewat
+    // form edit HANYA bila karya lolos kelengkapan — sama seperti
+    // PATCH /api/progress dan POST /complete. Dicek pada state saat
+    // ini (konsisten dengan pola progress.ts); bila edit ini sekaligus
+    // melengkapi kekurangan terakhir, simpan dulu lalu tandai Selesai.
+    if (data.status === 'completed' && existing.status !== 'completed') {
+      const incomplete = await getIncompleteReport(id);
+      if (incomplete !== null) {
+        sendIncompleteWork(reply, incomplete);
+        return;
+      }
+    }
     const now = Date.now();
 
     const patch: Partial<NewWork> = { updatedAt: now };
@@ -890,8 +886,24 @@ export function worksRoutes(app: FastifyInstance): void {
       return;
     }
     // Satu sumber kebenaran status (v1.7.9): progress ikut edit karya.
+    // Bila menuju `completed`, baris progress harus DIBUAT bila belum
+    // ada (v1.8.16, P0-1) — sync lama hanya UPDATE baris yang sudah
+    // ada, sehingga bypass lama meninggalkan karya Selesai tanpa
+    // baris progress sama sekali.
     if (data.status !== undefined) {
-      await syncProgressStatusFromWork(id, data.status);
+      if (data.status === 'completed') {
+        const done = await markWorkCompleted(id);
+        if (!done.ok) {
+          // Seharusnya tidak terjadi (gate sudah dicek di atas);
+          // bila state berubah di tengah jalan, kembalikan status
+          // karya ke semula daripada meninggalkan Selesai tanpa gate.
+          await db.update(works).set({ status: existing.status }).where(eq(works.id, id));
+          sendIncompleteWork(reply, done.report);
+          return;
+        }
+      } else {
+        await syncProgressStatusFromWork(id, data.status);
+      }
     }
     // Menu Log (v1.7.6): catat edit dengan detail field lama -> baru.
     await logEntityChange({

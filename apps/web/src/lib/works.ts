@@ -237,6 +237,29 @@ export async function deleteWork(id: string): Promise<void> {
   });
 }
 
+export interface CompletenessReport {
+  workId: string;
+  title: string;
+  mediaType: string;
+  complete: boolean;
+  missing: { code: string; message: string; subjectId?: string | null; subjectName?: string | null }[];
+  accepted: { code: string; message: string; subjectId?: string | null; subjectName?: string | null }[];
+  warnings: { code: string; message: string }[];
+}
+
+/**
+ * Tandai karya Selesai (v1.8.16, P1-7) — satu-satunya jalur Selesai
+ * yang memanggil POST /complete, dan satu-satunya yang pasti dicek
+ * gate di server. Bila karya belum lengkap, server menjawab 422
+ * INCOMPLETE_WORK dengan daftar kekurangan (parseResponse melempar
+ * Error berisi pesan itu, jadi pemanggil tinggal menampilkannya).
+ */
+export function completeWork(id: string): Promise<CompletenessReport> {
+  return request<CompletenessReport>(`/works/${encodeURIComponent(id)}/complete`, {
+    method: 'POST',
+  });
+}
+
 export function uploadCover(id: string, file: File): Promise<{ coverPath: string }> {
   const form = new FormData();
   form.append('cover', file);
