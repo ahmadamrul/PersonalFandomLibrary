@@ -277,8 +277,18 @@ export interface CompletenessReport {
   title: string;
   mediaType: string;
   complete: boolean;
-  missing: { code: string; message: string; subjectId?: string | null; subjectName?: string | null }[];
-  accepted: { code: string; message: string; subjectId?: string | null; subjectName?: string | null }[];
+  missing: {
+    code: string;
+    message: string;
+    subjectId?: string | null;
+    subjectName?: string | null;
+  }[];
+  accepted: {
+    code: string;
+    message: string;
+    subjectId?: string | null;
+    subjectName?: string | null;
+  }[];
   warnings: { code: string; message: string }[];
 }
 
@@ -318,6 +328,8 @@ export interface WorkCharacter {
   characterId: string;
   name: string;
   portraitPath?: string | null;
+  /** Still pertama galeri karakter (null bila galeri kosong) — foto kartu tab Wiki. */
+  firstGalleryImagePath?: string | null;
   role: CharacterRole;
   firstAppearance?: string | null;
 }

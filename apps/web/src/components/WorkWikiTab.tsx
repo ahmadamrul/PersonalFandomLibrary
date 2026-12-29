@@ -60,10 +60,23 @@ function characterInitials(name: string): string {
     .join('');
 }
 
+/**
+ * Foto kartu karakter tab Wiki: still pertama galeri bila ada,
+ * fallback ke headshot aktor (portraitPath), terakhir null —
+ * pemanggil menampilkan inisial bila null.
+ */
+export function resolveCharacterCardImage(character: WorkCharacter): string | null {
+  return (
+    resolvePortraitSrc(character.firstGalleryImagePath) ??
+    resolvePortraitSrc(character.portraitPath)
+  );
+}
+
 function CharacterCard({ character }: { character: WorkCharacter }) {
   // v1.7.3: portraitPath tersimpan relatif ("portraits/<file>") — harus
-  // lewat resolvePortraitSrc supaya tampil.
-  const portraitSrc = resolvePortraitSrc(character.portraitPath);
+  // lewat resolvePortraitSrc supaya tampil. Stills galeri memakai
+  // pola path yang sama, jadi resolve yang sama berlaku untuk keduanya.
+  const portraitSrc = resolveCharacterCardImage(character);
   return (
     <Link
       to={`/characters/${character.characterId}`}

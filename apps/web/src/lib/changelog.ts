@@ -15,6 +15,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.8.17',
+    date: '2026-12-29',
+    changes: [
+      'Foto pemeran tab Wiki kini memakai still in-character pertama dari galeri karakter (fallback headshot aktor, lalu inisial). `GET /api/works/:id/characters` mengembalikan `firstGalleryImagePath` per karakter via helper baru `findFirstGalleryImages()` (satu query untuk semua karakter, tanpa N+1). Tes regresi baru di `works.test.ts` + `workWiki.test.tsx`.',
+    ],
+  },
+  {
     version: '1.8.16',
     date: '2026-12-29',
     changes: [

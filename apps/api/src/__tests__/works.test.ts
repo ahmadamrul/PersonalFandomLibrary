@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -190,6 +191,79 @@ describe('works', () => {
       url: '/api/works/does-not-exist/characters',
     });
     expect(missing.statusCode).toBe(404);
+  });
+
+  it('GET /api/works/:id/characters mengembalikan still galeri pertama tiap karakter', async () => {
+    const { db } = await import('../db/index.js');
+    const schema = await import('../db/schema.js');
+    const now = Date.now();
+    // Grid: dua still — sortOrder terkecil menang walau created_at-nya
+    // lebih baru (urut galeri: sort_order dulu, baru created_at).
+    await db.insert(schema.characterGalleryImages).values([
+      {
+        id: randomUUID(),
+        characterId: 'grid',
+        imagePath: 'portraits/grid-still-b.png',
+        sourceUrl: null,
+        sourceImageUrl: null,
+        caption: null,
+        sortOrder: 1,
+        createdAt: now - 1000,
+      },
+      {
+        id: randomUUID(),
+        characterId: 'grid',
+        imagePath: 'portraits/grid-still-a.png',
+        sourceUrl: null,
+        sourceImageUrl: null,
+        caption: null,
+        sortOrder: 0,
+        createdAt: now,
+      },
+      {
+        id: randomUUID(),
+        characterId: 'irene',
+        imagePath: 'portraits/irene-still.png',
+        sourceUrl: null,
+        sourceImageUrl: null,
+        caption: null,
+        sortOrder: 0,
+        createdAt: now,
+      },
+    ]);
+
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/works/overgeared/characters',
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      characterId: string;
+      name: string;
+      role: string;
+      portraitPath: string | null;
+      firstGalleryImagePath: string | null;
+      firstAppearance: string | null;
+    }[];
+    // Respons lama tidak rusak: 7 karakter, urutan main → supporting
+    // by nama, field lama tetap ada.
+    expect(body.length).toBe(7);
+    expect(body[0]?.characterId).toBe('grid');
+    expect(body.map((row) => row.role)).toEqual([
+      'main',
+      'supporting',
+      'supporting',
+      'supporting',
+      'supporting',
+      'supporting',
+      'supporting',
+    ]);
+    const byId = new Map(body.map((row) => [row.characterId, row]));
+    expect(byId.get('grid')?.firstGalleryImagePath).toBe('portraits/grid-still-a.png');
+    expect(byId.get('irene')?.firstGalleryImagePath).toBe('portraits/irene-still.png');
+    // Karakter tanpa galeri: null, bukan error.
+    expect(byId.get('jishuka')?.firstGalleryImagePath).toBeNull();
+    expect(byId.get('marie-rose')?.firstGalleryImagePath).toBeNull();
   });
 
   it('PATCH /api/works/:id updates title and updated_at', async () => {

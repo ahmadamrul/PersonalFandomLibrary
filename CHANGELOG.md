@@ -4,6 +4,10 @@ Riwayat perubahan aplikasi. Data yang sama juga tampil di halaman
 **Log Update** (`/changelog`) di aplikasi — kedua sumber ini harus
 dijaga sinkron.
 
+## v1.8.17 — 29 Des 2026
+
+- Foto pemeran tab Wiki kini memakai still in-character pertama dari galeri karakter (fallback headshot aktor, lalu inisial). `GET /api/works/:id/characters` mengembalikan `firstGalleryImagePath` per karakter via helper baru `findFirstGalleryImages()` (satu query untuk semua karakter, tanpa N+1). Tes regresi baru di `works.test.ts` + `workWiki.test.tsx`.
+
 ## v1.8.16 — 29 Des 2026
 
 - Tutup semua jalur bypass gate/kunci Selesai (audit menyeluruh kedua 29 Des 2026, P0-1 + P1-1/P1-2/P1-3/P1-7). Satu helper `markWorkCompleted()` kini satu-satunya jalan resmi menuju `completed`: cek `getWorkCompleteness` dulu (422 `INCOMPLETE_WORK` bila gagal), lalu buat/naikkan baris progress ke `completed` supaya tidak pernah ada karya Selesai tanpa baris progress. Dipakai `PATCH /api/works/:id` dan `POST /api/works` (karya baru yang minta `completed` ditolak 422 dan tidak jadi dibuat), `POST /api/works/:id/complete`, PELY (`UPDATE_WORK_STATUS`/`UPDATE_PROGRESS` — konfirmasi yang ditolak gate/lock kini 422, bukan 500, dan aksi tetap pending supaya bisa dilengkapi lalu dikonfirmasi ulang), apply proposal Arsip (status `completed` dicek gate sesudah field lain diterapkan; karya baru dari Arsip dibuat sebagai Rencana + peringatan `statusWarning`), dan bulk-apply (karya baru yang minta `completed` dibuat sebagai Rencana lalu dicek gate di akhir run; gagal → tetap Rencana + hasil `failed`). `DELETE /api/progress/:id` kini mengembalikan `works.status` ke `planned` supaya hapus baris `completed` tidak meninggalkan karya Selesai tanpa baris progress. Tombol "Tandai Selesai" baru di panel Progress halaman karya, memanggil `POST /complete`; pesan 422 server ditampilkan apa adanya bila gate gagal. Tes regresi baru di `completeness.test.ts`, `pely.test.ts`, `arsip-refresh.test.ts`, `progress-completed-lock.test.tsx`; ekspektasi `v187.test.ts` + `completeness.test.ts` (C-BARU-1) disesuaikan — bulk-apply tidak lagi bisa melahirkan karya Selesai tanpa lolos gate.

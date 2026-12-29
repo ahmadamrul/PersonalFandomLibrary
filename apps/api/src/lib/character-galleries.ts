@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import {
   characterGalleryImages,
@@ -218,6 +218,28 @@ export async function bulkApplyCharacterGalleries(
     }
   }
   return results;
+}
+
+/**
+ * Still pertama tiap karakter — preferensi stills tab Wiki: SATU query
+ * untuk semua characterId (bukan N+1), urut sort_order, created_at.
+ * Karakter tanpa galeri tidak masuk map — pemanggil memakai null.
+ */
+export async function findFirstGalleryImages(characterIds: string[]): Promise<Map<string, string>> {
+  const first = new Map<string, string>();
+  if (characterIds.length === 0) return first;
+  const rows = await db
+    .select({
+      characterId: characterGalleryImages.characterId,
+      imagePath: characterGalleryImages.imagePath,
+    })
+    .from(characterGalleryImages)
+    .where(inArray(characterGalleryImages.characterId, characterIds))
+    .orderBy(asc(characterGalleryImages.sortOrder), asc(characterGalleryImages.createdAt));
+  for (const row of rows) {
+    if (!first.has(row.characterId)) first.set(row.characterId, row.imagePath);
+  }
+  return first;
 }
 
 /** Baris galeri satu karakter, urut tampil — dipakai endpoint detail. */

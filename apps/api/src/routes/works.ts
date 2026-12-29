@@ -18,6 +18,7 @@ import {
   type Work,
 } from '../db/schema.js';
 import { logActivity, logEntityChange } from '../lib/activity.js';
+import { findFirstGalleryImages } from '../lib/character-galleries.js';
 import {
   getWorkCompleteness,
   isMarkableCode,
@@ -418,8 +419,16 @@ export function worksRoutes(app: FastifyInstance): void {
       supporting: 1,
       npc: 2,
     };
+    // Preferensi stills tab Wiki: still pertama tiap karakter dari
+    // galeri (satu query untuk semua karakter, bukan N+1) — null
+    // bila karakter itu tidak punya galeri.
+    const firstGalleryImages = await findFirstGalleryImages(rows.map((row) => row.characterId));
     return rows
-      .map((row) => ({ ...row, role: row.role ?? 'supporting' }))
+      .map((row) => ({
+        ...row,
+        role: row.role ?? 'supporting',
+        firstGalleryImagePath: firstGalleryImages.get(row.characterId) ?? null,
+      }))
       .sort(
         (a, b) =>
           (roleOrder[a.role] ?? 1) - (roleOrder[b.role] ?? 1) || a.name.localeCompare(b.name),
@@ -693,9 +702,7 @@ export function worksRoutes(app: FastifyInstance): void {
       .from(workCompletenessMarks)
       .where(eq(workCompletenessMarks.workId, id))
       .orderBy(asc(workCompletenessMarks.createdAt));
-    const activeKeys = new Set(
-      report.accepted.map((item) => item.markId),
-    );
+    const activeKeys = new Set(report.accepted.map((item) => item.markId));
     return {
       items: rows.map((row) => ({ ...row, active: activeKeys.has(row.id) })),
     };
@@ -714,12 +721,7 @@ export function worksRoutes(app: FastifyInstance): void {
     const rows = await db
       .select()
       .from(workCompletenessMarks)
-      .where(
-        and(
-          eq(workCompletenessMarks.workId, id),
-          eq(workCompletenessMarks.id, markId),
-        ),
-      )
+      .where(and(eq(workCompletenessMarks.workId, id), eq(workCompletenessMarks.id, markId)))
       .limit(1);
     if (rows[0] === undefined) {
       sendError(reply, 404, 'NOT_FOUND', `mark ${markId} not found`);
@@ -763,12 +765,7 @@ export function worksRoutes(app: FastifyInstance): void {
     const rows = await db
       .select()
       .from(workCompletenessMarks)
-      .where(
-        and(
-          eq(workCompletenessMarks.workId, id),
-          eq(workCompletenessMarks.id, markId),
-        ),
-      )
+      .where(and(eq(workCompletenessMarks.workId, id), eq(workCompletenessMarks.id, markId)))
       .limit(1);
     if (rows[0] === undefined) {
       sendError(reply, 404, 'NOT_FOUND', `mark ${markId} not found`);
@@ -813,14 +810,10 @@ export function worksRoutes(app: FastifyInstance): void {
     // mengubah tipe jadi drama/series tanpa negara ditolak, dan
     // drama/series lama yang belum bernegara harus diisi saat diedit.
     const effectiveMediaType = data.mediaType ?? existing.mediaType;
-    const patchOriginCountry =
-      data.originCountry !== undefined ? data.originCountry : data.country;
+    const patchOriginCountry = data.originCountry !== undefined ? data.originCountry : data.country;
     const effectiveOriginCountry =
       patchOriginCountry !== undefined ? patchOriginCountry : existing.originCountry;
-    if (
-      requiresOriginCountry(effectiveMediaType) &&
-      !isOriginCountry(effectiveOriginCountry)
-    ) {
+    if (requiresOriginCountry(effectiveMediaType) && !isOriginCountry(effectiveOriginCountry)) {
       sendError(
         reply,
         400,
@@ -973,14 +966,8 @@ export function worksRoutes(app: FastifyInstance): void {
       tx.delete(workGenres).where(eq(workGenres.workId, id)).run();
       // Link baca milik karya (polimorfik, tanpa FK — seperti
       // lampiran, tidak ikut cascade).
-      tx
-        .delete(externalReferences)
-        .where(
-          and(
-            eq(externalReferences.entityType, 'works'),
-            eq(externalReferences.entityId, id),
-          ),
-        )
+      tx.delete(externalReferences)
+        .where(and(eq(externalReferences.entityType, 'works'), eq(externalReferences.entityId, id)))
         .run();
       tx.delete(works).where(eq(works.id, id)).run();
     });

@@ -3,7 +3,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import WorkDetail from '../pages/WorkDetail';
-import { groupCharactersByRole, roleGroupLabel } from '../components/WorkWikiTab';
+import {
+  groupCharactersByRole,
+  resolveCharacterCardImage,
+  roleGroupLabel,
+} from '../components/WorkWikiTab';
 import type { ListPage, WikiPage } from '../lib/knowledge';
 import type { Work, WorkCharacter } from '../lib/works';
 
@@ -180,6 +184,26 @@ describe('groupCharactersByRole', () => {
     expect(roleGroupLabel('supporting', true)).toBe('Pemeran Pendukung');
     expect(roleGroupLabel('main', false)).toBe('Karakter Utama');
   });
+
+  it('foto kartu: still galeri dulu, lalu portrait, lalu null (inisial)', () => {
+    const base: WorkCharacter = {
+      id: 'app-x',
+      characterId: 'grid',
+      name: 'Grid',
+      portraitPath: 'portraits/grid-head.jpg',
+      role: 'main',
+    };
+    expect(
+      resolveCharacterCardImage({ ...base, firstGalleryImagePath: 'portraits/grid-still.jpg' }),
+    ).toBe('/api/portraits/grid-still.jpg');
+    expect(resolveCharacterCardImage({ ...base, firstGalleryImagePath: null })).toBe(
+      '/api/portraits/grid-head.jpg',
+    );
+    expect(
+      resolveCharacterCardImage({ ...base, portraitPath: null, firstGalleryImagePath: null }),
+    ).toBeNull();
+    expect(resolveCharacterCardImage({ ...base, portraitPath: undefined })).toBeNull();
+  });
 });
 
 describe('WorkDetail — tab Wiki', () => {
@@ -243,5 +267,80 @@ describe('WorkDetail — tab Wiki', () => {
       'href',
       '/characters/wen-yifan',
     );
+  });
+
+  it('kartu karakter memakai still bila ada, portrait bila tidak, inisial bila keduanya tidak ada', async () => {
+    const charactersWithStills: WorkCharacter[] = [
+      {
+        id: 'app-11',
+        characterId: 'grid',
+        name: 'Grid',
+        portraitPath: 'portraits/grid-head.jpg',
+        firstGalleryImagePath: 'portraits/grid-still.jpg',
+        role: 'main',
+        firstAppearance: 'Ch. 1',
+      },
+      {
+        id: 'app-12',
+        characterId: 'irene',
+        name: 'Irene',
+        portraitPath: 'portraits/irene-head.jpg',
+        firstGalleryImagePath: null,
+        role: 'supporting',
+      },
+      {
+        id: 'app-13',
+        characterId: 'jishuka',
+        name: 'Jishuka',
+        portraitPath: null,
+        firstGalleryImagePath: null,
+        role: 'supporting',
+      },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        const body = (data: unknown) => ({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve(data),
+        });
+        if (url.includes('/api/works/overgeared/characters')) {
+          return Promise.resolve(body(charactersWithStills));
+        }
+        if (url.includes('/api/works/overgeared')) {
+          return Promise.resolve(body(overgearedWork));
+        }
+        if (url.includes('/api/wiki')) return Promise.resolve(body(wikiPages));
+        if (url.includes('/api/characters')) return Promise.resolve(body(emptyPage));
+        if (url.includes('/api/progress')) {
+          return Promise.resolve({
+            ok: false,
+            status: 404,
+            json: () => Promise.resolve({ error: { code: 'NOT_FOUND', message: 'not found' } }),
+          });
+        }
+        return Promise.resolve(body(emptyPage));
+      }),
+    );
+    renderWorkDetail(['/library/overgeared']);
+
+    expect(await screen.findByText('Overgeared')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Wiki' }));
+    await screen.findByText('Karakter Utama (1)');
+
+    // Still menang atas portrait.
+    expect(screen.getByRole('img', { name: 'Grid' })).toHaveAttribute(
+      'src',
+      '/api/portraits/grid-still.jpg',
+    );
+    // Tanpa still: portrait.
+    expect(screen.getByRole('img', { name: 'Irene' })).toHaveAttribute(
+      'src',
+      '/api/portraits/irene-head.jpg',
+    );
+    // Tanpa keduanya: inisial, bukan img.
+    expect(screen.queryByRole('img', { name: 'Jishuka' })).not.toBeInTheDocument();
+    expect(screen.getByText('J')).toBeInTheDocument();
   });
 });
