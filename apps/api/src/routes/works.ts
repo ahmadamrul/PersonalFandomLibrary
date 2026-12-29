@@ -18,7 +18,12 @@ import {
   type Work,
 } from '../db/schema.js';
 import { logActivity, logEntityChange } from '../lib/activity.js';
-import { getWorkCompleteness, isMarkableCode, MARKABLE_CODES } from '../lib/completeness.js';
+import {
+  getWorkCompleteness,
+  isMarkableCode,
+  MARKABLE_CODES,
+  scrubCompletenessReportForPublic,
+} from '../lib/completeness.js';
 import { MEDIA_TYPE_VALUES } from '../lib/media-types.js';
 import {
   ORIGIN_COUNTRY_VALUES,
@@ -363,17 +368,15 @@ export function worksRoutes(app: FastifyInstance): void {
       return;
     }
     if (config.pflMode === 'public') {
-      // P1-E1: catatan mark privat (markId + note) dan path storage
-      // internal tidak boleh keluar di mode publik. Kode/pesan butirnya
-      // tetap tampil — hanya identitas + isi privat yang dicopot.
+      // P1-E1/P1-11: catatan mark privat (markId + note) dan path storage
+      // internal tidak boleh keluar di mode publik. scrubCompleteness-
+      // ReportForPublic mengganti SEMUA pesan `*-file-missing` dengan
+      // pesan generik tanpa path + menghapus pola path storage di pesan
+      // mana pun — bukan hanya cover. Kode/pesan butirnya tetap tampil.
+      const scrubbed = scrubCompletenessReportForPublic(report);
       return {
-        ...report,
-        missing: report.missing.map((issue) =>
-          issue.code === 'cover-file-missing'
-            ? { ...issue, message: 'File sampul tidak ditemukan di storage' }
-            : issue,
-        ),
-        accepted: report.accepted.map((issue) => {
+        ...scrubbed,
+        accepted: scrubbed.accepted.map((issue) => {
           const { markId: _markId, note: _note, ...rest } = issue;
           return rest;
         }),

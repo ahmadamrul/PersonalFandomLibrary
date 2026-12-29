@@ -19,9 +19,17 @@ beforeAll(async () => {
   // Fixture langsung ke DB (tidak ada endpoint tulis di mode publik):
   // pemeran di karya ber-rating (Sunshine 80), satu mark privat di
   // overgeared, dan satu coverPath fiktif di damn-reincarnation.
+  // P1-11: dua path fiktif lagi — portrait karakter (Eugene Lionhart,
+  // role main di damn-reincarnation, jadi cek portrait jalan) dan foto
+  // pemeran (person-publik-rating, cast di Sunshine drama, jadi cek
+  // foto cast jalan). Ketiganya TIDAK BOLEH muncul di respons publik.
   const { db } = await import('../db/index.js');
   const schema = await import('../db/schema.js');
   const now = Date.now();
+  await db
+    .update(schema.characters)
+    .set({ portraitPath: 'portraits/SECRET-INTERNAL-PATH-xyz.jpg' })
+    .where(eq(schema.characters.id, 'eugene-lionhart'));
   await db.insert(schema.persons).values({
     id: 'person-publik-rating',
     tmdbId: null,
@@ -55,6 +63,10 @@ beforeAll(async () => {
     .update(schema.works)
     .set({ coverPath: 'covers/rahasia-internal.jpg' })
     .where(eq(schema.works.id, 'damn-reincarnation'));
+  await db
+    .update(schema.persons)
+    .set({ profilePath: 'portraits/SECRET-PROFILE-PATH-abc.jpg' })
+    .where(eq(schema.persons.id, 'person-publik-rating'));
 });
 
 afterAll(async () => {
@@ -204,16 +216,43 @@ describe('Completeness — mode publik (P1-E1)', () => {
     expect(JSON.stringify(body)).not.toContain('mark-publik-1');
   });
 
-  it('missing[] tanpa path storage internal', async () => {
+  it('missing[] tanpa path storage internal (P1-11: ketiga *-file-missing)', async () => {
+    // Regression test permanen dari tes injeksi audit-2 (Area E): scrub
+    // publik dulu hanya mengganti cover-file-missing — portrait karakter
+    // dan foto pemeran masih membocorkan path `portraits/SECRET-…`.
     const res = await app.inject({
       method: 'GET',
       url: '/api/works/damn-reincarnation/completeness',
     });
     expect(res.statusCode).toBe(200);
     const body = res.json() as { missing: { code: string; message: string }[] };
+    const raw = JSON.stringify(body);
+    // Tidak ada satu pun path rahasia di respons mana pun.
+    expect(raw).not.toContain('SECRET-INTERNAL-PATH-xyz');
+    expect(raw).not.toContain('portraits/');
+    expect(raw).not.toContain('covers/rahasia-internal.jpg');
     const cover = body.missing.find((i) => i.code === 'cover-file-missing');
     expect(cover).toBeDefined();
     expect(cover?.message).not.toContain('covers/rahasia-internal.jpg');
     expect(cover?.message).toBe('File sampul tidak ditemukan di storage');
+    const portrait = body.missing.find(
+      (i) => i.code === 'character-portrait-file-missing',
+    );
+    expect(portrait).toBeDefined();
+    expect(portrait?.message).toBe('File portrait karakter tidak ditemukan di storage');
+    // Foto pemeran: Sunshine drama — cast check hanya jalan untuk
+    // drama/series/movie, jadi probe-nya di karya drama, bukan manhwa.
+    const castRes = await app.inject({
+      method: 'GET',
+      url: '/api/works/sunshine-through-the-rain/completeness',
+    });
+    expect(castRes.statusCode).toBe(200);
+    const castBody = castRes.json() as { missing: { code: string; message: string }[] };
+    const castRaw = JSON.stringify(castBody);
+    expect(castRaw).not.toContain('SECRET-PROFILE-PATH-abc');
+    expect(castRaw).not.toContain('portraits/');
+    const photo = castBody.missing.find((i) => i.code === 'cast-photo-file-missing');
+    expect(photo).toBeDefined();
+    expect(photo?.message).toBe('File foto pemeran tidak ditemukan di storage');
   });
 });

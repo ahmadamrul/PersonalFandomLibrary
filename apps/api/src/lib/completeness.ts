@@ -99,6 +99,52 @@ export function isMarkableCode(code: string): boolean {
   return MARKABLE_CODES.has(code);
 }
 
+// --- Scrub mode publik (P1-E1 → P1-11) ---------------------------------------
+// Pesan `*-file-missing` menanam path storage internal (`covers/…`,
+// `portraits/…`) yang tidak boleh keluar di mode publik. Aturannya generik
+// supaya pesan file-missing baru di masa depan ikut tersaring tanpa perlu
+// menambah string literal per kode:
+//  1. Kode apa pun yang berakhiran `-file-missing` → pesan generik tanpa
+//     path (pesan aslinya dibuang utuh, bukan diedit per kata).
+//  2. Lapis kedua: pola path storage di pesan lain ikut dihapus — jadi
+//     tidak ada path storage yang lolos lewat pesan mana pun, termasuk
+//     `accepted[]`/`warnings[]` bila suatu hari berisi path.
+// Mode privat tidak disentuh: pesan lengkap tetap keluar apa adanya.
+
+/** Pesan generik (tanpa path) untuk kode `*-file-missing` yang dikenal. */
+const FILE_MISSING_MESSAGES: Readonly<Record<string, string>> = {
+  'cover-file-missing': 'File sampul tidak ditemukan di storage',
+  'character-portrait-file-missing': 'File portrait karakter tidak ditemukan di storage',
+  'cast-photo-file-missing': 'File foto pemeran tidak ditemukan di storage',
+};
+
+/** Pola path storage internal: `covers/<file>`, `portraits/<file>`. */
+const STORAGE_PATH_PATTERN = /\b(?:covers|portraits)\/[^\s'")\]]+/g;
+
+export function scrubCompletenessIssueForPublic(
+  issue: CompletenessIssue,
+): CompletenessIssue {
+  if (issue.code.endsWith('-file-missing')) {
+    return {
+      ...issue,
+      message: FILE_MISSING_MESSAGES[issue.code] ?? 'File tidak ditemukan di storage',
+    };
+  }
+  const scrubbed = issue.message.replace(STORAGE_PATH_PATTERN, '[path disembunyikan]');
+  return scrubbed === issue.message ? issue : { ...issue, message: scrubbed };
+}
+
+export function scrubCompletenessReportForPublic(
+  report: CompletenessReport,
+): CompletenessReport {
+  return {
+    ...report,
+    missing: report.missing.map(scrubCompletenessIssueForPublic),
+    accepted: report.accepted.map(scrubCompletenessIssueForPublic),
+    warnings: report.warnings.map(scrubCompletenessIssueForPublic),
+  };
+}
+
 // Tipe yang memakai aturan cast (pemeran + filmografi + sosmed).
 const CAST_MEDIA_TYPES = new Set(['drama', 'series', 'movie']);
 // Tipe yang wajib punya total episode (+ season untuk drama/series).
