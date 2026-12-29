@@ -194,7 +194,7 @@ Host gambar MDL yang dipakai: `i.mydramalist.com` (foto orang
 
 ## Catatan
 
-- File `NANO_MACHINE_PFL_UPDATE.md` di workspace lokal (spec update
+- File `docs/reports/cast/NANO_MACHINE_PFL_UPDATE.md` di workspace lokal (spec update
   PFL Nano Machine dari tugas lain) **tidak** ikut di-push di rilis
   ini — di luar kebutuhan v1.7.0.
 - Tidak ada fitur lain yang diubah di luar kebutuhan v1.7.0.

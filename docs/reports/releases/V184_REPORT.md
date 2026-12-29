@@ -76,7 +76,7 @@ memakai baris itu, tidak membuat duplikat (terbukti di smoke test + test v184).
 - `docker/api.Dockerfile` — salin `work-additions.json` ke `dist/db/` (tsc tidak menyalin JSON;
   pola yang sama seperti seed/detail-backfill/comic-classification). Tanpa ini script gagal ENOENT
   di container — ketemu saat smoke test, sudah diperbaiki.
-- `MANHUA_CLASSIFICATION_REPORT.md` tidak diubah (tidak relevan — ini drama, bukan komik).
+- `docs/reports/import/MANHUA_CLASSIFICATION_REPORT.md` tidak diubah (tidak relevan — ini drama, bukan komik).
 
 ## 2. Karakter Favorit — yang dibangun
 

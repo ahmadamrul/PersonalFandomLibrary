@@ -137,5 +137,5 @@ preview→konfirmasi v1.7.0 maupun rating/refresh.
    dari server, tapi host gambar bisa saja lolos (perlu dibuktikan
    saat isi manual pertama).
 
-Catatan: file `NANO_MACHINE_PFL_UPDATE.md` (spec dari tugas lain)
+Catatan: file `docs/reports/cast/NANO_MACHINE_PFL_UPDATE.md` (spec dari tugas lain)
 sengaja **tidak** ikut di-push — di luar kebutuhan v1.7.1.

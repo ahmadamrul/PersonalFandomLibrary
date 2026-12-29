@@ -107,7 +107,7 @@ header — tidak ada duplikat lain.
   ketemu URL-nya — dilaporkan, bukan ditebak.
 - Sampel 8 handle IG pemeran lain: 5 hidup, 3 tidak terbukti mati tapi satu sumber
   (tidak diubah), 1 mati (@kiimoucom saja). 90+ tautan Weibo/Douyin/XHS lain tidak
-  dicek satu per satu (login wall) — jujur di `V186_SOCIALS_AUDIT_REPORT.md`.
+  dicek satu per satu (login wall) — jujur di `docs/reports/audit/V186_SOCIALS_AUDIT_REPORT.md`.
 - Tidak ada mekanisme penanda link mati di kode — diterapkan di level data/laporan
   (hapus + catat alasan + tes regresi).
 - PENTING saat deploy: hapus dulu tautan IG @kiimoucom dari DB live (bulk apply hanya

@@ -92,7 +92,7 @@
       "title": "Teacher's Efforts"
     },
     {
-      "evidence": "Judul di ARSIP_SYNC_V166_REPORT.md terpotong ('...'). Kandidat yang cocok semuanya manga Jepang: The Jack-of-All-Trades Kicked Out of the Hero's Party (勇者パーティを追い出された器用貧乏, MangaDex Original language Japanese) dan Isekai ni Kita Boku wa Kiyoubinbode... (異世界に来た僕は器用貧乏で..., manga Shueisha). Asal Jepang terverifikasi untuk kedua kandidat; judul persis di DB PFL perlu dicek untuk dedupe dengan entri Yuusha Party wo Oidasareta Kiyoubinbou.",
+      "evidence": "Judul di docs/reports/arsip/ARSIP_SYNC_V166_REPORT.md terpotong ('...'). Kandidat yang cocok semuanya manga Jepang: The Jack-of-All-Trades Kicked Out of the Hero's Party (勇者パーティを追い出された器用貧乏, MangaDex Original language Japanese) dan Isekai ni Kita Boku wa Kiyoubinbode... (異世界に来た僕は器用貧乏で..., manga Shueisha). Asal Jepang terverifikasi untuk kedua kandidat; judul persis di DB PFL perlu dicek untuk dedupe dengan entri Yuusha Party wo Oidasareta Kiyoubinbou.",
       "mediaType": "manga",
       "originCountry": "Jepang",
       "source": "https://manga.watchdex.cc/m/1392/jack-of-all-trades-party-of-none",
@@ -134,7 +134,7 @@
       "title": "Yowayowa Sensei"
     },
     {
-      "evidence": "Wikipedia: Japanese manga series フェアリーテイル oleh Hiro Mashima, serialisasi Weekly Shōnen Magazine, penerbit Kodansha, 545 chapter. Disebut di UPDATES_KOMIKU_REPORT.md sebagai contoh hitungan chapter Komiku.",
+      "evidence": "Wikipedia: Japanese manga series フェアリーテイル oleh Hiro Mashima, serialisasi Weekly Shōnen Magazine, penerbit Kodansha, 545 chapter. Disebut di docs/reports/updates/UPDATES_KOMIKU_REPORT.md sebagai contoh hitungan chapter Komiku.",
       "mediaType": "manga",
       "originCountry": "Jepang",
       "source": "https://en.wikipedia.org/wiki/Fairy_Tail",
@@ -617,14 +617,14 @@
       "title": "Yuusha Party wo Oidasareta Kiyoubinbou ~Party Jijou de Fuyojutsushi wo Yatteita Kenshi, Bannou e to Itaru"
     },
     {
-      "evidence": "MAL (ID 147863) mencantumkan Type: Manhwa, judul Korea 나노마신, serialisasi Naver Webtoon sejak 10 Jun 2020, adaptasi web novel Hanjung Wolya, art Geumgang Bulgoe (REDICE Studio). Terlewat di v1.8.1/v1.8.2 — disebut di NANO_MACHINE_PFL_UPDATE.md (karakter Cheon Yeo-Woon dkk. diurus di homelab).",
+      "evidence": "MAL (ID 147863) mencantumkan Type: Manhwa, judul Korea 나노마신, serialisasi Naver Webtoon sejak 10 Jun 2020, adaptasi web novel Hanjung Wolya, art Geumgang Bulgoe (REDICE Studio). Terlewat di v1.8.1/v1.8.2 — disebut di docs/reports/cast/NANO_MACHINE_PFL_UPDATE.md (karakter Cheon Yeo-Woon dkk. diurus di homelab).",
       "mediaType": "manhwa",
       "originCountry": "Korea",
       "source": "https://myanimelist.net/manga/147863/Nano_Machine",
       "title": "Nano Machine"
     },
     {
-      "evidence": "Wikipedia: Japanese manga series oleh Eiichiro Oda, serialisasi Weekly Shōnen Jump (Shueisha) sejak 22 Jul 1997. Terlewat di v1.8.1/v1.8.2 — disebut di RATINGS_LOG_REPORT.md v1.7.6 sebagai contoh rating personal lama (One Piece 100/100). Keanggotaan di library disimpulkan dari contoh itu, belum terkonfirmasi dari dump DB; bila tidak ada di DB, script laporkan not-found.",
+      "evidence": "Wikipedia: Japanese manga series oleh Eiichiro Oda, serialisasi Weekly Shōnen Jump (Shueisha) sejak 22 Jul 1997. Terlewat di v1.8.1/v1.8.2 — disebut di docs/reports/updates/RATINGS_LOG_REPORT.md v1.7.6 sebagai contoh rating personal lama (One Piece 100/100). Keanggotaan di library disimpulkan dari contoh itu, belum terkonfirmasi dari dump DB; bila tidak ada di DB, script laporkan not-found.",
       "mediaType": "manga",
       "originCountry": "Jepang",
       "source": "https://en.wikipedia.org/wiki/One_Piece",

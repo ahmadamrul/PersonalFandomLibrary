@@ -1273,7 +1273,7 @@ const FALLBACK_LINKS: Record<string, (id: string) => string> = {
   location: (id) => `/locations/${id}`,
   organization: (id) => `/organizations/${id}`,
   // Event detail page exists (EventDetail.tsx); route /events/:id
-  // didaftarkan pagi hari bersama router — lihat AUDIT_REPORT.md.
+  // didaftarkan pagi hari bersama router — lihat docs/reports/audit/AUDIT_REPORT.md.
   event: (id) => `/events/${id}`,
 };
 

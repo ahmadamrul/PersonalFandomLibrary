@@ -40,7 +40,7 @@ Arthur Chen yang dibuang + 1 duplikat bentuk URL Weibo Arthur Chen).
 
 ## 14 pemeran utama (16 slot)
 
-Semua dicek ulang lewat riset leads (`leads-socials-research.md`,
+Semua dicek ulang lewat riset leads (`docs/reports/research/leads-socials-research.md`,
 11 Des 2026 ~08:03 WIB — cek badge langsung di platform +
 cdramatracker) dan direkonsiliasi. Total: **48 tautan, 47 terverifikasi.**
 
@@ -159,7 +159,7 @@ kemungkinan dikelola keluarga/agensi.
   `twelve-letters-socials.json`, `lighter-and-princess-socials.json`,
   `falling-into-your-smile-socials.json`, `eat-run-love-socials.json`.
 - Riset leads 14 pemeran utama (dipakai untuk rekonsiliasi):
-  `leads-socials-research.md`.
+  `docs/reports/research/leads-socials-research.md`.
 - Script bulk apply sekali-pakai:
   `apps/api/src/scripts/apply-person-socials.ts` (+ lib
   `apps/api/src/lib/person-socials.ts`). Cocokkan orang by nama
