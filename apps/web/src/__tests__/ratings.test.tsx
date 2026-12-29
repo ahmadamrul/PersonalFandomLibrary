@@ -196,6 +196,82 @@ describe('RatingsPanel (v1.7.6)', () => {
   });
 });
 
+describe('RatingsPanel bintang personal tanpa mode Edit (v1.8.12)', () => {
+  const calls: { url: string; method: string; body?: string }[] = [];
+
+  beforeEach(() => {
+    calls.length = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        calls.push({
+          url,
+          method: init?.method ?? 'GET',
+          body: typeof init?.body === 'string' ? init.body : undefined,
+        });
+        if (url.includes('/ratings/history')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: () => Promise.resolve(historyResponse),
+          });
+        }
+        if (url.includes('/ratings')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: () => Promise.resolve(ratingsResponse),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({}),
+        });
+      }),
+    );
+  });
+
+  it('editable=false: bintang aktif dan klik langsung auto-save (PATCH rating 100)', async () => {
+    renderWithClient(<RatingsPanel workId="work-1" editable={false} />);
+    await screen.findByText('4/5 (80/100)');
+    const star5 = screen.getByRole('button', { name: 'Beri rating 5 bintang' });
+    expect(star5).not.toBeDisabled();
+    fireEvent.click(star5);
+    await waitFor(() => {
+      const patch = calls.find(
+        (call) => call.method === 'PATCH' && call.url.endsWith('/api/works/work-1'),
+      );
+      expect(patch).toBeDefined();
+      expect(JSON.parse(patch?.body ?? '{}')).toEqual({ rating: 100 });
+    });
+  });
+
+  it('editable=false: Hapus rating ada dan klik mengirim PATCH rating null', async () => {
+    renderWithClient(<RatingsPanel workId="work-1" editable={false} />);
+    await screen.findByText('4/5 (80/100)');
+    const hapus = screen.getByRole('button', { name: 'Hapus rating' });
+    expect(hapus).toBeInTheDocument();
+    fireEvent.click(hapus);
+    await waitFor(() => {
+      const patch = calls.find(
+        (call) => call.method === 'PATCH' && call.url.endsWith('/api/works/work-1'),
+      );
+      expect(patch).toBeDefined();
+      expect(JSON.parse(patch?.body ?? '{}')).toEqual({ rating: null });
+    });
+  });
+
+  it('editable=false: kontrol rating eksternal tetap tersembunyi', async () => {
+    renderWithClient(<RatingsPanel workId="work-1" editable={false} />);
+    await screen.findByText('4/5 (80/100)');
+    expect(screen.queryByRole('button', { name: /Refresh rating otomatis/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tambah rating manual' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Hapus' })).toBeNull();
+  });
+});
+
 describe('WorkLinksSection (v1.7.6)', () => {
   beforeEach(() => {
     vi.stubGlobal(

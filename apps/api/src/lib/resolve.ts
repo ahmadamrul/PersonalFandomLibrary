@@ -21,6 +21,19 @@
 // token count, rounded). Only a score >= 60 counts as a match —
 // anything below that is null, and create-from-link answers 409 only
 // on a real match.
+//
+// matchWork is ONLY for the human-confirmed resolve-link flow (and
+// the TMDB/MDL candidate pickers, which also confirm). The
+// filmography path must never use it: there the match becomes a
+// clickable link with no confirmation, and the 85-point substring
+// branch has no minimum-length / token-boundary guard — a one-letter
+// credit title "W" scored 85 against "Twelve Letters" (the "w" in
+// "tWelve") and linked there (bug 28 Des 2026, v1.8.14). The
+// filmography path uses matchWorkExactFilmography below instead:
+// canonical equality only, no substring or token-share guessing.
+// normalizeTitle itself is shared (resolve link, comic
+// classification, person matching) and is deliberately NOT changed
+// for this — the extra canonicalization lives here, filmography-only.
 
 import type { UpdateSource } from './sources.js';
 
@@ -168,4 +181,54 @@ export function matchWork(
     }
   }
   return best;
+}
+
+/**
+ * Canonical title for filmography linking only (v1.8.14): normalizeTitle
+ * plus `&` -> `and` and dropping every `the` token, so true variants of
+ * the same title still match exactly — "Legend of the Female General"
+ * vs library "Legend of Female General", "Lighter & Princess" vs
+ * "Lighter and Princess". Deliberately NOT folded into normalizeTitle:
+ * that function is shared by the resolve-link flow, comic
+ * classification dedupe and person-name matching, where collapsing
+ * "the" would merge genuinely different titles/names.
+ */
+export function canonicalFilmographyTitle(title: string): string {
+  return normalizeTitle(title.replace(/&/g, ' and '))
+    .split(' ')
+    .filter((token) => token !== 'the')
+    .join(' ');
+}
+
+/**
+ * Filmography-only title match (v1.8.14): a credit title links to a
+ * library work ONLY on canonical equality (score 100). No substring
+ * branch, no token-share branch — those are what linked the one-letter
+ * credit "W" to "Twelve Letters" (bug 28 Des 2026). Returns null for
+ * everything else, including near-misses that are different works
+ * ("The First Shot" vs "The First Frost", "Live" vs "The Villain
+ * Wants To Live"). Verified against the live DB 28 Des 2026: of 3.552
+ * person_credits, canonical-exact links 284 (274 plain-exact + 10
+ * true variants) and rescues nothing dubious. The other 107
+ * previously-linked credits (score < 100) lose their links — nearly
+ * all different works (generic words, substrings like "D.P." inside
+ * "anD Princess", "Eve" inside "nEVEr"); the known same-work
+ * exceptions are 2x "The First Frost: Main CP Edition" and 1x
+ * "Falling into Your Smile (Movie)" — editions of a library work
+ * that stay unlinked by design: an unconfirmed guess must not become
+ * a link; if the user wants those linked, the link belongs in
+ * work_cast (library truth), not in title guessing.
+ */
+export function matchWorkExactFilmography(
+  title: string,
+  works: { id: string; title: string }[],
+): TitleMatch | null {
+  const needle = canonicalFilmographyTitle(title);
+  if (needle === '') return null;
+  for (const work of works) {
+    if (canonicalFilmographyTitle(work.title) === needle) {
+      return { workId: work.id, title: work.title, score: 100 };
+    }
+  }
+  return null;
 }

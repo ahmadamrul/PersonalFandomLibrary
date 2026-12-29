@@ -209,7 +209,7 @@ async function findRelationships(characterId: string): Promise<RelationshipView[
     portraitPath: byId.get(id)?.portraitPath ?? null,
   });
 
-  return rows.map((row) => {
+  const views = rows.map((row) => {
     const direction = row.fromId === characterId ? 'outgoing' : 'incoming';
     const storedLabel = isRelationshipLabel(row.label) ? row.label : null;
     const displayLabel =
@@ -230,6 +230,28 @@ async function findRelationships(characterId: string): Promise<RelationshipView[
       toCharacter: endpoint(row.toId),
     };
   });
+
+  // Dedup pasangan resiprokal (v1.8.13): satu relasi mutual disimpan
+  // sebagai dua baris (A -> B + B -> A) supaya muncul di halaman
+  // kedua karakter — tapi fungsi ini mengembalikan KEDUA arah,
+  // sehingga pasangan yang sama tampil dua kali di satu halaman
+  // (dua kartu "Suami Jung Yi-hyun" di halaman Yoon Sae-bom).
+  // Satu kartu per (karakter lawan, displayLabel): utamakan baris
+  // outgoing — deskripsinya ditulis dari sudut pandang karakter
+  // yang dibuka. Baris incoming yang tidak berpasangan tetap
+  // tampil (relasi searah); label berbeda ke orang yang sama
+  // tetap tampil dua-duanya.
+  const seen = new Map<string, RelationshipView>();
+  for (const view of views) {
+    const otherId =
+      view.direction === 'outgoing' ? view.toCharacter.id : view.fromCharacter.id;
+    const key = `${otherId}|${view.displayLabel ?? view.label ?? ''}`;
+    const existing = seen.get(key);
+    if (existing === undefined || view.direction === 'outgoing') {
+      seen.set(key, view);
+    }
+  }
+  return [...seen.values()];
 }
 
 interface AppearanceView {

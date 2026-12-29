@@ -5,7 +5,13 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fetchSourceSnapshot, SourceError } from '../lib/sources.js';
-import { matchWork, normalizeTitle, parseSourceUrl } from '../lib/resolve.js';
+import {
+  canonicalFilmographyTitle,
+  matchWork,
+  matchWorkExactFilmography,
+  normalizeTitle,
+  parseSourceUrl,
+} from '../lib/resolve.js';
 import { setupTestServer } from './test-server.js';
 
 // "Pembaruan" v1 — watchlist + proposals. The global fetch is mocked
@@ -1143,6 +1149,68 @@ describe('lib/resolve: parseSourceUrl, normalizeTitle, matchWork', () => {
         { id: 'a', title: 'Fairy Tail' },
       ]),
     ).toEqual({ workId: 'a', title: 'Fairy Tail', score: 100 });
+  });
+
+  it('canonicalFilmographyTitle maps & to and and drops every the token', () => {
+    expect(canonicalFilmographyTitle('Legend of the Female General')).toBe(
+      'legend of female general',
+    );
+    expect(canonicalFilmographyTitle('Lighter & Princess')).toBe('lighter and princess');
+    expect(canonicalFilmographyTitle('The First Frost')).toBe('first frost');
+    expect(canonicalFilmographyTitle('W')).toBe('w');
+    // normalizeTitle itself is untouched: still keeps the article.
+    expect(normalizeTitle('Legend of the Female General')).toBe('legend of the female general');
+  });
+
+  it('matchWorkExactFilmography (v1.8.14): only canonical-exact links, never a guess', () => {
+    const works = [
+      { id: 'tl', title: 'Twelve Letters' },
+      { id: 'h', title: 'Happiness' },
+      { id: 'lofg', title: 'Legend of Female General' },
+      { id: 'lap', title: 'Lighter and Princess' },
+      { id: 'ff', title: 'The First Frost' },
+      { id: 'vwdl', title: 'The Villain Wants To Live' },
+      { id: 'fis', title: 'Falling Into Your Smile' },
+    ];
+    // Regresi bug 28 Des 2026: kredit satu huruf "W" pernah menaut
+    // ke Twelve Letters (skor 85: "w" di dalam "tWelve").
+    expect(matchWorkExactFilmography('W', works)).toBeNull();
+    expect(matchWorkExactFilmography('Twelve', works)).toBeNull();
+    expect(matchWorkExactFilmography('Live', works)).toBeNull();
+    expect(matchWorkExactFilmography('Her', works)).toBeNull();
+    expect(matchWorkExactFilmography('The First Shot', works)).toBeNull();
+    // Edisi karya yang sama tetap tidak ter-link (tautan seperti itu
+    // milik work_cast, bukan tebakan judul).
+    expect(matchWorkExactFilmography('The First Frost: Main CP Edition', works)).toBeNull();
+    expect(matchWorkExactFilmography('Falling into Your Smile (Movie)', works)).toBeNull();
+    // Exact polos tetap ter-link.
+    expect(matchWorkExactFilmography('Happiness', works)).toEqual({
+      workId: 'h',
+      title: 'Happiness',
+      score: 100,
+    });
+    expect(matchWorkExactFilmography('TWELVE LETTERS!', works)).toEqual({
+      workId: 'tl',
+      title: 'Twelve Letters',
+      score: 100,
+    });
+    // Varian sejati tetap ter-link lewat kanonikalisasi.
+    expect(
+      matchWorkExactFilmography('Legend of the Female General', works),
+    ).toEqual({ workId: 'lofg', title: 'Legend of Female General', score: 100 });
+    expect(matchWorkExactFilmography('Lighter & Princess', works)).toEqual({
+      workId: 'lap',
+      title: 'Lighter and Princess',
+      score: 100,
+    });
+    expect(matchWorkExactFilmography('', works)).toBeNull();
+    // matchWork global TIDAK berubah: cabang contains-85 tetap hidup
+    // untuk alur resolve link yang dikonfirmasi manusia.
+    expect(matchWork('W', works)).toEqual({
+      workId: 'tl',
+      title: 'Twelve Letters',
+      score: 85,
+    });
   });
 });
 

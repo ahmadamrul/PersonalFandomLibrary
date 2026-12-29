@@ -538,3 +538,198 @@ describe('person-credits.json — data filmografi lengkap (v1.8.6)', () => {
     }
   });
 });
+
+// Filmografi exact-only (v1.8.14) — regresi bug 28 Des 2026: klik
+// judul "W" di filmografi Han Hyo Joo mendarat di Twelve Letters
+// karena matchWork skor 85-substring ("w" di dalam "tWelve").
+// Jalur filmografi kini hanya menautkan kecocokan kanonis persis
+// (matchWorkExactFilmography); dedupe merge memakai kunci kanonis
+// yang sama supaya varian judul yang sama tampil sekali.
+const LOFG_ID = 'v1814-legend-of-female-general';
+const LAP_ID = 'v1814-lighter-and-princess';
+const HAP_ID = 'v1814-happiness';
+const TL_ID = 'v1814-twelve-letters';
+const HAN_ID = 'v1814-han';
+const ZHOU_ID = 'v1814-zhou';
+const ARTHUR_ID = 'v1814-arthur';
+
+async function seedFilmographyExact(): Promise<void> {
+  const { db } = await import('../db/index.js');
+  const schema = await import('../db/schema.js');
+  const { manualCreditShowId } = await import('../lib/filmography.js');
+  const now = Date.now();
+  const works = [
+    { id: LOFG_ID, title: 'Legend of Female General', releaseYear: 2025 },
+    { id: LAP_ID, title: 'Lighter and Princess', releaseYear: 2022 },
+    { id: HAP_ID, title: 'Happiness', releaseYear: 2021 },
+    { id: TL_ID, title: 'Twelve Letters', releaseYear: 2025 },
+  ];
+  for (const work of works) {
+    await db.insert(schema.works).values({
+      ...work,
+      mediaType: 'drama',
+      status: 'completed',
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+  const people = [
+    { id: HAN_ID, name: 'Han Hyo Joo (v1814)' },
+    { id: ZHOU_ID, name: 'Zhou Ye (v1814)' },
+    { id: ARTHUR_ID, name: 'Arthur Chen (v1814)' },
+  ];
+  for (const person of people) {
+    await db.insert(schema.persons).values({ ...person, createdAt: now, updatedAt: now });
+  }
+  // ZHOU + ARTHUR punya baris cast library (varian manual-nya harus
+  // menyatu ke baris library, bukan tampil dua kali).
+  const cast = [
+    {
+      id: 'v1814-c1',
+      personId: ZHOU_ID,
+      workId: LOFG_ID,
+      characterName: 'He Yan',
+      role: 'main',
+      orderIndex: 0,
+    },
+    {
+      id: 'v1814-c2',
+      personId: ARTHUR_ID,
+      workId: LAP_ID,
+      characterName: 'Li Xun',
+      role: 'main',
+      orderIndex: 0,
+    },
+  ];
+  for (const row of cast) {
+    await db.insert(schema.workCast).values({ ...row, createdAt: now, updatedAt: now });
+  }
+  // HAN: semua kredit manual, tanpa cast library — "W" adalah
+  // reproduksi persis bugnya (harus teks polos, bukan link).
+  const credits = [
+    { id: 'v1814-k1', personId: HAN_ID, title: 'W', character: 'O Yeon Ju', year: 2016 },
+    {
+      id: 'v1814-k2',
+      personId: HAN_ID,
+      title: 'Dong Yi',
+      character: 'Dong Yi / Choi Suk Bin',
+      year: 2010,
+    },
+    { id: 'v1814-k3', personId: HAN_ID, title: 'Twelve', character: 'Seo Do-yun', year: 2025 },
+    {
+      id: 'v1814-k4',
+      personId: HAN_ID,
+      title: 'Legend of the Female General',
+      character: 'He Yan',
+      year: 2025,
+    },
+    { id: 'v1814-k5', personId: HAN_ID, title: 'Happiness', character: 'Yun Sae Bom', year: 2021 },
+    {
+      id: 'v1814-k6',
+      personId: ZHOU_ID,
+      title: 'Legend of the Female General',
+      character: 'He Yan',
+      year: 2025,
+    },
+    {
+      id: 'v1814-k7',
+      personId: ARTHUR_ID,
+      title: 'Lighter & Princess',
+      character: 'Li Xun',
+      year: 2022,
+    },
+  ];
+  for (const row of credits) {
+    await db.insert(schema.personCredits).values({
+      ...row,
+      source: 'manual',
+      externalShowId: manualCreditShowId(row.title),
+      mediaType: 'drama',
+      posterPath: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+}
+
+describe('GET /api/persons/:id — filmografi exact-only (v1.8.14)', () => {
+  beforeAll(async () => {
+    await seedFilmographyExact();
+  });
+
+  it('"W" satu huruf jadi teks polos (bukan link ke Twelve Letters)', async () => {
+    const { status, body } = await getPerson(HAN_ID);
+    expect(status).toBe(200);
+    expect(body.credits).toHaveLength(5);
+    const byTitle = new Map(body.credits.map((c) => [c.title, c]));
+    // Reproduksi bug: sebelum v1.8.14, "W" ter-link ke Twelve Letters.
+    expect(byTitle.get('W')).toMatchObject({ source: 'manual', workId: null });
+    expect(byTitle.get('Dong Yi')).toMatchObject({ source: 'manual', workId: null });
+    expect(byTitle.get('Twelve')).toMatchObject({ source: 'manual', workId: null });
+    // Exact polos tetap ter-link meski tanpa cast library.
+    expect(byTitle.get('Happiness')).toMatchObject({ source: 'manual', workId: HAP_ID });
+    // Varian sejati tetap ter-link lewat kanonikalisasi.
+    expect(byTitle.get('Legend of the Female General')).toMatchObject({
+      source: 'manual',
+      workId: LOFG_ID,
+    });
+  });
+
+  it('varian judul menyatu ke baris library (bukan tampil dua kali)', async () => {
+    const { status: zStatus, body: zBody } = await getPerson(ZHOU_ID);
+    expect(zStatus).toBe(200);
+    expect(zBody.credits).toHaveLength(1);
+    expect(zBody.credits[0]).toMatchObject({
+      source: 'library',
+      title: 'Legend of Female General',
+      workId: LOFG_ID,
+    });
+    const { status: aStatus, body: aBody } = await getPerson(ARTHUR_ID);
+    expect(aStatus).toBe(200);
+    expect(aBody.credits).toHaveLength(1);
+    expect(aBody.credits[0]).toMatchObject({
+      source: 'library',
+      title: 'Lighter and Princess',
+      workId: LAP_ID,
+    });
+  });
+});
+
+describe('mergeFilmography — dedupe kunci kanonis (v1.8.14)', () => {
+  it('varian judul yang sama (beda the/&) menyatu, library menang', async () => {
+    const { mergeFilmography } = await import('../lib/filmography.js');
+    const merged = mergeFilmography(
+      [
+        {
+          id: 'k1',
+          source: 'manual',
+          title: 'Legend of the Female General',
+          character: 'He Yan',
+          year: 2025,
+          mediaType: 'drama',
+          posterLocalPath: null,
+          ratings: [],
+          workId: LOFG_ID,
+        },
+      ],
+      [
+        {
+          id: 'c1',
+          workId: LOFG_ID,
+          title: 'Legend of Female General',
+          characterName: 'He Yan',
+          year: 2025,
+          mediaType: 'drama',
+          coverPath: 'covers/lofg.jpg',
+          ratings: [],
+        },
+      ],
+    );
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toMatchObject({
+      source: 'library',
+      title: 'Legend of Female General',
+      workId: LOFG_ID,
+    });
+  });
+});

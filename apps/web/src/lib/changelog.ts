@@ -15,6 +15,27 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.8.14',
+    date: '2026-12-28',
+    changes: [
+      'BUG navigasi filmografi (laporan user 28 Des 2026): klik judul "W" di filmografi Han Hyo Joo mendarat di Twelve Letters. Akar masalah: GET /api/persons/:id menghitung workId kredit eksternal lewat matchWork, yang memberi skor 85 untuk substring tanpa pengaman panjang minimum — huruf "w" cocok di dalam kata "tWelve". Perbaikan hanya di jalur filmografi: workId kini hanya dari matchWorkExactFilmography (kecocokan kanonis persis, skor 100) — matchWork global untuk alur resolve link yang dikonfirmasi manusia TIDAK diubah. Kanonikalisasi filmografi (normalizeTitle + & menjadi and + buang semua token the) menjaga varian sejati tetap ter-link (Legend of the Female General, Lighter & Princess); dedupe mergeFilmography memakai kunci kanonis yang sama supaya varian itu tampil sekali (entri library menang). Dampak terverifikasi atas data live 28 Des 2026: dari 3.552 kredit, yang ter-link jadi 284 (274 exact + 10 varian sejati); 107 link tebakan (skor < 100) hilang, hampir semuanya karya berbeda — pengecualian yang diketahui adalah edisi karya yang sama (2x The First Frost: Main CP Edition, 1x Falling into Your Smile (Movie)) yang sengaja tetap tidak ter-link; tautan seperti itu milik work_cast, bukan tebakan judul. Test updates.test.ts + v186-filmography.test.ts (5 test baru).',
+    ],
+  },
+  {
+    version: '1.8.13',
+    date: '2026-12-28',
+    changes: [
+      'BUG relasi ganda (laporan user 28 Des 2026): pasangan resiprokal — dua baris A -> B + B -> A seperti bulk-add Happiness — tampil dua kali di halaman karakter yang sama (dua kartu "Suami Jung Yi-hyun" di halaman Yoon Sae-bom). Akar masalah: endpoint detail/relasi mengembalikan kedua arah tanpa dedup. Perbaikan: findRelationships kini mengembalikan satu kartu per (karakter lawan, displayLabel), utamakan baris outgoing (deskripsi dari sudut pandang karakter yang dibuka); relasi searah tetap tampil dari sisi yang dituju; label berbeda ke orang yang sama tetap tampil dua-duanya. Baris DB TIDAK dihapus — pasangan resiprokal itu sah dan dibutuhkan halaman karakter lawan, grafik, dan PELY. Test characters.test.ts (2 test baru).',
+    ],
+  },
+  {
+    version: '1.8.12',
+    date: '2026-12-28',
+    changes: [
+      'Bintang rating personal di halaman karya kini selalu bisa diklik di build privat tanpa masuk mode Edit (laporan user 28 Des 2026: bintang tidak bisa diklik) — klik bintang langsung tersimpan otomatis (auto-save, PATCH works.rating seperti sebelumnya) dan tercatat di Log rating; tombol Hapus rating juga selalu tampil selama ada rating. Kontrol rating eksternal (Refresh rating otomatis, Tambah rating manual, edit/hapus rating manual) tetap di belakang mode Edit seperti sebelumnya. Test ratings.test.tsx (3 test baru) + detail-v178.test.tsx disesuaikan.',
+    ],
+  },
+  {
     version: '1.8.11',
     date: '2026-12-19',
     changes: [

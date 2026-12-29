@@ -1,0 +1,10 @@
+services:
+  api:
+    environment:
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+    ports: !override
+      - "127.0.0.1:3001:3001"
+    volumes: !override
+      - /home/rake/apps/pfl-data/database:/data/database
+      - /home/rake/apps/pfl-data/storage:/data/storage

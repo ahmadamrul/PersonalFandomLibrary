@@ -29,7 +29,7 @@
 // tampil dengan badge sumbernya (tanpa link).
 // Urut: tahun terbaru dulu (null terakhir), lalu judul — sama
 // seperti urutan lama.
-import { normalizeTitle } from './resolve.js';
+import { canonicalFilmographyTitle, normalizeTitle } from './resolve.js';
 
 /** Satu nilai rating dari satu sumber (skala `scale`, mis. 8.6 dari 10). */
 export interface CreditRating {
@@ -118,8 +118,14 @@ export function sortFilmography<T extends { year: number | null; title: string }
 
 /**
  * Gabung kredit eksternal + cast library jadi satu filmografi.
- * Dedupe per judul ternormalisasi; entri library menang atas
- * kredit eksternal berjudul sama (judulnya bisa diklik).
+ * Dedupe per judul kanonis (canonicalFilmographyTitle, v1.8.14);
+ * entri library menang atas kredit eksternal berjudul sama (judulnya
+ * bisa diklik). Kunci kanonis — bukan normalizeTitle polos — supaya
+ * varian sejati judul yang sama ("Legend of the Female General" vs
+ * "Legend of Female General", "Lighter & Princess" vs "Lighter and
+ * Princess") tetap tampil SEKALI; kunci polos akan menampilkan karya
+ * yang sama dua kali. manualCreditShowId di bawah TIDAK ikut berubah:
+ * itu kunci unik DB person_credits, bukan kunci tampil.
  */
 export function mergeFilmography(
   external: ExternalCreditInput[],
@@ -127,7 +133,7 @@ export function mergeFilmography(
 ): FilmographyEntry[] {
   const byTitle = new Map<string, FilmographyEntry>();
   for (const cast of library) {
-    byTitle.set(normalizeTitle(cast.title), {
+    byTitle.set(canonicalFilmographyTitle(cast.title), {
       id: cast.id,
       source: 'library',
       title: cast.title,
@@ -140,7 +146,7 @@ export function mergeFilmography(
     });
   }
   for (const credit of external) {
-    const key = normalizeTitle(credit.title);
+    const key = canonicalFilmographyTitle(credit.title);
     if (!byTitle.has(key)) {
       byTitle.set(key, {
         id: credit.id,

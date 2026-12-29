@@ -376,8 +376,8 @@ describe('ProgressPanel per media (v1.7.8)', () => {
   });
 });
 
-describe('RatingsPanel editable=false (v1.7.8)', () => {
-  it('mode baca: tidak ada Hapus/Tambah rating manual/Refresh', async () => {
+describe('RatingsPanel editable=false (v1.7.8, diubah v1.8.12)', () => {
+  it('mode baca: kontrol eksternal tersembunyi, tapi bintang personal tetap bisa diklik + Hapus rating ada', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) => {
@@ -407,9 +407,13 @@ describe('RatingsPanel editable=false (v1.7.8)', () => {
       </QueryClientProvider>,
     );
     await screen.findByText('Netflix');
+    // Kontrol eksternal tetap di belakang mode Edit.
     expect(screen.queryByRole('button', { name: 'Hapus' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Tambah rating manual' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Refresh rating/ })).toBeNull();
+    // Bintang personal + Hapus rating tidak digate mode Edit sejak v1.8.12.
+    expect(screen.getByRole('button', { name: 'Beri rating 5 bintang' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Hapus rating' })).toBeInTheDocument();
   });
 });
 

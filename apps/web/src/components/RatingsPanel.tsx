@@ -24,7 +24,10 @@ import { Badge, Button, Card, Input } from './ui';
  *
  * - Rating personal: bintang 1–5, bisa diedit; disimpan sebagai
  *   works.rating 0–100 (bintang × 20), satu sumber kebenaran dengan
- *   rating Arsip yang mengalir lewat Refresh.
+ *   rating Arsip yang mengalir lewat Refresh. Sejak v1.8.12 bintang
+ *   personal + Hapus rating SELALU bisa diklik di build privat (tanpa
+ *   masuk mode Edit) dan langsung tersimpan otomatis (auto-save);
+ *   hanya kontrol rating EKSTERNAL yang tetap di belakang mode Edit.
  * - Rating eksternal otomatis (TMDB/AniList/MyAnimeList/MangaDex):
  *   read-only, hanya berubah lewat tombol refresh.
  * - Rating eksternal manual (Netflix/WeTV/MyDramaList/Webtoon/
@@ -54,7 +57,9 @@ export default function RatingsPanel({
   editable = true,
 }: {
   workId: string;
-  /** false = mode baca: rating tampil saja, tanpa ubah/hapus (v1.7.8). */
+  /** false = mode baca: rating eksternal tampil saja, tanpa ubah/hapus (v1.7.8).
+   *  Bintang personal + Hapus rating TIDAK digate prop ini sejak v1.8.12 —
+   *  selalu bisa diklik di build privat (auto-save). */
   editable?: boolean;
 }) {
   const queryClient = useQueryClient();
@@ -179,7 +184,7 @@ export default function RatingsPanel({
               key={stars}
               type="button"
               aria-label={`Beri rating ${stars} bintang`}
-              disabled={!editable || personalMutation.isPending}
+              disabled={personalMutation.isPending}
               onClick={() => personalMutation.mutate(stars * 20)}
               className="rounded p-0.5 text-amber-400 hover:scale-110 disabled:opacity-50"
             >
@@ -193,7 +198,7 @@ export default function RatingsPanel({
           <span className="ml-2 text-sm text-[rgb(var(--color-text-muted))]">
             {personal === null ? 'belum dinilai' : `${filledStars}/5 (${personal}/100)`}
           </span>
-          {editable && personal !== null && (
+          {personal !== null && (
             <button
               type="button"
               disabled={personalMutation.isPending}

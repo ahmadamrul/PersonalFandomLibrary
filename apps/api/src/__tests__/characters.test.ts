@@ -121,6 +121,99 @@ describe('characters', () => {
     expect(missing.statusCode).toBe(404);
   });
 
+  it('relasi mutual (dua arah) tampil sekali per pasangan (v1.8.13)', async () => {
+    // Regresi: pasangan resiprokal (A -> B + B -> A, seperti bulk-add
+    // Happiness) tampil dua kali di halaman yang sama — dua kartu
+    // "Suami Jung Yi-hyun" di halaman Yoon Sae-bom. Satu kartu per
+    // pasangan; deskripsi yang tampil dari sudut pandang karakter
+    // yang dibuka (baris outgoing).
+    const a = await app.inject({
+      method: 'POST',
+      url: '/api/characters',
+      payload: { name: 'Pasangan Tes A', description: 'Karakter tes relasi mutual.' },
+    });
+    expect(a.statusCode).toBe(201);
+    const b = await app.inject({
+      method: 'POST',
+      url: '/api/characters',
+      payload: { name: 'Pasangan Tes B', description: 'Karakter tes relasi mutual.' },
+    });
+    expect(b.statusCode).toBe(201);
+    const aId = (a.json() as { id: string }).id;
+    const bId = (b.json() as { id: string }).id;
+
+    const r1 = await app.inject({
+      method: 'POST',
+      url: `/api/characters/${aId}/relationships`,
+      payload: { toCharacterId: bId, label: 'husband', description: 'B adalah suami A.' },
+    });
+    expect(r1.statusCode).toBe(201);
+    const r2 = await app.inject({
+      method: 'POST',
+      url: `/api/characters/${bId}/relationships`,
+      payload: { toCharacterId: aId, label: 'wife', description: 'A adalah istri B.' },
+    });
+    expect(r2.statusCode).toBe(201);
+
+    type RelView = {
+      direction: string;
+      displayLabelId: string | null;
+      description: string | null;
+      fromCharacter: { id: string };
+      toCharacter: { id: string };
+    };
+    const otherId = (rel: RelView) =>
+      rel.direction === 'outgoing' ? rel.toCharacter.id : rel.fromCharacter.id;
+
+    const listA = await app.inject({ method: 'GET', url: `/api/characters/${aId}/relationships` });
+    expect(listA.statusCode).toBe(200);
+    const relsA = (listA.json() as RelView[]).filter((rel) => otherId(rel) === bId);
+    expect(relsA).toHaveLength(1);
+    expect(relsA[0]?.direction).toBe('outgoing');
+    expect(relsA[0]?.displayLabelId).toBe('Suami');
+    expect(relsA[0]?.description).toBe('B adalah suami A.');
+
+    const listB = await app.inject({ method: 'GET', url: `/api/characters/${bId}/relationships` });
+    expect(listB.statusCode).toBe(200);
+    const relsB = (listB.json() as RelView[]).filter((rel) => otherId(rel) === aId);
+    expect(relsB).toHaveLength(1);
+    expect(relsB[0]?.direction).toBe('outgoing');
+    expect(relsB[0]?.displayLabelId).toBe('Istri');
+    expect(relsB[0]?.description).toBe('A adalah istri B.');
+  });
+
+  it('relasi searah tetap tampil dari sisi yang dituju (v1.8.13)', async () => {
+    const a = await app.inject({
+      method: 'POST',
+      url: '/api/characters',
+      payload: { name: 'Searah Tes A', description: 'Karakter tes relasi searah.' },
+    });
+    const b = await app.inject({
+      method: 'POST',
+      url: '/api/characters',
+      payload: { name: 'Searah Tes B', description: 'Karakter tes relasi searah.' },
+    });
+    const aId = (a.json() as { id: string }).id;
+    const bId = (b.json() as { id: string }).id;
+    const r1 = await app.inject({
+      method: 'POST',
+      url: `/api/characters/${aId}/relationships`,
+      payload: { toCharacterId: bId, label: 'friend', description: 'B teman A.' },
+    });
+    expect(r1.statusCode).toBe(201);
+
+    const listB = await app.inject({ method: 'GET', url: `/api/characters/${bId}/relationships` });
+    const relsB = listB.json() as {
+      direction: string;
+      displayLabelId: string | null;
+      fromCharacter: { id: string };
+    }[];
+    expect(relsB).toHaveLength(1);
+    expect(relsB[0]?.direction).toBe('incoming');
+    expect(relsB[0]?.displayLabelId).toBe('Teman');
+    expect(relsB[0]?.fromCharacter.id).toBe(aId);
+  });
+
   it('POST / PATCH / DELETE a character', async () => {
     const created = await app.inject({
       method: 'POST',

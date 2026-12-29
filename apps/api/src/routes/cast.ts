@@ -67,7 +67,7 @@ import {
   type MdlCastMember,
   type MdlPersonDetail,
 } from '../lib/mydramalist.js';
-import { matchWork, normalizeTitle, parseSourceUrl } from '../lib/resolve.js';
+import { matchWorkExactFilmography, normalizeTitle, parseSourceUrl } from '../lib/resolve.js';
 import { downloadPortraitToStorage } from '../lib/storage.js';
 import {
   fetchTmdbCredits,
@@ -632,8 +632,14 @@ export function castRoutes(app: FastifyInstance): void {
   // + kredit eksternal dari person_credits (MDL/TMDB/manual).
   // Dulu hanya person_credits yang dibaca, jadi pemeran yang
   // cast-nya masuk lewat work-additions/manual tampil (0).
-  // Tiap kredit eksternal ikut workId library bila judulnya match
-  // (matchWork, ambang 60 yang sama seperti resolve link).
+  // Tiap kredit eksternal ikut workId library HANYA bila judulnya
+  // cocok persis (matchWorkExactFilmography, v1.8.14) — BUKAN
+  // matchWork: skor 85-substring-nya tanpa pengaman panjang minimum
+  // pernah menautkan kredit satu huruf "W" ke "Twelve Letters"
+  // ("w" di dalam "tWelve"; bug 28 Des 2026). Di sini match langsung
+  // jadi link tanpa konfirmasi manusia, jadi hanya kecocokan pasti
+  // yang boleh jadi link; alur resolve link yang dikonfirmasi
+  // manusia tetap memakai matchWork seperti semula.
   app.get('/api/persons/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
     const personRows = await db.select().from(persons).where(eq(persons.id, id)).limit(1);
@@ -700,7 +706,7 @@ export function castRoutes(app: FastifyInstance): void {
         mediaType: credit.mediaType,
         posterLocalPath: credit.posterLocalPath,
         ratings: parseCreditRatingsJson(credit.ratingsJson),
-        workId: matchWork(credit.title, allWorks)?.workId ?? null,
+        workId: matchWorkExactFilmography(credit.title, allWorks)?.workId ?? null,
       })),
       libraryRows.map((row) => ({
         ...row,
