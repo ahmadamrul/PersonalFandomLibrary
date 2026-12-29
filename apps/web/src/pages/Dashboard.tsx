@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Heart, Inbox, Plus, Star } from 'lucide-react';
+import { Inbox, Plus, Star } from 'lucide-react';
 import type { ProgressStatus } from '@pfl/shared';
 import { getDashboard } from '../lib/api';
 import { getInsights, totalInsights } from '../lib/insights';
@@ -24,6 +24,7 @@ import {
 import { resolveCoverSrc } from '../lib/covers';
 import type { Work } from '../lib/works';
 import { CoverImage } from '../components/CoverImage';
+import FavoriteHeart from '../components/FavoriteHeart';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 import {
   formatMediaCountryLabel,
@@ -595,7 +596,7 @@ export default function Dashboard() {
         <section aria-label="Karakter Favorit" className="mt-8">
           <div className="mb-3 flex items-baseline justify-between gap-2">
             <h2 className="flex items-center gap-2 text-lg font-semibold">
-              <Heart className="h-5 w-5" fill="currentColor" aria-hidden="true" />
+              <FavoriteHeart filled className="h-5 w-5" />
               Karakter Favorit
             </h2>
             <Link to="/characters" className="text-sm font-medium text-accent hover:underline">
@@ -626,7 +627,7 @@ export default function Dashboard() {
         <section aria-label="Pemeran Favorit" className="mt-8">
           <div className="mb-3 flex items-baseline justify-between gap-2">
             <h2 className="flex items-center gap-2 text-lg font-semibold">
-              <Heart className="h-5 w-5" fill="currentColor" aria-hidden="true" />
+              <FavoriteHeart filled className="h-5 w-5" />
               Pemeran Favorit
             </h2>
             <Link to="/persons" className="text-sm font-medium text-accent hover:underline">

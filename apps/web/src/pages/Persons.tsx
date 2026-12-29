@@ -5,6 +5,7 @@ import { Heart, Users } from 'lucide-react';
 import { listPersons, setPersonFavorite, type PersonListItem } from '../lib/cast';
 import { Button, Card, CardGridSkeleton, EmptyState, Input, PageHeader } from '../components/ui';
 import Pagination from '../components/Pagination';
+import FavoriteHeart from '../components/FavoriteHeart';
 import { resolvePortraitSrc } from '../lib/covers';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
 import { applyPersonFavoriteOptimistic, invalidatePersonFavorite } from '../lib/favorites';
@@ -122,7 +123,7 @@ export default function Persons() {
           void handleToggleFavorite(person);
         }}
       >
-        <Heart className="h-4 w-4" fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
+        <FavoriteHeart filled={favorite} className="h-4 w-4" />
         {togglingId === person.id ? 'Menyimpan…' : favorite ? 'Favorit' : 'Favoritkan'}
       </Button>
     );
@@ -169,6 +170,9 @@ export default function Persons() {
             onClick={() => switchTab(true)}
           >
             <span className="inline-flex items-center gap-1.5">
+              {/* Sengaja Heart polos, bukan FavoriteHeart: tab aktif
+                  berwarna aksen (hati putih di atas warna) — gradien
+                  merah di sini justru merusak kontras. */}
               <Heart
                 className="h-4 w-4"
                 fill={favoriteOnly ? 'currentColor' : 'none'}

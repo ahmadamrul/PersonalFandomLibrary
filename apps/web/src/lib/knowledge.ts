@@ -187,6 +187,9 @@ export interface Character {
   name: string;
   altNames?: string[] | null;
   portraitPath?: string | null;
+  /** Still pertama galeri (v1.8.18, endpoint detail) — foto utama
+   *  halaman detail + kartu Wiki; null bila karakter tanpa galeri. */
+  firstGalleryImagePath?: string | null;
   description: string;
   personality?: string | null;
   abilities?: string[] | null;

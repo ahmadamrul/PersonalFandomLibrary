@@ -223,11 +223,21 @@ export default function Gallery({
     enabled: !IS_PUBLIC_BUILD,
   });
 
+  // Foto yang sama jangan tampil dua kali: pemanggil boleh memakai
+  // still pertama galeri sebagai foto utama SEKALIGUS foto itu tetap
+  // ada di extraImages (halaman detail karakter, v1.8.18) — dedup by
+  // src di sini supaya lightbox/grid tidak mengulanginya. Urutan
+  // pertama menang (foto utama tetap di depan).
+  const seenSrcs = new Set<string>();
   const images: GalleryImage[] = [
     ...(primary ? [primary] : []),
     ...(extraImages ?? []),
     ...(attachmentsQuery.data ?? []),
-  ];
+  ].filter((image) => {
+    if (seenSrcs.has(image.src)) return false;
+    seenSrcs.add(image.src);
+    return true;
+  });
 
   return (
     <Card>

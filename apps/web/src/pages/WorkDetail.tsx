@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BellRing, BookOpen, Pencil, Trash2 } from 'lucide-react';
 import { deleteWork, getWork, getWorkDeleteImpact, removeCover, uploadCover } from '../lib/works';
 import {
@@ -38,7 +38,16 @@ import {
   formatMediaCountryLabel,
 } from '../lib/labels';
 
-/** Label peran pemeran (v1.7.1) — data publik, tampil di kedua mode. */
+export type WorkDetailTab = 'overview' | 'wiki';
+
+/**
+ * Tab aktif dari ?tab=: hanya 'wiki' yang diakui — nilai lain
+ * (termasuk tidak ada) kembali ke Ringkasan, supaya link lama
+ * tanpa param dan param salah ketik tetap membuka Ringkasan.
+ */
+export function parseWorkDetailTab(value: string | null): WorkDetailTab {
+  return value === 'wiki' ? 'wiki' : 'overview';
+}
 const CAST_ROLE_LABEL: Record<CastRole, string> = {
   main: 'Utama',
   support: 'Pendukung',
@@ -77,7 +86,34 @@ export default function WorkDetail({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [confirmingRemoveCover, setConfirmingRemoveCover] = useState(false);
   const [coverError, setCoverError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'overview' | 'wiki'>('overview');
+  const [searchParams, setSearchParams] = useSearchParams();
+  // Tab aktif tersimpan di URL (?tab=wiki) — bukan state lokal saja:
+  // tombol back browser / BackButton (navigate(-1)) dari halaman
+  // karakter kembali ke entri history karya ini beserta tab asalnya
+  // (Wiki → karakter → back → Wiki; Ringkasan → karakter → back →
+  // Ringkasan). Klik tab memakai replace supaya satu klik tab tidak
+  // menambah satu langkah back ekstra. Pola yang sama dengan
+  // Library (?tab= media) — param lain di URL dipertahankan.
+  const [activeTab, setActiveTabState] = useState<WorkDetailTab>(() =>
+    parseWorkDetailTab(searchParams.get('tab')),
+  );
+  useEffect(() => {
+    const fromUrl = parseWorkDetailTab(searchParams.get('tab'));
+    if (fromUrl !== activeTab) setActiveTabState(fromUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+  function setActiveTab(tab: WorkDetailTab) {
+    setActiveTabState(tab);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (tab === 'overview') next.delete('tab');
+        else next.set('tab', tab);
+        return next;
+      },
+      { replace: true },
+    );
+  }
   // Mode Edit (v1.7.8): tampilan normal bersih buat membaca; semua
   // aksi ubah/hapus (cover, cast, rating, link, lampiran, hapus
   // karya) hanya muncul setelah klik Edit. Progress dikecualikan

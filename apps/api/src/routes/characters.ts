@@ -15,7 +15,7 @@ import {
   type NewCharacterGalleryImage,
 } from '../db/schema.js';
 import { logEntityChange } from '../lib/activity.js';
-import { listCharacterGallery } from '../lib/character-galleries.js';
+import { findFirstGalleryImages, listCharacterGallery } from '../lib/character-galleries.js';
 import {
   deleteEntityAttachmentRows,
   getCharacterDeleteImpact,
@@ -420,15 +420,26 @@ export function charactersRoutes(app: FastifyInstance): void {
       sendError(reply, 404, 'NOT_FOUND', `character ${id} not found`);
       return;
     }
-    const [work, relationships, appearances, gallery] = await Promise.all([
+    const [work, relationships, appearances, gallery, firstGalleryImages] = await Promise.all([
       findWorkTitle(character.workId),
       findRelationships(id),
       findAppearances(id),
       // Galeri foto karakter (v1.8.8, tabel character_gallery_images):
       // foto tambahan selain portrait utama — aset lokal, aman publik.
       listCharacterGallery(id),
+      // Still pertama (v1.8.18): foto utama halaman detail memakai
+      // still galeri bila ada — SATU query yang sama dengan list
+      // karakter karya, bukan N+1.
+      findFirstGalleryImages([id]),
     ]);
-    const detail = { ...character, work, relationships, appearances, gallery };
+    const detail = {
+      ...character,
+      work,
+      relationships,
+      appearances,
+      gallery,
+      firstGalleryImagePath: firstGalleryImages.get(id) ?? null,
+    };
     return config.pflMode === 'public' ? stripFavorite(detail) : detail;
   });
 

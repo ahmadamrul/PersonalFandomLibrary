@@ -10,7 +10,7 @@ import { SourceInfo, SpoilerBadge, SpoilerContent } from './Spoiler';
 import { Badge, Button, Card, EmptyState, Spinner } from './ui';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
 import { createWikiDraftFromData } from '../lib/wiki-draft';
-import { resolveCoverSrc, resolvePortraitSrc } from '../lib/covers';
+import { resolveCharacterImage, resolveCoverSrc } from '../lib/covers';
 import { CoverImage } from './CoverImage';
 import { formatLabel, formatMediaTypeLabel, formatWorkStatusLabel } from '../lib/labels';
 
@@ -63,13 +63,12 @@ function characterInitials(name: string): string {
 /**
  * Foto kartu karakter tab Wiki: still pertama galeri bila ada,
  * fallback ke headshot aktor (portraitPath), terakhir null —
- * pemanggil menampilkan inisial bila null.
+ * pemanggil menampilkan inisial bila null. Logikanya tinggal di
+ * lib/covers (resolveCharacterImage) supaya sama persis dengan
+ * foto utama halaman detail.
  */
 export function resolveCharacterCardImage(character: WorkCharacter): string | null {
-  return (
-    resolvePortraitSrc(character.firstGalleryImagePath) ??
-    resolvePortraitSrc(character.portraitPath)
-  );
+  return resolveCharacterImage(character);
 }
 
 function CharacterCard({ character }: { character: WorkCharacter }) {

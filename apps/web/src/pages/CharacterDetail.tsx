@@ -1,8 +1,9 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { GitBranch, Heart, Pencil, Trash2, Users } from 'lucide-react';
+import { GitBranch, Pencil, Trash2, Users } from 'lucide-react';
 import AttachmentsSection from '../components/AttachmentsSection';
+import FavoriteHeart from '../components/FavoriteHeart';
 import Gallery from '../components/Gallery';
 import type { GalleryEntityType, GalleryImage } from '../lib/gallery';
 import {
@@ -20,7 +21,7 @@ import {
   type CharacterRelationship,
 } from '../lib/knowledge';
 import { relationshipGroup, relationshipLabelId } from '../lib/relationships';
-import { resolvePortraitSrc } from '../lib/covers';
+import { resolveCharacterImage, resolvePortraitSrc } from '../lib/covers';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 import BackButton from '../components/BackButton';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
@@ -201,9 +202,11 @@ export default function CharacterDetail({
   const appearances = character.appearances ?? [];
   // v1.7.3: portraitPath di DB tersimpan relatif ("portraits/<file>")
   // dan disajikan lewat GET /api/portraits/:file — harus lewat
-  // resolvePortraitSrc, bukan dipakai mentah sebagai src (sebelumnya
-  // foto yang sudah tersimpan tidak akan tampil).
-  const portraitSrc = resolvePortraitSrc(character.portraitPath);
+  // resolve, bukan dipakai mentah sebagai src (sebelumnya foto yang
+  // sudah tersimpan tidak akan tampil). v1.8.18: foto utama memakai
+  // still pertama galeri bila ada, fallback portrait aktor — logika
+  // yang sama dengan kartu tab Wiki (resolveCharacterImage).
+  const portraitSrc = resolveCharacterImage(character);
   const portraitBusy = portraitUrlMutation.isPending || portraitFileMutation.isPending;
   const infobox: [string, string][] = [
     ...(character.gender ? [['Jenis kelamin', character.gender] as [string, string]] : []),
@@ -399,17 +402,13 @@ export default function CharacterDetail({
                 onClick={() => favoriteMutation.mutate(character.isFavorite !== 1)}
                 className="absolute bottom-2 right-2 flex h-11 w-11 items-center justify-center rounded-full border border-[rgb(var(--color-border))] bg-white text-gray-400 shadow-lg transition hover:scale-105 disabled:opacity-50"
               >
-                <Heart
-                  className={`h-6 w-6 ${character.isFavorite === 1 ? 'text-red-500' : ''}`}
-                  fill={character.isFavorite === 1 ? 'currentColor' : 'none'}
-                  aria-hidden="true"
-                />
+                <FavoriteHeart filled={character.isFavorite === 1} className="h-6 w-6" />
               </button>
             )}
           </div>
           {!IS_PUBLIC_BUILD && character.isFavorite === 1 && (
             <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-600">
-              <Heart className="h-3 w-3" fill="currentColor" aria-hidden="true" />
+              <FavoriteHeart filled className="h-3 w-3" />
               Favorit
             </span>
           )}
@@ -664,12 +663,17 @@ export default function CharacterDetail({
       {/* Galeri foto karakter ala Fandom (v1.8.0): portrait utama +
           foto galeri (v1.8.8, dari endpoint detail — stills/art
           resmi) + foto lampiran; unggah/hapus hanya mode Edit
-          (admin privat). */}
+          (admin privat). v1.8.18: foto utama galeri ikut still
+          pertama seperti foto besar di atas — Gallery mendedup by
+          src, jadi still pertama tidak tampil dua kali. */}
       <div className="mt-4">
         <Gallery
           entityType="character"
           entityId={character.id}
-          primaryImage={{ path: character.portraitPath, caption: character.name }}
+          primaryImage={{
+            path: character.firstGalleryImagePath ?? character.portraitPath,
+            caption: character.name,
+          }}
           extraImages={(character.gallery ?? [])
             .map((image): GalleryImage | null => {
               const src = resolvePortraitSrc(image.imagePath);

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { Heart, Users } from 'lucide-react';
+import { Users } from 'lucide-react';
+import FavoriteHeart from '../components/FavoriteHeart';
 import {
   ageFromBirthDate,
   creditSourceLabel,
@@ -196,17 +197,13 @@ export default function PersonDetail({
                 onClick={() => favoriteMutation.mutate(person.isFavorite !== 1)}
                 className="absolute bottom-2 right-2 flex h-11 w-11 items-center justify-center rounded-full border border-[rgb(var(--color-border))] bg-white text-gray-400 shadow-lg transition hover:scale-105 disabled:opacity-50"
               >
-                <Heart
-                  className={`h-6 w-6 ${person.isFavorite === 1 ? 'text-red-500' : ''}`}
-                  fill={person.isFavorite === 1 ? 'currentColor' : 'none'}
-                  aria-hidden="true"
-                />
+                <FavoriteHeart filled={person.isFavorite === 1} className="h-6 w-6" />
               </button>
             )}
           </div>
           {!IS_PUBLIC_BUILD && person.isFavorite === 1 && (
             <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-600">
-              <Heart className="h-3 w-3" fill="currentColor" aria-hidden="true" />
+              <FavoriteHeart filled className="h-3 w-3" />
               Favorit
             </span>
           )}

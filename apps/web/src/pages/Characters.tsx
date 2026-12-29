@@ -21,6 +21,7 @@ import {
   PageHeader,
 } from '../components/ui';
 import Pagination from '../components/Pagination';
+import FavoriteHeart from '../components/FavoriteHeart';
 import { resolvePortraitSrc } from '../lib/covers';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
 import { applyCharacterFavoriteOptimistic, invalidateCharacterFavorite } from '../lib/favorites';
@@ -174,7 +175,7 @@ export default function Characters() {
           void handleToggleFavorite(character);
         }}
       >
-        <Heart className="h-4 w-4" fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
+        <FavoriteHeart filled={favorite} className="h-4 w-4" />
         {togglingId === character.id ? 'Menyimpan…' : favorite ? 'Favorit' : 'Favoritkan'}
       </Button>
     );
@@ -277,6 +278,9 @@ export default function Characters() {
               setFilters({ favorite: favoriteOnly ? '' : 'true', page: '1' });
             }}
           >
+            {/* Sengaja Heart polos, bukan FavoriteHeart: saat filter
+                aktif tombolnya primary (hati putih di atas warna) —
+                gradien merah di sini justru merusak kontras. */}
             <Heart
               className="h-4 w-4"
               fill={favoriteOnly ? 'currentColor' : 'none'}

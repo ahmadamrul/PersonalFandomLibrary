@@ -263,6 +263,48 @@ describe('Gallery karakter + GalleryAdmin', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it('foto utama yang sama dengan foto galeri pertama hanya tampil sekali (v1.8.17)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(jsonBody({ items: [], total: 0 }))),
+    );
+    renderWithProviders(
+      <Gallery
+        entityType="character"
+        entityId="char-1"
+        primaryImage={{ path: 'portraits/grid-still.jpg', caption: 'Grid' }}
+        extraImages={[
+          {
+            id: 'gallery-1',
+            kind: 'character',
+            caption: 'Grid',
+            subcaption: null,
+            src: '/api/portraits/grid-still.jpg',
+            href: null,
+            attachmentId: null,
+          },
+          {
+            id: 'gallery-2',
+            kind: 'character',
+            caption: 'Grid kedua',
+            subcaption: null,
+            src: '/api/portraits/grid-still-2.jpg',
+            href: null,
+            attachmentId: null,
+          },
+        ]}
+      />,
+    );
+
+    // Primary + 2 extra, satu duplikat -> judul menghitung 2, bukan 3.
+    expect(await screen.findByText('Galeri (2)')).toBeInTheDocument();
+    // Tunggu grid selesai dimuat (query lampiran), baru hitung tombol.
+    expect(
+      await screen.findByRole('button', { name: 'Lihat foto Grid kedua' }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Lihat foto Grid' })).toHaveLength(1);
+  });
+
   it('GalleryAdmin hanya tampil di mode Edit', async () => {
     mockAttachments();
     const { rerender } = renderWithProviders(

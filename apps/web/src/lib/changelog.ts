@@ -15,6 +15,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.8.18',
+    date: '2026-12-30',
+    changes: [
+      'Foto utama halaman detail karakter kini memakai still in-character pertama dari galeri (fallback headshot aktor, lalu inisial) — berlaku semua karakter: 136 karakter tampil still, 148 fallback (141 portrait, 7 inisial) dari 284. `GET /api/characters/:id` mengembalikan `firstGalleryImagePath` via helper `findFirstGalleryImages()` yang sama dengan tab Wiki (satu query, tanpa N+1); helper bersama `resolveCharacterImage()` dipakai kartu tab Wiki dan foto utama detail supaya tidak drift; `primaryImage` galeri ikut still pertama + dedup by src supaya still pertama tidak tampil dua kali di grid/lightbox. Tes baru di `character-gallery.test.ts` + `gallery.test.tsx`.',
+      'Tab aktif halaman karya kini tersimpan di URL (`?tab=wiki`): tombol back (browser/mouse maupun tombol Kembali) dari halaman karakter kembali ke tab asal — Wiki → karakter → back → Wiki, Ringkasan → karakter → back → Ringkasan. Klik tab memakai `replace` supaya tidak menambah langkah back ekstra; param lain di URL dipertahankan. Tes baru di `workWiki.test.tsx` (`parseWorkDetailTab`).',
+      'Ikon hati favorit baru (`FavoriteHeart`): hati terisi gradien merah→pink + glow halus, hati kosong outline abu-abu — dipakai judul "Karakter/Pemeran Favorit" di Dashboard, tombol toggle + badge favorit karakter dan pemeran (detail + daftar). Tombol filter "Favorit" yang aktif sengaja tetap hati putih polos (kontras di atas tombol berwarna). Tes baru `favoriteHeart.test.tsx`.',
+    ],
+  },
+  {
     version: '1.8.17',
     date: '2026-12-29',
     changes: [

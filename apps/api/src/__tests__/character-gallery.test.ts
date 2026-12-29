@@ -218,3 +218,38 @@ describe('galeri dari UI dihitung gate (P1-5)', () => {
     expect(existsSync(storagePath(row.imagePath))).toBe(true);
   });
 });
+
+describe('GET /api/characters/:id — firstGalleryImagePath (v1.8.17)', () => {
+  async function createTestCharacter(name: string): Promise<string> {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/characters',
+      payload: { name, description: 'karakter tes still' },
+    });
+    expect(res.statusCode).toBe(201);
+    return (res.json() as { id: string }).id;
+  }
+
+  it('detail membawa still pertama galeri; tanpa galeri -> null', async () => {
+    const withGallery = await createTestCharacter('Tes Still');
+    const first = await addGalleryPhotoByUpload(withGallery);
+    const second = await addGalleryPhotoByUpload(withGallery);
+
+    const res = await app.inject({ method: 'GET', url: `/api/characters/${withGallery}` });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      firstGalleryImagePath: string | null;
+      gallery: { imagePath: string }[];
+    };
+    // Still pertama = foto yang diunggah pertama (urut sort_order).
+    expect(body.firstGalleryImagePath).toBe(first.imagePath);
+    expect(body.gallery).toHaveLength(2);
+    expect(body.gallery[0]?.imagePath).toBe(first.imagePath);
+    expect(body.gallery[1]?.imagePath).toBe(second.imagePath);
+
+    const noGallery = await createTestCharacter('Tes Tanpa Still');
+    const empty = await app.inject({ method: 'GET', url: `/api/characters/${noGallery}` });
+    expect(empty.statusCode).toBe(200);
+    expect((empty.json() as { firstGalleryImagePath: string | null }).firstGalleryImagePath).toBeNull();
+  });
+});

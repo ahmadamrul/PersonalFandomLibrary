@@ -33,3 +33,20 @@ export function resolvePortraitSrc(profilePath: string | null | undefined): stri
   }
   return profilePath;
 }
+
+/**
+ * Foto utama karakter (v1.8.18): still pertama galeri bila ada,
+ * fallback ke headshot aktor (portraitPath), terakhir null —
+ * pemanggil menampilkan inisial bila null. Satu-satunya tempat
+ * logika still→portrait tinggal — dipakai kartu tab Wiki DAN
+ * foto utama halaman detail, supaya keduanya tidak bisa drift.
+ */
+export function resolveCharacterImage(character: {
+  firstGalleryImagePath?: string | null;
+  portraitPath?: string | null;
+}): string | null {
+  return (
+    resolvePortraitSrc(character.firstGalleryImagePath) ??
+    resolvePortraitSrc(character.portraitPath)
+  );
+}

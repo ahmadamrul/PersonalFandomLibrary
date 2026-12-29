@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import WorkDetail from '../pages/WorkDetail';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import WorkDetail, { parseWorkDetailTab } from '../pages/WorkDetail';
 import {
   groupCharactersByRole,
   resolveCharacterCardImage,
@@ -342,5 +342,73 @@ describe('WorkDetail — tab Wiki', () => {
     // Tanpa keduanya: inisial, bukan img.
     expect(screen.queryByRole('img', { name: 'Jishuka' })).not.toBeInTheDocument();
     expect(screen.getByText('J')).toBeInTheDocument();
+  });
+});
+
+describe('WorkDetail — tab aktif tersimpan di URL (v1.8.17)', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('parseWorkDetailTab: hanya ?tab=wiki yang diakui', () => {
+    expect(parseWorkDetailTab('wiki')).toBe('wiki');
+    expect(parseWorkDetailTab(null)).toBe('overview');
+    expect(parseWorkDetailTab('overview')).toBe('overview');
+    expect(parseWorkDetailTab('ngawur')).toBe('overview');
+    expect(parseWorkDetailTab('WIKI')).toBe('overview');
+  });
+
+  it('?tab=wiki membuka tab Wiki langsung; tanpa param / param tidak valid membuka Ringkasan', async () => {
+    vi.stubGlobal('fetch', mockFetch());
+    const first = renderWorkDetail(['/library/overgeared?tab=wiki']);
+    // Tab Wiki langsung tampil tanpa klik (judul karya muncul dua
+    // kali di tab ini — header + infobox — jadi tunggu konten Wiki).
+    expect(await screen.findByText('Karakter Utama (1)')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Wiki' })).toHaveAttribute('aria-selected', 'true');
+    first.unmount();
+
+    renderWorkDetail(['/library/overgeared?tab=ngawur']);
+    expect(await screen.findByRole('tab', { name: 'Ringkasan' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.queryByText('Karakter Utama (1)')).not.toBeInTheDocument();
+  });
+
+  it('klik tab menulis ?tab= ke URL (replace), jadi back browser kembali ke tab asal', async () => {
+    vi.stubGlobal('fetch', mockFetch());
+    let currentUrl = '';
+    function LocationProbe() {
+      const location = useLocation();
+      currentUrl = `${location.pathname}${location.search}`;
+      return null;
+    }
+    const client = createClient();
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/library/overgeared']}>
+          <LocationProbe />
+          <Routes>
+            <Route path="/library/:id" element={<WorkDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('Overgeared')).toBeInTheDocument();
+    expect(currentUrl).toBe('/library/overgeared');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Wiki' }));
+    await screen.findByText('Karakter Utama (1)');
+    expect(currentUrl).toBe('/library/overgeared?tab=wiki');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Ringkasan' }));
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Ringkasan' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      ),
+    );
+    expect(currentUrl).toBe('/library/overgeared');
   });
 });
