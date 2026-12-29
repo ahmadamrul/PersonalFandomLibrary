@@ -13,7 +13,7 @@ Pola umum: 14/14 punya Weibo + Douyin resmi terverifikasi. 11 punya Instagram re
 - Douyin: 杨超越 — https://www.douyin.com/user/MS4wLjABAAAAEKnfa654JAJ_N5lgZDQluwsxmY0lhfmEYNQBBkwGG98 — TER VERIFIKASI (badge, 11,49 jt; Douyin ID 6897520xka)
 - Xiaohongshu: TIDAK KETEMU (tidak ada URL; fan Linktree hanya menyebut nama tanpa tautan)
 - X / TikTok / YouTube: tidak ada yang resmi (@yang_chaoyue98 TikTok itu fans; @YCYFanClub / @ChaoyueJoy YouTube itu fan channel)
-- CATATAN PENTING: riset KONTEN (sunshine-socials.json) mencatat Douyin-nya sebagai TIDAK terverifikasi dengan short-link v.douyin.com/nrA7Ax/ yang belum bisa diverifikasi. Riset ini menemukan URL Douyin lengkap yang TER VERIFIKASI (di atas) — pakai yang ini.
+- CATATAN PENTING: riset KONTEN (docs/archive/socials/sunshine-socials.json) mencatat Douyin-nya sebagai TIDAK terverifikasi dengan short-link v.douyin.com/nrA7Ax/ yang belum bisa diverifikasi. Riset ini menemukan URL Douyin lengkap yang TER VERIFIKASI (di atas) — pakai yang ini.
 
 ## 2. Winwin / Dong Si Cheng (董思成) — MDL 16163
 

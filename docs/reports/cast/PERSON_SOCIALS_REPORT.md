@@ -165,7 +165,7 @@ BUKAN bagian v1.7.4 dan TIDAK di-push di sini:
 - `apps/api/src/lib/person-socials.ts` (bulk apply sosmed),
   `apps/api/src/scripts/apply-person-socials.ts`,
   `apps/api/src/__tests__/person-socials-bulk.test.ts`,
-  `*-socials.json` (data riset 6 drama),
+  `docs/archive/socials/*-socials.json` (data riset 6 drama),
   dan perubahan `docker/api.Dockerfile` (COPY untuk script +
   data bulk apply).
 

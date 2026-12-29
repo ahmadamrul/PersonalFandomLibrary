@@ -62,7 +62,7 @@ cdramatracker) dan direkonsiliasi. Total: **48 tautan, 47 terverifikasi.**
 | Sabrina Zhuang        | @sssabrinazhuang ✓                                | 庄达菲 ✓       | 庄达菲 ✓       | —                       |
 
 URL lengkap tiap akun ada di `apps/api/src/db/person-socials.json`
-dan file `*-socials.json` per drama (field `source` = bukti
+dan file `docs/archive/socials/*-socials.json` per drama (field `source` = bukti
 verifikasi). Catatan:
 
 - **Arthur Chen** satu-satunya pemeran utama yang Instagram-nya
@@ -154,10 +154,10 @@ kemungkinan dikelola keluarga/agensi.
 - Data gabungan (yang dibaca script bulk):
   `apps/api/src/db/person-socials.json` — 94 orang, 141 tautan.
 - Riset per drama (sumber kebenaran, termasuk yang tidak ketemu):
-  `sunshine-socials.json`, `first-frost-socials.json`,
-  `never-ending-summer-socials.json`, `love-for-you-socials.json`,
-  `twelve-letters-socials.json`, `lighter-and-princess-socials.json`,
-  `falling-into-your-smile-socials.json`, `eat-run-love-socials.json`.
+  `docs/archive/socials/sunshine-socials.json`, `docs/archive/socials/first-frost-socials.json`,
+  `docs/archive/socials/never-ending-summer-socials.json`, `docs/archive/socials/love-for-you-socials.json`,
+  `docs/archive/socials/twelve-letters-socials.json`, `docs/archive/socials/lighter-and-princess-socials.json`,
+  `docs/archive/socials/falling-into-your-smile-socials.json`, `docs/archive/socials/eat-run-love-socials.json`.
 - Riset leads 14 pemeran utama (dipakai untuk rekonsiliasi):
   `docs/reports/research/leads-socials-research.md`.
 - Script bulk apply sekali-pakai:

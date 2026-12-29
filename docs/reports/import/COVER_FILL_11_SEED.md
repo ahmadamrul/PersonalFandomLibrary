@@ -2,7 +2,7 @@
 
 Riset saja — **tidak ada yang diubah** di database homelab, repo, atau PFL live.
 Semua 11 cover ketemu dan terverifikasi. File JSON siap pakai:
-[`cover-fill-11-seed.json`](cover-fill-11-seed.json).
+[`cover-fill-11-seed.json`](../../archive/cover-fill-11-seed.json).
 
 ## Ringkasan
 

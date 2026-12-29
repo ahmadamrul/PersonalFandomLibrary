@@ -55,7 +55,7 @@ akan tampil. Keempat tempat itu sekarang memakai `resolvePortraitSrc`
 ### 4. Bulk apply sekali-pakai
 
 - Data `apps/api/src/db/character-portraits.json` — 23 entri ber-`imageUrl`
-  disalin dari `character-art-research.json` (character, work, imageUrl,
+  disalin dari `docs/archive/character-art-research.json` (character, work, imageUrl,
   sourceUrl). Semua 23 nama cocok persis dengan seed.
 - Inti logika di `apps/api/src/lib/character-portraits.ts`
   (`bulkApplyPortraits`): cocokkan by nama persis, lewati yang sudah
