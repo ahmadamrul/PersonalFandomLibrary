@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { RefreshCw, Star } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
+import RatingStar from './RatingStar';
 import {
   addManualRating,
   deleteManualRating,
@@ -186,12 +187,12 @@ export default function RatingsPanel({
               aria-label={`Beri rating ${stars} bintang`}
               disabled={personalMutation.isPending}
               onClick={() => personalMutation.mutate(stars * 20)}
-              className="rounded p-0.5 text-amber-400 hover:scale-110 disabled:opacity-50"
+              className="rounded p-0.5 hover:scale-110 disabled:opacity-50"
             >
-              <Star
+              <RatingStar
+                filled={stars <= filledStars}
+                perfect={personal === 100}
                 className="h-6 w-6"
-                fill={stars <= filledStars ? 'currentColor' : 'none'}
-                strokeWidth={1.5}
               />
             </button>
           ))}

@@ -253,3 +253,34 @@ describe('GET /api/characters/:id — firstGalleryImagePath (v1.8.17)', () => {
     expect((empty.json() as { firstGalleryImagePath: string | null }).firstGalleryImagePath).toBeNull();
   });
 });
+
+describe('GET /api/characters — firstGalleryImagePath di list (sinkron Wiki)', () => {
+  async function createTestCharacter(name: string): Promise<string> {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/characters',
+      payload: { name, description: 'karakter tes still list' },
+    });
+    expect(res.statusCode).toBe(201);
+    return (res.json() as { id: string }).id;
+  }
+
+  it('list membawa still pertama untuk karakter ber-galeri, null bila tanpa galeri', async () => {
+    const withGallery = await createTestCharacter('Tes List Still');
+    const first = await addGalleryPhotoByUpload(withGallery);
+    await addGalleryPhotoByUpload(withGallery);
+    const noGallery = await createTestCharacter('Tes List Tanpa Still');
+
+    const res = await app.inject({ method: 'GET', url: '/api/characters?limit=100' });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      items: { id: string; firstGalleryImagePath: string | null }[];
+    };
+    const withRow = body.items.find((item) => item.id === withGallery);
+    expect(withRow).toBeDefined();
+    expect(withRow?.firstGalleryImagePath).toBe(first.imagePath);
+    const withoutRow = body.items.find((item) => item.id === noGallery);
+    expect(withoutRow).toBeDefined();
+    expect(withoutRow?.firstGalleryImagePath).toBeNull();
+  });
+});

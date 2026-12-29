@@ -30,6 +30,7 @@ import { IS_PUBLIC_BUILD } from '../lib/appMode';
 import { isCastClickable, listWorkCast } from '../lib/cast';
 import type { CastRole, WorkCastItem } from '../lib/cast';
 import { resolveCoverSrc, resolvePortraitSrc } from '../lib/covers';
+import { WORK_DETAIL_CONTENT_GRID_CLASS } from '../lib/workDetailLayout';
 import { CoverImage } from '../components/CoverImage';
 import {
   formatCharacterRoleLabel,
@@ -589,7 +590,7 @@ export default function WorkDetail({
 
       {activeTab === 'overview' ? (
         <>
-          <div className="grid min-w-0 gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
+          <div className={WORK_DETAIL_CONTENT_GRID_CLASS}>
             <div>
               <CoverImage
                 src={resolveCoverSrc(work.coverPath)}

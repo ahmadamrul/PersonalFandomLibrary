@@ -390,8 +390,14 @@ export function charactersRoutes(app: FastifyInstance): void {
         roleById.set(appearance.characterId, appearance.role ?? 'supporting');
       }
     }
+    // Still pertama galeri — kartu daftar karakter memakai still yang
+    // sama dengan Wiki/detail (helper yang sama, SATU query untuk satu
+    // halaman, bukan N+1). Stills sudah tampil di publik lewat Wiki,
+    // jadi field ini aman di mode publik (hanya favorit yang di-strip).
+    const firstGalleryImages = await findFirstGalleryImages(rows.map((row) => row.character.id));
     const items = rows.map((row) => ({
       ...row.character,
+      firstGalleryImagePath: firstGalleryImages.get(row.character.id) ?? null,
       role: roleById.get(row.character.id) ?? 'supporting',
       // Tipe media karya asal untuk chip/hitungan web (v1.8.1);
       // null bila karakter tanpa karya.

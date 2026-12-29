@@ -22,7 +22,7 @@ import {
 } from '../components/ui';
 import Pagination from '../components/Pagination';
 import FavoriteHeart from '../components/FavoriteHeart';
-import { resolvePortraitSrc } from '../lib/covers';
+import { resolveCharacterImage } from '../lib/covers';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
 import { applyCharacterFavoriteOptimistic, invalidateCharacterFavorite } from '../lib/favorites';
 import { MEDIA_TYPES } from '@pfl/shared';
@@ -333,9 +333,9 @@ export default function Characters() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {data.items.map((character) => {
               const workTitle = linkedWorkTitle(character, works);
-              // v1.7.3: portraitPath tersimpan relatif ("portraits/<file>")
-              // — harus lewat resolvePortraitSrc supaya tampil.
-              const portraitSrc = resolvePortraitSrc(character.portraitPath);
+              // Still galeri dulu, fallback portrait (pola yang sama
+              // dengan kartu Wiki + foto utama detail — sinkron).
+              const portraitSrc = resolveCharacterImage(character);
               // Pendukung yang tidak terlalu penting (v1.7.8): cukup
               // nama teks biasa, tidak bisa diklik, tanpa detail.
               if (!isCharacterClickable(character)) {

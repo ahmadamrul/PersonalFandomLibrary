@@ -1,5 +1,4 @@
-import { Star } from 'lucide-react';
-import { cn } from '../lib/utils';
+import RatingStar from './RatingStar';
 
 /**
  * Bintang rating personal 1–5 (disimpan works.rating 0–100, ×20).
@@ -31,14 +30,11 @@ export default function StarRating({
         aria-label={filled > 0 ? `Rating ${filled} dari 5 bintang` : 'Belum dinilai'}
       >
         {stars.map((value) => (
-          <Star
+          <RatingStar
             key={value}
-            className={cn(
-              'h-4 w-4',
-              value <= filled
-                ? 'fill-amber-400 text-amber-400'
-                : 'text-[rgb(var(--color-text-muted))]',
-            )}
+            filled={value <= filled}
+            perfect={rating === 100}
+            className="h-4 w-4"
           />
         ))}
       </span>
@@ -58,14 +54,7 @@ export default function StarRating({
           onClick={() => onChange(value === filled ? null : value * 20)}
           className="rounded p-1.5 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50"
         >
-          <Star
-            className={cn(
-              'h-4 w-4',
-              value <= filled
-                ? 'fill-amber-400 text-amber-400'
-                : 'text-[rgb(var(--color-text-muted))]',
-            )}
-          />
+          <RatingStar filled={value <= filled} perfect={rating === 100} className="h-4 w-4" />
         </button>
       ))}
     </span>

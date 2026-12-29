@@ -168,6 +168,32 @@ describe('Library', () => {
     expect(screen.getByText('Solo Leveling')).toBeInTheDocument();
   });
 
+  it('kartu karya memakai ikon bintang gradien, bukan karakter ★ teks (grid + list)', async () => {
+    vi.stubGlobal('fetch', mockFetchForWorks(samplePage));
+    renderWithProviders(
+      <Routes>
+        <Route path="/library" element={<Library />} />
+      </Routes>,
+      ['/library'],
+    );
+
+    await screen.findByText('Overgeared');
+    // Grid (default): kartu Overgeared tanpa ★ teks, ada bintang gradien + "90/100".
+    const gridCard = screen.getByRole('link', { name: /Overgeared/ });
+    expect(gridCard.textContent).not.toContain('★');
+    expect(gridCard.textContent).toContain('90/100');
+    const gridStar = gridCard.querySelector('svg.lucide-star');
+    expect(gridStar?.getAttribute('fill')).toMatch(/^url\(#rating-star-/);
+
+    // List: kartu yang sama, tetap tanpa ★ teks.
+    fireEvent.click(screen.getByRole('button', { name: 'Tampilan list' }));
+    const listCard = screen.getByRole('link', { name: /Overgeared/ });
+    expect(listCard.textContent).not.toContain('★');
+    expect(listCard.textContent).toContain('90/100');
+    const listStar = listCard.querySelector('svg.lucide-star');
+    expect(listStar?.getAttribute('fill')).toMatch(/^url\(#rating-star-/);
+  });
+
   it('filter genre dan rating minimal dikirim sebagai query param works', async () => {
     const fetchMock = mockFetchForWorks(samplePage);
     vi.stubGlobal('fetch', fetchMock);

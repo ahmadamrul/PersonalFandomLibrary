@@ -4,6 +4,12 @@ Riwayat perubahan aplikasi. Data yang sama juga tampil di halaman
 **Log Update** (`/changelog`) di aplikasi — kedua sumber ini harus
 dijaga sinkron.
 
+## v1.8.20 — 30 Des 2026
+
+- Lebar konten tab Ringkasan dan Wiki di halaman karya kini sama: satu konstanta layout bersama (`WORK_DETAIL_CONTENT_GRID_CLASS`, `md:grid-cols-[240px_minmax(0,1fr)]`) dipakai kedua tab — sebelumnya Wiki memakai `lg:grid-cols-[280px_...]` sehingga kolom kirinya lebih lebar dan konten bergeser saat pindah tab. Tes baru di `workWiki.test.tsx`.
+- Bintang rating kini emas gradien + glow lewat komponen bersama baru `RatingStar` (pola yang sama dengan `FavoriteHeart`): dipakai `StarRating` (Ranking + List Saya), kartu Rating Tertinggi di Dashboard, kartu karya grid + list di Perpustakaan (menggantikan karakter `★` teks), dan editor rating personal di `RatingsPanel`. Skor penuh 100/100 tampil istimewa — gradien lebih terang + glow lebih kuat; bintang kosong tetap outline abu-abu. Tes baru `ratingStar.test.tsx` + `library.test.tsx` + `ratings.test.tsx`.
+- Thumbnail kartu Karakter kini sinkron dengan tab Wiki: `GET /api/characters` mengembalikan `firstGalleryImagePath` via helper `findFirstGalleryImages()` yang sama (satu query per halaman, tanpa N+1); kartu Karakter dan home publik memakai `resolveCharacterImage()` (still → portrait → inisial). Kartu Pemeran tidak berubah (memang foto aktor). Tes baru di `character-gallery.test.ts` + `characterListStills.test.tsx`.
+
 ## v1.8.19 — 30 Des 2026
 
 - Halaman Ranking kini punya podium 3 teratas (emas/perak/perunggu, cover besar + rating, klik → halaman karya; urutan visual 2–1–3, belum dinilai tidak masuk podium) + list berperingkat dan bagian Belum dinilai dipaginasi 20/halaman (param URL `?page=` / `?upage=`, reset saat filter media/urutan berubah, clamp bila halaman melebihi total). Kriteria ranking tidak berubah (`rankWorks` tidak disentuh); seri peringkat menampilkan peringkat kompetisi (bisa dua #2). Tes baru di `v180-nav-ranking-list.test.tsx`.

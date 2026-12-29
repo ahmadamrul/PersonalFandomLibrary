@@ -148,6 +148,21 @@ describe('RatingsPanel (v1.7.6)', () => {
     expect(screen.getAllByRole('button', { name: 'Hapus' })).toHaveLength(1);
   });
 
+  it('bintang editor memakai RatingStar gradien (4 terisi, 1 kosong)', async () => {
+    const { container } = renderWithClient(<RatingsPanel workId="work-1" />);
+    await screen.findByText('4/5 (80/100)');
+    const stars = [...container.querySelectorAll('svg.lucide-star')];
+    expect(stars).toHaveLength(5);
+    const filled = stars.filter((star) =>
+      (star.getAttribute('fill') ?? '').startsWith('url(#rating-star-'),
+    );
+    expect(filled).toHaveLength(4);
+    const empty = stars.filter((star) => star.getAttribute('fill') === 'none');
+    expect(empty).toHaveLength(1);
+    // Bukan Star flat: bintang terisi punya glow drop-shadow.
+    expect(filled[0]?.getAttribute('style')).toContain('drop-shadow');
+  });
+
   it('klik bintang 5 menyimpan rating 100 (5×20)', async () => {
     renderWithClient(<RatingsPanel workId="work-1" />);
     await screen.findByText('4/5 (80/100)');

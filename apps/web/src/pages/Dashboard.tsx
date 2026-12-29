@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Inbox, Plus, Star } from 'lucide-react';
+import { Inbox, Plus } from 'lucide-react';
 import type { ProgressStatus } from '@pfl/shared';
 import { getDashboard } from '../lib/api';
 import { getInsights, totalInsights } from '../lib/insights';
@@ -25,6 +25,7 @@ import { resolveCoverSrc } from '../lib/covers';
 import type { Work } from '../lib/works';
 import { CoverImage } from '../components/CoverImage';
 import FavoriteHeart from '../components/FavoriteHeart';
+import RatingStar from '../components/RatingStar';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '../components/ui';
 import {
   formatMediaCountryLabel,
@@ -674,7 +675,7 @@ export default function Dashboard() {
                       {work.title}
                     </Link>
                     <span className="flex shrink-0 items-center gap-1 text-sm text-[rgb(var(--color-text-muted))]">
-                      <Star className="h-3.5 w-3.5" aria-hidden="true" />
+                      <RatingStar filled perfect={work.rating === 100} className="h-3.5 w-3.5" />
                       {work.rating}/100
                     </span>
                   </li>

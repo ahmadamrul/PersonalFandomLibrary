@@ -11,6 +11,7 @@ import { Badge, Button, Card, EmptyState, Spinner } from './ui';
 import { IS_PUBLIC_BUILD } from '../lib/appMode';
 import { createWikiDraftFromData } from '../lib/wiki-draft';
 import { resolveCharacterImage, resolveCoverSrc } from '../lib/covers';
+import { WORK_DETAIL_CONTENT_GRID_CLASS } from '../lib/workDetailLayout';
 import { CoverImage } from './CoverImage';
 import { formatLabel, formatMediaTypeLabel, formatWorkStatusLabel } from '../lib/labels';
 
@@ -155,7 +156,7 @@ export default function WorkWikiTab({
   ];
 
   return (
-    <div className="grid min-w-0 gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+    <div className={WORK_DETAIL_CONTENT_GRID_CLASS}>
       {/* Infobox ala Fandom: cover + data singkat karya. */}
       <aside>
         <Card className="overflow-hidden p-0">

@@ -15,6 +15,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.8.20',
+    date: '2026-12-30',
+    changes: [
+      'Lebar konten tab Ringkasan dan Wiki di halaman karya kini sama: satu konstanta layout bersama (`WORK_DETAIL_CONTENT_GRID_CLASS`, `md:grid-cols-[240px_minmax(0,1fr)]`) dipakai kedua tab — sebelumnya Wiki memakai `lg:grid-cols-[280px_...]` sehingga kolom kirinya lebih lebar dan konten bergeser saat pindah tab. Tes baru di `workWiki.test.tsx`.',
+      'Bintang rating kini emas gradien + glow lewat komponen bersama baru `RatingStar` (pola yang sama dengan `FavoriteHeart`): dipakai `StarRating` (Ranking + List Saya), kartu Rating Tertinggi di Dashboard, kartu karya grid + list di Perpustakaan (menggantikan karakter `★` teks), dan editor rating personal di `RatingsPanel`. Skor penuh 100/100 tampil istimewa — gradien lebih terang + glow lebih kuat; bintang kosong tetap outline abu-abu. Tes baru `ratingStar.test.tsx` + `library.test.tsx` + `ratings.test.tsx`.',
+      'Thumbnail kartu Karakter kini sinkron dengan tab Wiki: `GET /api/characters` mengembalikan `firstGalleryImagePath` via helper `findFirstGalleryImages()` yang sama (satu query per halaman, tanpa N+1); kartu Karakter dan home publik memakai `resolveCharacterImage()` (still → portrait → inisial). Kartu Pemeran tidak berubah (memang foto aktor). Tes baru di `character-gallery.test.ts` + `characterListStills.test.tsx`.',
+    ],
+  },
+  {
     version: '1.8.19',
     date: '2026-12-30',
     changes: [

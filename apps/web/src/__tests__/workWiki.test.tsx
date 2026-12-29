@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import WorkDetail, { parseWorkDetailTab } from '../pages/WorkDetail';
+import { WORK_DETAIL_CONTENT_GRID_CLASS } from '../lib/workDetailLayout';
 import {
   groupCharactersByRole,
   resolveCharacterCardImage,
@@ -236,6 +237,27 @@ describe('WorkDetail — tab Wiki', () => {
       'href',
       '/characters/irene',
     );
+  });
+
+  it('tab Ringkasan dan Wiki memakai wrapper grid yang sama (lebar konten tidak bergeser)', async () => {
+    vi.stubGlobal('fetch', mockFetch());
+    const { container } = renderWorkDetail(['/library/overgeared']);
+
+    expect(await screen.findByText('Overgeared')).toBeInTheDocument();
+
+    // Ringkasan: wrapper grid dari konstanta bersama.
+    const gridInOverview = container.querySelector('[class*="240px"]');
+    expect(gridInOverview).not.toBeNull();
+    expect(gridInOverview?.getAttribute('class')).toContain(WORK_DETAIL_CONTENT_GRID_CLASS);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Wiki' }));
+    await screen.findByText('Karakter Utama (1)');
+
+    // Wiki: wrapper grid yang sama persis — bukan layout 280px/lg yang lama.
+    const gridInWiki = container.querySelector('[class*="240px"]');
+    expect(gridInWiki).not.toBeNull();
+    expect(gridInWiki?.getAttribute('class')).toContain(WORK_DETAIL_CONTENT_GRID_CLASS);
+    expect(container.querySelector('[class*="280px"]')).toBeNull();
   });
 
   it('konten wiki bertanda spoiler major tetap collapsed sampai dibuka', async () => {

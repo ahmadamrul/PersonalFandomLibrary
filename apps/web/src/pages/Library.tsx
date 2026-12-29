@@ -6,6 +6,7 @@ import { MEDIA_TYPES, WORK_STATUSES, type MediaType } from '@pfl/shared';
 import { listGenres, listTags, listWorks, type ListWorksParams } from '../lib/works';
 import { resolveCoverSrc } from '../lib/covers';
 import { CoverImage } from '../components/CoverImage';
+import RatingStar from '../components/RatingStar';
 import {
   clampDensityStep,
   densityStepColumns,
@@ -708,9 +709,19 @@ export default function Library() {
                       >
                         {' '}
                         {work.releaseYear ?? '—'}
-                        {!IS_PUBLIC_BUILD && work.rating !== undefined && work.rating !== null
-                          ? ` · ★ ${work.rating}/100`
-                          : ''}
+                        {!IS_PUBLIC_BUILD && work.rating !== undefined && work.rating !== null ? (
+                          <span className="inline-flex items-center gap-1">
+                            {' · '}
+                            <RatingStar
+                              filled
+                              perfect={work.rating === 100}
+                              className="h-3.5 w-3.5"
+                            />
+                            {`${work.rating}/100`}
+                          </span>
+                        ) : (
+                          ''
+                        )}
                       </p>
                     </div>
                   </Card>
@@ -755,9 +766,19 @@ export default function Library() {
                       </div>
                       <p className="mt-2 text-sm text-[rgb(var(--color-text-muted))]">
                         {work.releaseYear ?? '—'}
-                        {!IS_PUBLIC_BUILD && work.rating !== undefined && work.rating !== null
-                          ? ` · ★ ${work.rating}/100`
-                          : ''}
+                        {!IS_PUBLIC_BUILD && work.rating !== undefined && work.rating !== null ? (
+                          <span className="inline-flex items-center gap-1">
+                            {' · '}
+                            <RatingStar
+                              filled
+                              perfect={work.rating === 100}
+                              className="h-3.5 w-3.5"
+                            />
+                            {`${work.rating}/100`}
+                          </span>
+                        ) : (
+                          ''
+                        )}
                       </p>
                     </div>
                   </Card>
