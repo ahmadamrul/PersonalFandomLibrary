@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BellRing, BookOpen, Pencil, Trash2 } from 'lucide-react';
-import { deleteWork, getWork, removeCover, uploadCover } from '../lib/works';
+import { deleteWork, getWork, getWorkDeleteImpact, removeCover, uploadCover } from '../lib/works';
 import {
   isCharacterClickable,
   listCharacters,
@@ -181,6 +181,17 @@ export default function WorkDetail({
       navigate('/library');
     },
   });
+
+  // Dampak hapus (P1-6): diambil hanya saat dialog konfirmasi dibuka,
+  // supaya angka di dialog adalah hitungan server saat itu — bukan
+  // tebakan dari cache halaman.
+  const deleteImpactQuery = useQuery({
+    queryKey: ['work', id, 'delete-impact'],
+    queryFn: () => getWorkDeleteImpact(id ?? ''),
+    enabled: confirmingDelete && Boolean(id) && !IS_PUBLIC_BUILD,
+    retry: false,
+  });
+  const deleteImpact = deleteImpactQuery.data;
 
   const coverMutation = useMutation({
     mutationFn: (file: File) => uploadCover(id ?? '', file),
@@ -455,6 +466,36 @@ export default function WorkDetail({
           <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">
             “{work.title}” akan dihapus permanen dan tidak bisa dikembalikan.
           </p>
+          {deleteImpactQuery.isPending ? (
+            <p className="mt-2 text-sm text-[rgb(var(--color-text-muted))]">
+              Memuat dampak penghapusan…
+            </p>
+          ) : deleteImpactQuery.isError ? (
+            <p className="mt-2 text-sm text-amber-700">
+              Dampak penghapusan tidak bisa dimuat — hapus tetap jalan, efek di bawah belum
+              tentu lengkap.
+            </p>
+          ) : deleteImpact ? (
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[rgb(var(--color-text-muted))]">
+              {deleteImpact.characterCount > 0 ? (
+                <li>
+                  {deleteImpact.characterCount} karakter akan menjadi tanpa karya (tetap ada di
+                  library, tanpa karya asal).
+                </li>
+              ) : null}
+              {deleteImpact.hasCover ? <li>Cover karya ikut terhapus dari storage.</li> : null}
+              {deleteImpact.attachmentCount > 0 ? (
+                <li>
+                  {deleteImpact.attachmentCount} lampiran karya (baris + file) ikut terhapus.
+                </li>
+              ) : null}
+              {deleteImpact.characterCount === 0 &&
+              !deleteImpact.hasCover &&
+              deleteImpact.attachmentCount === 0 ? (
+                <li>Tidak ada karakter, cover, atau lampiran yang ikut terhapus.</li>
+              ) : null}
+            </ul>
+          ) : null}
           {deleteMutation.isError && (
             <p className="mt-2 text-sm text-red-600">
               {deleteMutation.error instanceof Error

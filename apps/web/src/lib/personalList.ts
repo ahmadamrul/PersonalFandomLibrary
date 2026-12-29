@@ -1,5 +1,5 @@
 import type { ProgressStatus } from '@pfl/shared';
-import { listWorks, type Work } from './works';
+import { type Work } from './works';
 import {
   listProgress,
   progressUnitForMedia,
@@ -46,19 +46,11 @@ export function filterWorksByMedia(works: Work[], mediaType: string): Work[] {
 /* Ambil semua halaman (works / progress)                              */
 /* ------------------------------------------------------------------ */
 
-const PAGE_LIMIT = 100;
+/** listAllWorks tinggal di lib/works.ts (dipakai juga useWorkOptions);
+ *  di-re-export supaya pemanggil lama (Ranking/List Saya) tetap jalan. */
+export { listAllWorks } from './works';
 
-export async function listAllWorks(): Promise<Work[]> {
-  const items: Work[] = [];
-  let page = 1;
-  for (;;) {
-    const result = await listWorks({ page, limit: PAGE_LIMIT, sort: 'title' });
-    items.push(...result.items);
-    if (items.length >= result.total || result.items.length === 0) break;
-    page += 1;
-  }
-  return items;
-}
+const PAGE_LIMIT = 100;
 
 export async function listAllProgress(): Promise<Progress[]> {
   const items: Progress[] = [];

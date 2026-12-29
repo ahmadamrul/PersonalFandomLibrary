@@ -252,7 +252,7 @@ describe('halaman Pely', () => {
       'fetch',
       vi.fn().mockResolvedValue(
         jsonResponse({
-          items: [
+          conversations: [
             {
               id: 'conv-1',
               title: 'Tanya Overgeared',
@@ -279,20 +279,142 @@ describe('halaman Pely', () => {
     expect(await screen.findByText('Tanya Overgeared')).toBeInTheDocument();
     expect(screen.getByText('Percakapan baru')).toBeInTheDocument();
   });
+
+  it('hapus percakapan yang gagal menampilkan pesan error, percakapan tetap ada (P1-8)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url === '/api/pely/conversations/conv-1' && init?.method === 'DELETE') {
+          return Promise.resolve(
+            jsonResponse({ error: { message: 'Gagal menghapus percakapan.' } }, 500),
+          );
+        }
+        return Promise.resolve(
+          jsonResponse({
+            conversations: [
+              {
+                id: 'conv-1',
+                title: 'Tanya Overgeared',
+                createdAt: '2026-12-08T11:00:00.000Z',
+                updatedAt: '2026-12-08T12:00:00.000Z',
+              },
+            ],
+          }),
+        );
+      }),
+    );
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <Pely />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('Tanya Overgeared')).toBeInTheDocument();
+    // Dua tombol "Edit" (sidebar + chat): sidebar yang pertama di DOM.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0] as HTMLElement);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Hapus percakapan Tanya Overgeared' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Gagal menghapus percakapan.');
+    // Gagal = percakapan tidak hilang dari sidebar.
+    expect(screen.getByText('Tanya Overgeared')).toBeInTheDocument();
+  });
+
+  it('hapus percakapan yang sukses menghilangkan percakapan dari sidebar (P1-8)', async () => {
+    let deleted = false;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url === '/api/pely/conversations/conv-1' && init?.method === 'DELETE') {
+          deleted = true;
+          return Promise.resolve({ ok: true, status: 204, json: () => Promise.resolve(null) });
+        }
+        return Promise.resolve(
+          jsonResponse({
+            conversations: deleted
+              ? []
+              : [
+                  {
+                    id: 'conv-1',
+                    title: 'Tanya Overgeared',
+                    createdAt: '2026-12-08T11:00:00.000Z',
+                    updatedAt: '2026-12-08T12:00:00.000Z',
+                  },
+                ],
+          }),
+        );
+      }),
+    );
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <Pely />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('Tanya Overgeared')).toBeInTheDocument();
+    // Dua tombol "Edit" (sidebar + chat): sidebar yang pertama di DOM.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0] as HTMLElement);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Hapus percakapan Tanya Overgeared' }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByText('Tanya Overgeared')).not.toBeInTheDocument();
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 });
 
 describe('lib/pely', () => {
   beforeEach(() => {
     fetchMock = vi.fn((url: string) => {
       if (url === '/api/pely/conversations') {
-        return Promise.resolve(jsonResponse({ items: [] }));
+        return Promise.resolve(jsonResponse({ conversations: [] }));
       }
       return Promise.resolve(jsonResponse({ error: { message: 'not found' } }, 404));
     });
     vi.stubGlobal('fetch', fetchMock);
   });
 
-  it('listConversations mengembalikan items', async () => {
+  it('listConversations mengembalikan conversations', async () => {
     await expect(listConversations()).resolves.toEqual([]);
+  });
+
+  it('listConversations membaca kunci conversations dari API (bukan items)', async () => {
+    fetchMock = vi.fn((url: string) => {
+      if (url === '/api/pely/conversations') {
+        return Promise.resolve(
+          jsonResponse({
+            conversations: [
+              {
+                id: 'conv-9',
+                title: 'Tanya Grid',
+                createdAt: '2026-12-08T11:00:00.000Z',
+                updatedAt: '2026-12-08T12:00:00.000Z',
+              },
+            ],
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse({ error: { message: 'not found' } }, 404));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(listConversations()).resolves.toEqual([
+      {
+        id: 'conv-9',
+        title: 'Tanya Grid',
+        createdAt: '2026-12-08T11:00:00.000Z',
+        updatedAt: '2026-12-08T12:00:00.000Z',
+      },
+    ]);
   });
 });

@@ -1,19 +1,26 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, count, desc, eq, inArray, like, or } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, like, max, or } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { db } from '../db/index.js';
 import {
   characterAppearances,
+  characterGalleryImages,
   characterRelationships,
   characters,
   works,
   type Character,
   type NewCharacter,
   type NewCharacterAppearance,
+  type NewCharacterGalleryImage,
 } from '../db/schema.js';
 import { logEntityChange } from '../lib/activity.js';
 import { listCharacterGallery } from '../lib/character-galleries.js';
+import {
+  deleteEntityAttachmentRows,
+  getCharacterDeleteImpact,
+  removeStoredFiles,
+} from '../lib/delete-impact.js';
 import { MEDIA_TYPE_VALUES } from '../lib/media-types.js';
 import { ORIGIN_COUNTRY_VALUES } from '../lib/origin-countries.js';
 import { formatZodError, isUniqueConstraintError, sendError } from '../lib/errors.js';
@@ -282,6 +289,13 @@ async function findAppearances(characterId: string): Promise<AppearanceView[]> {
 
 const portraitUrlSchema = z.object({
   url: z.string().min(1),
+});
+
+/** Tambah foto galeri lewat URL (unduh) — pola yang sama seperti portrait. */
+const galleryAddUrlSchema = z.object({
+  url: z.string().min(1),
+  sourceUrl: z.string().url().nullable().optional(),
+  caption: z.string().max(500).nullable().optional(),
 });
 
 /** Favorit tidak pernah keluar dari API publik (data pribadi user). */
@@ -686,6 +700,221 @@ export function charactersRoutes(app: FastifyInstance): void {
     return updated;
   });
 
+  // --- Galeri karakter (P1-5, audit-2) ------------------------------------
+  // POST/DELETE /api/characters/:id/gallery — kelola baris
+  // character_gallery_images dari UI. Sebelum ini tabel itu hanya bisa
+  // diubah lewat script/DB, sementara tombol "Unggah Foto Galeri" di UI
+  // menulis ke tabel attachments yang TIDAK dihitung gate — foto tampil
+  // di grid tapi gate tetap gagal. Endpoint ini menulis ke tabel yang
+  // sama dengan yang dihitung gate (completeness.ts), jadi foto yang
+  // ditambah dari UI langsung menambah hitungan gate.
+  //
+  // Dua cara tambah, mengikuti pola portrait di atas:
+  // - Multipart file field "image" — simpan ke storage/portraits/
+  //   lewat saveImageBuffer (validasi MIME + ukuran yang sama).
+  // - JSON { url, sourceUrl?, caption? } — unduh dari URL (host harus
+  //   di allowlist portrait) lewat downloadPortraitToStorage.
+  // Hapus baris sekaligus menghapus file-nya dari storage (file yang
+  // sudah hilang tidak menggagalkan hapus). Mode publik: guard global
+  // sudah menolak semua non-GET dengan 404; GET galeri aman publik
+  // (aset lokal, sudah diekspos endpoint detail).
+  app.get('/api/characters/:id/gallery', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const character = await findCharacter(id);
+    if (character === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `character ${id} not found`);
+      return;
+    }
+    return listCharacterGallery(id);
+  });
+
+  app.post('/api/characters/:id/gallery', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const character = await findCharacter(id);
+    if (character === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `character ${id} not found`);
+      return;
+    }
+
+    let imagePath: string;
+    let sourceUrl: string | null = null;
+    let sourceImageUrl: string | null = null;
+    let caption: string | null = null;
+
+    if (typeof request.isMultipart === 'function' && request.isMultipart()) {
+      let file: Awaited<ReturnType<typeof request.file>>;
+      try {
+        file = await request.file();
+      } catch (err) {
+        const status =
+          typeof err === 'object' &&
+          err !== null &&
+          'statusCode' in err &&
+          typeof err.statusCode === 'number'
+            ? err.statusCode
+            : 400;
+        sendError(
+          reply,
+          status,
+          status === 413 ? 'FILE_TOO_LARGE' : 'INVALID_UPLOAD',
+          'could not read multipart upload',
+        );
+        return;
+      }
+      if (file === undefined) {
+        sendError(reply, 400, 'VALIDATION_ERROR', 'gallery image file is required');
+        return;
+      }
+      if (!ALLOWED_COVER_MIME_TYPES.has(file.mimetype)) {
+        sendError(
+          reply,
+          400,
+          'INVALID_FILE_TYPE',
+          `gallery image must be image/jpeg, image/png or image/webp (got ${file.mimetype})`,
+        );
+        return;
+      }
+      let buffer: Buffer;
+      try {
+        buffer = await file.toBuffer();
+      } catch (err) {
+        const isTooLarge =
+          typeof err === 'object' &&
+          err !== null &&
+          (('statusCode' in err && err.statusCode === 413) ||
+            ('code' in err && err.code === 'FST_REQ_FILE_TOO_LARGE'));
+        sendError(
+          reply,
+          isTooLarge ? 413 : 400,
+          isTooLarge ? 'FILE_TOO_LARGE' : 'INVALID_UPLOAD',
+          isTooLarge
+            ? `gallery image exceeds the ${config.maxUploadBytes} byte limit`
+            : 'could not read uploaded gallery image',
+        );
+        return;
+      }
+      try {
+        imagePath = saveImageBuffer(buffer, file.mimetype, file.filename, 'portraits');
+      } catch (err) {
+        if (err instanceof CoverError) {
+          sendError(reply, err.status, err.code, err.message);
+          return;
+        }
+        sendError(reply, 500, 'INTERNAL_ERROR', 'could not save gallery image');
+        return;
+      }
+    } else {
+      const parsed = galleryAddUrlSchema.safeParse(request.body);
+      if (!parsed.success) {
+        sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
+        return;
+      }
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(parsed.data.url);
+      } catch {
+        sendError(reply, 400, 'VALIDATION_ERROR', 'gallery image url is not a valid URL');
+        return;
+      }
+      if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+        sendError(reply, 400, 'VALIDATION_ERROR', 'gallery image url must use http(s)');
+        return;
+      }
+      if (!isAllowedPortraitHost(parsedUrl.hostname)) {
+        sendError(
+          reply,
+          400,
+          'PORTRAIT_HOST_NOT_ALLOWED',
+          `gallery image host not allowed: ${parsedUrl.hostname}`,
+        );
+        return;
+      }
+      const downloaded = await downloadPortraitToStorage(parsed.data.url);
+      if (!('portraitPath' in downloaded)) {
+        sendError(reply, 502, 'PORTRAIT_DOWNLOAD_FAILED', downloaded.error);
+        return;
+      }
+      imagePath = downloaded.portraitPath;
+      sourceUrl = parsed.data.sourceUrl ?? null;
+      sourceImageUrl = parsed.data.url;
+      caption = parsed.data.caption ?? null;
+    }
+
+    // Urutan tampil: sesudah foto yang sudah ada.
+    const maxSort = await db
+      .select({ value: max(characterGalleryImages.sortOrder) })
+      .from(characterGalleryImages)
+      .where(eq(characterGalleryImages.characterId, id));
+    const now = Date.now();
+    const values: NewCharacterGalleryImage = {
+      id: randomUUID(),
+      characterId: id,
+      imagePath,
+      sourceUrl,
+      sourceImageUrl,
+      caption,
+      sortOrder: (maxSort[0]?.value ?? -1) + 1,
+      createdAt: now,
+    };
+    await db.insert(characterGalleryImages).values(values);
+    await logEntityChange({
+      action: 'update',
+      entityType: 'character',
+      entityId: id,
+      title: character.name,
+      before: { ...character },
+      after: { galleryAdded: imagePath },
+    });
+    return reply.status(201).send(values);
+  });
+
+  app.delete('/api/characters/:id/gallery/:imageId', async (request, reply) => {
+    const { id, imageId } = request.params as { id: string; imageId: string };
+    const character = await findCharacter(id);
+    if (character === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `character ${id} not found`);
+      return;
+    }
+    const rows = await db
+      .select()
+      .from(characterGalleryImages)
+      .where(
+        and(
+          eq(characterGalleryImages.id, imageId),
+          eq(characterGalleryImages.characterId, id),
+        ),
+      )
+      .limit(1);
+    const row = rows[0];
+    if (row === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `gallery image ${imageId} not found`);
+      return;
+    }
+    await db.delete(characterGalleryImages).where(eq(characterGalleryImages.id, imageId));
+    // File ikut terhapus; file yang sudah hilang tidak menggagalkan.
+    removeStoredFiles([row.imagePath]);
+    await logEntityChange({
+      action: 'update',
+      entityType: 'character',
+      entityId: id,
+      title: character.name,
+      before: { ...character },
+      after: { galleryRemoved: row.imagePath },
+    });
+    return reply.status(204).send();
+  });
+
+  // Dampak hapus karakter (P1-6): angka nyata untuk dialog konfirmasi.
+  app.get('/api/characters/:id/delete-impact', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const impact = await getCharacterDeleteImpact(id);
+    if (impact === null) {
+      sendError(reply, 404, 'NOT_FOUND', `character ${id} not found`);
+      return;
+    }
+    return impact;
+  });
+
   app.delete('/api/characters/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
     const existing = await findCharacter(id);
@@ -693,9 +922,20 @@ export function charactersRoutes(app: FastifyInstance): void {
       sendError(reply, 404, 'NOT_FOUND', `character ${id} not found`);
       return;
     }
+    // Kumpulkan path file SEBELUM baris dihapus: galeri + lampiran +
+    // portrait. Relasi/kemunculan/galeri ikut cascade FK saat karakter
+    // dihapus; file-file itu harus di-unlink manual supaya tidak jadi
+    // yatim di storage (P1-6).
+    const galleryRows = await listCharacterGallery(id);
+    const attachmentPaths = await deleteEntityAttachmentRows('character', id);
     // Relationships and appearances reference characters ON DELETE CASCADE,
     // so deleting the character removes them too.
     await db.delete(characters).where(eq(characters.id, id));
+    removeStoredFiles([
+      existing.portraitPath,
+      ...galleryRows.map((row) => row.imagePath),
+      ...attachmentPaths,
+    ]);
     await logEntityChange({
       action: 'delete',
       entityType: 'character',

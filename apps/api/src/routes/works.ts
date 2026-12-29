@@ -24,6 +24,11 @@ import {
   MARKABLE_CODES,
   scrubCompletenessReportForPublic,
 } from '../lib/completeness.js';
+import {
+  deleteEntityAttachmentRows,
+  getWorkDeleteImpact,
+  removeStoredFiles,
+} from '../lib/delete-impact.js';
 import { MEDIA_TYPE_VALUES } from '../lib/media-types.js';
 import {
   ORIGIN_COUNTRY_VALUES,
@@ -937,6 +942,19 @@ export function worksRoutes(app: FastifyInstance): void {
     };
   });
 
+  // Dampak hapus karya (P1-6): angka nyata untuk dialog konfirmasi —
+  // berapa karakter yang jadi tanpa karya, berapa lampiran + cover
+  // yang ikut terhapus.
+  app.get('/api/works/:id/delete-impact', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const impact = await getWorkDeleteImpact(id);
+    if (impact === null) {
+      sendError(reply, 404, 'NOT_FOUND', `work ${id} not found`);
+      return;
+    }
+    return impact;
+  });
+
   app.delete('/api/works/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
     const existing = await findWork(id);
@@ -944,11 +962,31 @@ export function worksRoutes(app: FastifyInstance): void {
       sendError(reply, 404, 'NOT_FOUND', `work ${id} not found`);
       return;
     }
+    // Kumpulkan + hapus baris lampiran milik karya SEBELUM karya
+    // dihapus (polimorfik, tanpa FK — tidak ikut cascade). Karakter
+    // karya ini TIDAK dihapus: FK `set null` mengubah mereka jadi
+    // karakter tanpa karya; portrait/galeri/lampiran mereka tetap
+    // milik mereka (lihat lib/delete-impact.ts).
+    const attachmentPaths = await deleteEntityAttachmentRows('work', id);
     db.transaction((tx) => {
       tx.delete(workTags).where(eq(workTags.workId, id)).run();
       tx.delete(workGenres).where(eq(workGenres.workId, id)).run();
+      // Link baca milik karya (polimorfik, tanpa FK — seperti
+      // lampiran, tidak ikut cascade).
+      tx
+        .delete(externalReferences)
+        .where(
+          and(
+            eq(externalReferences.entityType, 'works'),
+            eq(externalReferences.entityId, id),
+          ),
+        )
+        .run();
       tx.delete(works).where(eq(works.id, id)).run();
     });
+    // File ikut terhapus sesudah DB sukses: cover + file lampiran.
+    // File yang sudah hilang tidak menggagalkan hapus (P1-6).
+    removeStoredFiles([existing.coverPath, ...attachmentPaths]);
     await logEntityChange({
       action: 'delete',
       entityType: 'work',

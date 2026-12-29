@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { config } from '../config.js';
 
@@ -125,6 +125,30 @@ export function resolveInsideRoot(root: string, ...segments: string[]): string {
     throw new CoverError(400, 'INVALID_PATH', 'path escapes the storage root');
   }
   return target;
+}
+
+// Hapus satu file storage berdasarkan path relatif DB ("covers/…",
+// "portraits/…", "attachments/…"). Baris DB adalah sumber kebenaran:
+// file yang sudah tidak ada di disk TIDAK menggagalkan hapus, dan path
+// yang lolos dari STORAGE_ROOT tidak pernah disentuh. Mengembalikan
+// true bila ada file yang benar-benar dihapus.
+export function deleteStoredFile(relativePath: string): boolean {
+  let resolved: string;
+  try {
+    resolved = resolveInsideRoot(config.storageRoot, relativePath);
+  } catch {
+    // Path di luar root: jangan sentuh, jangan gagalkan pemanggil.
+    console.warn(`deleteStoredFile: refused path outside storage root: ${relativePath}`);
+    return false;
+  }
+  if (!existsSync(resolved)) return false;
+  try {
+    unlinkSync(resolved);
+    return true;
+  } catch (err) {
+    console.warn(`deleteStoredFile: could not remove file ${relativePath}`, err);
+    return false;
+  }
 }
 
 // Validate + persist an image buffer under STORAGE_ROOT/<subdir>/.

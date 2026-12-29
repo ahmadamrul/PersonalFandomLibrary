@@ -9,6 +9,7 @@ import {
   appearanceWorkTitle,
   deleteCharacter,
   getCharacter,
+  getCharacterDeleteImpact,
   linkedWorkTitle,
   relationshipTarget,
   removeCharacterPortrait,
@@ -90,6 +91,16 @@ export default function CharacterDetail({
       navigate('/characters');
     },
   });
+
+  // Dampak hapus (P1-6): diambil hanya saat konfirmasi hapus dibuka,
+  // supaya angka di dialog adalah hitungan server saat itu.
+  const deleteImpactQuery = useQuery({
+    queryKey: ['character', id, 'delete-impact'],
+    queryFn: () => getCharacterDeleteImpact(id ?? ''),
+    enabled: confirmingDelete && Boolean(id) && !IS_PUBLIC_BUILD,
+    retry: false,
+  });
+  const deleteImpact = deleteImpactQuery.data;
 
   // Toggle favorit (v1.8.4): sekali klik, tanpa mode Edit — seperti
   // tombol +1 progress. Privat saja.
@@ -301,6 +312,54 @@ export default function CharacterDetail({
       {!IS_PUBLIC_BUILD && deleteMutation.isError ? (
         <p className="mb-4 text-sm text-red-600">Gagal menghapus karakter. Coba lagi.</p>
       ) : null}
+
+      {!IS_PUBLIC_BUILD && confirmingDelete && (
+        <Card className="mb-6 border-red-600">
+          <p className="font-medium">Hapus karakter ini?</p>
+          <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">
+            “{character.name}” akan dihapus permanen dan tidak bisa dikembalikan.
+          </p>
+          {deleteImpactQuery.isPending ? (
+            <p className="mt-2 text-sm text-[rgb(var(--color-text-muted))]">
+              Memuat dampak penghapusan…
+            </p>
+          ) : deleteImpactQuery.isError ? (
+            <p className="mt-2 text-sm text-amber-700">
+              Dampak penghapusan tidak bisa dimuat — hapus tetap jalan, efek di bawah belum
+              tentu lengkap.
+            </p>
+          ) : deleteImpact ? (
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[rgb(var(--color-text-muted))]">
+              {deleteImpact.hasPortrait ? (
+                <li>Foto portrait ikut terhapus dari storage.</li>
+              ) : null}
+              {deleteImpact.galleryImageCount > 0 ? (
+                <li>
+                  {deleteImpact.galleryImageCount} foto galeri (baris + file) ikut terhapus.
+                </li>
+              ) : null}
+              {deleteImpact.attachmentCount > 0 ? (
+                <li>
+                  {deleteImpact.attachmentCount} lampiran (baris + file) ikut terhapus.
+                </li>
+              ) : null}
+              {deleteImpact.relationshipCount > 0 ? (
+                <li>{deleteImpact.relationshipCount} relasi ikut terhapus.</li>
+              ) : null}
+              {deleteImpact.appearanceCount > 0 ? (
+                <li>{deleteImpact.appearanceCount} kemunculan ikut terhapus.</li>
+              ) : null}
+              {!deleteImpact.hasPortrait &&
+              deleteImpact.galleryImageCount === 0 &&
+              deleteImpact.attachmentCount === 0 &&
+              deleteImpact.relationshipCount === 0 &&
+              deleteImpact.appearanceCount === 0 ? (
+                <li>Tidak ada foto, lampiran, relasi, atau kemunculan yang ikut terhapus.</li>
+              ) : null}
+            </ul>
+          ) : null}
+        </Card>
+      )}
 
       <div className="mb-6 flex flex-wrap items-start gap-5">
         <div className="flex w-36 shrink-0 flex-col items-center gap-2 sm:w-40">

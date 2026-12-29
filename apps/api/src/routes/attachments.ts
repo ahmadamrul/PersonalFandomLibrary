@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { deleteStoredFile } from '../lib/storage.js';
 import { and, count, desc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -301,17 +302,9 @@ export function attachmentsRoutes(app: FastifyInstance): void {
       return;
     }
     await db.delete(attachments).where(eq(attachments.id, id));
-    // The row is the source of truth: a file already gone from disk
-    // (manual cleanup, restored DB without storage) must not fail the
-    // delete, and a file outside STORAGE_ROOT is never touched.
-    const resolved = resolveInsideRoot(row.storedPath);
-    if (resolved !== null && existsSync(resolved)) {
-      try {
-        unlinkSync(resolved);
-      } catch (err) {
-        console.warn(`attachment delete: could not remove file ${row.storedPath}`, err);
-      }
-    }
+    // Baris adalah sumber kebenaran (lihat lib/storage.ts):
+    // file yang sudah hilang tidak menggagalkan hapus.
+    deleteStoredFile(row.storedPath);
     await logActivity('attachment.delete', row.entityType, row.entityId, {
       attachmentId: id,
       fileName: row.fileName,

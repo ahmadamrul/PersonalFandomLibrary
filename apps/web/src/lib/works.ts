@@ -202,6 +202,28 @@ export function listWorks(params: ListWorksParams = {}): Promise<WorksPage> {
   return request<WorksPage>(`/works${query ? `?${query}` : ''}`);
 }
 
+/**
+ * Ambil SEMUA karya, halaman demi halaman sampai habis (P1-9).
+ * Limit API maks 100/halaman — satu request `limit: 100` tidak cukup
+ * begitu library melewati 100 karya (live 156 karya: 56 karya tertua
+ * hilang dari semua dropdown). Dipakai `useWorkOptions` (dropdown /
+ * filter / form di ~30 tempat) dan halaman List Saya / Ranking.
+ * Urut judul supaya dropdown mudah dipindai.
+ */
+const PAGE_LIMIT = 100;
+
+export async function listAllWorks(): Promise<Work[]> {
+  const items: Work[] = [];
+  let page = 1;
+  for (;;) {
+    const result = await listWorks({ page, limit: PAGE_LIMIT, sort: 'title' });
+    items.push(...result.items);
+    if (items.length >= result.total || result.items.length === 0) break;
+    page += 1;
+  }
+  return items;
+}
+
 export async function getWork(id: string): Promise<Work> {
   try {
     return await request<Work>(`/works/${encodeURIComponent(id)}`);
@@ -235,6 +257,19 @@ export async function deleteWork(id: string): Promise<void> {
   await request<void>(`/works/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
+}
+
+/** Dampak hapus karya (P1-6) — angka nyata untuk dialog konfirmasi. */
+export interface WorkDeleteImpact {
+  workId: string;
+  title: string;
+  characterCount: number;
+  attachmentCount: number;
+  hasCover: boolean;
+}
+
+export function getWorkDeleteImpact(id: string): Promise<WorkDeleteImpact> {
+  return request<WorkDeleteImpact>(`/works/${encodeURIComponent(id)}/delete-impact`);
 }
 
 export interface CompletenessReport {

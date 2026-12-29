@@ -67,8 +67,13 @@ export function confirmAction(
 }
 
 export async function listConversations(): Promise<PelyConversation[]> {
-  const data = await apiGet<{ items: PelyConversation[] }>('/pely/conversations');
-  return data.items;
+  // API mengembalikan { conversations } (bukan { items } seperti
+  // endpoint list lain) — membaca `items` di sini membuat sidebar
+  // PELY selalu kosong live walau percakapan ada (ditemukan saat
+  // verifikasi live Batch 3, P1-8: tombol hapus tak terjangkau bila
+  // daftarnya tidak pernah tampil).
+  const data = await apiGet<{ conversations: PelyConversation[] }>('/pely/conversations');
+  return data.conversations;
 }
 
 export function getConversation(

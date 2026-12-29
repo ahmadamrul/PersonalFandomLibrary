@@ -12,6 +12,7 @@ export default function Pely() {
   const conversationId = searchParams.get('c');
   const queryClient = useQueryClient();
   const [editMode, setEditMode] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const {
     data: conversations,
@@ -28,9 +29,20 @@ export default function Pely() {
     setSearchParams(id ? { c: id } : {}, { replace: true });
   }
 
+  // Hapus percakapan (P1-8, audit-2): kegagalan API dulu gagal
+  // diam-diam — tanpa try/catch, promise rejection tidak tertangani
+  // dan tombol Hapus tampak "tidak ngapa-ngapain". Pola yang sama
+  // seperti handleClear di PelyChat: tangkap error, tampilkan pesan,
+  // jangan ubah apa pun bila gagal.
   async function handleDelete(id: string) {
     if (!window.confirm('Hapus percakapan ini?')) return;
-    await deleteConversation(id);
+    setDeleteError(null);
+    try {
+      await deleteConversation(id);
+    } catch (err: unknown) {
+      setDeleteError(err instanceof Error ? err.message : 'Gagal menghapus percakapan.');
+      return;
+    }
     await queryClient.invalidateQueries({ queryKey: ['pely-conversations'] });
     if (id === conversationId) selectConversation(null);
   }
@@ -55,6 +67,11 @@ export default function Pely() {
           >
             {editMode ? 'Selesai' : 'Edit'}
           </Button>
+          {deleteError ? (
+            <p className="mt-2 text-sm text-red-600" role="alert">
+              {deleteError}
+            </p>
+          ) : null}
 
           <div className="mt-4 flex flex-col gap-1">
             {isPending ? (

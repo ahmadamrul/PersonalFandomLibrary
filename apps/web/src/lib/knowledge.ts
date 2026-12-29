@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { CharacterRole, TheoryStatus } from '@pfl/shared';
-import { listWorks, request, type Work } from './works';
+import { listAllWorks, request, type Work } from './works';
 
 /**
  * Tipe + API client Fase 3 (Wiki/Characters) dan Fase 4
@@ -316,6 +316,23 @@ export function setCharacterFavorite(id: string, isFavorite: boolean): Promise<C
 
 export async function deleteCharacter(id: string): Promise<void> {
   await request<void>(`/characters/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+/** Dampak hapus karakter (P1-6) — angka nyata untuk dialog konfirmasi. */
+export interface CharacterDeleteImpact {
+  characterId: string;
+  name: string;
+  hasPortrait: boolean;
+  galleryImageCount: number;
+  attachmentCount: number;
+  relationshipCount: number;
+  appearanceCount: number;
+}
+
+export function getCharacterDeleteImpact(id: string): Promise<CharacterDeleteImpact> {
+  return request<CharacterDeleteImpact>(
+    `/characters/${encodeURIComponent(id)}/delete-impact`,
+  );
 }
 
 /**
@@ -681,11 +698,28 @@ export async function deleteTheory(id: string): Promise<void> {
 /* Helper bersama halaman                                              */
 /* ------------------------------------------------------------------ */
 
-/** Daftar works untuk dropdown filter/form (maks 100, di-cache 5 menit). */
+/**
+ * Daftar works untuk dropdown filter/form — SEMUA karya, bukan 100
+ * pertama (P1-9, audit-2). `listWorks({ limit: 100 })` tanpa paginasi
+ * memotong 56 karya tertua dari ~30 dropdown begitu library melewati
+ * 100 karya (live 156). `listAllWorks` mem-paginasi sampai habis
+ * (limit API maks 100/halaman) dan hasilnya di-cache 5 menit seperti
+ * sebelumnya; bentuk respons tetap WorksPage supaya semua pemakaian
+ * `worksQuery.data?.items` tidak berubah.
+ */
 export function useWorkOptions() {
   return useQuery({
     queryKey: ['works', 'options'],
-    queryFn: () => listWorks({ limit: 100 }),
+    queryFn: async () => {
+      const items = await listAllWorks();
+      return {
+        items,
+        total: items.length,
+        page: 1,
+        limit: items.length,
+        totalPages: 1,
+      };
+    },
     staleTime: 5 * 60 * 1000,
   });
 }
