@@ -67,6 +67,7 @@ import { normalizePersonName, personNameVariants } from './person-socials.js';
 import { isRelationshipLabel, typeForLabel } from './relationships.js';
 import { isOriginCountry } from './origin-countries.js';
 import { isMediaTypeValue } from './media-types.js';
+import { syncProgressStatusFromWork } from './work-status.js';
 
 export interface WorkAdditionEntry {
   title: string;
@@ -465,6 +466,12 @@ async function applyWorks(
           .values({ id: randomUUID(), workId: id, tagId, createdAt: ctx.now })
           .onConflictDoNothing();
       }
+      // Satu sumber kebenaran status (C-BARU-1): baris progress yang
+      // sudah ada ikut status karya yang baru ditulis — tanpa ini
+      // works.status bisa 'completed' sementara progress tetap
+      // 'planned'. (Baris progress yang belum ada dibuat belakangan
+      // oleh applyProgress, yang juga menyelaraskan ke works.status.)
+      await syncProgressStatusFromWork(id, entry.status);
     }
     ctx.workIdByTitle.set(key, id);
     results.push({ ...base, status: 'ok', filled: ['created'] });
@@ -1067,6 +1074,19 @@ async function applyProgress(
     };
     if (!ctx.dryRun) {
       await db.insert(readingProgress).values(values);
+      // Satu sumber kebenaran status (C-BARU-1): baris progress yang
+      // baru dibuat langsung diselaraskan ke works.status. Entri
+      // progress di JSON tidak boleh menciptakan divergensi — dulu
+      // 4 drama di sini tertulis 'planned' sementara works-nya
+      // 'completed'.
+      const workRows = await db
+        .select({ status: works.status })
+        .from(works)
+        .where(eq(works.id, workId))
+        .limit(1);
+      if (workRows[0] !== undefined) {
+        await syncProgressStatusFromWork(workId, workRows[0].status);
+      }
     }
     results.push({ ...base, status: 'ok', filled: ['created'] });
   }

@@ -148,11 +148,13 @@ describe('progress: CRUD', () => {
     expect(duplicate.statusCode).toBe(409);
     expect((duplicate.json() as { error: { code: string } }).error.code).toBe('CONFLICT');
 
-    // PATCH then DELETE the row again.
+    // PATCH then DELETE the row again. Status tetap reading: transisi
+    // ke completed pada karya minimal DITOLAK gate (P1-2) — karya ini
+    // tidak lolos kelengkapan (tanpa sampul/deskripsi/genre/karakter).
     const patched = await app.inject({
       method: 'PATCH',
       url: `/api/progress/${createdBody.id}`,
-      payload: { currentChapter: 12, status: 'completed', rating: 90 },
+      payload: { currentChapter: 12, rating: 90 },
     });
     expect(patched.statusCode).toBe(200);
     const patchedBody = patched.json() as {
@@ -161,8 +163,16 @@ describe('progress: CRUD', () => {
       rating: number;
     };
     expect(patchedBody.currentChapter).toBe(12);
-    expect(patchedBody.status).toBe('completed');
+    expect(patchedBody.status).toBe('reading');
     expect(patchedBody.rating).toBe(90);
+
+    const blocked = await app.inject({
+      method: 'PATCH',
+      url: `/api/progress/${createdBody.id}`,
+      payload: { status: 'completed' },
+    });
+    expect(blocked.statusCode).toBe(422);
+    expect((blocked.json() as { error: { code: string } }).error.code).toBe('INCOMPLETE_WORK');
 
     const deleted = await app.inject({
       method: 'DELETE',
@@ -251,9 +261,12 @@ describe('progress: CRUD', () => {
 
 describe('progress: history', () => {
   it('PATCH that changes chapter writes a history row; GET /api/progress/:id/history reads it', async () => {
+    // damn-reincarnation (reading), bukan overgeared: posisi karya yang
+    // sudah completed TERKUNCI (P1-2), jadi ubah chapter di atas baris
+    // completed ditolak 422.
     const row = await app.inject({
       method: 'GET',
-      url: '/api/progress/work/overgeared',
+      url: '/api/progress/work/damn-reincarnation',
     });
     const progressId = (row.json() as { id: string }).id;
 
@@ -267,7 +280,7 @@ describe('progress: history', () => {
     const patched = await app.inject({
       method: 'PATCH',
       url: `/api/progress/${progressId}`,
-      payload: { currentChapter: 2060 },
+      payload: { currentChapter: 22 },
     });
     expect(patched.statusCode).toBe(200);
 
@@ -281,8 +294,8 @@ describe('progress: history', () => {
       items: { chapter: number; status: string }[];
     };
     expect(body.total).toBe(1);
-    expect(body.items[0]?.chapter).toBe(2060);
-    expect(body.items[0]?.status).toBe('completed');
+    expect(body.items[0]?.chapter).toBe(22);
+    expect(body.items[0]?.status).toBe('reading');
   });
 
   it('PATCH that changes nothing (rating only) writes no history row', async () => {

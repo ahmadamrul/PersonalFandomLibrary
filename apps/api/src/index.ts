@@ -20,6 +20,13 @@ function isMainModule(): boolean {
 export async function buildServer(): Promise<FastifyInstance> {
   const app = Fastify({
     logger: process.env.NODE_ENV !== 'test',
+    // The API is only reachable via the nginx reverse proxy
+    // (loopback 127.0.0.1:3001 on the host) or localhost, so trusting
+    // the proxy hop is safe: request.ip then reflects the real client
+    // IP from X-Forwarded-For instead of the nginx container IP
+    // (172.29.0.3), which the per-IP login rate limit depends on.
+    // Without this, every remote client shared one rate-limit bucket.
+    trustProxy: true,
     // Cover filenames can exceed Fastify's default maxParamLength
     // (100): Arsip covers are stored as
     // <uuid>-<slug>-cover-<timestamp>.webp, up to 122 chars in the

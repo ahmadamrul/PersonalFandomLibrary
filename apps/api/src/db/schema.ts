@@ -193,7 +193,9 @@ export const characterGalleryImages = sqliteTable(
 );
 
 // Tanda "sudah dicari, tidak ketemu" per butir kekurangan (migrasi
-// 0028, aturan upload 19 Des 2026): satu baris = satu butir yang
+// 0028, aturan upload 19 Des 2026; updated_at ditambah migrasi 0029 —
+// note tanda bisa di-refresh lewat PATCH resmi, dan kapan refresh itu
+// terjadi tercatat di updated_at): satu baris = satu butir yang
 // penambah karya nyatakan sudah dicari tapi tidak ketemu, jadi butir
 // itu tidak memblokir penandaan selesai — tapi tetap tercatat dan
 // tampil di laporan kelengkapan (accepted). code HANYA dari
@@ -211,6 +213,7 @@ export const workCompletenessMarks = sqliteTable(
     subjectName: text('subject_name'),
     note: text('note'),
     createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
   },
   (t) => [
     index('work_completeness_marks_work_id_idx').on(t.workId),

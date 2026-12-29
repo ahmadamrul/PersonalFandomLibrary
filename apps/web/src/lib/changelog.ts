@@ -15,6 +15,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.8.15',
+    date: '2026-12-29',
+    changes: [
+      'Perbaikan semua temuan P1 audit menyeluruh 29 Des 2026 (temuan P2 TIDAK disentuh). Kebocoran mode publik (P1-5, P1-6, P1-E1): rating personal kini disembunyikan di `GET /api/works`, `GET /api/works/:id`, dan filmografi `GET /api/persons/:id` (rating eksternal MDL/TMDB tetap tampil); filter `?minRating=` dan `?sort=rating` diabaikan di mode publik supaya rating tidak bisa dienumerasi/diurutkan; judul teori disaring dari graf publik; note dan markId privat plus path storage internal dicopot dari laporan kelengkapan di mode publik. Gate + kunci Selesai (P1-1, P1-2): `POST /api/works/:id/complete` kini BENAR-BENAR menandai Selesai (sebelumnya hanya mencatat log tanpa mengubah state) dan menolak karya yang gagal gate (422 `INCOMPLETE_WORK`); `PATCH /api/progress` juga menolak transisi ke `completed` bila gate gagal, dan baris yang sudah `completed` terkunci posisinya (chapter/episode/volume/season/page tidak bisa diubah; status boleh diubah kembali). Tanda kelengkapan (P1-3, P1-4): pembuatan dan pencabutan tanda "sudah dicari" kini tercatat di Log Aktivitas; endpoint baru `PATCH /api/works/:id/completeness/marks/:markId` untuk me-refresh note tanda (hanya note yang berubah), kolom `work_completeness_marks.updated_at` baru lewat migrasi 0029. Rate limit per-IP (P1-7): Fastify kini `trustProxy: true` dan nginx mengirim `X-Forwarded-For`, jadi `request.ip` adalah IP klien asli — sebelumnya semua klien berbagi satu bucket karena IP-nya selalu IP container nginx (172.29.0.3). Pencarian (P1-8): `searchResultLink` untuk Lokasi dan Organisasi kini mengembalikan rute detailnya (`/locations/:id`, `/organizations/:id`). Status ganda (C-BARU-1): bulk-apply kini menyelaraskan baris progress ke `works.status` (satu sumber kebenaran) — 5 baris live yang divergen sudah disinkronkan 29 Des 2026; tes `v187.test.ts` disesuaikan. Tes: 10 tes baru di `v184-public.test.ts` (kebocoran publik); ekspektasi galeri `v188.test.ts` diperbarui 15 karakter/48 foto menjadi 30 karakter/88 foto — datanya benar (ronde galeri kedua, cocok dengan live), hanya ekspektasi tes yang basi.',
+    ],
+  },
+  {
     version: '1.8.14',
     date: '2026-12-28',
     changes: [

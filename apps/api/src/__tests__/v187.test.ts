@@ -319,7 +319,10 @@ describe('work-additions — apply 4 drama baru (v1.8.7)', () => {
         .from(schema.readingProgress)
         .where(eq(schema.readingProgress.workId, work?.id ?? ''));
       expect(progressRows.length).toBe(1);
-      expect(progressRows[0]?.status).toBe('planned');
+      // C-BARU-1: progress ikut works.status — dulu 'planned' di sini
+      // sementara works-nya 'completed' (divergen); bulk-apply kini
+      // menyelaraskan keduanya.
+      expect(progressRows[0]?.status).toBe('completed');
       expect(progressRows[0]?.currentEpisode).toBe(0);
     }
 

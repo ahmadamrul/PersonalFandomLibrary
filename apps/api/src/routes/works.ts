@@ -9,6 +9,7 @@ import {
   characters,
   externalReferences,
   genres,
+  readingProgress,
   tags,
   workCompletenessMarks,
   workGenres,
@@ -29,7 +30,7 @@ import { formatZodError, sendError } from '../lib/errors.js';
 import { paginatedResponse, parsePagination } from '../lib/pagination.js';
 import { logRatingChange } from '../lib/ratings.js';
 import { ALLOWED_COVER_MIME_TYPES, CoverError, saveCoverBuffer } from '../lib/storage.js';
-import { syncProgressStatusFromWork } from '../lib/work-status.js';
+import { syncProgressStatusFromWork, syncWorkStatusFromProgress } from '../lib/work-status.js';
 
 // ---------------------------------------------------------------------------
 // Works CRUD + tags/genres + cover upload
@@ -229,6 +230,9 @@ export function worksRoutes(app: FastifyInstance): void {
     const { q, type, status, tag, genre, minRating, year, sort } = parsed.data;
     const originCountry = parsed.data.originCountry ?? parsed.data.country;
     const { page, limit } = parsePagination(request.query);
+    // Mode publik: rating personal tidak boleh keluar (P1-5) — juga
+    // tidak boleh bisa dienumerasi lewat filter/sortir rating.
+    const isPublic = config.pflMode === 'public';
 
     const conditions = [];
     if (q !== undefined && q !== '') {
@@ -263,8 +267,10 @@ export function worksRoutes(app: FastifyInstance): void {
       conditions.push(eq(works.originCountry, originCountry));
     }
     if (status !== undefined) conditions.push(eq(works.status, status));
-    if (minRating !== undefined) {
+    if (minRating !== undefined && !isPublic) {
       // rating NULL never satisfies >=, so unrated works are excluded.
+      // Di mode publik filter ini diabaikan: kalau diterapkan, jawaban
+      // ya/tidak-nya membocorkan ada-tidaknya rating personal.
       conditions.push(sql`${works.rating} >= ${minRating}`);
     }
     if (year !== undefined) conditions.push(eq(works.releaseYear, year));
@@ -291,9 +297,11 @@ export function worksRoutes(app: FastifyInstance): void {
         ? asc(works.createdAt)
         : sort === 'title'
           ? asc(works.title)
-          : sort === 'rating'
+          : sort === 'rating' && !isPublic
             ? desc(works.rating)
-            : sort === 'updated'
+            : // Di mode publik ?sort=rating jatuh ke default (newest):
+              // mengurutkan berdasarkan rating membocorkan urutannya.
+              sort === 'updated'
               ? desc(works.updatedAt)
               : // 'newest' and 'recent' both mean latest created first.
                 desc(works.createdAt);
@@ -310,7 +318,11 @@ export function worksRoutes(app: FastifyInstance): void {
     ]);
 
     return paginatedResponse(
-      rows.map((row) => ({ ...row, country: row.originCountry })),
+      rows.map((row) => ({
+        ...row,
+        rating: isPublic ? null : row.rating,
+        country: row.originCountry,
+      })),
       totalRows[0]?.value ?? 0,
       page,
       limit,
@@ -326,6 +338,9 @@ export function worksRoutes(app: FastifyInstance): void {
     }
     return {
       ...work,
+      // Mode publik: rating personal disembunyikan (P1-5), seperti
+      // galeri wiki (routes/wiki.ts) yang mengirim rating: null.
+      rating: config.pflMode === 'public' ? null : work.rating,
       country: work.originCountry,
       tags: await findWorkTags(id),
       genres: await findWorkGenres(id),
@@ -341,6 +356,23 @@ export function worksRoutes(app: FastifyInstance): void {
     if (report === null) {
       sendError(reply, 404, 'NOT_FOUND', `work ${id} not found`);
       return;
+    }
+    if (config.pflMode === 'public') {
+      // P1-E1: catatan mark privat (markId + note) dan path storage
+      // internal tidak boleh keluar di mode publik. Kode/pesan butirnya
+      // tetap tampil — hanya identitas + isi privat yang dicopot.
+      return {
+        ...report,
+        missing: report.missing.map((issue) =>
+          issue.code === 'cover-file-missing'
+            ? { ...issue, message: 'File sampul tidak ditemukan di storage' }
+            : issue,
+        ),
+        accepted: report.accepted.map((issue) => {
+          const { markId: _markId, note: _note, ...rest } = issue;
+          return rest;
+        }),
+      };
     }
     return report;
   });
@@ -477,6 +509,13 @@ export function worksRoutes(app: FastifyInstance): void {
   // (bukan sekadar "belum lengkap") — pemanggil tahu apa saja yang
   // harus dilengkapi. Peringatan (warnings) dicatat tapi tidak
   // memblokir. Karya yang lolos dicatat di activity log.
+  //
+  // P1-1: endpoint ini dulu HANYA mencatat log + mengembalikan laporan
+  // tanpa mengubah state apa pun — karya "Selesai" hanya bisa diatur
+  // lewat PATCH /api/progress yang tidak mengecek gate. Sekarang gate
+  // yang lolos BENAR-BENAR menandai Selesai lewat jalur sync yang sama
+  // (progress -> works): baris progress dibuat/dinaikkan ke completed,
+  // lalu works.status ikut.
   app.post('/api/works/:id/complete', async (request, reply) => {
     const { id } = request.params as { id: string };
     const report = await getWorkCompleteness(id);
@@ -496,6 +535,40 @@ export function worksRoutes(app: FastifyInstance): void {
         warnings: report.warnings,
       });
     }
+    const now = Date.now();
+    const progressRows = await db
+      .select({ id: readingProgress.id, completedAt: readingProgress.completedAt })
+      .from(readingProgress)
+      .where(eq(readingProgress.workId, id))
+      .limit(1);
+    if (progressRows[0] === undefined) {
+      await db.insert(readingProgress).values({
+        id: randomUUID(),
+        workId: id,
+        status: 'completed',
+        currentChapter: null,
+        currentEpisode: null,
+        currentVolume: null,
+        currentSeason: null,
+        currentPage: null,
+        startedAt: null,
+        completedAt: now,
+        rating: null,
+        notes: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+    } else {
+      await db
+        .update(readingProgress)
+        .set({
+          status: 'completed',
+          completedAt: progressRows[0].completedAt ?? now,
+          updatedAt: now,
+        })
+        .where(eq(readingProgress.id, progressRows[0].id));
+    }
+    await syncWorkStatusFromProgress(id, 'completed');
     await logActivity('work.complete', 'work', id, {
       title: report.title,
       mediaType: report.mediaType,
@@ -592,6 +665,17 @@ export function worksRoutes(app: FastifyInstance): void {
       subjectName: issue.subjectName ?? null,
       note: note ?? null,
       createdAt: now,
+      updatedAt: now,
+    });
+    // Tanda tercatat di activity log (P1-3): penghapusan/refresh tanda
+    // "sudah dicari" tidak boleh diam-diam — log menyimpan markId,
+    // code, subject, dan note supaya jejaknya bisa ditelusuri.
+    await logActivity('completeness.mark.create', 'work', id, {
+      markId,
+      code,
+      subjectId: subject,
+      subjectName: issue.subjectName ?? null,
+      note: note ?? null,
     });
     const created = await db
       .select()
@@ -636,7 +720,7 @@ export function worksRoutes(app: FastifyInstance): void {
       return;
     }
     const rows = await db
-      .select({ id: workCompletenessMarks.id })
+      .select()
       .from(workCompletenessMarks)
       .where(
         and(
@@ -649,8 +733,75 @@ export function worksRoutes(app: FastifyInstance): void {
       sendError(reply, 404, 'NOT_FOUND', `mark ${markId} not found`);
       return;
     }
+    const mark = rows[0];
     await db.delete(workCompletenessMarks).where(eq(workCompletenessMarks.id, markId));
+    // Dicatat (P1-3): pencabutan tanda mengembalikan blokir butirnya,
+    // jadi harus ada jejaknya — siapa pun tidak bisa diam-diam
+    // menghapus "sudah dicari" lalu menandai karya selesai.
+    await logActivity('completeness.mark.delete', 'work', id, {
+      markId,
+      code: mark.code,
+      subjectId: mark.subjectId,
+      subjectName: mark.subjectName,
+      note: mark.note,
+    });
     return { ok: true };
+  });
+
+  // Refresh note satu tanda (P1-4): jalur resmi pengganti tulis
+  // langsung DB — mis. pencarian lanjutan untuk pemeran yang sama.
+  // Hanya note yang berubah (code/subject tidak bisa diganti lewat
+  // sini); updatedAt ikut naik dan refresh-nya dicatat di activity
+  // log dengan note lama + baru.
+  const completenessMarkPatchSchema = z.object({
+    note: z.string().max(500),
+  });
+  app.patch('/api/works/:id/completeness/marks/:markId', async (request, reply) => {
+    const { id, markId } = request.params as { id: string; markId: string };
+    const parsed = completenessMarkPatchSchema.safeParse(request.body);
+    if (!parsed.success) {
+      sendError(reply, 400, 'VALIDATION_ERROR', formatZodError(parsed.error));
+      return;
+    }
+    const work = await findWork(id);
+    if (work === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `work ${id} not found`);
+      return;
+    }
+    const rows = await db
+      .select()
+      .from(workCompletenessMarks)
+      .where(
+        and(
+          eq(workCompletenessMarks.workId, id),
+          eq(workCompletenessMarks.id, markId),
+        ),
+      )
+      .limit(1);
+    if (rows[0] === undefined) {
+      sendError(reply, 404, 'NOT_FOUND', `mark ${markId} not found`);
+      return;
+    }
+    const mark = rows[0];
+    const now = Date.now();
+    await db
+      .update(workCompletenessMarks)
+      .set({ note: parsed.data.note, updatedAt: now })
+      .where(eq(workCompletenessMarks.id, markId));
+    await logActivity('completeness.mark.update', 'work', id, {
+      markId,
+      code: mark.code,
+      subjectId: mark.subjectId,
+      subjectName: mark.subjectName,
+      oldNote: mark.note,
+      note: parsed.data.note,
+    });
+    const updated = await db
+      .select()
+      .from(workCompletenessMarks)
+      .where(eq(workCompletenessMarks.id, markId))
+      .limit(1);
+    return updated[0];
   });
 
   app.patch('/api/works/:id', async (request, reply) => {

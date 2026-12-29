@@ -182,6 +182,40 @@ describe('private mode with password', () => {
     expect(limited.statusCode).toBe(429);
     expect(limited.json()).toEqual({ error: 'too_many_requests' });
   });
+
+  it('keys the login rate limit on the forwarded client IP, not the proxy IP', async () => {
+    // trustProxy + X-Forwarded-For (set by nginx): two different
+    // client IPs must have separate buckets, so locking out one
+    // attacker does not lock out every other client behind the proxy.
+    const hash = await makeHash(PASSWORD);
+    const app = await buildApp({ PFL_PRIVATE_PASSWORD_HASH: hash });
+
+    for (let i = 0; i < 5; i++) {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        payload: { password: 'nope' },
+        headers: { 'x-forwarded-for': '203.0.113.10' },
+      });
+      expect(res.statusCode).toBe(401);
+    }
+    const limited = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { password: 'nope' },
+      headers: { 'x-forwarded-for': '203.0.113.10' },
+    });
+    expect(limited.statusCode).toBe(429);
+
+    // A different client IP still has its own fresh budget.
+    const other = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { password: 'nope' },
+      headers: { 'x-forwarded-for': '198.51.100.20' },
+    });
+    expect(other.statusCode).toBe(401);
+  });
 });
 
 describe('public mode', () => {

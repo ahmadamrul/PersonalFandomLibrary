@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { config } from '../config.js';
 import { db } from '../db/index.js';
 import {
   characterAppearances,
@@ -686,7 +687,19 @@ export function graphRoutes(app: FastifyInstance): void {
       limit,
       workId === undefined && universeId === undefined
         ? new Set<GraphNodeType>(['work', 'character', 'universe'])
-        : undefined,
+        : // P1-6: jalur berfilter di mode publik ikut menyaring teori —
+          // judul teori itu privat, jadi tidak boleh muncul di graf
+          // publik (jalur tanpa filter sudah terbatas sejak awal).
+          config.pflMode === 'public'
+          ? new Set<GraphNodeType>([
+              'work',
+              'character',
+              'universe',
+              'location',
+              'organization',
+              'event',
+            ])
+          : undefined,
     );
   });
 

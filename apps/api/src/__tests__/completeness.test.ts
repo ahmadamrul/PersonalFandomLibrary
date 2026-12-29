@@ -635,3 +635,357 @@ describe('tanda sudah-dicari-tidak-ketemu', () => {
     expect(ghostDelete.statusCode).toBe(404);
   });
 });
+
+describe('refresh note tanda + activity log marks (P1-3/P1-4)', () => {
+  type MarkBody = {
+    id: string;
+    code: string;
+    subjectId: string | null;
+    note: string | null;
+    createdAt: number;
+    updatedAt: number;
+  };
+
+  async function makeWorkWithCoverMark(note: string): Promise<{ workId: string; mark: MarkBody }> {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/works',
+      payload: {
+        title: 'Drama Tes Refresh Tanda',
+        mediaType: 'drama',
+        originCountry: 'china',
+        status: 'watching',
+        description: 'Sinopsis tes.',
+        genres: ['Romance'],
+        totalEpisode: 10,
+        totalSeason: 1,
+      },
+    });
+    expect(created.statusCode).toBe(201);
+    const work = created.json() as { id: string };
+    const markRes = await app.inject({
+      method: 'POST',
+      url: `/api/works/${work.id}/completeness/marks`,
+      payload: { code: 'cover-missing', note },
+    });
+    expect(markRes.statusCode).toBe(201);
+    return { workId: work.id, mark: markRes.json() as MarkBody };
+  }
+
+  async function activityItems(action: string): Promise<
+    { action: string; entityId: string | null; detail: Record<string, unknown> | null }[]
+  > {
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/activity?entityType=work&action=${action}`,
+    });
+    expect(res.statusCode).toBe(200);
+    return (
+      res.json() as {
+        items: { action: string; entityId: string | null; detail: Record<string, unknown> | null }[];
+      }
+    ).items;
+  }
+
+  it('PATCH refresh note: note ter-update, updatedAt naik, createdAt tetap', async () => {
+    const { workId, mark } = await makeWorkWithCoverMark('dicari di MDL, tidak ketemu');
+    expect(mark.updatedAt).toBe(mark.createdAt);
+    // Jeda supaya Date.now() PATCH pasti lebih besar dari createdAt.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    const patched = await app.inject({
+      method: 'PATCH',
+      url: `/api/works/${workId}/completeness/marks/${mark.id}`,
+      payload: { note: 'dicari lagi di MDL + TMDB + situs resmi, tetap tidak ketemu' },
+    });
+    expect(patched.statusCode).toBe(200);
+    const body = patched.json() as MarkBody;
+    expect(body.id).toBe(mark.id);
+    expect(body.code).toBe('cover-missing');
+    expect(body.note).toBe('dicari lagi di MDL + TMDB + situs resmi, tetap tidak ketemu');
+    expect(body.createdAt).toBe(mark.createdAt);
+    expect(body.updatedAt).toBeGreaterThan(mark.createdAt);
+
+    // Laporan kelengkapan ikut menampilkan note terbaru.
+    const report = await getCompleteness(workId);
+    expect(report.accepted).toHaveLength(1);
+    expect(report.accepted[0]?.note).toBe('dicari lagi di MDL + TMDB + situs resmi, tetap tidak ketemu');
+  });
+
+  it('PATCH mark tak dikenal = 404, note wajib string = 400, karya tak dikenal = 404', async () => {
+    const { workId, mark } = await makeWorkWithCoverMark('dicari di MDL, tidak ketemu');
+
+    const ghost = await app.inject({
+      method: 'PATCH',
+      url: `/api/works/${workId}/completeness/marks/tidak-ada`,
+      payload: { note: 'x' },
+    });
+    expect(ghost.statusCode).toBe(404);
+
+    const noNote = await app.inject({
+      method: 'PATCH',
+      url: `/api/works/${workId}/completeness/marks/${mark.id}`,
+      payload: {},
+    });
+    expect(noNote.statusCode).toBe(400);
+
+    const badNote = await app.inject({
+      method: 'PATCH',
+      url: `/api/works/${workId}/completeness/marks/${mark.id}`,
+      payload: { note: 123 },
+    });
+    expect(badNote.statusCode).toBe(400);
+
+    const ghostWork = await app.inject({
+      method: 'PATCH',
+      url: '/api/works/tidak-ada/completeness/marks/tidak-ada',
+      payload: { note: 'x' },
+    });
+    expect(ghostWork.statusCode).toBe(404);
+  });
+
+  it('create + delete + PATCH mark tercatat di activity log', async () => {
+    const { workId, mark } = await makeWorkWithCoverMark('dicari di MDL, tidak ketemu');
+
+    const createdLog = (await activityItems('completeness.mark.create')).find(
+      (item) => item.detail?.markId === mark.id,
+    );
+    expect(createdLog).toBeDefined();
+    expect(createdLog?.entityId).toBe(workId);
+    expect(createdLog?.detail?.code).toBe('cover-missing');
+    expect(createdLog?.detail?.note).toBe('dicari di MDL, tidak ketemu');
+
+    const patched = await app.inject({
+      method: 'PATCH',
+      url: `/api/works/${workId}/completeness/marks/${mark.id}`,
+      payload: { note: 'dicari lagi, tetap tidak ketemu' },
+    });
+    expect(patched.statusCode).toBe(200);
+    const updatedLog = (await activityItems('completeness.mark.update')).find(
+      (item) => item.detail?.markId === mark.id,
+    );
+    expect(updatedLog).toBeDefined();
+    expect(updatedLog?.detail?.oldNote).toBe('dicari di MDL, tidak ketemu');
+    expect(updatedLog?.detail?.note).toBe('dicari lagi, tetap tidak ketemu');
+
+    const deleted = await app.inject({
+      method: 'DELETE',
+      url: `/api/works/${workId}/completeness/marks/${mark.id}`,
+    });
+    expect(deleted.statusCode).toBe(200);
+    const deletedLog = (await activityItems('completeness.mark.delete')).find(
+      (item) => item.detail?.markId === mark.id,
+    );
+    expect(deletedLog).toBeDefined();
+    expect(deletedLog?.detail?.code).toBe('cover-missing');
+    expect(deletedLog?.detail?.note).toBe('dicari lagi, tetap tidak ketemu');
+  });
+});
+
+describe('gate + lock Selesai di server (P1-1/P1-2, C-BARU-1)', () => {
+  async function createMinimalDrama(title: string): Promise<string> {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/works',
+      payload: { title, mediaType: 'drama', originCountry: 'china', status: 'watching' },
+    });
+    expect(created.statusCode).toBe(201);
+    return (created.json() as { id: string }).id;
+  }
+
+  async function workStatus(workId: string): Promise<string> {
+    const res = await app.inject({ method: 'GET', url: `/api/works/${workId}` });
+    expect(res.statusCode).toBe(200);
+    return (res.json() as { status: string }).status;
+  }
+
+  async function progressOf(workId: string): Promise<{
+    id: string;
+    status: string;
+    completedAt: number | null;
+    currentEpisode: number | null;
+  }> {
+    const res = await app.inject({ method: 'GET', url: `/api/progress/work/${workId}` });
+    expect(res.statusCode).toBe(200);
+    return res.json() as {
+      id: string;
+      status: string;
+      completedAt: number | null;
+      currentEpisode: number | null;
+    };
+  }
+
+  // Resep sama seperti 'drama dilengkapi sampai kelar lalu diterima'.
+  async function makeCompleteDrama(title: string, mdlId: string): Promise<string> {
+    const workId = await createMinimalDrama(title);
+    const patched = await app.inject({
+      method: 'PATCH',
+      url: `/api/works/${workId}`,
+      payload: {
+        description: 'Sinopsis tes tanpa spoiler ending.',
+        genres: ['Historical', 'Romance'],
+        totalEpisode: 36,
+        totalSeason: 1,
+      },
+    });
+    expect(patched.statusCode).toBe(200);
+    const cover = await app.inject({
+      method: 'POST',
+      url: `/api/works/${workId}/cover`,
+      payload: multipartBody('cover', 'cover.png', 'image/png'),
+      headers: { 'content-type': `multipart/form-data; boundary=${BOUNDARY}` },
+    });
+    expect(cover.statusCode).toBe(200);
+    await addMainCharacter(workId, `FL ${title}`, 3);
+    await addMainCharacter(workId, `ML ${title}`, 3);
+    await addMainCast(workId, `Aktris ${title}`, `FL ${title}`, true);
+    await addMainCast(workId, `Aktor ${title}`, `ML ${title}`, true);
+    const ref = await app.inject({
+      method: 'POST',
+      url: `/api/works/${workId}/references`,
+      payload: { label: 'MyDramaList', url: `https://mydramalist.com/${mdlId}` },
+    });
+    expect(ref.statusCode).toBe(201);
+    const report = await getCompleteness(workId);
+    expect(report.complete).toBe(true);
+    return workId;
+  }
+
+  it('PATCH ke completed dengan gate gagal → 422, state tidak berubah', async () => {
+    const workId = await createMinimalDrama('Drama Gate Gagal');
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/progress',
+      payload: { workId, status: 'watching', currentEpisode: 3 },
+    });
+    expect(created.statusCode).toBe(201);
+    const progressId = (created.json() as { id: string }).id;
+
+    const res = await app.inject({
+      method: 'PATCH',
+      url: `/api/progress/${progressId}`,
+      payload: { status: 'completed' },
+    });
+    expect(res.statusCode).toBe(422);
+    expect((res.json() as { error: { code: string } }).error.code).toBe('INCOMPLETE_WORK');
+    expect((res.json() as { missing: unknown[] }).missing.length).toBeGreaterThan(0);
+
+    expect(await workStatus(workId)).toBe('watching');
+    expect((await progressOf(workId)).status).toBe('watching');
+  });
+
+  it('POST /api/progress langsung completed dengan gate gagal → 422', async () => {
+    const workId = await createMinimalDrama('Drama Post Completed Gagal');
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/progress',
+      payload: { workId, status: 'completed' },
+    });
+    expect(res.statusCode).toBe(422);
+    expect((res.json() as { error: { code: string } }).error.code).toBe('INCOMPLETE_WORK');
+    // Tidak ada baris progress yang tercipta.
+    const missing = await app.inject({ method: 'GET', url: `/api/progress/work/${workId}` });
+    expect(missing.statusCode).toBe(404);
+    expect(await workStatus(workId)).toBe('watching');
+  });
+
+  it('POST /complete saat gate gagal → 422 tanpa ubah state; saat lolos → state berubah', async () => {
+    const badId = await createMinimalDrama('Drama Complete Gagal');
+    const denied = await app.inject({ method: 'POST', url: `/api/works/${badId}/complete` });
+    expect(denied.statusCode).toBe(422);
+    expect(await workStatus(badId)).toBe('watching');
+
+    const workId = await makeCompleteDrama('Drama Complete Lolos', '731369');
+    const done = await app.inject({ method: 'POST', url: `/api/works/${workId}/complete` });
+    expect(done.statusCode).toBe(200);
+    expect((done.json() as CompletenessBody).complete).toBe(true);
+    // P1-1: endpoint ini sekarang BENAR-BENAR menandai Selesai —
+    // works.status ikut, dan baris progress dibuat dengan completed.
+    expect(await workStatus(workId)).toBe('completed');
+    const progress = await progressOf(workId);
+    expect(progress.status).toBe('completed');
+    expect(progress.completedAt).not.toBeNull();
+  });
+
+  it('ubah posisi saat completed → ditolak; keluar dari completed → diizinkan', async () => {
+    const workId = await makeCompleteDrama('Drama Lock Posisi', '731370');
+    const done = await app.inject({ method: 'POST', url: `/api/works/${workId}/complete` });
+    expect(done.statusCode).toBe(200);
+    const progress = await progressOf(workId);
+
+    const locked = await app.inject({
+      method: 'PATCH',
+      url: `/api/progress/${progress.id}`,
+      payload: { currentEpisode: 5 },
+    });
+    expect(locked.statusCode).toBe(422);
+    expect((locked.json() as { error: { code: string } }).error.code).toBe('PROGRESS_LOCKED');
+
+    // Rating/catatan bukan posisi — tetap boleh diubah saat completed.
+    const rated = await app.inject({
+      method: 'PATCH',
+      url: `/api/progress/${progress.id}`,
+      payload: { rating: 90 },
+    });
+    expect(rated.statusCode).toBe(200);
+
+    // Jalan keluar: kembali ke watching, lalu posisi boleh diubah lagi.
+    const back = await app.inject({
+      method: 'PATCH',
+      url: `/api/progress/${progress.id}`,
+      payload: { status: 'watching' },
+    });
+    expect(back.statusCode).toBe(200);
+    expect(await workStatus(workId)).toBe('watching');
+    const moved = await app.inject({
+      method: 'PATCH',
+      url: `/api/progress/${progress.id}`,
+      payload: { currentEpisode: 5 },
+    });
+    expect(moved.statusCode).toBe(200);
+    expect((await progressOf(workId)).currentEpisode).toBe(5);
+
+    // Selesai lagi (gate masih lolos) → 200.
+    const again = await app.inject({
+      method: 'PATCH',
+      url: `/api/progress/${progress.id}`,
+      payload: { status: 'completed' },
+    });
+    expect(again.statusCode).toBe(200);
+    expect(await workStatus(workId)).toBe('completed');
+  });
+
+  it('bulk-apply menyelaraskan progress ke works.status (C-BARU-1)', async () => {
+    const { bulkApplyWorkAdditions } = await import('../lib/work-additions.js');
+    // Data yang dulu menciptakan divergensi: works 'completed' tapi
+    // entri progress 'planned'.
+    const results = await bulkApplyWorkAdditions({
+      works: [
+        {
+          title: 'Drama Sync Uji',
+          description: 'Sinopsis.',
+          mediaType: 'drama',
+          originCountry: 'china',
+          status: 'completed',
+          totalEpisode: 12,
+          totalSeason: 1,
+        },
+      ],
+      progress: [{ workTitle: 'Drama Sync Uji', status: 'planned', currentEpisode: 0 }],
+    });
+    expect(results.filter((r) => r.status === 'failed' || r.status === 'not-found')).toEqual([]);
+    const { db } = await import('../db/index.js');
+    const schema = await import('../db/schema.js');
+    const { eq } = await import('drizzle-orm');
+    const rows = await db
+      .select({ id: schema.works.id })
+      .from(schema.works)
+      .where(eq(schema.works.title, 'Drama Sync Uji'))
+      .limit(1);
+    const workId = rows[0]?.id as string;
+    expect(await workStatus(workId)).toBe('completed');
+    const progress = await progressOf(workId);
+    expect(progress.status).toBe('completed');
+    expect(progress.currentEpisode).toBe(0);
+  });
+});

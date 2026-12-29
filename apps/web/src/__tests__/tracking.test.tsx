@@ -382,6 +382,16 @@ describe('workProgressPercent', () => {
       '/events/ev-1',
     );
   });
+
+  it('searchResultLink location/organization mengembalikan rute detailnya', async () => {
+    const { searchResultLink } = await import('../lib/tracking');
+    expect(searchResultLink({ entityType: 'location', id: 'loc-1', title: 'Kota A' })).toBe(
+      '/locations/loc-1',
+    );
+    expect(
+      searchResultLink({ entityType: 'organization', id: 'org-1', title: 'Sekolah B' }),
+    ).toBe('/organizations/org-1');
+  });
 });
 
 describe('List Saya — % progress', () => {

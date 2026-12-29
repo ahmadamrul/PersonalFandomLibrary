@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, avg, count, desc, eq, sql, sum } from 'drizzle-orm';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { db } from '../db/index.js';
 import {
@@ -15,6 +15,7 @@ import {
   type ReadingProgress,
 } from '../db/schema.js';
 import { formatZodError, isUniqueConstraintError, sendError } from '../lib/errors.js';
+import { getWorkCompleteness, type CompletenessReport } from '../lib/completeness.js';
 import { paginatedResponse, parsePagination } from '../lib/pagination.js';
 import { syncWorkStatusFromProgress } from '../lib/work-status.js';
 
@@ -186,6 +187,36 @@ async function findProgressByWork(workId: string): Promise<ReadingProgress | und
     .limit(1);
   const row = rows[0];
   return row === undefined ? undefined : row;
+}
+
+// --- Gate + lock Selesai (P1-1/P1-2) --------------------------------------
+// Transisi menuju `completed` (POST maupun PATCH) hanya boleh bila karya
+// lolos getWorkCompleteness — bentuk 422-nya sama persis dengan
+// POST /api/works/:id/complete supaya pemanggil dapat daftar kekurangan
+// yang sama. Baris yang sudah `completed` TERKUNCI posisinya: chapter /
+// episode / volume / season / page tidak boleh diubah lagi (jalan keluar
+// tetap ada — status boleh diubah kembali ke reading/watching/dll).
+// Rating, catatan, dan timestamp boleh diubah saat completed.
+
+function sendIncompleteWork(reply: FastifyReply, report: CompletenessReport): void {
+  const summary = report.missing.map((item) => item.message).join('; ');
+  void reply.status(422).send({
+    error: {
+      code: 'INCOMPLETE_WORK',
+      message: `karya belum lengkap (${report.missing.length} kekurangan): ${summary}`,
+    },
+    missing: report.missing,
+    accepted: report.accepted,
+    warnings: report.warnings,
+  });
+}
+
+/** 422 bila karya belum lolos gate; false bila lolos (atau karya tak ada). */
+async function rejectIfIncomplete(reply: FastifyReply, workId: string): Promise<boolean> {
+  const report = await getWorkCompleteness(workId);
+  if (report === null || report.missing.length === 0) return false;
+  sendIncompleteWork(reply, report);
+  return true;
 }
 
 export function progressRoutes(app: FastifyInstance): void {
@@ -388,6 +419,12 @@ export function progressRoutes(app: FastifyInstance): void {
       return;
     }
 
+    // Gate Selesai (P1-2): baris progress tidak boleh langsung dibuat
+    // `completed` bila karya belum lolos kelengkapan.
+    if (data.status === 'completed' && (await rejectIfIncomplete(reply, data.workId))) {
+      return;
+    }
+
     const now = Date.now();
     const id = randomUUID();
     const values: NewReadingProgress = {
@@ -445,6 +482,32 @@ export function progressRoutes(app: FastifyInstance): void {
       return;
     }
     const data = parsed.data;
+    // Gate Selesai (P1-2): transisi menuju `completed` hanya bila karya
+    // lolos kelengkapan. Keluar dari `completed` tetap diizinkan.
+    if (
+      data.status === 'completed' &&
+      existing.status !== 'completed' &&
+      (await rejectIfIncomplete(reply, existing.workId))
+    ) {
+      return;
+    }
+    // Lock Selesai (P1-2): posisi karya yang sudah `completed` tidak
+    // boleh diubah lagi — ubah statusnya dulu bila memang belum tamat.
+    const positionChangeRequested =
+      (data.currentChapter !== undefined && data.currentChapter !== existing.currentChapter) ||
+      (data.currentEpisode !== undefined && data.currentEpisode !== existing.currentEpisode) ||
+      (data.currentVolume !== undefined && data.currentVolume !== existing.currentVolume) ||
+      (data.currentSeason !== undefined && data.currentSeason !== existing.currentSeason) ||
+      (data.currentPage !== undefined && data.currentPage !== existing.currentPage);
+    if (existing.status === 'completed' && positionChangeRequested) {
+      sendError(
+        reply,
+        422,
+        'PROGRESS_LOCKED',
+        'posisi karya yang sudah Selesai terkunci — ubah statusnya dulu bila karya ini belum tamat',
+      );
+      return;
+    }
     const patch: Partial<NewReadingProgress> = { updatedAt: Date.now() };
     if (data.status !== undefined) patch.status = data.status;
     if (data.currentChapter !== undefined) {

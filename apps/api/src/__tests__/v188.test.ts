@@ -82,6 +82,29 @@ beforeAll(async () => {
   await insertCharacter('v188-xiezheng', 'Xie Zheng', 'v188-w-poj');
   await insertCharacter('v188-yuqianqian', 'Yu Qianqian', 'v188-w-poj');
   await insertCharacter('v188-qimin', 'Qi Min', 'v188-w-poj');
+  // 15 karakter ronde galeri kedua (v1.8.15) juga tidak ada di seed —
+  // sisipkan supaya bulk-apply bisa menguji ke-30 entri, bukan cuma
+  // 15 yang lama. Pola sama seperti PoJ di atas: karya + karakter.
+  await insertWork('v188-w-dafeng', 'Guardians of the Dafeng');
+  await insertCharacter('v188-xuqian', "Xu Qi'an", 'v188-w-dafeng');
+  await insertCharacter('v188-linan', "Lin'an", 'v188-w-dafeng');
+  await insertCharacter('v188-xuxinnian', 'Xu Xinnian', 'v188-w-dafeng');
+  await insertCharacter('v188-xupingzhi', 'Xu Pingzhi', 'v188-w-dafeng');
+  await insertCharacter('v188-xulingyue', 'Xu Lingyue', 'v188-w-dafeng');
+  await insertCharacter('v188-liru', 'Li Ru', 'v188-w-dafeng');
+  await insertWork('v188-w-watermelon', 'Twinkling Watermelon');
+  await insertCharacter('v188-eungyeol', 'Ha Eun-gyeol', 'v188-w-watermelon');
+  await insertCharacter('v188-yichan', 'Ha Yi-chan', 'v188-w-watermelon');
+  await insertCharacter('v188-sekyung', 'Choi Se-kyung', 'v188-w-watermelon');
+  await insertCharacter('v188-cheongah', 'Yoon Cheong-ah', 'v188-w-watermelon');
+  await insertWork('v188-w-passion', 'Be Passionately in Love');
+  await insertCharacter('v188-xuzhi', 'Xu Zhi', 'v188-w-passion');
+  await insertCharacter('v188-luzhou', 'Chen Lu Zhou', 'v188-w-passion');
+  await insertWork('v188-w-grave', 'Love Beyond the Grave');
+  await insertCharacter('v188-simu', 'He Simu', 'v188-w-grave');
+  await insertWork('v188-w-current', 'Against the Current');
+  await insertCharacter('v188-lanxiang', 'Xu Lanxiang', 'v188-w-current');
+  await insertCharacter('v188-jinqi', 'Lin Jinqi', 'v188-w-current');
 });
 
 afterAll(async () => {
@@ -89,11 +112,15 @@ afterAll(async () => {
 });
 
 describe('character-galleries.json — data galeri (v1.8.8)', () => {
-  it('15 karakter, 48 foto; semua URL di host allowlist portrait; tidak ada URL yang ditolak riset', () => {
+  // v1.8.15: 30 entri / 88 foto (dulu 15/48) — 15 entri ronde galeri
+  // kedua disinkronkan homelab→lokal 29 Des 2026 dan cocok dengan data
+  // live; ekspektasi tes diperbarui ke data yang benar, tanpa ubah
+  // perilaku. Key art bersama Changyu/Xie Zheng tetap diunduh sekali.
+  it('30 karakter, 88 foto; semua URL di host allowlist portrait; tidak ada URL yang ditolak riset', () => {
     const entries = loadGalleryEntries();
-    expect(entries).toHaveLength(15);
+    expect(entries).toHaveLength(30);
     const total = entries.reduce((sum, entry) => sum + entry.images.length, 0);
-    expect(total).toBe(48);
+    expect(total).toBe(88);
     const byName = new Map(entries.map((entry) => [entry.character, entry.images.length]));
     expect(byName.get('Fan Changyu')).toBe(7);
     expect(byName.get('Xie Zheng')).toBe(7);
@@ -129,28 +156,28 @@ describe('character-galleries.json — data galeri (v1.8.8)', () => {
 });
 
 describe('bulkApplyCharacterGalleries — idempoten + dry-run (v1.8.8)', () => {
-  it('dry-run tidak menulis; real run 48 applied; rerun 0 applied / semua skipped; URL sama diunduh sekali', async () => {
+  it('dry-run tidak menulis; real run 88 applied; rerun 0 applied / semua skipped; URL sama diunduh sekali', async () => {
     const { bulkApplyCharacterGalleries } = await import('../lib/character-galleries.js');
     const entries = loadGalleryEntries();
     downloadCalls.length = 0;
 
     const dry = await bulkApplyCharacterGalleries(entries, mockDownload, { dryRun: true });
-    expect(dry.filter((r) => r.status === 'ok')).toHaveLength(15);
-    expect(dry.reduce((sum, r) => sum + r.imagePaths.length, 0)).toBe(48);
+    expect(dry.filter((r) => r.status === 'ok')).toHaveLength(30);
+    expect(dry.reduce((sum, r) => sum + r.imagePaths.length, 0)).toBe(88);
     expect(await db.select().from(schema.characterGalleryImages)).toHaveLength(0);
 
     const first = await bulkApplyCharacterGalleries(entries, mockDownload);
-    expect(first.filter((r) => r.status === 'ok')).toHaveLength(15);
-    expect(first.reduce((sum, r) => sum + r.imagePaths.length, 0)).toBe(48);
-    expect(await db.select().from(schema.characterGalleryImages)).toHaveLength(48);
+    expect(first.filter((r) => r.status === 'ok')).toHaveLength(30);
+    expect(first.reduce((sum, r) => sum + r.imagePaths.length, 0)).toBe(88);
+    expect(await db.select().from(schema.characterGalleryImages)).toHaveLength(88);
     // Key art Changyu + Xie Zheng (URL sama) diunduh sekali per jalan.
     expect(downloadCalls.filter((url) => url === GALLERY_URL)).toHaveLength(1);
 
     const second = await bulkApplyCharacterGalleries(entries, mockDownload);
-    expect(second.filter((r) => r.status === 'skipped')).toHaveLength(15);
+    expect(second.filter((r) => r.status === 'skipped')).toHaveLength(30);
     expect(second.reduce((sum, r) => sum + r.imagePaths.length, 0)).toBe(0);
-    expect(second.reduce((sum, r) => sum + r.skippedCount, 0)).toBe(48);
-    expect(await db.select().from(schema.characterGalleryImages)).toHaveLength(48);
+    expect(second.reduce((sum, r) => sum + r.skippedCount, 0)).toBe(88);
+    expect(await db.select().from(schema.characterGalleryImages)).toHaveLength(88);
   });
 
   it('karakter tidak ketemu not-found; nama kembar di karya yang sama ambigu; gagal unduh tidak menggagalkan foto lain', async () => {

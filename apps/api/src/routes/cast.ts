@@ -687,6 +687,9 @@ export function castRoutes(app: FastifyInstance): void {
       }
     }
     for (const row of libraryRows) {
+      // Mode publik: rating personal PFL tidak boleh keluar (P1-5).
+      // Rating eksternal (MDL/TMDB/dll) tetap tampil apa adanya.
+      if (config.pflMode === 'public') continue;
       if (row.rating !== null && row.rating !== undefined) {
         const list = libraryRatings.get(row.workId) ?? [];
         list.push({ source: 'PFL', value: row.rating / 10, scale: 10 });

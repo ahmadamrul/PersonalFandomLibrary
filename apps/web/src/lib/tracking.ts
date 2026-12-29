@@ -691,6 +691,10 @@ export function searchResultLink(result: SearchResult): string {
       return `/discussions/${result.id}`;
     case 'universe':
       return `/universes/${result.id}`;
+    case 'location':
+      return `/locations/${result.id}`;
+    case 'organization':
+      return `/organizations/${result.id}`;
     case 'event':
       return `/events/${result.id}`;
     default:
