@@ -7,7 +7,7 @@ import Ranking from '../pages/Ranking';
 import ListSaya from '../pages/ListSaya';
 import Settings from '../pages/Settings';
 import { LegacyRedirect } from '../router';
-import { rankWorks, groupProgressByStatus } from '../lib/personalList';
+import { rankWorks, groupRankedByScore, groupProgressByStatus } from '../lib/personalList';
 import type { Work } from '../lib/works';
 import type { Progress } from '../lib/tracking';
 
@@ -276,6 +276,44 @@ describe('rankWorks', () => {
   });
 });
 
+/* ------------------------------------------------------------------ */
+/* Podium dikelompokkan per skor (v1.8.21)                            */
+/* ------------------------------------------------------------------ */
+
+describe('groupRankedByScore', () => {
+  it('skor sama jadi satu grup; 11 karya skor 100 semuanya grup #1 (dense)', () => {
+    const eleven = Array.from({ length: 11 }, (_, index) =>
+      makeWork({
+        id: `t${index}`,
+        title: `Top ${String(index + 1).padStart(2, '0')}`,
+        rating: 100,
+      }),
+    );
+    const { ranked } = rankWorks(
+      [
+        ...eleven,
+        makeWork({ id: 'x', title: 'X', rating: 80 }),
+        makeWork({ id: 'y', title: 'Y', rating: 60 }),
+      ],
+      new Map(),
+      'personal',
+    );
+    // rankWorks sendiri tetap peringkat kompetisi (11×#1, lalu #12, #13).
+    expect(ranked[11]?.rank).toBe(12);
+    const groups = groupRankedByScore(ranked);
+    expect(groups.map((group) => [group.rank, group.score, group.works.length])).toEqual([
+      [1, 100, 11],
+      [2, 80, 1],
+      [3, 60, 1],
+    ]);
+    expect(groups[0]?.works.map((work) => work.title)).toEqual(eleven.map((work) => work.title));
+  });
+
+  it('tanpa karya berperingkat → tidak ada grup', () => {
+    expect(groupRankedByScore([])).toEqual([]);
+  });
+});
+
 describe('Halaman Ranking', () => {
   it('menampilkan peringkat + bagian Belum dinilai, filter media jalan', async () => {
     vi.stubGlobal('fetch', mockFetch());
@@ -330,20 +368,56 @@ function renderRanking(initialEntry = '/ranking', worksList: Work[] = works) {
 }
 
 describe('Halaman Ranking — podium & paginasi', () => {
-  it('podium menampilkan 3 teratas + badge peringkat; belum dinilai tidak masuk', async () => {
+  it('podium mengelompokkan skor sama: seri 80 jadi satu slot bertumpuk', async () => {
     renderRanking();
     expect((await screen.findAllByText('Alpha')).length).toBe(2);
     const podium = screen.getByRole('region', { name: 'Podium peringkat teratas' });
-    expect(within(podium).getByText('Alpha')).toBeInTheDocument();
-    expect(within(podium).getByText('Beta')).toBeInTheDocument();
-    expect(within(podium).getByText('Gamma')).toBeInTheDocument();
+    // Grup #1: Alpha sendirian (link langsung). Grup #2: Beta + Gamma
+    // bertumpuk (tombol) — judul keduanya tidak tampil di kartu podium.
+    expect(within(podium).getByRole('link', { name: /Alpha/ })).toBeInTheDocument();
+    expect(
+      within(podium).getByRole('button', { name: /Lihat semua karya peringkat 2 \(2 karya\)/ }),
+    ).toBeInTheDocument();
+    expect(within(podium).getByText('2 karya')).toBeInTheDocument();
+    expect(within(podium).queryByText('Beta')).toBeNull();
+    expect(within(podium).queryByText('Gamma')).toBeNull();
     expect(within(podium).queryByText('Delta')).toBeNull();
-    // Peringkat kompetisi: Beta + Gamma seri di 2, jadi dua badge #2.
+    // Peringkat dense: satu badge #1, satu #2 — tidak ada #3.
     expect(within(podium).getByLabelText('Peringkat 1')).toBeInTheDocument();
-    expect(within(podium).getAllByLabelText('Peringkat 2').length).toBe(2);
+    expect(within(podium).getByLabelText('Peringkat 2')).toBeInTheDocument();
     expect(within(podium).queryByLabelText('Peringkat 3')).toBeNull();
     expect(within(podium).getByText('5/5 · 100/100')).toBeInTheDocument();
-    expect(within(podium).getAllByText('4/5 · 80/100').length).toBe(2);
+    expect(within(podium).getByText('4/5 · 80/100')).toBeInTheDocument();
+  });
+
+  it('klik slot podium bertumpuk membuka daftar grup; klik karya mengarah ke /library/:id', async () => {
+    renderRanking();
+    expect((await screen.findAllByText('Alpha')).length).toBe(2);
+    const podium = screen.getByRole('region', { name: 'Podium peringkat teratas' });
+    fireEvent.click(within(podium).getByRole('button', { name: /Lihat semua karya peringkat 2/ }));
+    const dialog = await screen.findByRole('dialog', { name: /Peringkat 2/ });
+    expect(within(dialog).getByText('Beta')).toBeInTheDocument();
+    expect(within(dialog).getByText('Gamma')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('link', { name: /Gamma/ }));
+    expect(await screen.findByText('/library/c')).toBeInTheDocument();
+  });
+
+  it('dialog grup bisa ditutup lewat tombol dan Escape', async () => {
+    renderRanking();
+    expect((await screen.findAllByText('Alpha')).length).toBe(2);
+    const podium = screen.getByRole('region', { name: 'Podium peringkat teratas' });
+    const openButton = () =>
+      within(podium).getByRole('button', { name: /Lihat semua karya peringkat 2/ });
+
+    fireEvent.click(openButton());
+    expect(await screen.findByRole('dialog', { name: /Peringkat 2/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup daftar peringkat' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(openButton());
+    expect(await screen.findByRole('dialog', { name: /Peringkat 2/ })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('klik kartu podium mengarah ke /library/:id', async () => {

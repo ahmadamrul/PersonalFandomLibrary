@@ -1,17 +1,18 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Trophy } from 'lucide-react';
+import { Trophy, X } from 'lucide-react';
 import {
   filterWorksByMedia,
   groupExternalByWork,
+  groupRankedByScore,
   listAllProgress,
   listAllWorks,
   mediaFilterOptions,
   mediaTypeLabel,
   personalRating,
   rankWorks,
-  type RankedWork,
+  type RankGroup,
   type RankingSort,
 } from '../lib/personalList';
 import { progressStatusMeta } from '../lib/tracking';
@@ -33,7 +34,9 @@ import { parsePageParam, useUrlFilters } from '../lib/urlFilters';
  * semua sumber, ternormalisasi 0–100). Karya yang belum dinilai /
  * belum punya rating eksternal tampil di bagian terpisah, bukan
  * dicampur sebagai nilai 0. Podium 3 teratas + list berperingkat dan
- * belum dinilai dipaginasi 20/halaman (v1.8.19).
+ * belum dinilai dipaginasi 20/halaman (v1.8.19). Podium dikelompokkan
+ * per skor (v1.8.21): satu slot = semua karya dengan skor sama,
+ * tampil menumpuk; klik slot membuka daftar grup itu.
  */
 
 function WorkRow({
@@ -102,51 +105,200 @@ function WorkRow({
   );
 }
 
-/** Kartu podium 3 teratas — highlight, bukan pengganti list. */
-function PodiumCard({ entry, position }: { entry: RankedWork; position: number }) {
-  const { work, rank, score } = entry;
-  return (
-    <Link
-      to={`/library/${work.id}`}
-      className={cn(
-        'flex flex-col items-center gap-2 rounded-lg border border-[rgb(var(--color-border))] bg-surface p-4 text-center shadow-sm transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
-        // Layout podium klasik di md+: urutan visual 2–1–3 (DOM tetap
-        // 1, 2, 3 demi aksesibilitas); peringkat 1 di tengah, naik.
-        position === 0 && 'md:order-2 md:-mt-4',
-        position === 1 && 'md:order-1',
-        position === 2 && 'md:order-3',
-      )}
-    >
+/** Kartu podium per GRUP skor (v1.8.21) — satu slot = semua karya dengan
+ * skor sama. Grup berisi 1 karya = link langsung ke halaman karya;
+ * grup berisi banyak karya = tombol yang membuka dialog daftar grup.
+ * Sampul tampil menumpuk (sampul ke-2/3 mengintip di belakang) + badge
+ * jumlah karya, supaya kelihatan itu satu grup, bukan satu karya. */
+function PodiumGroupCard({
+  group,
+  position,
+  onOpen,
+}: {
+  group: RankGroup;
+  position: number;
+  onOpen: (group: RankGroup) => void;
+}) {
+  const { rank, score, works } = group;
+  const representative = works[0];
+  // Grup selalu berisi ≥1 karya (dibangun groupRankedByScore); guard ini
+  // hanya supaya typecheck tahu wakilnya ada.
+  if (!representative) return null;
+  const count = works.length;
+  const second = works[1];
+  const third = works[2];
+  const scoreText = `${Math.round(score / 20)}/5 · ${Math.round(score)}/100`;
+
+  const medalClass =
+    rank === 1
+      ? 'bg-amber-400 text-amber-950'
+      : rank === 2
+        ? 'bg-slate-300 text-slate-800'
+        : 'bg-amber-700 text-white';
+  // Layout podium klasik di md+: urutan visual 2–1–3 (DOM tetap
+  // 1, 2, 3 demi aksesibilitas); peringkat 1 di tengah, naik.
+  const orderClass =
+    position === 0 ? 'md:order-2 md:-mt-4' : position === 1 ? 'md:order-1' : 'md:order-3';
+  const coverWidth = rank === 1 ? 'w-28' : 'w-24';
+
+  const inner = (
+    <>
       <span
         aria-label={`Peringkat ${rank}`}
         className={cn(
           'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold',
-          rank === 1 && 'bg-amber-400 text-amber-950',
-          rank === 2 && 'bg-slate-300 text-slate-800',
-          rank === 3 && 'bg-amber-700 text-white',
+          medalClass,
         )}
       >
         #{rank}
       </span>
-      <CoverImage
-        src={resolveCoverSrc(work.coverPath)}
-        alt={`Cover ${work.title}`}
-        title={work.title}
-        className={cn(
-          'aspect-[2/3] rounded object-cover',
-          rank === 1 ? 'w-28' : 'w-24',
-        )}
-        placeholderClassName={cn(
-          'flex aspect-[2/3] items-center justify-center rounded bg-muted text-sm font-semibold text-[rgb(var(--color-text-muted))]',
-          rank === 1 ? 'w-28' : 'w-24',
-        )}
-      />
-      <span className="line-clamp-2 font-semibold leading-snug">{work.title}</span>
-      <StarRating rating={score} />
-      <span className="text-xs tabular-nums text-[rgb(var(--color-text-muted))]">
-        {`${Math.round(score / 20)}/5 · ${Math.round(score)}/100`}
+      {/* Tumpukan sampul: sampul wakil di atas, sampul ke-2/3 mengintip
+          di belakang (offset + miring sedikit). Grup 1 karya = 1 sampul. */}
+      <span className={cn('relative block aspect-[2/3]', coverWidth)} aria-hidden={count > 1}>
+        {third ? (
+          <span className="absolute inset-0 translate-x-2.5 rotate-3 overflow-hidden rounded shadow-sm">
+            <CoverImage
+              src={resolveCoverSrc(third.coverPath)}
+              alt=""
+              title={third.title}
+              className="h-full w-full object-cover"
+              placeholderClassName="flex h-full w-full items-center justify-center bg-muted text-sm font-semibold text-[rgb(var(--color-text-muted))]"
+            />
+          </span>
+        ) : null}
+        {second ? (
+          <span className="absolute inset-0 translate-x-1.5 -rotate-2 overflow-hidden rounded shadow-sm">
+            <CoverImage
+              src={resolveCoverSrc(second.coverPath)}
+              alt=""
+              title={second.title}
+              className="h-full w-full object-cover"
+              placeholderClassName="flex h-full w-full items-center justify-center bg-muted text-sm font-semibold text-[rgb(var(--color-text-muted))]"
+            />
+          </span>
+        ) : null}
+        <span className="absolute inset-0 overflow-hidden rounded shadow">
+          <CoverImage
+            src={resolveCoverSrc(representative.coverPath)}
+            alt={count > 1 ? '' : `Cover ${representative.title}`}
+            title={representative.title}
+            className="h-full w-full object-cover"
+            placeholderClassName="flex h-full w-full items-center justify-center bg-muted text-sm font-semibold text-[rgb(var(--color-text-muted))]"
+          />
+        </span>
       </span>
-    </Link>
+      {count > 1 ? (
+        <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold">
+          {count} karya
+        </span>
+      ) : (
+        <span className="line-clamp-2 font-semibold leading-snug">{representative.title}</span>
+      )}
+      <StarRating rating={score} />
+      <span className="text-xs tabular-nums text-[rgb(var(--color-text-muted))]">{scoreText}</span>
+    </>
+  );
+
+  const cardClass = cn(
+    'flex flex-col items-center gap-2 rounded-lg border border-[rgb(var(--color-border))] bg-surface p-4 text-center shadow-sm transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+    orderClass,
+  );
+
+  if (count === 1) {
+    return (
+      <Link to={`/library/${representative.id}`} className={cardClass}>
+        {inner}
+      </Link>
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-label={`Lihat semua karya peringkat ${rank} (${count} karya)`}
+      onClick={() => onOpen(group)}
+      className={cn(cardClass, 'w-full cursor-pointer')}
+    >
+      {inner}
+    </button>
+  );
+}
+
+/** Dialog daftar semua karya di satu grup peringkat (pola lightbox
+ * Galeri: overlay + Escape + klik backdrop menutup, fokus kembali ke
+ * pemicu). Klik satu karya → halaman karya. */
+function PodiumGroupDialog({ group, onClose }: { group: RankGroup; onClose: () => void }) {
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  // Fokus masuk ke tombol tutup saat dialog dibuka dan kembali ke
+  // elemen pemicu saat ditutup (keyboard/screen reader tidak hilang).
+  useEffect(() => {
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    closeButtonRef.current?.focus();
+    return () => previouslyFocused?.focus?.();
+  }, []);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Peringkat ${group.rank} — ${group.works.length} karya`}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-lg bg-surface p-4 shadow-xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">Peringkat {group.rank}</h2>
+            <p className="text-sm tabular-nums text-[rgb(var(--color-text-muted))]">
+              {group.works.length} karya · {Math.round(group.score / 20)}/5 ·{' '}
+              {Math.round(group.score)}/100
+            </p>
+          </div>
+          <button
+            ref={closeButtonRef}
+            type="button"
+            aria-label="Tutup daftar peringkat"
+            className="shrink-0 rounded-full p-2 text-[rgb(var(--color-text-muted))] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            onClick={onClose}
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <ul className="mt-3 divide-y divide-[rgb(var(--color-border))]">
+          {group.works.map((work) => (
+            <li key={work.id}>
+              <Link
+                to={`/library/${work.id}`}
+                className="flex items-center gap-3 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <CoverImage
+                  src={resolveCoverSrc(work.coverPath)}
+                  alt={`Cover ${work.title}`}
+                  title={work.title}
+                  className="aspect-[2/3] w-11 shrink-0 rounded object-cover"
+                  placeholderClassName="flex aspect-[2/3] w-11 shrink-0 items-center justify-center rounded bg-muted text-xs font-semibold text-[rgb(var(--color-text-muted))]"
+                />
+                <span className="min-w-0 flex-1 truncate font-medium leading-snug hover:underline">
+                  {work.title}
+                </span>
+                <span className="shrink-0 text-xs tabular-nums text-[rgb(var(--color-text-muted))]">
+                  {Math.round(group.score)}/100
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
   );
 }
 
@@ -159,11 +311,7 @@ const RANKING_FILTER_DEFAULTS = { media: '', sort: 'personal', page: '1', upage:
 export default function Ranking() {
   // Filter media + urutan di URL (v1.8.10, pola tab Perpustakaan) —
   // BACK/FORWARD mengembalikan filter yang sama.
-  const {
-    values: urlFilters,
-    setFilter,
-    setFilters,
-  } = useUrlFilters(RANKING_FILTER_DEFAULTS);
+  const { values: urlFilters, setFilter, setFilters } = useUrlFilters(RANKING_FILTER_DEFAULTS);
   const media = urlFilters.media;
   const sort: RankingSort = urlFilters.sort === 'external' ? 'external' : 'personal';
   const page = parsePageParam(urlFilters.page);
@@ -203,10 +351,12 @@ export default function Ranking() {
     [filtered, externalByWork, sort],
   );
 
-  // Podium = 3 entri pertama `ranked` (menghormati sort + filter
-  // media yang aktif); belum dinilai tidak pernah masuk podium.
+  // Podium = 3 GRUP skor tertinggi (menghormati sort + filter media
+  // yang aktif); belum dinilai tidak pernah masuk podium. Satu grup =
+  // semua karya dengan skor sama (mis. 11 karya skor 100 semuanya #1).
   // List tetap menampilkan SEMUA ranked — podium hanya highlight.
-  const podium = ranked.slice(0, 3);
+  const podiumGroups = useMemo(() => groupRankedByScore(ranked).slice(0, 3), [ranked]);
+  const [openGroup, setOpenGroup] = useState<RankGroup | null>(null);
 
   const rankedTotalPages = Math.max(1, Math.ceil(ranked.length / PAGE_SIZE));
   const unrankedTotalPages = Math.max(1, Math.ceil(unranked.length / PAGE_SIZE));
@@ -223,10 +373,8 @@ export default function Ranking() {
   }, [upage, unrankedTotalPages, setFilters]);
 
   // Ganti media/sort kembali ke halaman 1 di kedua list.
-  const handleMediaChange = (next: string) =>
-    setFilters({ media: next, page: '1', upage: '1' });
-  const handleSortChange = (next: RankingSort) =>
-    setFilters({ sort: next, page: '1', upage: '1' });
+  const handleMediaChange = (next: string) => setFilters({ media: next, page: '1', upage: '1' });
+  const handleSortChange = (next: RankingSort) => setFilters({ sort: next, page: '1', upage: '1' });
 
   const externalTextFor = (work: Work): string | null => {
     const ratings = externalByWork.get(work.id);
@@ -317,13 +465,21 @@ export default function Ranking() {
         />
       ) : (
         <div className="flex flex-col gap-6">
-          {podium.length > 0 ? (
+          {podiumGroups.length > 0 ? (
             <section aria-label="Podium peringkat teratas">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                {podium.map((entry, index) => (
-                  <PodiumCard key={entry.work.id} entry={entry} position={index} />
+                {podiumGroups.map((group, index) => (
+                  <PodiumGroupCard
+                    key={group.rank}
+                    group={group}
+                    position={index}
+                    onOpen={setOpenGroup}
+                  />
                 ))}
               </div>
+              {openGroup ? (
+                <PodiumGroupDialog group={openGroup} onClose={() => setOpenGroup(null)} />
+              ) : null}
             </section>
           ) : null}
 

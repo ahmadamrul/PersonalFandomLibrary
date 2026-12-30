@@ -15,6 +15,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.8.21',
+    date: '2026-12-30',
+    changes: [
+      'Podium Ranking kini dikelompokkan per skor: satu slot podium = semua karya dengan skor sama (mis. 11 karya skor 100/100 semuanya #1), tampil menumpuk (sampul ke-2/3 mengintip di belakang) + badge jumlah karya; klik slot membuka dialog berisi semua karya di peringkat itu, klik satu karya menuju halaman karya. Podium menampilkan 3 skor tertinggi (peringkat dense 1–2–3); grup 1 karya tetap link langsung seperti sebelumnya. Kriteria ranking tidak berubah (`rankWorks` tidak disentuh); list berperingkat dan bagian Belum dinilai tetap paginasi 20/halaman. Tes baru di `v180-nav-ranking-list.test.tsx`.',
+    ],
+  },
+  {
     version: '1.8.20',
     date: '2026-12-30',
     changes: [

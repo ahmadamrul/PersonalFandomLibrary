@@ -137,6 +137,34 @@ export function rankWorks(
   return { ranked, unranked };
 }
 
+export interface RankGroup {
+  /** Peringkat dense podium: skor berbeda berikutnya = peringkat berikutnya (1, 2, 3). */
+  rank: number;
+  /** Skor yang sama untuk semua karya di grup (0–100). */
+  score: number;
+  works: Work[];
+}
+
+/**
+ * Kelompokkan `ranked` (sudah terurut skor turun) per skor untuk podium:
+ * semua karya dengan skor sama jadi satu grup; grup ke-1/2/3 = tiga skor
+ * tertinggi. Peringkat grup dense (1, 2, 3) — mis. 11 karya skor 100
+ * semuanya grup #1, skor berbeda berikutnya grup #2. `rankWorks` tidak
+ * disentuh; ini murni presentasi podium.
+ */
+export function groupRankedByScore(ranked: RankedWork[]): RankGroup[] {
+  const groups: RankGroup[] = [];
+  for (const entry of ranked) {
+    const last = groups[groups.length - 1];
+    if (last && Math.abs(last.score - entry.score) < 0.001) {
+      last.works.push(entry.work);
+    } else {
+      groups.push({ rank: groups.length + 1, score: entry.score, works: [entry.work] });
+    }
+  }
+  return groups;
+}
+
 /* ------------------------------------------------------------------ */
 /* List Saya — pengelompokan status                                    */
 /* ------------------------------------------------------------------ */
